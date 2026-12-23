@@ -39,13 +39,14 @@ def test_files_queues_and_lists(tmp_path, monkeypatch):
     assert len(r["filed"]) == 1 and r["filed"][0].startswith("70's/Soul/Al Green/")
     assert started == [r["filed"]]  # new downloads split and scan by themselves
     v = D.view()
-    assert [x["name"] for x in v["needs"]] == ["02 - Thing.flac"]
-    song = next(s for s in v["songs"] if s["rel"] == r["filed"][0])
-    assert song["new"] and song["step"] == 2 and song["word"] == "Renamed and filed"
+    needs = [x for x in v["rows"] if x.get("needs")]
+    assert [x["title"] for x in needs] == ["Thing"] and needs[0]["status"] == "Problem"
+    song = next(s for s in v["rows"] if s.get("rel") == r["filed"][0])
+    assert song["new"] and song["status"] == "Processing" and song["artist"] == "Al Green"
     # a skipped song isn't tried again every look (no online lookups every 15 s)
     assert D.file_now()["songs"] == []
     # his genre pick files it at once
-    r2 = D.pick_genre(v["needs"][0]["path"], "Rock")
+    r2 = D.pick_genre(needs[0]["path"], "Rock")
     assert r2["filed"] and r2["filed"][0].startswith("70's/Rock/")
 
 
@@ -74,6 +75,40 @@ def test_filing_off_lists_soulseek_files(tmp_path, monkeypatch):
     (dl / "@eaDir" / "x.flac").write_bytes(b"0")
     v = D.view()
     assert not v["auto"]
-    assert [g["rel"] for g in v["got"]] == ["user/Album (1972)/01 - Song.flac"]
-    assert [c["name"] for c in v["coming"]] == ["02 - Still Coming.flac"]
+    got = [x for x in v["rows"] if x["status"] == "Processing"]
+    assert [(g["title"], g["where"], g["why"]) for g in got] == [("Song", "Soulseek › complete › user", "filing is off")]
+    assert [c["title"] for c in v["rows"] if c["status"] == "Downloading"] == ["Still Coming"]
     assert a.exists() and not started
+
+
+def test_downloading_folder_and_problems(tmp_path, monkeypatch):
+    """Andy 05:06-05:18 Dec 23: Soulseek/downloading holds what's coming; a FLAC made from an MP3 goes to
+    Stem App/Problems/Not lossless; anything else filing can't take goes to Problems/Couldn't file."""
+    import numpy as np
+    import soundfile as sf
+    E, D, dl, started = _setup(tmp_path, monkeypatch)
+    E.save_settings({"downloadsIncomplete": None})
+    dl.mkdir(parents=True, exist_ok=True)
+    (dl.parent / "downloading").mkdir()
+    (dl.parent / "downloading" / "07 - Coming.flac").write_bytes(b"0" * 100)
+    sr, n = 44100, 44100 * 10
+    x = np.random.default_rng(1).standard_normal(n)
+    X = np.fft.rfft(x)
+    X[np.fft.rfftfreq(n, 1 / sr) > 16000] = 0
+    fake = dl / "01 - Fake Band - Fake.flac"
+    sf.write(str(fake), (np.fft.irfft(X, n) * 0.05).astype("float32"), sr)
+    import os
+    import time
+    old = time.time() - 120
+    os.utime(fake, (old, old))
+    (tmp_path / "Stem App" / "Damaged").mkdir(parents=True)
+    D.move_old_damaged()
+    assert (tmp_path / "Stem App" / "Problems" / "Damaged").is_dir()
+    D.file_now()
+    assert not fake.exists() and (tmp_path / "Stem App" / "Problems" / "Not lossless" / fake.name).exists()
+    D._VIEW.update(at=0.0, sig=None, out=None)
+    v = D.view()
+    st = {(r["title"], r["status"]) for r in v["rows"]}
+    assert ("Coming", "Downloading") in st and ("Fake", "Problem") in st
+    pr = next(r for r in v["rows"] if r["title"] == "Fake")
+    assert pr["where"] == "Problems › Not lossless" and pr["why"] == "not lossless"

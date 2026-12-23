@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import os
 import threading
+import re
 import time
 from pathlib import Path
 
@@ -41,8 +42,62 @@ def _write(d: dict):
 
 
 def dirs() -> dict:
+    """Soulseek's folders. Andy 05:06 Dec 23: downloads still coming sit in Soulseek/downloading, beside complete."""
     import catalog as C
-    return C.downloads_dirs(E.settings())
+    st = E.settings()
+    dd = C.downloads_dirs(st)
+    if not st.get("downloadsIncomplete"):
+        for name in ("downloading", "incomplete"):
+            if (dd["complete"].parent / name).is_dir() and dd["complete"].parent / name != dd["complete"]:
+                dd["incomplete"] = dd["complete"].parent / name
+                break
+    return dd
+
+
+# ---------- Problems (Andy's grill 05:18 Dec 23): every problem file in one folder, a folder per reason ----------
+PROBLEM_DIRS = {"not lossless": "Not lossless", "damaged": "Damaged"}  # every other reason filing gives -> "Couldn't file"
+STAY = {"still downloading", "gone", "no genre"}  # these stay where they are (no genre: his right-click files it)
+
+
+def problems_dir() -> Path:
+    return E.app_home() / "Problems"
+
+
+def to_problems(p: Path, why: str) -> Path | None:
+    """Move a download that can't be filed into Stem App/Problems/<reason>/ (never deleted; the record keeps where it
+    came from)."""
+    sub = PROBLEM_DIRS.get(why, "Couldn't file")
+    dest = problems_dir() / sub / p.name
+    k = 2
+    while dest.exists():
+        dest = dest.with_name(f"{p.stem} ({k}){p.suffix}")
+        k += 1
+    try:
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        import shutil
+        shutil.move(str(p), str(dest))
+    except OSError as e:
+        E._log(f"Downloads: couldn't move {p.name} to Problems ({e})")
+        return None
+    d = _read()
+    d.setdefault("problems", {})[str(dest)] = {"why": why, "from": str(p), "at": time.time()}
+    d["skipped"].pop(str(p), None)
+    _write(d)
+    E._log(f"Downloads: {p.name} -> Problems/{sub} ({why})")
+    return dest
+
+
+def move_old_damaged():
+    """Andy 05:18 Dec 23 (card): Stem App/Damaged joins the Problems folder, as Problems/Damaged. Once; undo = move the
+    folder back."""
+    old, new = E.app_home() / "Damaged", problems_dir() / "Damaged"
+    if old.is_dir() and not new.exists():
+        try:
+            new.parent.mkdir(parents=True, exist_ok=True)
+            old.rename(new)
+            E._log(f"Problems: moved {old} -> {new} (to undo, move it back)")
+        except OSError as e:
+            E._log(f"Problems: couldn't move the Damaged folder ({e})")
 
 
 def auto_on() -> bool:
@@ -102,7 +157,15 @@ def file_now(paths=None, genres: dict | None = None) -> dict:
         paths = [p for p in paths if not (d["skipped"].get(str(p), {}).get("mtime") == _mt(p))]
     filed, rows = [], []
     online = os.environ.get("STEMAPP_FILING_OFFLINE") != "1"
+    import lossless
     for p in paths:
+        p = Path(p)
+        if p.exists() and not os.environ.get("STEMAPP_NO_LOSSLESS"):
+            lc = lossless.check(p)
+            if not lc["ok"]:  # a FLAC made from an MP3 (its top end cut off like a wall)
+                to_problems(p, "not lossless")
+                rows.append({"old": str(p), "new": None, "skipped": "not lossless", "step": "skipped", "cutoff": lc["cutoff"]})
+                continue
         try:
             r = filing.file_songs([str(p)], online=online, genres=genres)
         except Exception as e:  # noqa: BLE001
@@ -118,8 +181,13 @@ def file_now(paths=None, genres: dict | None = None) -> dict:
                 d["skipped"].pop(row["old"], None)
                 d["pending"] = sorted(set(d["pending"]) | {rel})
                 filed.append(rel)
-            elif row["skipped"] != "still downloading":
-                d["skipped"][row["old"]] = {"why": row["skipped"], "mtime": _mt(Path(row["old"]))}
+            elif row["skipped"] in STAY:
+                if row["skipped"] == "no genre":
+                    d["skipped"][row["old"]] = {"why": row["skipped"], "mtime": _mt(Path(row["old"]))}
+            else:
+                _write(d)
+                to_problems(Path(row["old"]), row["skipped"])
+                continue
             _write(d)
     if filed:
         E._log(f"Downloads: filed {len(filed)} new song{'s' if len(filed) > 1 else ''}")
@@ -201,8 +269,43 @@ def step_of(rel: str, x: dict | None, m: dict) -> tuple[int, str]:
     return 1, "Downloaded"
 
 
+# Andy's words (Dec 23 05:37-05:42): Downloading > Processing > Completed (filed and split) > Ready (scanned: it moves to
+# the Library), and Problem, the same everywhere. Downloads lists the first four, one row per song.
+STATUS = ["Downloading", "Processing", "Completed", "Problem"]
+
+
+_KEY = r"[A-G][#b]?m?"
+
+
+def _split_name(name: str, folder: str = "") -> tuple[str, str]:
+    """("Artist", "Title") from a file name like "03 - Steely Dan - Peg.flac", "Steely Dan - Peg (ful).flac" or the
+    library's older styles ("Am - 98 - Artist - Song", "118_A#m Artist - Song", "Artist - Song - Am"). With no artist
+    in the name, an album folder named "Artist - Album" gives it."""
+    import re
+    n = re.sub(r"^INCOMPLETE\d*\s*", "", Path(name).stem, flags=re.I)
+    n = re.sub(r"\s*\((?:ful|drm|ton|vox)\)$", "", n)
+    n = re.sub(rf"^\d{{2,3}}_{_KEY}\s+", "", n)
+    n = re.sub(rf"^{_KEY}\s*-\s*\d{{2,3}}(?:\.\d+)?\s*-\s*", "", n)
+    n = re.sub(rf"\s+-\s+{_KEY}$", "", n)
+    n = re.sub(r"^\d{1,3}\s*[-.]?\s+", "", n).strip()
+    if " - " in n:
+        a, t = n.split(" - ", 1)
+        return a.strip(), t.strip()
+    if " - " in folder:
+        return re.sub(r"^\d{4}\s*-\s*", "", folder.split(" - ", 1)[0]).strip(), n
+    return "", n
+
+
+def _row(kind: str, status: str, name: str, where: str, **kw) -> dict:
+    artist, title = _split_name(name, kw.pop("folder", ""))
+    parts = Path(kw.get("rel") or "").parts
+    if not artist and len(parts) > 3 and re.match(r"^(\d0's|\d{4}'?s|Unknown)$", parts[0]):
+        artist = parts[2]  # Era/Genre/Artist/Album/Song
+    return {"kind": kind, "status": status, "artist": artist, "title": title, "where": where, **kw}
+
+
 def view() -> dict:
-    """Everything still on its way, for the Downloads tab. Kept 15 s (it walks the whole library)."""
+    """Every song on its way, one row each, for the Downloads tab. Kept 15 s (it walks the whole library)."""
     tray_sig = _mt(E.STATE / "tray.json")
     sig = (E._nb().stamp(), tray_sig, _mt(FILE))
     if _VIEW["out"] is not None and _VIEW["sig"] == sig and time.time() - _VIEW["at"] < EVERY:
@@ -210,42 +313,52 @@ def view() -> dict:
     d = _read()
     dd = dirs()
     tm = E.tray_map()
-    songs, sets = [], E.set_rels()
+    rows, sets = [], E.set_rels()
+    auto = auto_on()
+    def sk(p: Path, base: Path) -> str:  # "Soulseek › complete › Album folder"
+        sub = p.parent.relative_to(base).parts[:1]
+        return " › ".join(["Soulseek", base.name, *sub])
+    if dd["incomplete"] != dd["complete"]:
+        for p in _audio_files(dd["incomplete"]):
+            rows.append(_row("file", "Downloading", p.name, sk(p, dd["incomplete"]), path=str(p), folder=p.parent.name))
+    for p in _audio_files(dd["complete"]):
+        if p.name.upper().startswith("INCOMPLETE") or not _settled(p):
+            rows.append(_row("file", "Downloading", p.name, sk(p, dd["complete"]), path=str(p), folder=p.parent.name))
+            continue
+        s = d["skipped"].get(str(p))
+        if s:
+            rows.append(_row("file", "Problem", p.name, sk(p, dd["complete"]), path=str(p), folder=p.parent.name, why=s["why"], needs=s["why"] == "no genre"))
+        else:
+            rows.append(_row("file", "Processing", p.name, sk(p, dd["complete"]), path=str(p), folder=p.parent.name, why="filing next" if auto else "filing is off"))
+    pr = d.get("problems", {})
+    for sub in sorted(problems_dir().glob("*")) if problems_dir().is_dir() else []:
+        for p in _audio_files(sub):
+            rec = pr.get(str(p), {})
+            rows.append(_row("problem", "Problem", p.name, "Problems › " + sub.name, path=str(p), why=rec.get("why") or sub.name.lower()))
     for r in E.songs_under(""):
         x = tm.get(r)
         new = r in d["songs"]
-        if md_heard(x) and not new:
-            continue  # in the Library, done here
+        if md_heard(x):
+            continue  # Ready: in the Library (Andy 05:33 Dec 23)
         m = E.mark_of(E.rel_to_path(r)) if new else {"locked": r in sets}  # every notebook read is slow: kept list
         if is_set(m):
-            continue  # Andy 02:55 Dec 23: a song leaves Downloads when he sets it
+            continue
+        name = Path(r).name
+        where = " › ".join(Path(r).parts[:2]) if len(Path(r).parts) > 2 else Path(r).parts[0]
+        if (x or {}).get("st") == "failed":
+            fl = (x.get("flags") or ["failed"])[0]
+            rows.append(_row("song", "Problem", name, where, rel=r, why=("damaged" if "decode" in fl or "damaged" in fl else fl)[:80]))
+            continue
         i, word = step_of(r, x, m)
-        songs.append({"rel": r, "step": i, "word": word, "new": new, "running": (x or {}).get("st") == "running"})
-    coming, needs, cant, got = [], [], [], []
-    auto = auto_on()
-    if dd["incomplete"] != dd["complete"]:
-        for p in _audio_files(dd["incomplete"]):
-            coming.append({"path": str(p), "name": p.name})
-    for p in _audio_files(dd["complete"]):
-        if p.name.upper().startswith("INCOMPLETE"):
-            coming.append({"path": str(p), "name": p.name})
-            continue
-        if not auto:  # Andy 04:24 Dec 23: Downloading = what Soulseek is getting now, Downloaded = what it finished
-            if _settled(p):
-                got.append({"path": str(p), "name": p.name, "rel": str(p.relative_to(dd["complete"]))})
-            else:
-                coming.append({"path": str(p), "name": p.name})
-            continue
-        s = d["skipped"].get(str(p))
-        if not _settled(p) or not s:
-            if not _settled(p):
-                coming.append({"path": str(p), "name": p.name})
-            elif not s:
-                coming.append({"path": str(p), "name": p.name, "filing": True})  # done downloading, filing next
-            continue
-        (needs if s["why"] == "no genre" else cant).append({"path": str(p), "name": p.name, "why": s["why"]})
+        if i >= 3:
+            rows.append(_row("song", "Completed", name, where, rel=r, new=new,
+                             why="scanning" if word == "Scanning" else ("" if new else "waiting for your “scan”")))
+        else:
+            why = "splitting" if word == "Splitting stems" else "filed, splitting next" if new else "waiting for your “scan”"
+            rows.append(_row("song", "Processing", name, where, rel=r, new=new, why=why))
+    counts = {k: sum(1 for x in rows if x["status"] == k) for k in STATUS}
     out = {"complete": str(dd["complete"]), "incomplete": str(dd["incomplete"]), "found": dd["complete"].is_dir(),
-           "coming": coming, "needs": needs, "cant": cant, "got": got, "auto": auto, "songs": songs, "steps": STEPS, "genres": GENRES,
+           "rows": rows, "counts": counts, "statuses": STATUS, "auto": auto, "genres": GENRES,
            "busy": STATE["busy"], "looked": STATE["looked"]}
     _VIEW.update(at=time.time(), sig=sig, out=out)
     return out
@@ -253,6 +366,8 @@ def view() -> dict:
 
 def start_loop():
     """Andy 02:48 + 02:58 Dec 23: file on open, then each download about 30 s after Soulseek finishes it."""
+    move_old_damaged()
+
     def loop():
         while True:
             STATE["busy"] = True

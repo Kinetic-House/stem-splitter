@@ -66,7 +66,7 @@ main{flex:1 1 auto;display:flex;flex-direction:column;gap:0;padding:10px;min-hei
 #libsize{position:absolute;left:50%;transform:translateX(-50%);color:var(--grey-350);white-space:nowrap;pointer-events:none;font-size:12px}#crumbs{position:relative;display:flex;align-items:center;gap:2px;padding:6px 10px;border-bottom:1px solid var(--line-panel);font-size:12px;flex-wrap:wrap}
 #crumbs button{border:0;background:transparent;color:var(--grey-350);padding:2px 4px;min-height:24px}
 #crumbs button:last-of-type{color:var(--grey-0)}
-#panes{display:flex;min-height:0;position:relative}.lbody.h-scan .c-scan,.lbody.h-chords .c-chords,.lbody.h-feel .c-feel,.lbody.h-drums .c-drums,.lbody.h-inst .c-inst,.lbody.h-vocals .c-vocals,.lbody.h-era .c-era,.lbody.h-date .c-date{display:none}
+#panes{display:flex;min-height:0;position:relative}.lbody.h-scan .c-scan,.lbody.h-chords .c-chords,.lbody.h-feel .c-feel,.lbody.h-drums .c-drums,.lbody.h-inst .c-inst,.lbody.h-vocals .c-vocals,.lbody.h-era .c-era,.lbody.h-genre .c-genre,.lbody.h-status .c-status,.lbody.h-date .c-date{display:none}
 .vsplit{flex:0 0 6px;background:var(--grey-900);border-left:1px solid var(--line-panel)}  /* fixed panels: a plain divider, no dragging (Andy 14:44) */
 .hsplit{height:6px}
 .hsplit div{width:40px;height:3px;border-radius:var(--radius);background:var(--grey-600)}
@@ -1337,3 +1337,31 @@ body[data-tab=downloads] #dlview{display:block;flex:1 1 auto;min-width:0;overflo
 .dlside .rptr i{width:auto}.dlside .rptr{grid-template-columns:62px 1fr auto 8px}
 .dlside .rptr i .dldots{gap:3px}.dlside .rptr i .dldots i{width:6px;height:6px}
 .dlwhere{padding:10px 12px;color:var(--grey-350);font-size:var(--fs-body);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.dlwhere.bad{color:var(--needs-soft)}
+
+/* Andy's grill Dec 23 05:06-05:44: Downloads, Library and Exports are each ONE wide list (columns + a Status column);
+   the left panel's list goes and the list runs across under the tabs, the same way the folded pads let the song run wide */
+body.wide:not(.xsetopen) #rptop .rpbody{display:none}
+body.wide:not(.xsetopen) #lib{margin-left:calc(-1 * (var(--rpw, 420px) + var(--panel-gap)));z-index:2;background:var(--grey-800)}
+#xview{display:none}
+body[data-tab=export] #tray,body[data-tab=export] #traycol{display:none!important}
+body[data-tab=export] #xview{display:block;flex:1 1 auto;min-width:0;overflow:auto;font-size:var(--fs-body)}
+.xvrow,.dlrow.dlcols{display:grid;grid-template-columns:minmax(160px,2fr) minmax(120px,1.2fr) minmax(140px,1.2fr) 120px minmax(0,1.4fr);align-items:center;gap:var(--sp-3);min-height:var(--row-h);border-top:1px solid var(--line-row);color:var(--grey-150);padding:0 var(--sp-3) 0 12px}
+.xvrow>span,.dlrow.dlcols>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-left:0}
+.xvrow .ar,.xvrow .wh,.dlrow.dlcols .ar,.dlrow.dlcols .wh{color:var(--grey-300)}
+.xvrow:not(.xvhead){cursor:pointer}.xvrow:not(.xvhead):hover{background:var(--grey-750)}
+.xvrow.cur,.xvrow.cur:hover{background:var(--picked);color:var(--picked-ink)}.xvrow.cur>span{color:var(--picked-ink)}
+.xvhead,.dlrow.dlcols.dlhead{min-height:26px;border-top:0;color:var(--grey-350);font-size:var(--fs-label);text-transform:uppercase;letter-spacing:.06em;position:sticky;top:0;background:var(--grey-800);z-index:1}
+.xvfoot{display:flex;align-items:center;justify-content:space-between;gap:var(--sp-3);padding:10px 12px;border-top:1px solid var(--line-row)}
+/* status words: the same everywhere (Downloading, Processing, Completed, Ready, Set, Exported, Problem) */
+.st-downloading,.st-processing{color:var(--grey-300)}.st-completed,.st-ready{color:var(--grey-150)}
+.st-set,.xvrow .st.set{color:var(--lock)}.st-exported,.xvrow .st.out{color:var(--lock)}.st-problem{color:var(--bad)}
+.xvrow .st.q{color:var(--grey-300)}
+.dlrow.dlcols .why{color:var(--grey-350);margin-left:6px}
+.dlrow.dlcols.needs .st-problem{color:var(--needs)}
+#rphd [data-rp="export"].over{outline:1px dashed var(--needs);outline-offset:-2px;color:var(--grey-0)}
+.dltop{position:sticky;top:0;z-index:2;background:var(--grey-800)}.dltop .dlhead{position:static}
+.dlbar{display:flex;align-items:center;gap:var(--sp-2);padding:6px 12px;border-bottom:1px solid var(--line-row)}
+.dlchip{border:0;background:transparent;color:var(--grey-300);padding:3px 10px;border-radius:var(--radius);font:inherit;cursor:pointer}
+.dlchip:hover{color:var(--grey-0);background:var(--grey-750)}.dlchip.on{background:var(--grey-200);color:var(--grey-950)}.dlchip.on .q{color:var(--grey-700)}
+.dlbar .dlwhere{margin-left:auto;padding:0}
+#xview .hnote,#dlview .hnote{padding:10px 12px}
