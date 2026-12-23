@@ -65,7 +65,10 @@ def test_genre_words():
     assert C.genre_from_tag("Neo-Soul")["genre"] == "R&B"
     assert C.genre_from_tag("Drum & Bass") == {"genre": "Electronic", "styles": ["Jungle"]}
     assert C.genre_from_tag("Hip-Hop")["genre"] == "Hip Hop"
-    assert C.genre_from_tag("Jazz")["genre"] is None
+    assert C.genre_from_tag("Jazz")["genre"] == "R&B"  # Andy Dec 23 19:13: jazz in R&B, reggae and Latin in World
+    assert C.genre_from_tag("Roots Reggae")["genre"] == "World" and C.genre_from_tag("Salsa")["genre"] == "World"
+    assert C.genre_from_tag("Dubstep")["genre"] == "Electronic" and "World" in C.GENRES
+    assert C.genre_from_tag("Classical")["genre"] is None
 
 
 def test_mp3_gets_flac_copy_and_original_kept(tmp_path, monkeypatch):
