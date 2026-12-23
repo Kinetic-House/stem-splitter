@@ -39,6 +39,7 @@ async function preloadNext(cur) {
     if (S.song === cur && !prePred[nx]) prePred[nx] = await api('/api/cut/predict', { rel: nx }, true);
   } catch (x) { delete preInfo[nx]; }
 }
+const audioKeep = new Set();
 // Andy 22:33 Dec 22 (speed): resting the mouse on a song row for a moment gets that song (quick details, audio, stems) ready,
 // so the click shows the waveform and stems at once. Only the last hovered song is kept; it never asks for beats or saves.
 let hoverRel = null, hoverFiles = [], hoverT = 0;
@@ -51,7 +52,6 @@ function preHover(rel) { clearTimeout(hoverT); if (!rel || rel === S.song || rel
     } catch (x) { delete preInfo[rel]; }
   }, 350); }
 document.addEventListener('mouseover', (e) => { const row = e.target.closest && e.target.closest('.lrow[data-rel]'); if (row) preHover(row.dataset.rel); });
-const audioKeep = new Set();
 function pruneAudio(keep) {
   audioKeep.clear(); for (const r of keep) audioKeep.add(r);
   for (const r of Object.keys(audioCache)) if (!audioKeep.has(r)) delete audioCache[r];

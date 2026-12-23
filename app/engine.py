@@ -4056,8 +4056,14 @@ def rescan_start(rels, his_too: bool = False, md_redo: bool = False) -> str | No
         if md_redo:  # the song's and stems' Scan-made warps move to the undo folder (copied above)
             for a, _ in files:
                 Path(a).unlink(missing_ok=True)
-        elif main.exists():
-            main.unlink()
+        else:
+            if main.exists():
+                main.unlink()
+            # Andy 23:56 Dec 22 (What the World Needs Now): Scan writes no warps since Dec 21, so the stems' old Scan-made warps
+            # stayed behind with the old grid after a Rescan. They go too (copied to the undo folder above); Live-saved ones stay.
+            for a, _ in files:
+                if Path(a) != main and _scan_made(p, Path(a)):
+                    Path(a).unlink(missing_ok=True)
         _nb().put(p, {k: v for k, v in mark_of(p).items() if k in ("notes", "note_tags")}, by=who(), why="rescan this folder")
         forget_beats(p)
         tray_update(r, st="waiting", steps={}, flags=[], reviewed=False, auto=None, pile=None)
