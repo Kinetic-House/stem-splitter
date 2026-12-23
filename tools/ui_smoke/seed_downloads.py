@@ -21,7 +21,7 @@ inc = SB / "Soulseek" / "incomplete"; inc.mkdir(parents=True, exist_ok=True)
 (inc / "INCOMPLETE123 04 - Use Me.flac").write_bytes(b"\0" * 1000)
 song(c / "vinylhead" / "Shuggie Otis - Inspiration Information" / "02 - Strawberry Letter 23.flac", {"artist": "Shuggie Otis", "title": "Strawberry Letter 23", "genre": "Soul"}, old=False)
 s = SB / "state" / "settings.json"; d = json.loads(s.read_text()) if s.exists() else {}
-d["downloads"] = str(c); d["downloadsIncomplete"] = str(inc); s.write_text(json.dumps(d))
+d["downloads"] = str(c); d["downloadsIncomplete"] = str(inc); d["autoFile"] = True; s.write_text(json.dumps(d))
 t = SB / "state" / "tray.json"; rows = json.loads(t.read_text())
 for x in rows:
     if "When I Think Of You" in x["rel"]: x["beats_by"] = "beat_this"

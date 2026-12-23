@@ -493,6 +493,9 @@ class H(BaseHTTPRequestHandler):
             elif u.path == "/api/downloads/genre":  # right-click a song under "Needs a genre"
                 import downloads
                 self._json(downloads.pick_genre(str(body["path"]), str(body["genre"])))
+            elif u.path == "/api/downloads/auto":  # ⋯ > File downloads by themselves
+                import downloads
+                self._json(downloads.set_auto(bool(body.get("on"))))
             elif u.path == "/api/downloads/folder":  # ⋯ > Soulseek folder
                 import downloads
                 self._json(downloads.pick_folder())

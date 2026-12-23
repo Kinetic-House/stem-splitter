@@ -563,6 +563,9 @@ function moreMenu(btn) {
       status(on ? 'New songs wait for you' : 'New songs start by themselves', 3500); }],
     [`${tk('')}Refresh folders`, () => rescanDrive()],
     [`${tk('fold')}Soulseek folder <span class="mut" title="${esc((S.dl || {}).complete || '')}">${esc(((S.dl || {}).complete || 'not set').split('/').filter(Boolean).slice(-2).join(' › '))}</span>`, async () => { try { const r = await api('/api/downloads/folder', {}); if (!r.cancelled) { status('Soulseek folder set', 3000); dlLoad(true); } } catch (x) { status(x.message, 5000); } }],
+    [`${tk((S.dl || {}).auto ? 'check' : '')}File downloads by themselves`, async () => { const on = !(S.dl || {}).auto;
+      try { await api('/api/downloads/auto', { on }); } catch (x) { return status(x.message, 4000); }
+      status(on ? 'Finished downloads now rename and file themselves' : 'Downloads stay in Soulseek’s folder', 4000); dlLoad(true); }],
     null,
     [`${tk(S.panel === 'tests' ? 'check' : '')}Lab <span class="mut">tests and scores</span>`, () => setTab('tests')],
     null,
