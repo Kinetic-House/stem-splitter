@@ -7,6 +7,7 @@ A song is on the list when its era or name could be wrong:
 - the years found disagree by 10+ years (a reissue, or MusicBrainz matched another song)
 - only the file's own date gave a year (no original-date tag, nothing online)
 - the artist or title still looks like a raw download name (track numbers, [WEB-FLAC], {…}, catalog numbers)
+- the name and the file's own info disagree (the info wins), or there's no info and MusicBrainz doesn't know the name
 - the stems don't line up, or it would get a V2 name
 """
 from __future__ import annotations
@@ -34,6 +35,10 @@ def reasons(r: dict) -> list[str]:
     for k in ("artist", "title"):
         if RAW.search(r.get(k) or "") or (r.get(k) or "").startswith("Unknown"):
             out.append(f"{k} looks like a raw name: {r.get(k)!r}")
+    if r.get("name_was"):
+        out.append(f"name and file info disagree: file says {r['artist']} - {r['title']}, name was {r['name_was']}")
+    if r.get("name_from") == "file name" and r.get("mb_found") is False:
+        out.append("no file info and MusicBrainz doesn't know this name (garbled?)")
     if r.get("stems") not in (None, "ok", "no stems"):
         out.append("stems: " + r["stems"])
     if re.search(r" V\d+$", Path(r.get("to", "")).name):
