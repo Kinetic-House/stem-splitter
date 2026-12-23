@@ -596,6 +596,8 @@ def _sure_rows(rows: list) -> tuple[list, list]:
     lib = R.library_reasons(songs)
     held = set()
     for r in songs:
+        if r.get("answered"):
+            continue
         firm = r.get("year_from") in FIRM_YEARS  # the earliest year came from a real release record
         why = [x for x in R.reasons(r) + lib.get(r["song"], [])
                if not x.startswith(("era is a guess (today's folder", "era is a guess (artist's other songs"))
@@ -606,11 +608,37 @@ def _sure_rows(rows: list) -> tuple[list, list]:
     return sure, [r for r in rows if r not in sure]
 
 
-def apply(plan_file: Path, force_server: bool = False, genre: str | None = None, sure_only: bool = False) -> Path:
+def _use_answers(rows: list, answers: dict) -> int:
+    """Andy Dec 23 16:22: unsure songs are settled by a web search where it gives a clear answer. answers =
+    {song path: {"year", "album" (or "Singles"), "artist"?, "title"?, "source"}}. The row gets that year and album,
+    its folder is worked out again (joining an album folder already in the library), and it counts as sure."""
+    taken = {r.get("to") for r in rows if r.get("to")}
+    n = 0
+    for r in rows:
+        a = answers.get(r["song"])
+        if not a or r.get("duplicate_of") or r.get("orphan") or not a.get("year"):
+            continue
+        taken.discard(r.get("to"))
+        f = {k: r.get(k) for k in ("artist", "title", "album", "album_year", "genre", "styles", "key", "bpm")}
+        f.update({k: a[k] for k in ("artist", "title") if a.get(k)})
+        f["year"], f["album"] = int(a["year"]), a.get("album") or "Singles"
+        f["album_year"] = None if f["album"] == "Singles" else int(a.get("album_year") or a["year"])
+        dest, moves = _dest(Path(r["song"]), f, taken, join=True)
+        r.update(f, to=str(dest), moves=moves, era=f["era"], year_from="web search",
+                 years={**(r.get("years") or {}), "web search": f["year"]}, answered=a.get("source") or True,
+                 name_was=r.get("name_was") if not a.get("artist") else "")
+        n += 1
+    return n
+
+
+def apply(plan_file: Path, force_server: bool = False, genre: str | None = None, sure_only: bool = False,
+          answers: Path | None = None) -> Path:
     if _server_up() and not force_server:
         raise SystemExit("The app is running on :8770. Stop it first (launchctl), then apply.")
     P = E._read(plan_file, None)
     rows = _genre_rows([r for r in P["rows"] if not r.get("skip")], genre)
+    if answers:
+        print(f"settled by web search: {_use_answers(rows, json.loads(Path(answers).read_text()))}")
     if sure_only:
         rows, held = _sure_rows(rows)
         print(f"holding {len(held)} unsure songs (and their duplicates) for Andy; moving {len(rows)}")
@@ -743,6 +771,7 @@ def main(argv=None):
     a = sub.add_parser("apply"); a.add_argument("plan"); a.add_argument("--force", action="store_true")
     a.add_argument("--genre", help="only this genre (R&B, Pop, Rock, Electronic, Hip Hop) or Removed")
     a.add_argument("--sure-only", action="store_true", help="leave songs with a year or who-it-is doubt in place")
+    a.add_argument("--answers", help="JSON of web-search answers for unsure songs {song: {year, album, ...}}")
     u = sub.add_parser("undo"); u.add_argument("undo"); u.add_argument("--force", action="store_true")
     ns = ap.parse_args(argv)
     E._nb()
@@ -750,7 +779,7 @@ def main(argv=None):
     if ns.cmd == "plan":
         plan(ns.folder, online=not ns.offline)
     elif ns.cmd == "apply":
-        apply(Path(ns.plan), ns.force, ns.genre, ns.sure_only)
+        apply(Path(ns.plan), ns.force, ns.genre, ns.sure_only, Path(ns.answers) if ns.answers else None)
     else:
         undo(Path(ns.undo), ns.force)
 
