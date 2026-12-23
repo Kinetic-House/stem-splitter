@@ -279,8 +279,46 @@ def save_mark(song: Path, **kw):
 
 
 # ---------- library ----------
+_is_full_song = is_full_song
+_SET_RELS: dict = {"at": 0.0, "rels": set(), "busy": False}
+
+
+def set_rels() -> set:
+    """The songs Andy set (or checked), for the Library's folder counts. Read in the background (every notebook), kept
+    a minute; the first call answers with an empty set rather than wait."""
+    if time.time() - _SET_RELS["at"] > 60 and not _SET_RELS["busy"]:
+        _SET_RELS["busy"] = True
+
+        def walk():
+            try:
+                out = set()
+                for r in songs_under(""):
+                    m = mark_of(rel_to_path(r))
+                    if m.get("locked") or m.get("confirmed"):
+                        out.add(r)
+                _SET_RELS.update(rels=out, at=time.time())
+            finally:
+                _SET_RELS["busy"] = False
+        threading.Thread(target=walk, daemon=True).start()
+    return _SET_RELS["rels"]
+
+
 def tree(max_depth: int = 3):
     out = []
+    # Andy 02:55 Dec 23: the Library's folder counts are the songs it lists (heard by md_beat_this, or set by him);
+    # the rest are on their way, in the Downloads tab
+    tm = tray_map()
+    lib = {r for r, x in tm.items() if x.get("st") == "done" and str(x.get("beats_by") or "").startswith("md")}
+    sets = set_rels()
+
+    def is_full_song(p: Path) -> bool:  # noqa: F811 (counts only Library songs)
+        if not _is_full_song(p):
+            return False
+        try:
+            r = path_to_rel(p)
+            return r in lib or r in sets
+        except Exception:  # noqa: BLE001
+            return False
 
     def walk(d: Path, depth: int):
         try:
@@ -476,7 +514,7 @@ def library(rel: str, run: int | None = None):
         tfile = train.FILE
     except Exception:  # noqa: BLE001
         train, tfile = None, None
-    sig = (_nb().stamp(), _mtime(tuning.GROUPS), _mtime(tfile) if tfile else None, tuple(rels))
+    sig = (_nb().stamp(), _mtime(tuning.GROUPS), _mtime(tfile) if tfile else None, tuple(rels), _mtime(STATE / "tray.json") if run is None else None)
     hit = _LIB_ALL.get((rel, run))
     if hit and hit[0] == sig:
         out = hit[1]
@@ -516,10 +554,15 @@ def library(rel: str, run: int | None = None):
         inst = ["Instrumental"] if mk.get("instrumental") else []
         cs = mk.get("chord_sum") or {}
         mt, mwhy = last_change(p)
-        row = {"rel": r, "name": p.name, **d, "bpm": bpm, "mtime": mt, "mwhy": mwhy, "tags": gsong.get(r, []) + inst, **list_cols(r, mk, cs), "fill": bool(mk.get("fill")), "locked": bool(mk.get("locked")), "train": bool(mk.get("locked")), "lanes_left": train.lanes_left(r, T.get(r)) if train and mk.get("locked") else [], "relearned": mk.get("relearned") if not mk.get("confirmed") else None}
+        row = {"rel": r, "name": p.name, **d, "bpm": bpm, "mtime": mt, "mwhy": mwhy, "tags": gsong.get(r, []) + inst, **list_cols(r, mk, cs), "fill": bool(mk.get("fill")), "locked": bool(mk.get("locked")), "set": bool(mk.get("locked") or mk.get("confirmed")), "train": bool(mk.get("locked")), "lanes_left": train.lanes_left(r, T.get(r)) if train and mk.get("locked") else [], "relearned": mk.get("relearned") if not mk.get("confirmed") else None}
         _LIB_ROWS[r] = (rs, row)
         rows[r] = row
-    out = {"rel": rel, "songs": [rows[r] for r in rels]}
+    keep = rels
+    if run is None:  # Andy 02:55 Dec 23: the Library tab is every song Scan heard with md_beat_this (and his set songs);
+        tm = tray_map()  # the rest are still on their way and show in the Downloads tab (downloads.py)
+        keep = [r for r in rels if str((tm.get(r) or {}).get("beats_by") or "").startswith("md") and (tm.get(r) or {}).get("st") == "done"
+                or rows[r].get("set")]
+    out = {"rel": rel, "songs": [rows[r] for r in keep], "waiting": len(rels) - len(keep)}
     _LIB_ALL[(rel, run)] = (sig, out)
     return {**out, "bytes": folder_bytes(rel) if run is None else None}  # sizing walks the whole folder
 

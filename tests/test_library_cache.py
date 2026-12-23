@@ -15,6 +15,11 @@ def test_list_kept_until_a_song_changes(drive, monkeypatch, tmp_path):
     monkeypatch.setattr(E, "_LIB_ROWS", {})
     monkeypatch.setattr(E, "_LIB_ALL", {})
     monkeypatch.setattr(E, "_FOLDER_BYTES", {"": (9e18, 123)})
+
+    class Heard(dict):  # every song heard by md_beat_this: the Library lists it (Andy Dec 23)
+        def get(self, k, d=None):
+            return {"st": "done", "beats_by": "md_beat_this"}
+    monkeypatch.setattr(E, "tray_map", lambda: Heard())
     a = write(root / "Motown" / "A - One.flac", song_audio(0))
     b = write(root / "Motown" / "B - Two.flac", song_audio(1))
     nb.update(a, by="app", vocals="Male")
@@ -49,3 +54,22 @@ def test_folder_size_never_waits(monkeypatch, tmp_path):
             break
         time.sleep(0.02)
     assert E.folder_bytes("") == 5
+
+
+def test_library_lists_only_md_heard_or_set(drive, monkeypatch):
+    """Andy 02:55 Dec 23: the Library is the songs Scan heard with md_beat_this (and his set songs); the rest wait in
+    the Downloads tab."""
+    root, nb = drive
+    monkeypatch.setattr(E, "_nb", lambda: nb)
+    monkeypatch.setattr(E, "ROOT", root)
+    monkeypatch.setattr(E, "_LIB_ROWS", {})
+    monkeypatch.setattr(E, "_LIB_ALL", {})
+    monkeypatch.setattr(E, "_FOLDER_BYTES", {"": (9e18, 1)})
+    a = write(root / "Soul" / "A - One.flac", song_audio(0))
+    b = write(root / "Soul" / "B - Two.flac", song_audio(1))
+    c = write(root / "Soul" / "C - Three.flac", song_audio(2))
+    nb.update(c, by="andy", locked=True)
+    monkeypatch.setattr(E, "tray_map", lambda: {"Soul/A - One.flac": {"st": "done", "beats_by": "md_beat_this"},
+                                                 "Soul/B - Two.flac": {"st": "done", "beats_by": "beat_this"}})
+    out = E.library("")
+    assert [s["name"] for s in out["songs"]] == ["A - One.flac", "C - Three.flac"] and out["waiting"] == 1

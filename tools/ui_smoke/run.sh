@@ -44,4 +44,10 @@ pkill -f sandbox_server.py; sleep 0.5; rm -rf "$SB"; tar xzf "$BASE" -C "$(dirna
   cd "$HERE/../../app" && exec python3 "$HERE/sandbox_server.py" > "$SB/server.log" 2>&1 ) &
 for i in $(seq 40); do curl -s -o /dev/null "localhost:$PORT/" && break; sleep 0.5; done
 node "$HERE/scandone.test.js" "http://localhost:$PORT/" || rc=1  # a song with no warp still gets its 1 and Q's warp
+pkill -f sandbox_server.py; sleep 0.5; rm -rf "$SB"; tar xzf "$BASE" -C "$(dirname "$SB")"  # Downloads | Library | Exports (Andy Dec 23)
+python3 "$HERE/seed_downloads.py" "$SB" || rc=1
+( export STEMAPP_ROOT="$SB/Music Stems" STEMAPP_STATE="$SB/state" STEMAPP_HOME="$SB/Stem App" STEMAPP_NOTEBOOKS="$SB/nb" STEMAPP_PORT=$PORT STEMAPP_FILING_OFFLINE=1 STEMAPP_NO_AUTOSCAN=1
+  cd "$HERE/../../app" && exec python3 "$HERE/sandbox_server.py" > "$SB/server.log" 2>&1 ) &
+for i in $(seq 40); do curl -s -o /dev/null "localhost:$PORT/" && break; sleep 0.5; done; sleep 3
+node "$HERE/downloads.test.js" "http://localhost:$PORT/" "${SHOTS:-$SB/shots}" || rc=1
 pkill -f sandbox_server.py; exit $rc

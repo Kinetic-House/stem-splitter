@@ -8,7 +8,7 @@ const URL = process.argv[2] || 'http://localhost:8771/';
   await p.goto(URL); await p.evaluate(() => localStorage.clear()); await p.reload(); await p.waitForTimeout(3500);
   let pass = 0, fail = 0; const ok = (n, c, x) => { if (c) pass++; else fail++; console.log((c ? 'ok   ' : 'FAIL ') + n + (c ? '' : '  ' + JSON.stringify(x))); };
   const ev = (f, a) => p.evaluate(f, a);
-  await p.click('#rphd [data-rp=tests]'); await p.waitForTimeout(1200);
+  await p.evaluate(() => setTab('tests'));  /* Lab opens from ⋯ (Andy Dec 23) */ await p.waitForTimeout(1200);
   const fake = () => { const rels = (n, k) => Array.from({ length: n }, (_, i) => `x/${k}${i}.flac`);
     window.testsLoad = () => {}; window.testDone = () => false;
     S.tests = { current: 1, size: 50, runs: [{ id: 1, name: 'Beats + Bar 1 test', made: '2026-12-19 21:11', rels: rels(25, 'c'), done: rels(9, 'c'), bar1: [], score: { beats: [5, 9], one: [6, 9], intro: [0, 0], parts: [0, 0], drums: [0, 0] } }] };

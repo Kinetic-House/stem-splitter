@@ -67,7 +67,7 @@ async function procClick(e) {
 }
 // ⌘1-⌘3 switch the tabs (Home · Learn · Export; was the steps of the left panel)
 addEventListener('keydown', (e) => { if (!(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey || !/^[1-3]$/.test(e.key) || typeof S === 'undefined' || !S.libActive || e.target.matches('textarea') || typeof setTab !== 'function') return;
-  e.preventDefault(); e.stopImmediatePropagation(); setTab(['home', 'learn', 'export'][+e.key - 1]); }, true);
+  e.preventDefault(); e.stopImmediatePropagation(); setTab(['downloads', 'home', 'export'][+e.key - 1]); }, true);  // Andy Dec 23: ⌘1-3 = Downloads | Library | Exports
 
 // ---------- Export: every setting that shapes the Live files (Andy 04:47-04:53) ----------
 // They are the open folder's own settings (the same ones as in the settings window); a change here sticks for the next
