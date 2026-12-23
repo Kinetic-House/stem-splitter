@@ -178,3 +178,11 @@ def test_stems_are_not_taken_for_full_songs(tmp_path):
 def test_plain_names(source, expected):
     """ADR 0029: brackets and symbols go; artists lose apostrophes and accents, titles keep them."""
     assert stem_filename("vocals", Path(source), "flac") == expected
+
+
+def test_any_name_takes_songs_with_no_key_in_the_name(tmp_path):
+    """Andy Dec 23: library names are plain 'Artist - Song'; the app links only the songs it chose."""
+    from stemsplit.batch import full_songs
+    (tmp_path / "MPH - Cadence.flac").write_bytes(b"x")
+    assert full_songs(tmp_path, require_bpm=False) == []
+    assert [p.name for p in full_songs(tmp_path, require_bpm=False, any_name=True)] == ["MPH - Cadence.flac"]

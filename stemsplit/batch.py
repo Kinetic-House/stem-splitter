@@ -50,7 +50,7 @@ def same_folder(folder: Path, out_dir: Path) -> bool:
 _MIK_KEY_ONLY = re.compile(r"^[A-G][#b♯♭]?m? - |\s-\s[A-G][#b♯♭]?m?$")
 
 
-def full_songs(folder: Path, require_bpm: bool = True) -> list[Path]:
+def full_songs(folder: Path, require_bpm: bool = True, any_name: bool = False) -> list[Path]:
     """Same-folder mode (ADR 0026): full songs in the folder and its album folders. Stems
     sitting beside them, '_' folders and songs without a key and BPM (unscanned) are left out."""
     found = []
@@ -63,16 +63,17 @@ def full_songs(folder: Path, require_bpm: bool = True) -> list[Path]:
             continue
         # Warp-first (one-app test, 2026-12-10): MIK now names files "Key - Artist - Song" with no BPM; the tempo
         # comes from Beat This, so a key alone is enough there.
-        if parse_source(p) is None and (require_bpm or not _MIK_KEY_ONLY.search(p.stem)):
+        # any_name (Andy Dec 23): the app only links songs it chose, and library names carry no key any more.
+        if not any_name and parse_source(p) is None and (require_bpm or not _MIK_KEY_ONLY.search(p.stem)):
             continue
         found.append(p)
     return found
 
 
-def pending_tracks(folder: Path, out_dir: Path, limit: int | None = None, require_bpm: bool = True) -> list[Path]:
+def pending_tracks(folder: Path, out_dir: Path, limit: int | None = None, require_bpm: bool = True, any_name: bool = False) -> list[Path]:
     out_dir.mkdir(parents=True, exist_ok=True)
     state = BatchState(out_dir)
-    files = full_songs(folder, require_bpm) if same_folder(folder, out_dir) else audio_files(folder)
+    files = full_songs(folder, require_bpm, any_name) if same_folder(folder, out_dir) else audio_files(folder)
     todo = [t for t in files if not state.is_done(t) and not is_blank_file(t)]
     return todo[:limit] if limit else todo
 
