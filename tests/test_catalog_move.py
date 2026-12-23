@@ -456,4 +456,14 @@ def test_compilations_never_become_album_folders(tmp_path, monkeypatch):
     monkeypatch.setattr(C, "fingerprint", lambda p, c: None)
     monkeypatch.setattr(C, "discogs_lookup", lambda *a: {"year": 1967, "album": "The Complete Stax Singles", "single": False})
     f = M._facts(song, True, {})
-    assert f["album"] == "Singles" and f["year"] == 1967
+    assert f["album"] == "The Complete Stax Singles" and f["comp_album"] and f["year"] == 1967
+    assert C.range_start("The Complete Stax - Volt Soul Singles, Vol. 2- 1968-1971") == 1968
+    box = {"artist": "J.J. Barnes", "album": "The Complete Stax - Volt Soul Singles, Vol. 2- 1968-1971", "year": 1969,
+           "album_year": 1968, "album_year_from": "album", "comp_album": True}
+    late = dict(box, year=1970, album_year=None, album_year_from="song")
+    M._same_album([box, late])
+    assert late["album_year"] == 1968
+    hits = [{"artist": "Little Milton", "album": "30 Beats", "year": y, "album_year": None, "album_year_from": "song",
+             "comp_album": True} for y in (1965, 1971)]
+    M._same_album(hits)
+    assert {h["album_year"] for h in hits} == {1965}
