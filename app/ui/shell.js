@@ -114,12 +114,17 @@ function wrapHooks() {
   // K and the metronome button stay in step
   if (typeof showClick === 'function') onAfter('showClick', 'shell', 30, () => lvShow());
   // dragging songs into the Export batch (only while Export is open: Andy 17:05)
-  tray.addEventListener('mousedown', (e) => { const row = e.target.closest('.lrow[data-rel]'); if (row && S.tab === 'export') row.draggable = true; }, true);  // (Export open in the right panel)
-  tray.addEventListener('dragstart', (e) => { const row = e.target.closest && e.target.closest('.lrow[data-rel]'); if (!row || S.tab !== 'export') return;
+  tray.addEventListener('mousedown', (e) => { const row = e.target.closest('.lrow[data-rel]'); if (row && (S.tab === 'export' || S.tab === 'home')) row.draggable = true; }, true);  // (Export open in the right panel)
+  tray.addEventListener('dragstart', (e) => { const row = e.target.closest && e.target.closest('.lrow[data-rel]'); if (!row || (S.tab !== 'export' && S.tab !== 'home')) return;
     const tk = S.ticked || new Set(), rels = tk.has(row.dataset.rel) ? listRels().filter((r) => tk.has(r)) : [row.dataset.rel];
     e.dataTransfer.setData('text/plain', JSON.stringify({ batch: rels })); e.dataTransfer.effectAllowed = 'copy';
     const z = $('#xbatch'); if (z) z.classList.add('ready'); });
-  tray.addEventListener('dragend', () => { const z = $('#xbatch'); if (z) z.classList.remove('ready', 'over'); });
+  tray.addEventListener('dragend', () => { const z = $('#xbatch'); if (z) z.classList.remove('ready', 'over'); const t = $('[data-rp="export"]'); if (t) t.classList.remove('over'); });
+  // Andy's grill Dec 23 (Q4): drop a Library song on the Exports tab = send it to Live now (set songs only)
+  const rp = $('#rpanel'); rp.addEventListener('dragover', (e) => { const t = e.target.closest && e.target.closest('[data-rp="export"]'); if (!t) return; e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; t.classList.add('over'); });
+  rp.addEventListener('dragleave', (e) => { const t = e.target.closest && e.target.closest('[data-rp="export"]'); if (t) t.classList.remove('over'); });
+  rp.addEventListener('drop', (e) => { const t = e.target.closest && e.target.closest('[data-rp="export"]'); if (!t) return; e.preventDefault(); e.stopPropagation(); t.classList.remove('over');
+    let d; try { d = JSON.parse(e.dataTransfer.getData('text/plain') || '{}'); } catch (x) { return; } const rels = d.batch || d.rels || []; if (rels.length) sendToLive(rels); });
 }
 // the volume and metronome buttons sit in the song bar, just left of play/stop (Andy v21)
 function lvIntoSongbar() { if (!S.lvEls) S.lvEls = [$('#lvvol'), $('#lvmet')];  // kept by reference: a rebuilt song bar would drop them
@@ -145,11 +150,16 @@ function panelBoxesKeep(top) { return ['#rlhint', '#rlbatch'].map((q) => $(q)).f
 function panelBoxesBack(els) { for (const x of els) { if (x.id === 'rlhint') hintPlace(x); else if (RL.batchAsk) batchPlace(x); else ($('#wavewrap') || document.body).append(x); } }
 function setTab(k, init) {
   const prev = S.tab; S.tab = k; localStorage.setItem('stemapp.tab', k); document.body.dataset.tab = k;
+  // Andy's grill Dec 23 05:06-05:44: Downloads, Library and Exports are each one wide list (no left panel list); Lab and
+  // Check keep the left panel
+  document.body.classList.toggle('wide', WIDE_TABS.includes(k)); if (typeof fitCols === 'function') requestAnimationFrame(() => fitCols());
   if (k !== 'learn') { S.panel = k; localStorage.setItem('stemapp.panel', k); }
   // leaving a panel stops a song that can't play in the next one (Andy 17:07: only songs in each panel can play)
   if (!init && prev !== k) { if (S.playing && typeof stop === 'function' && (prev === 'learn' || k === 'learn')) stop(); }
   viewList(TAB_LIST[k][0], TAB_LIST[k][1]);
   if (k === 'downloads' && typeof dlLoad === 'function') { dlRender(); dlLoad(true); }
+  if (k === 'export') xvRender();
+  if (k === 'home' && S.folder !== '') openFolder('');  // the Library is the whole library (Era and Genre are columns)
   if (k !== 'learn' && typeof rlHint === 'function') rlHint(null);
   renderTray(); procRender(true);
   if (!init && k !== 'learn' && S.libOnly) reloadLib();  // Check read only its test's songs
@@ -254,6 +264,7 @@ function songBarShape() {
   if (left && mid && mid.parentElement === left) sb.insertBefore(mid, left.nextSibling);
   placeStat();
 }
+const WIDE_TABS = ['downloads', 'home', 'export'];
 function placeStat() { const el = S.tstatEl; if (!el) return; const host = $('#songbar'); if (host && el.parentElement !== host) host.append(el); }
 function shellRender(force) {
   if (!$('#topbar')) return;
@@ -261,6 +272,7 @@ function shellRender(force) {
   if (!S.song) { const em = $('#track > .empty'); if (em) { const dn = S.tab === 'learn' && learnAllDone(), h = dn ? `<div id="ldone">${doneHtml()}</div>` : 'Click a song to see its waveform.'; if (em.dataset.h !== h) { em.dataset.h = h; em.innerHTML = h; } } }
   if (S.tab === 'learn') { const hn = $('#rlhint'); if ((!hn || hn.dataset.h === DONE_H) && typeof rlHint === 'function') rlHint(null); }
   rpRender(force);
+  if (S.panel === 'export' && S.tab === 'export') xvRender();
 }
 // the right panel's header and top half (the bottom half is the song rack: rack.js)
 // Andy 02:52 Dec 23: three word tabs, Downloads | Library | Exports; Lab opens from the ⋯ menu and shows as a fourth
@@ -271,6 +283,7 @@ function rpRender(force) {
   const rp = $('#rpanel'); if (!rp) return; stripRender(); const run = S.job && S.job.running, learn = S.tab === 'learn';
   const tabs = rp.querySelector('.rptabs'), th = rpTabsHtml(); if (tabs && tabs.dataset.h !== th) { tabs.dataset.h = th; tabs.innerHTML = th; }
   for (const b of rp.querySelectorAll('[data-rp]')) { const on = b.dataset.rp === S.panel; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); }
+  document.body.classList.toggle('xsetopen', !!S.rpSetOpen && S.panel === 'export');  // Export settings use the left panel
   const go = $('#rpgo');
   // Andy 16:59 Dec 16: the corner button follows the tab: the lightbulb on Tests (lit while learning), Export on
   // Export, none on Home
@@ -373,6 +386,36 @@ function exportHtml() {
     <p class="xsnote">Songs only go to Live when you press Send.${nWait && V.live_open ? ` Live tags go on ${nWait === 1 ? 'that rack' : `those ${nWait} racks`} once Live is closed.` : ''}</p>
     <div class="xsbtns">${un.length ? `<button class="tb" data-sh="sendold" title="Write the racks of these set songs into Live\'s folder">Send ${un.length} set song${un.length === 1 ? '' : 's'}</button>` : ''}</div></div>`;
 }
+// Andy's grill Dec 23: the Exports tab is one wide list (sent, sending, and set songs not sent yet), and a Library song
+// dragged onto the Exports tab goes to Live at once (set songs only)
+function xvHtml() {
+  rkExpLoad(); sentLoad(); const V = S.sentV || { sent: [], queue: [] }, un = unsentRels(), wait = (x) => !x.tagged && V.tags;
+  const nm = (rel) => { const d = (S.lib || []).find((y) => y.rel === rel); return d ? [d.title || d.name, d.artist || ''] : [shortName(rel), '']; };
+  const row = (rel, st, cls, when) => { const [t, a] = nm(rel); return `<div class="xvrow ${S.song === rel ? 'cur' : ''}" data-brel="${esc(rel)}" title="${esc(rel)} · click: open it below"><span class="nm">${esc(t)}</span><span class="ar">${esc(a)}</span><span class="wh">${esc(libWhere(rel))}</span><span class="st ${cls}">${esc(st)}</span><span class="mut">${esc(when || '')}</span></div>`; };
+  const rows = (V.queue || []).map((r) => row(r, 'Sending', 'q', 'now')).join('')
+    + (V.sent || []).map((x) => row(x.rel, 'Exported', 'out', wait(x) ? (V.live_open ? 'tags wait: Live open' : 'tags next') : sentAgo(x.at))).join('')
+    + un.map((r) => row(r, 'Set', 'set', 'not sent yet')).join('');
+  const head = `<div class="xvrow xvhead"><span>Song</span><span>Artist</span><span>Where</span><span>Status</span><span>When</span></div>`;
+  const foot = `<div class="xvfoot"><span class="mut">Songs go to Live only from here. Drag a set song from the Library onto the Exports tab to send it.</span>${un.length ? `<button class="tb" data-sh="sendold" title="Write the racks of these set songs into Live\'s folder">Send ${un.length} set song${un.length === 1 ? '' : 's'}</button>` : ''}</div>`;
+  return head + (rows || '<div class="hnote">Nothing sent yet.</div>') + foot;
+}
+function xvRender() {
+  const panes = $('#panes'); if (!panes) return; let v = $('#xview');
+  if (!v) { v = document.createElement('div'); v.id = 'xview'; v.setAttribute('aria-label', 'Songs sent to Live'); panes.append(v);
+    v.addEventListener('click', (e) => { const r = e.target.closest('[data-brel]'); if (r) { openSong(r.dataset.brel); setTimeout(xvRender, 0); return; } const b = e.target.closest('[data-sh]'); if (b) shAct(b.dataset.sh); }); }
+  if (S.panel !== 'export') return;
+  const h = xvHtml(); if (v.dataset.h !== h) { const st = v.scrollTop; v.dataset.h = h; v.innerHTML = h; v.scrollTop = st; }
+}
+// "Era › Genre" from where a song sits in Music Stems (Era/Genre/Artist/Album/Song)
+function libEra(rel) { const p = String(rel).split('/'); return /^(\d0'?s|\d{4}'?s|Unknown)$/i.test(p[0]) ? p[0] : ''; }
+function libGenre(rel) { const p = String(rel).split('/'); return p.length < 2 ? '' : libEra(rel) ? (p.length > 2 ? p[1] : '') : p[0]; }
+function libWhere(rel) { return [libEra(rel), libGenre(rel)].filter(Boolean).join(' › '); }
+async function sendToLive(rels) {
+  const lib = S.lib || [], set = rels.filter((r) => (lib.find((d) => d.rel === r) || {}).locked);
+  if (!set.length) return status(rels.length === 1 ? 'Set it first: only set songs go to Live' : 'Set them first: only set songs go to Live', 4000);
+  try { const r = await api('/api/rack/send', { rels: set }); status(`Sending ${r.queued} song${r.queued === 1 ? '' : 's'} to Live…${set.length < rels.length ? ` (${rels.length - set.length} not set, left out)` : ''} · Undo in Exports`, 5000); } catch (x) { status(x.message, 6000); }
+  sentLoad(true);
+}
 function rpChange(e) { const t = e.target; if (!t.dataset || !t.dataset.xs) return; const k = t.dataset.xs, v = t.value.trim(); if (!S.rkExp) S.rkExp = {}; S.rkExp[k] = v;
   api('/api/settings', { [k]: v }).catch((x) => status(x.message, 4000)); S.namesKey = null; batchNames(); }
 
@@ -383,7 +426,6 @@ async function panelClick(e) {
   const pf = e.target.closest('[data-pref]'); if (pf) { S.prefSec = pf.dataset.pref; localStorage.setItem('prefSec', pf.dataset.pref); if (!S.settingsOpen) COG.onclick(); else if (typeof showPrefSec === 'function') showPrefSec(); return; }
   const rpb = e.target.closest('[data-rp]'); if (rpb) { if (S.tab === 'learn' && rpb.dataset.rp === S.panel) return; return setTab(rpb.dataset.rp); }
   if (S.panel === 'tests' && typeof testsClick === 'function' && await testsClick(e)) return;
-  if (S.panel === 'downloads' && typeof dlSideClick === 'function' && dlSideClick(e)) return;
   const xv = e.target.closest('[data-xsv]'); if (xv) { const [k, v] = xv.dataset.xsv.split(':'); if (!S.rkExp) S.rkExp = {}; S.rkExp[k] = v; api('/api/settings', { [k]: v }).catch((x) => status(x.message, 4000)); return shellRender(true); }
   const rm = e.target.closest('[data-xrm]'); if (rm) { S.batch = S.batch.filter((r) => r !== rm.dataset.xrm); saveBatch(); return shellRender(true); }
   const br = e.target.closest('.xbrow[data-brel], .xsrow[data-brel]'); if (br && !e.target.closest('button')) { setLibSel(br.dataset.brel); openSong(br.dataset.brel); return shellRender(true); }
