@@ -95,6 +95,9 @@ class H(BaseHTTPRequestHandler):
                 self._json(E.ls(q.get("rel", "")))
             elif u.path == "/api/library":
                 self._json(E.library(q.get("rel", ""), int(q["run"]) if q.get("run") else None))
+            elif u.path == "/api/downloads":  # the Downloads tab (Andy's grill Dec 23)
+                import downloads
+                self._json(downloads.view())
             elif u.path == "/api/songs-under":
                 self._json({"rels": E.songs_under(q.get("rel", ""))})
             elif u.path == "/api/tray":
@@ -487,6 +490,12 @@ class H(BaseHTTPRequestHandler):
                 self._json(keys.start(body.get("rels")))
             elif u.path == "/api/export-batch":
                 self._json(E.export_batch(body.get("rels")))
+            elif u.path == "/api/downloads/genre":  # right-click a song under "Needs a genre"
+                import downloads
+                self._json(downloads.pick_genre(str(body["path"]), str(body["genre"])))
+            elif u.path == "/api/downloads/folder":  # ⋯ > Soulseek folder
+                import downloads
+                self._json(downloads.pick_folder())
             elif u.path == "/api/home/pick":
                 self._json(E.pick_home())
             elif u.path == "/api/reveal":
@@ -506,4 +515,6 @@ if __name__ == "__main__":
     import rack as _RK
     _RK.start_tag_loop()  # racks sent while Live was open get their tags once it's closed
     E.start_watch()  # watched folders: new songs join the tray and start by themselves
+    import downloads
+    downloads.start_loop()  # Soulseek's finished downloads file themselves on open and as they finish (Andy Dec 23)
     srv.serve_forever()

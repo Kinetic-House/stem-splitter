@@ -24,11 +24,11 @@ const api = (p, path, body) => p.evaluate(([path, body]) => fetch(path, { method
   // ---- A. first load opens Home; the lightbulb starts Learn with a question
   await p.goto(URL); await p.evaluate(() => localStorage.clear()); await p.reload(); await wait(4000);
   let s = await st();
-  ok('A1 right panel: Home | Lab | Export icon tabs + one orange button, no tabs on top', (await p.$$eval('#rphd [data-rp]', (b) => b.map((x) => x.getAttribute('aria-label')).join('|'))) === 'Home|Lab|Export' && !!(await p.$('#rpgo')) && (await p.$$('#ttabs .ttab')).length === 0);
+  ok('A1 left panel: Downloads | Library | Exports word tabs (Lab in ⋯, Andy Dec 23) + one orange button, no tabs on top', (await p.$$eval('#rphd [data-rp]', (b) => b.map((x) => x.textContent.trim()).join('|'))) === 'Downloads|Library|Exports' && !!(await p.$('#rpgo')) && (await p.$$('#ttabs .ttab')).length === 0);
   ok('T0 Home has no corner button (the lightbulb lives on Tests)', await p.$eval('#rpgo', (e) => e.hidden));
   ok('A2 opens on Home', s.tab === 'home', s.tab);
   await shot('a-home');
-  await p.click('#rphd [data-rp=tests]'); await wait(1200);
+  await p.evaluate(() => setTab('tests'));  /* Lab opens from ⋯ (Andy Dec 23) */ await wait(1200);
   ok('T1 Tests: no corner bulb; the Check button sits under the score bars (Andy 02:35 Dec 18)', await p.evaluate(() => document.getElementById('rpgo').hidden && !!document.querySelector('#rptop .rpbody .tcheck[data-sh=learn]')));
   const lab = await p.evaluate(() => ({ btns: document.querySelectorAll('#rptop .tcheck').length, big: !!document.querySelector('#rptop .tbig'), sub: (document.querySelector('#rptop .tsub') || {}).textContent, sc: !!document.querySelector('#rptop .tscores'), teach: !!document.querySelector('#rptop .tlabrow .tteach'), idle: document.getElementById('rpstrip').hidden, live: /goes to Live/.test(document.querySelector('#rptop').textContent) }));
   ok('A1b Lab tab: ONE Check (one button, one count, test songs first), no Teach Scan (Andy 02:10 Dec 21), no Scores page button (Andy 04:13 Dec 20), quiet strip (Andy 23:32-23:33 Dec 18)', lab.btns === 1 && lab.big && !!lab.sub && !lab.sc && !lab.teach && lab.idle && !lab.live, lab);
@@ -174,7 +174,7 @@ const api = (p, path, body) => p.evaluate(([path, body]) => fetch(path, { method
   await p.click('#rpgo'); await wait(600);
 
   // ---- G. Learn again: no stuck state, nothing thrown anywhere
-  await p.click('#rphd [data-rp=tests]'); await wait(500); await p.click('.tcheck:not([data-sh=mine])'); await wait(2000); s = await st();
+  await p.evaluate(() => setTab('tests'));  /* Lab opens from ⋯ (Andy Dec 23) */ await wait(500); await p.click('.tcheck:not([data-sh=mine])'); await wait(2000); s = await st();
   ok('G1 Learn opens a song or says all learned', !!s.song || !!(await p.$('#ldone')), s);
   const agree = await p.evaluate(() => { const c = statusCounts(); return { learned: [c.learned, learnCounts().done], toExport: [c.toExport, exportRels().length], homeRows: [c.n, libShown.call ? (S.tab = 'home', libShown().length) : -1] }; });
   await p.evaluate(() => { S.tab = 'learn'; });
@@ -271,7 +271,7 @@ const api = (p, path, body) => p.evaluate(([path, body]) => fetch(path, { method
     const r = { shown: !!(o && getComputedStyle(o).display !== 'none' && d && d.offsetHeight > 50), txt: d && d.innerText.slice(0, 80) }; const c = d && d.querySelector('[data-a="cancel"]'); if (c) c.click(); S.startList = null; return r; });
   ok('S3 the scan setup pop-up is visible', sd.shown, sd);
   // ---- T. Tests tab (Andy 2026-12-16 16:30-17:00): make a run, its songs lead Learn with a lightbulb, the score is live
-  { await p.evaluate(() => { if (S.tab === 'learn') setTab('tests'); }); await p.click('#rphd [data-rp=tests]'); await wait(1200);
+  { await p.evaluate(() => { if (S.tab === 'learn') setTab('tests'); }); await p.evaluate(() => setTab('tests'));  /* Lab opens from ⋯ (Andy Dec 23) */ await wait(1200);
     // Andy 01:49 Dec 17: no "Make the next run" button; the lightbulb makes the run when none is open (A3 already did)
     ok('T6 no Make the next run button (the lightbulb does it)', !(await p.$('#rptop [data-ts=next]')));
     const T = await p.evaluate(() => { const r = testRun(); return r && { n: r.rels.length, done: r.done.length, rels: r.rels, top: listRels().slice(0, r.rels.length - r.done.length) }; });
@@ -329,7 +329,7 @@ const api = (p, path, body) => p.evaluate(([path, body]) => fetch(path, { method
     await p.click('#rppref'); await wait(200);
     const mc = await p.evaluate(() => document.getElementById('ctx').style.display !== 'block');
     ok('U1 the header\'s ⋯ menu holds the watched folder, its start switch, Refresh and Preferences; a second click closes it', fh.gone && mm.open && /^Watched folder/.test(mm.items[0] || '') && mm.items.some((t) => /start by themselves/.test(t)) && mm.items.some((t) => /^Preferences/.test(t)) && mc, { fh, mm, mc });
-    await p.click('#rphd [data-rp=tests]'); await wait(800);
+    await p.evaluate(() => setTab('tests'));  /* Lab opens from ⋯ (Andy Dec 23) */ await wait(800);
     const th = await p.evaluate(() => ({ hid: true, libH: document.getElementById('panes').offsetHeight }));
     await p.click('.tcheck:not([data-sh=mine])'); await wait(2500);
     const lh = await p.evaluate(() => ({ learn: S.tab === 'learn', libH: document.getElementById('panes').offsetHeight }));

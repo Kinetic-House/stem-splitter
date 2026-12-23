@@ -7,7 +7,7 @@ const URL = process.argv[2] || 'http://localhost:8771/';
   await p.goto(URL); await p.evaluate(() => localStorage.clear()); await p.reload(); await p.waitForTimeout(3500);
   let pass = 0, fail = 0; const ok = (n, c, x) => { if (c) pass++; else fail++; console.log((c ? 'ok   ' : 'FAIL ') + n + (c ? '' : '  ' + JSON.stringify(x))); };
   const ev = (f, a) => p.evaluate(f, a);
-  await p.click('#rphd [data-rp=tests]'); await p.waitForTimeout(1200);
+  await p.evaluate(() => setTab('tests'));  /* Lab opens from ⋯ (Andy Dec 23) */ await p.waitForTimeout(1200);
   // three made-up tests, newest first (the sandbox has none)
   await ev(() => { const rels = (n, k) => Array.from({ length: n }, (_, i) => `x/${k}${i}.flac`);
     window.testsLoad = () => {}; window.testDone = () => false;

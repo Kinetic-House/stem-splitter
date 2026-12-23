@@ -1316,3 +1316,24 @@ body.padsfold #songbar #lockbtn{height:20px}
 body.padsfold #songbar .sbside.left #padsfold{margin-left:4px}
 /* Andy 2026-12-22 (parts grill): a SongFormer part start that had to move more than a beat to reach a 1 = orange edge */
 #wavewrap>#partsband .pt.unsure{border-left:2px solid var(--needs)!important}#wavewrap>#partsband .pt.unsure b{box-shadow:inset 2px 0 0 var(--needs)}
+/* Downloads tab (Andy's grill Dec 23): one Finder-style tree of every song on its way, 6 step dots + one word */
+#dlview{display:none}
+body[data-tab=downloads] #tray,body[data-tab=downloads] #traycol{display:none!important}
+body[data-tab=downloads] #dlview{display:block;flex:1 1 auto;min-width:0;overflow:auto;font-size:var(--fs-body)}
+.dlrow{display:grid;grid-template-columns:minmax(0,1fr) 280px;align-items:center;min-height:var(--row-h);border-top:1px solid var(--line-row);color:var(--grey-150);padding-right:var(--sp-3)}
+.dlrow>span:first-child{padding-left:calc(12px + var(--d,0) * 18px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dlrow>span:last-child{display:flex;align-items:center}
+.dlrow i{display:inline-block;width:16px;color:var(--grey-400);font-style:normal;vertical-align:-1px}
+.dlrow .q{color:var(--grey-350)}
+.dlhead{min-height:26px;border-top:0;color:var(--grey-350);font-size:var(--fs-label);text-transform:uppercase;letter-spacing:.06em;position:sticky;top:0;background:var(--grey-800);z-index:1}
+.dlrow.dlfold{cursor:pointer;color:var(--grey-150)}.dlrow.dlfold:hover,.dlrow.song:hover{background:var(--grey-750)}
+.dlrow.song{cursor:pointer}
+.dlrow.song.cur,.dlrow.song.cur:hover{background:var(--picked);color:var(--picked-ink)}.dlrow.song.cur .q,.dlrow.song.cur .dlw{color:var(--picked-quiet)}
+.dlrow.needs{color:var(--needs-soft)}
+.dldots{display:inline-flex;gap:5px;align-items:center;flex:none}
+.dldots i{width:8px;height:8px;border-radius:50%;background:var(--grey-650)}
+.dldots i.d{background:var(--grey-300)}.dldots i.n{background:var(--needs)}.dldots i.s{background:var(--lock)}
+.dlw{margin-left:10px;color:var(--grey-300);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.dlw.bad{color:var(--bad)}
+.dlside .rptr i{width:auto}.dlside .rptr{grid-template-columns:62px 1fr auto 8px}
+.dlside .rptr i .dldots{gap:3px}.dlside .rptr i .dldots i{width:6px;height:6px}
+.dlwhere{padding:10px 12px;color:var(--grey-350);font-size:var(--fs-body);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.dlwhere.bad{color:var(--needs-soft)}

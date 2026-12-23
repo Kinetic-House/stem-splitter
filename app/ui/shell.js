@@ -20,8 +20,8 @@
 //   drop zone tray + Settings ▾ + Export N racks. Its bottom half: the open song's rack (rack.js).
 // - The waveform is always the bottom of the window; picking a song in the list opens it there in every mode.
 // S.tab is still the mode ('home' | 'export' | 'learn'); S.panel is which half of the toggle is showing.
-S.panel = ['export', 'tests'].includes(localStorage.getItem('stemapp.panel')) ? localStorage.getItem('stemapp.panel') : 'home';  // Andy 16:33 Dec 16: Home | Tests | Export
-S.tab = ['home', 'tests', 'learn', 'export'].includes(localStorage.getItem('stemapp.tab')) ? localStorage.getItem('stemapp.tab') : 'home';  // Andy v21: the app opens on Home; the lightbulb starts Learn
+S.panel = ['export', 'tests', 'downloads'].includes(localStorage.getItem('stemapp.panel')) ? localStorage.getItem('stemapp.panel') : 'home';  // Andy 16:33 Dec 16: Home | Tests | Export
+S.tab = ['home', 'tests', 'learn', 'export', 'downloads'].includes(localStorage.getItem('stemapp.tab')) ? localStorage.getItem('stemapp.tab') : 'home';  // Andy v21: the app opens on Home; the lightbulb starts Learn
 S.batch = (() => { try { return JSON.parse(localStorage.getItem('stemapp.batch') || '[]'); } catch (x) { return []; } })();
 S.batchAll = localStorage.getItem('stemapp.batchAll') === '1';
 const homeRel = () => ((S.watch || {}).home || '');
@@ -48,7 +48,7 @@ function shellInit() {
   const frame = document.createElement('div'); frame.id = 'frame'; const lcol = document.createElement('div'); lcol.id = 'lcol';
   main.parentElement.insertBefore(frame, main); lcol.append(tb, main);
   const rp = document.createElement('aside'); rp.id = 'rpanel'; rp.setAttribute('aria-label', 'Home, Lab, Export and the song rack');
-  rp.innerHTML = `<div id="rphd"><span class="rptabs" role="tablist">${[['home', 'Home', 'home'], ['tests', 'Lab', 'tests'], ['export', 'Export', 'exp']].map(([k, l, i]) => `<button data-rp="${k}" role="tab" title="${l}" aria-label="${l}">${ic(i, 16)}</button>`).join('')}</span><span style="flex:1"></span><button id="rppref" class="rpico" title="More: watched folder, Preferences (⌘,)" aria-label="More" aria-haspopup="menu" aria-expanded="false">${ic('more', 16)}</button><button id="rpgo" class="go"></button></div><div id="rptop"></div><div id="rpbot"></div>`;
+  rp.innerHTML = `<div id="rphd"><span class="rptabs" role="tablist"></span><span style="flex:1"></span><button id="rppref" class="rpico" title="More: watched folder, Preferences (⌘,)" aria-label="More" aria-haspopup="menu" aria-expanded="false">${ic('more', 16)}</button><button id="rpgo" class="go"></button></div><div id="rptop"></div><div id="rpbot"></div>`;
   frame.append(rp, lcol); document.body.classList.toggle('padsfold', S.padsFold); requestAnimationFrame(padsFoldWidth);
   const fb = $('#footbar'); if (fb) { frame.after(fb); const sp = document.createElement('div'); sp.id = 'rpstrip'; sp.hidden = true; fb.prepend(sp); }  /* Andy 20:18 Dec 18: the Checking / Scan strip lives at the far left of the footer */  // Andy 23:44 Dec 17: app-wide notes + scan progress in a thin footer the full width of the window, like Live's status bar
   if (typeof applySizes === 'function') requestAnimationFrame(applySizes);  // Andy 06:37 Dec 16: the lower panel fits the rack's 2 rows (needs the panel's width)
@@ -75,6 +75,7 @@ function shellInit() {
   setTab(S.tab, true);
   RES.init();
   if (typeof testsInit === 'function') testsInit();
+  if (typeof dlInit === 'function') dlInit();
 }
 function rpFit() { const lib = $('#lib'), tb = $('#topbar'), hd = $('#rphd'), top = $('#rptop'); if (!lib || !tb || !hd || !top) return;
   const tall = !S.padsFold && S.stepOpen && S.panel === 'tests' && S.tab !== 'learn' && innerHeight >= 1000 ? Math.round(0.6 * innerHeight - $('#rphd').offsetHeight) : 0;  // Andy 20:28 Dec 18: a score bar's page gets a taller panel on a big monitor (the pads shrink)
@@ -148,6 +149,7 @@ function setTab(k, init) {
   // leaving a panel stops a song that can't play in the next one (Andy 17:07: only songs in each panel can play)
   if (!init && prev !== k) { if (S.playing && typeof stop === 'function' && (prev === 'learn' || k === 'learn')) stop(); }
   viewList(TAB_LIST[k][0], TAB_LIST[k][1]);
+  if (k === 'downloads' && typeof dlLoad === 'function') { dlRender(); dlLoad(true); }
   if (k !== 'learn' && typeof rlHint === 'function') rlHint(null);
   renderTray(); procRender(true);
   if (!init && k !== 'learn' && S.libOnly) reloadLib();  // Check read only its test's songs
@@ -156,7 +158,7 @@ function setTab(k, init) {
   // audit Dec 17b: Tests may have opened a test folder, which Home's tree hides; back on Home the library returns to the folder he was in
   let backHome = false;
   if (k === 'home' && !init && S.folder != null && typeof isTestFolder === 'function' && isTestFolder(String(S.folder).split('/').pop())) { const hf = S.homeFolder ?? localStorage.getItem('stemapp.homeFolder'); if (hf != null && hf !== S.folder) { openFolder(hf); backHome = true; } }
-  if (!init && !backHome && k !== 'learn' && k !== 'tests') openTopSong();  // audit Dec 17b + Andy 15:21 Dec 17: never a lit row, or an empty bottom half, with nothing open
+  if (!init && !backHome && k !== 'learn' && k !== 'tests' && k !== 'downloads') openTopSong();  // audit Dec 17b + Andy 15:21 Dec 17: never a lit row, or an empty bottom half, with nothing open
   // Learn's questions come back where he left them (Esc set them aside: railsLeave)
   if (!init && typeof rlBody === 'function') { const was = S.railsOff; S.railsOff = false; rlBody();
     if (k === 'learn') { const last = was && rlLast(); if (last && last !== S.song) rlOpen(last); else setTimeout(rlResume, 0); } }
@@ -261,8 +263,13 @@ function shellRender(force) {
   rpRender(force);
 }
 // the right panel's header and top half (the bottom half is the song rack: rack.js)
+// Andy 02:52 Dec 23: three word tabs, Downloads | Library | Exports; Lab opens from the ⋯ menu and shows as a fourth
+// tab only while it is open
+function rpTabsHtml() { const t = [['downloads', 'Downloads'], ['home', 'Library'], ['export', 'Exports']].concat(S.panel === 'tests' ? [['tests', 'Lab']] : []);
+  return t.map(([k, l]) => `<button data-rp="${k}" role="tab" title="${l}${k === 'tests' ? ' (opened from ⋯)' : ''}">${l}</button>`).join(''); }
 function rpRender(force) {
   const rp = $('#rpanel'); if (!rp) return; stripRender(); const run = S.job && S.job.running, learn = S.tab === 'learn';
+  const tabs = rp.querySelector('.rptabs'), th = rpTabsHtml(); if (tabs && tabs.dataset.h !== th) { tabs.dataset.h = th; tabs.innerHTML = th; }
   for (const b of rp.querySelectorAll('[data-rp]')) { const on = b.dataset.rp === S.panel; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); }
   const go = $('#rpgo');
   // Andy 16:59 Dec 16: the corner button follows the tab: the lightbulb on Tests (lit while learning), Export on
@@ -277,7 +284,7 @@ function rpRender(force) {
   // Andy 16:59 Dec 17: on Tests the song's steps moved to the Results view over the waveform (results.js); the panel
   // keeps the test results, pinned to its bottom. While checking, the steps list stays on top as before.
   const top = $('#rptop'), body = learn ? (S.panel === 'tests' ? testsHtml() + songScoreHtml() : songScoreHtml()) :  // Andy 16:46 Dec 18: the whole test on top, this song (steps + question) at the bottom
-    S.panel === 'tests' ? testsHtml() : S.panel === 'home' ? homeHtml() : exportHtml();
+    S.panel === 'tests' ? testsHtml() : S.panel === 'home' ? homeHtml() : S.panel === 'downloads' ? downloadsHtml() : exportHtml();
   RES.render();
   if (!force && top.dataset.h === body) return; if (top.contains(document.activeElement) && document.activeElement.matches('input')) return;  // not while he types a setting
   const kept = panelBoxesKeep(top); top.dataset.h = body; top.innerHTML = body; panelBoxesBack(kept);
@@ -376,6 +383,7 @@ async function panelClick(e) {
   const pf = e.target.closest('[data-pref]'); if (pf) { S.prefSec = pf.dataset.pref; localStorage.setItem('prefSec', pf.dataset.pref); if (!S.settingsOpen) COG.onclick(); else if (typeof showPrefSec === 'function') showPrefSec(); return; }
   const rpb = e.target.closest('[data-rp]'); if (rpb) { if (S.tab === 'learn' && rpb.dataset.rp === S.panel) return; return setTab(rpb.dataset.rp); }
   if (S.panel === 'tests' && typeof testsClick === 'function' && await testsClick(e)) return;
+  if (S.panel === 'downloads' && typeof dlSideClick === 'function' && dlSideClick(e)) return;
   const xv = e.target.closest('[data-xsv]'); if (xv) { const [k, v] = xv.dataset.xsv.split(':'); if (!S.rkExp) S.rkExp = {}; S.rkExp[k] = v; api('/api/settings', { [k]: v }).catch((x) => status(x.message, 4000)); return shellRender(true); }
   const rm = e.target.closest('[data-xrm]'); if (rm) { S.batch = S.batch.filter((r) => r !== rm.dataset.xrm); saveBatch(); return shellRender(true); }
   const br = e.target.closest('.xbrow[data-brel], .xsrow[data-brel]'); if (br && !e.target.closest('button')) { setLibSel(br.dataset.brel); openSong(br.dataset.brel); return shellRender(true); }
@@ -547,12 +555,16 @@ function warpRowsHtml(rel) { const r = typeof trec === 'function' ? trec(rel) : 
 function moreMenu(btn) {
   const w = S.watch || {}, root = (S.rootName || '').replace(/\/$/, ''), path = w.home ? root + '/' + w.home : root, on = (S.settings || {}).watchStart !== 'Off';
   const tk = (i) => `<span class="tk">${i ? ic(i, 12) : ''}</span>`, short = path.split('/').filter(Boolean).slice(-2).join(' › ') || 'not set';
+  if (!S.dl && typeof dlLoad === 'function') dlLoad(true);
   const items = [
     [`${tk('fold')}Watched folder <span class="mut" title="${esc(path)}">${esc(short)}</span>`, () => shAct('pick')],
     [`${tk(on ? 'check' : '')}New songs start by themselves`, async () => { if (!S.settings) return;
       S.settings.watchStart = on ? 'Off' : 'On'; try { S.settings = await api('/api/settings', S.settings); if (typeof renderSettings === 'function') renderSettings(); } catch (x) { return status(x.message, 4000); }
       status(on ? 'New songs wait for you' : 'New songs start by themselves', 3500); }],
     [`${tk('')}Refresh folders`, () => rescanDrive()],
+    [`${tk('fold')}Soulseek folder <span class="mut" title="${esc((S.dl || {}).complete || '')}">${esc(((S.dl || {}).complete || 'not set').split('/').filter(Boolean).slice(-2).join(' › '))}</span>`, async () => { try { const r = await api('/api/downloads/folder', {}); if (!r.cancelled) { status('Soulseek folder set', 3000); dlLoad(true); } } catch (x) { status(x.message, 5000); } }],
+    null,
+    [`${tk(S.panel === 'tests' ? 'check' : '')}Lab <span class="mut">tests and scores</span>`, () => setTab('tests')],
     null,
     [`${tk('')}Preferences…<span class="ky">⌘,</span>`, () => { if (!S.settingsOpen && typeof COG !== 'undefined') COG.onclick(); }]];
   const r = btn.getBoundingClientRect(), m = $('#ctx'); showCtx(items, { clientX: r.left, clientY: r.bottom + 4 }); m.style.left = Math.max(4, r.right - m.offsetWidth) + 'px';  // opens under ⋯, right edges lined up
