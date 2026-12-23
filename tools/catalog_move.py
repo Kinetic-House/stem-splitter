@@ -582,6 +582,9 @@ def _genre_rows(rows: list, genre: str | None) -> list:
 
 
 HOLD_KINDS = {"year", "who it is"}
+# Andy's Q2 rule is the EARLIEST year. When that came from a real release record, a later year elsewhere is a
+# reissue or compilation date, not a doubt (Motown Dec 23: 596 of 1,255 were held only for that).
+FIRM_YEARS = {"file info", "Discogs", "MusicBrainz", "AcoustID", "album's first year"}
 
 
 def _sure_rows(rows: list) -> tuple[list, list]:
@@ -593,8 +596,10 @@ def _sure_rows(rows: list) -> tuple[list, list]:
     lib = R.library_reasons(songs)
     held = set()
     for r in songs:
+        firm = r.get("year_from") in FIRM_YEARS  # the earliest year came from a real release record
         why = [x for x in R.reasons(r) + lib.get(r["song"], [])
-               if not x.startswith(("era is a guess (today's folder", "era is a guess (artist's other songs"))]
+               if not x.startswith(("era is a guess (today's folder", "era is a guess (artist's other songs"))
+               and not (firm and x.startswith("years found disagree"))]
         if any(R.kind(x) in HOLD_KINDS for x in why):
             held.add(r["song"])
     sure = [r for r in rows if r["song"] not in held and r.get("duplicate_of") not in held]
