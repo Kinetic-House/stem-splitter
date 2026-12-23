@@ -244,8 +244,10 @@ def _get(url: str) -> dict:
             with urllib.request.urlopen(req, timeout=20) as r:
                 return json.loads(r.read().decode())
         except urllib.error.HTTPError as e:
-            if e.code not in (503, 429, 502):
+            if e.code not in (503, 429, 502, 504):
                 raise
+        except (urllib.error.URLError, TimeoutError, OSError):  # a slow or dropped answer: ask again after a pause
+            pass
     raise RuntimeError("MusicBrainz is busy")
 
 
