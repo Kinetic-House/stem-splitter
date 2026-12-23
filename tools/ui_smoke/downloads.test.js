@@ -28,7 +28,8 @@ const URL = process.argv[2] || 'http://localhost:8771/', SHOTS = process.argv[3]
   ok('W6 clicking a song opens it below', /^70's\//.test(open || ''), open);
   await p.click('#dlview .dlrow.needs', { button: 'right' }); await p.waitForTimeout(300);
   const menu = await p.$$eval('#ctx button', (bs) => bs.map((x) => x.textContent.trim()));
-  ok('W7 right-click on a song with no genre offers the five genres', ['R&B', 'Pop', 'Rock', 'Electronic', 'Hip Hop'].every((g) => menu.includes(g)), menu);
+  const gs = await p.evaluate(() => S.dl.genres);
+  ok('W7 right-click on a song with no genre offers the catalog\'s genres', !gs.includes('Soul') && gs.includes('R&B') && gs.every((g) => menu.includes(g)), { menu, gs });
   await p.click('#ctx button:has-text("Rock")'); let after = {};
   for (let i = 0; i < 12 && !after.rock; i++) { await p.waitForTimeout(1000); await p.evaluate(() => dlLoad(true)); await p.waitForTimeout(300);  // the list is worked out behind the tab (Dec 23: 25-50 s on his Mac)
     after = await p.evaluate(() => ({ needs: S.dl.rows.filter((r) => r.needs).length, rock: S.dl.rows.some((s) => (s.rel || '').startsWith("70's/Rock/Zzyzx")) })); }

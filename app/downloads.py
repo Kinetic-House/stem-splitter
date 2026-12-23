@@ -23,7 +23,12 @@ import engine as E
 FILE = E.STATE / "downloads.json"
 EVERY = 15  # seconds between looks at Soulseek's folder
 STEPS = ["Downloading", "Downloaded", "Renamed", "Split", "Scanned", "Set"]
-GENRES = ["R&B", "Pop", "Rock", "Electronic", "Hip Hop"]  # Andy Dec 23 08:36: Soul merged into R&B (catalog.GENRES)
+def _genres() -> list:
+    import catalog as C
+    return list(C.GENRES)  # one list: the catalog's (Andy 08:36 Dec 23: Soul merges into R&B)
+
+
+GENRES = _genres()
 AUDIO = {".flac", ".wav", ".mp3", ".m4a", ".aac", ".ogg", ".opus", ".aif", ".aiff", ".wma", ".alac"}
 STATE = {"looked": 0.0, "busy": False, "last": None, "error": None}
 _VIEW: dict = {"at": 0.0, "sig": None, "out": None}
@@ -300,7 +305,7 @@ def _row(kind: str, status: str, name: str, where: str, **kw) -> dict:
     artist, title = _split_name(name, kw.pop("folder", ""))
     parts = Path(kw.get("rel") or "").parts
     if not artist and len(parts) > 3 and re.match(r"^(\d0's|\d{4}'?s|Unknown)$", parts[0]):
-        artist = parts[2]  # Era/Genre/Artist/Album/Song
+        artist = parts[2].split(" - ", 1)[0]  # Era/Genre/"Artist - Album (year)"/Song (Andy 08:36 Dec 23), or older Era/Genre/Artist/Album/Song
     return {"kind": kind, "status": status, "artist": artist, "title": title, "where": where, **kw}
 
 
