@@ -235,7 +235,7 @@ def file_songs(paths, online: bool = True, settings: dict | None = None, genres:
             row.update(new=str(new), step="filed", era=f["era"], genre=f["genre"], album=f["album"],
                        year=f["year"], year_from=f["year_from"], genre_from=gfrom)
             E._write(undo_file, log)
-    E._write(M._mb_cache_file(), cache)
+    M.save_cache(cache)
     filed = sum(1 for r in out if r["step"] == "filed")
     moved = filed + sum(1 for r in out if r.get("moved_to"))
     if moved:

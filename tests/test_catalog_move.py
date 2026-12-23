@@ -329,3 +329,11 @@ def test_split_library_finds_filed_songs_without_stems(tmp_path, monkeypatch):
     monkeypatch.setattr(E, "_split", lambda folder, songs: called.append(songs))
     S.run("R&B")
     assert called == [[song]]
+
+
+def test_cache_writes_merge(tmp_path, monkeypatch):
+    root, E, M = _world(tmp_path, monkeypatch)
+    a, b = {"x": 1}, {"y": 2}
+    M.save_cache(a)
+    M.save_cache(b)  # b never saw x: it must not erase it
+    assert E._read(M._mb_cache_file(), {}) == {"x": 1, "y": 2} and b == {"x": 1, "y": 2}
