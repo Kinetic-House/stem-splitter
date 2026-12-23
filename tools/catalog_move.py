@@ -4,7 +4,7 @@
     python tools/catalog_move.py apply <plan.json>            # app server must be stopped
     python tools/catalog_move.py undo  <undo.json>
 
-Each song goes to Music Stems / Era / Genre / Artist / Album (year) / Song / with its stems beside it, every file named
+Each song goes to Music Stems / Era / Genre / Artist - Album (year) / Song / with its stems beside it, every file named
 "Artist - Song (tag)", and tempo + key written into the FLAC file info without changing the file's size or date.
 Everything the app keeps by file path follows the move: the notebook index, heard caches, per-folder warp ledgers,
 folder presets, and every path in the app's state files (run list, tests, Check records...). Nothing is deleted.
@@ -151,13 +151,14 @@ def _new_name(old: Path, song: Path, base: str) -> str:
 def _dest(song: Path, f: dict, taken: set, files: list | None = None) -> tuple[Path, list]:
     """The song's new folder and its [old, new] file moves. A name already used gets " V2", " V3"."""
     era = C.era_of(f["year"]) or "Unknown era"
-    if f["album"] == "Singles":  # Andy Dec 23: "Artist Name - Singles"
+    # Andy Dec 23 08:36: Era / Genre / "Artist - Album (year)" / Song (no separate artist folder); "Artist - Singles"
+    if f["album"] == "Singles":
         albumf = C.clean(f"{f['artist']} - Singles")
     else:
-        albumf = C.clean(f["album"]) + (f" ({f['album_year']})" if f["album_year"] else "")
+        albumf = C.clean(f"{f['artist']} - {f['album']}" + (f" ({f['album_year']})" if f["album_year"] else ""))
     title = C.clean(f["title"])
     base_title, n = title, 1
-    dest = E.ROOT / era / f["genre"] / C.clean(f["artist"]) / albumf / title
+    dest = E.ROOT / era / f["genre"] / albumf / title
     while str(dest) in taken or (dest != song.parent and dest.exists() and any(dest.iterdir())):  # its own folder is fine
         n += 1
         title = f"{base_title} V{n}"

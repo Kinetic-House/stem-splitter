@@ -4,7 +4,7 @@
     undo(stamp)        -> {"back": n}
 
 Runs inside the app (under E.LOCK), so the server keeps running. Each download goes to
-Music Stems / Era / Genre / Artist / Album (year) / Song / "Artist - Song (ful).flac", by the same rules as the
+Music Stems / Era / Genre / Artist - Album (year) / Song / "Artist - Song (ful).flac", by the same rules as the
 library move (app/catalog.py, tools/catalog_move.py). Genre comes from the file's genre tag (a download has no
 library folder yet). A download that isn't FLAC gets a FLAC copy in the library, and its original goes to
 "Stem App/Originals" (never deleted). Every filing writes an undo list in Stem App/Logs/catalog.
@@ -82,10 +82,12 @@ def _library_artists() -> dict:
     and the old genre folders (Motown, Old R&B...) by the artist in each song's name. Most songs wins."""
     votes = {}
     for era in (d for d in E.ROOT.iterdir() if d.is_dir() and C.era_of_folder(d.name)):
-        for g in (d for d in era.iterdir() if d.is_dir() and d.name in C.GENRES):
+        for g in (d for d in era.iterdir() if d.is_dir() and (d.name in C.GENRES or d.name == "Soul")):
             for a in (d for d in g.iterdir() if d.is_dir()):
-                votes.setdefault(C._norm(a.name), {}).setdefault(g.name, 0)
-                votes[C._norm(a.name)][g.name] += 1
+                name = a.name.split(" - ")[0] if " - " in a.name else a.name  # "Artist - Album (year)"
+                gname = "R&B" if g.name == "Soul" else g.name
+                votes.setdefault(C._norm(name), {}).setdefault(gname, 0)
+                votes[C._norm(name)][gname] += 1
     for rel in E.songs_under(""):
         p = E.rel_to_path(rel)
         if C.era_of_folder(Path(rel).parts[0]):
