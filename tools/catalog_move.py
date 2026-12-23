@@ -144,6 +144,13 @@ def _facts(song: Path, online: bool, cache: dict, folder: dict | None = None, pr
 NO_YEAR, NO_YEAR_FROM = 2020, "no source knows it (2020's rule)"
 
 
+def _in_electronic(song: Path) -> bool:
+    try:
+        return song.relative_to(E.ROOT).parts[0] == "Electronic"
+    except ValueError:
+        return False
+
+
 def _artist_guess(rows: list):
     """Andy's pick for songs nothing can place: a best guess. Their artist's most common era in this plan."""
     by = {}
@@ -154,9 +161,6 @@ def _artist_guess(rows: list):
         if not r.get("year") and by.get(r["artist"].lower()):
             ds = by[r["artist"].lower()]
             r["year"], r["year_from"] = max(set(ds), key=ds.count), "artist's other songs"
-    for r in rows:  # Andy Dec 23 09:20: "for soundcloudy artists just put them in 2020's era"
-        if not r.get("year"):
-            r["year"], r["year_from"] = NO_YEAR, NO_YEAR_FROM
 
 
 def _new_name(old: Path, song: Path, base: str) -> str:
@@ -343,6 +347,9 @@ def plan(src_rel: str, online: bool = True) -> Path:
             E._write(_mb_cache_file(), cache)
             print(f"{i}/{len(songs)} {song.name}", flush=True)
     _artist_guess([f for _s, f in facts])
+    for song, f in facts:  # Andy Dec 23 09:20-09:21: SoundCloud-style songs in Music Stems/Electronic go in 2020's
+        if not f.get("year") and _in_electronic(song):
+            f["year"], f["year_from"] = NO_YEAR, NO_YEAR_FROM
     _same_album([f for _s, f in facts])
     facts, dups = _dedupe(facts)
     rows, taken = [], set()

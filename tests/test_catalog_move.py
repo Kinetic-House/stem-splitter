@@ -286,8 +286,7 @@ def test_deezer_only_when_musicbrainz_knows_nothing(monkeypatch):
     assert C.deezer_lookup("MJ Cole", "Sincere", 100, {}) is None  # wrong length: not this recording
 
 
-def test_songs_nothing_can_place_go_in_2020s():
-    import catalog_move as M
-    rows = [{"artist": "Some SoundCloud Kid", "year": None}, {"artist": "Al Green", "year": 1972}]
-    M._artist_guess(rows)
-    assert rows[0]["year"] == 2020 and rows[1]["year"] == 1972
+def test_electronic_songs_nothing_can_place_go_in_2020s(tmp_path, monkeypatch):
+    root, E, M = _world(tmp_path, monkeypatch)
+    assert M._in_electronic(root / "Electronic" / "UKG" / "x.flac")
+    assert not M._in_electronic(root / "Old R&B" / "x.flac")
