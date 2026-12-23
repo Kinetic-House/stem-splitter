@@ -185,7 +185,7 @@ def test_sound_lookup_fixes_an_untagged_garbled_name(tmp_path, monkeypatch):
     p.parent.mkdir(parents=True)
     p.write_bytes(b"RIFF")
     monkeypatch.setattr(C, "lookup", lambda a, t, mbid="", cache=None: {"year": 1999, "album": "The Slim Shady LP"} if mbid else None)
-    monkeypatch.setattr(C, "fingerprint", lambda p, cache=None: {"artist": "Eminem", "title": "My Name Is", "mbid": "x", "score": .95})
+    monkeypatch.setattr(C, "fingerprint", lambda p, cache=None: {"artist": "Eminem", "title": "My Name Is", "mbid": "x", "score": .95, "year": 1999, "album": "The Slim Shady LP", "album_year": 1999, "single": False})
     r = M._facts(p, True, {})
     assert (r["artist"], r["title"], r["name_from"], r["year"]) == ("Eminem", "My Name Is", "sound (AcoustID)", 1999)
     assert r["name_was"] == "Shady - My Ne Is" and r["album"] == "The Slim Shady LP"
@@ -347,3 +347,27 @@ def test_original_year_tag_skips_the_slow_lookups(tmp_path, monkeypatch):
     monkeypatch.setattr(C, "lookup", lambda *a, **k: (_ for _ in ()).throw(AssertionError("looked up")))
     f = M._facts(song, True, {})
     assert f["year"] == 1973 and f["album"] == "Call Me"
+
+
+def test_acoustid_answer_gives_year_and_original_album():
+    import catalog as C
+    r = {"results": [{"score": 0.95, "recordings": [{"id": "r1", "title": "Tired of Being Alone",
+          "artists": [{"name": "Al Green"}], "releasegroups": [
+              {"title": "Greatest Hits", "type": "Album", "secondarytypes": ["Compilation"], "releases": [{"date": {"year": 1975}}]},
+              {"title": "Al Green Gets Next to You", "type": "Album", "releases": [{"date": {"year": 1971}}, {"date": {"year": 2003}}]},
+              {"title": "Tired of Being Alone", "type": "Single", "releases": [{"date": {"year": 1971}}]}]}]}]}
+    b = C.acoustid_best(r)
+    assert b["year"] == 1971 and b["album"] == "Al Green Gets Next to You" and b["album_year"] == 1971 and not b["single"]
+    assert C.acoustid_best({"results": [{"score": 0.5, "recordings": []}]}) is None
+
+
+def test_lookup_order_sound_then_deezer_then_musicbrainz(tmp_path, monkeypatch):
+    root, E, M = _world(tmp_path, monkeypatch)
+    import catalog as C
+    song = _flac(root / "Electronic" / "MJ Cole - Sincere.flac", 1)
+    calls = []
+    monkeypatch.setattr(C, "fingerprint", lambda p, c: calls.append("fp") or None)
+    monkeypatch.setattr(C, "deezer_lookup", lambda *a: calls.append("dz") or {"year": 2018, "album": "Sincere", "single": True})
+    monkeypatch.setattr(C, "lookup", lambda *a: calls.append("mb") or None)
+    f = M._facts(song, True, {})
+    assert calls == ["fp", "dz", "mb"] and f["year"] == 2018 and f["year_from"] == "Deezer" and f["album"] == "Singles"
