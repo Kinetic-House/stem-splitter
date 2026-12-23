@@ -603,6 +603,12 @@ def _move_rows(rows: list, log: dict, undo: Path) -> tuple[dict, dict]:
 
 
 def _swap_state(pathmap: dict) -> int:
+    import unicodedata
+    # macOS hands out decomposed accents (NFD) while some records were saved composed (NFC): map both spellings, or
+    # records like "Chic - Risqué" keep pointing at the old place (Dec 23 restructure: 12 state files missed).
+    for old, new in list(pathmap.items()):
+        for form in ("NFC", "NFD"):
+            pathmap.setdefault(unicodedata.normalize(form, old), new)
     n = 0
     for f in _state_files():
         try:
