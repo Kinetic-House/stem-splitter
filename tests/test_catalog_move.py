@@ -232,3 +232,12 @@ def test_stems_with_no_full_song_go_to_removed(tmp_path, monkeypatch):
     assert gone.exists() and not lone.exists()
     M.undo(undo)
     assert lone.exists()
+
+
+def test_apply_one_genre_at_a_time():
+    import catalog_move as M
+    rows = [{"song": "a", "genre": "R&B"}, {"song": "b", "genre": "Pop"}, {"song": "c", "duplicate_of": "a"},
+            {"song": "d", "orphan": True}]
+    assert [r["song"] for r in M._genre_rows(rows, "R&B")] == ["a", "c"]
+    assert [r["song"] for r in M._genre_rows(rows, "Removed")] == ["d"]
+    assert len(M._genre_rows(rows, None)) == 4
