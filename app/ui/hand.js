@@ -72,11 +72,13 @@ function handSetTempo(bpm) {
 }
 // Andy 01:24 Dec 21 ("show scan tempo"): instead of tapping, pick Scan's tempo or the usual slips of it (half, double,
 // 2/3, 3/2 for swung notes counted as beats); a pick sets the grid from Bar 1 like a tap. Whole numbers, 40-250, no repeats.
-const HAND_PICKS = [[1, ''], [0.5, '½'], [2, '×2'], [2 / 3, '⅔'], [1.5, '3/2']];
+// Andy's grill Dec 23: the picks are tempo + time signature pairs (edit.js tsPairs), Scan's own pair first.
 function handPicks() {
   const g = S.hand && S.hand.guess; if (!(g > 0)) return [];
-  const seen = new Set(); return HAND_PICKS.map(([r, l], i) => ({ i, bpm: Math.round(g * r), l })).filter((o) => o.bpm >= 40 && o.bpm <= 250 && !seen.has(o.bpm) && seen.add(o.bpm));
+  return tsPairs(g, scanTime()).map((o, i) => ({ ...o, i, bpm: Math.round(o.bpm) }));
 }
+// a pair picked in Check: the time first (the triplet grid for 12/8 / 6/8), then the grid's tempo
+async function handPickPair(o) { if (o.time !== timeNow()) await tsTime(o.time); handSetTempo(o.bpm); }
 // Andy 04:45 Dec 21 ("allow me to also pick other tempos from other parts of song the scan finds"): the tempos Scan's beats
 // hold for 8 bars or more in a part of the song, other than the song's main one (The Song Is Over: intro ~91, band ~103).
 // [{bpm (whole number), t0, t1 (seconds), label "91 · 0:00-0:58"}], in song order; one per tempo (3% apart), longest kept.
@@ -166,9 +168,12 @@ function handMove1(t) {
 // own markers stay, and spots next to one are left to it. Hits are the Drums stem's, or the low Tonal stem's where no
 // drums play. "Every hit" follows the feel: 16ths on Straight, triplets on Shuffle / Triplet. ⌘U repeats the last pick.
 const HQUANT = { beat: 'Every beat', bar: 'Every bar', hit: 'Every hit' };
+// triplets: a 12/8 or 6/8 song, an old Shuffle / Triplet feel, or a swinging Groove name on the drums (Dec 23)
+function swungNow() { const f = (typeof tfCur === 'function' && tfCur().feel) || 'straight'; if (f === 'swung' || f === 'slow128' || S.triplet) return true;
+  const sw = ['Shuffle', 'Half-time shuffle', 'Swing']; try { return typeof barStem === 'function' && barStem('drm').list().some((c) => sw.includes(c.n)); } catch (x) { return false; } }
 function quantStep(kind) {
-  if (kind === 'bar') return barLen(); if (kind === 'beat') return 1;
-  const f = (typeof tfCur === 'function' && tfCur().feel) || 'straight'; return f === 'swung' || f === 'slow128' || S.triplet ? 1 / 3 : 0.25;
+  if (kind === 'bar') return typeof waltzOn === 'function' && waltzOn() ? 3 : barLen(); if (kind === 'beat') return 1;  // a waltz: every waltz bar (3 beats)
+  return swungNow() ? 1 / 3 : 0.25;
 }
 // Quantize's own markers (thin ticks, Andy's card 23:07 Dec 20), by their audio time, kept per song
 S.handQ = (() => { try { return JSON.parse(localStorage.getItem('stemapp.handQ') || '{}'); } catch (x) { return {}; } })();

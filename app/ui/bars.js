@@ -33,13 +33,13 @@ const BAR_FUL = {
   label: (list, i) => partLabels(list.map((c) => ({ ...c, name: c.n })))[i] || 'the blank space',
   pinned: (c) => Math.abs(c.b) < BAR_SAME,  // Bar 1's part moves with Bar 1
   pinnedMsg: "Bar 1's part moves with Bar 1.",
-  snap: (raw) => barBeat(raw),  // Andy 22:14 Dec 17: parts move only by the beat (replaces the Intro's beat-or-&)
+  snap: (raw) => (typeof waltzOn === 'function' && waltzOn() ? Math.round(raw / 3) * 3 : barBeat(raw)),  // Andy 22:14 Dec 17: parts move only by the beat (replaces the Intro's beat-or-&); a waltz: onto its 1s (Dec 23)
   fresh: (prev) => ({ n: (prev && prev.n) || 'Verse' }),
   picked: () => { const p = S.sel === 'part' && S.selPart != null ? partsNow()[S.selPart] : null; return p ? p.b : null; },
   pick: (b) => { const i = barAt(partsNow(), b); S.sel = 'part'; S.selPart = i < 0 ? null : i; },
   unpick: () => { S.selPart = null; S.sel = 'cursor'; },
   blockSel: '.pt', blockB: (el) => { const p = partsNow()[+el.dataset.pi]; return p ? p.b : null; },
-  menuSnap: (at) => Math.round(at / barLen()) * barLen(),  // a new part starts on the nearest 1
+  menuSnap: (at) => { const u = typeof waltzOn === 'function' && waltzOn() ? 3 : barLen(); return Math.round(at / u) * u; },  // a new part starts on the nearest 1 (a waltz's 1, Dec 23)
   menuExtra: (list, i) => { const c = list[i], lab = BAR_FUL.label(list, i), out = [];
     if (c.n === 'Intro' && c.b < -0.01 && introOff()) out.push(['↔ Put the Intro on a 1 (⌘Z undoes)', introFix]);  // Andy 03:00 Dec 15
     if (S.chords && S.chords.rel === S.song) { const h = chordOf(c);  // Andy 19:38 Dec 16: right-click a part to fix its chords

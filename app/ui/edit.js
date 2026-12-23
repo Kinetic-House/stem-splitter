@@ -75,12 +75,12 @@ function showLock() { const b = $('#lockbtn'); if (!b) return; const ch = S.dirt
   // Andy 20:09 Dec 16: one save icon instead of "● N changes · Set song ↵"; hovering it lists what changed
   // Andy 21:08 Dec 19: one Set icon in every state (no floppy, no box); only its colour changes: grey not set, orange unsaved changes, yellow set
   else if (n) { b.classList.add('chg', 'ico', 'lk'); b.innerHTML = LOCK_SVG(); b.setAttribute('aria-label', `Set song: ${n} change${n === 1 ? '' : 's'}`);
-    b.title = `Set song (Enter) · ${n} change${n === 1 ? '' : 's'}:\n` + ch.concat(S.tf ? ['tempo + feel'] : []).map((x) => '• ' + x).join('\n') + '\nRight-click: Revert'; }
+    b.title = `Set song (Enter) · ${n} change${n === 1 ? '' : 's'}:\n` + ch.concat(S.tf ? ['tempo + time'] : []).map((x) => '• ' + x).join('\n') + '\nRight-click: Revert'; }
   // Andy 22:08 Dec 16: Set is a lock icon, yellow when set, grey (open) when not; clicking the grey lock sets the song.
   // Setting it here doesn't train the app: the library's lightbulb does (Andy 22:04).
   else if (isSet()) { b.classList.add('on', 'ico', 'lk'); b.innerHTML = LOCK_SVG(true); b.setAttribute('aria-label', 'Set'); b.title = 'Set. Any change you make waits for the save icon (Enter).'; }
   else { b.classList.add('off', 'ico', 'lk'); b.innerHTML = LOCK_SVG(false); b.setAttribute('aria-label', 'Set this song'); b.title = 'Not set · click: set this song (Scan learns from every set song)'; }
-  const c = $('#chglist'); if (c) { if (!n) c.classList.remove('open'); else c.innerHTML = '<b>Not saved yet</b>' + ch.map((x) => `<div>• ${esc(x)}</div>`).join('') + (S.tf ? '<div>• tempo + feel</div>' : '') + '<button class="tb" id="revertbtn" title="Throw away the unsaved changes">Revert</button>'; } }
+  const c = $('#chglist'); if (c) { if (!n) c.classList.remove('open'); else c.innerHTML = '<b>Not saved yet</b>' + ch.map((x) => `<div>• ${esc(x)}</div>`).join('') + (S.tf ? '<div>• tempo + time</div>' : '') + '<button class="tb" id="revertbtn" title="Throw away the unsaved changes">Revert</button>'; } }
 const LOCK_SVG = () => ic('save', 16);  // Set = arrow down onto a line: grey not set, orange unsaved changes, yellow set
 async function setSong(force) {  // the orange tag / Enter: save the edits and mark the song Set (force: the grey lock, nothing changed)
   if (!S.song || S.version) return; if (S.tf) await tfKeep(); if (!S.dirty && !force) return showLock();
@@ -147,60 +147,76 @@ addEventListener('click', (ev) => { if (ev.target.closest('#revertbtn')) revertS
 // ---------- Tempo + feel (Andy 2026-12-13 18:29-18:42, tempo-feel-unify) ----------
 // One control for ÷2 / ×2 and the feel. Picking an option TRIES IT ON: the name shows at once (amber, "?"), ~1.5 s after the
 // last pick the grid redraws that way and plays from The One. Confirm (Push Select) keeps it, Revert goes back. Nothing saved before.
-const TF_FEELS = ['straight', 'swung', 'slow128'];  // Andy 05:41 Dec 16: Live tempo is a switch on top (o.live), not a feel  // Andy 02:13 Dec 15: no In 3 (a waltz is Triplet)
+// Andy's grill Dec 23 2026 ("unify these with tempo ... easily digestible"): ONE box, like Live's transport, showing the
+// tempo and the time signature together ("59 · 12/8"). Its list holds readings of the same song as PAIRS, so the
+// maths is done for him: a slow 12/8 ballad Scan hears at 176 is "59 · 12/8" (the big beat, triplet grid), a waltz
+// keeps its real tempo as "176 · 3/4" (its loop resets every 12 beats, 3 Live bars). The Feel box is gone: a shuffle
+// is a Groove name now (Shuffle, Half-time shuffle, Swing), and the triplet is the 12/8 / 6/8 time.
+const TF_FEELS = ['straight', 'swung', 'slow128'];  // the old feels, still read from older songs
+const TIMES = ['4/4', '3/4', '6/8', '12/8'];
+const TRIPLE_TIMES = ['12/8', '6/8'];  // counted at the big beat, on the triplet grid
+const isTriple = (t) => TRIPLE_TIMES.includes(t);
+const feelOfTime = (t, was) => (isTriple(t) ? 'slow128' : was === 'swung' ? 'swung' : 'straight');
 function tfRaw() { if (!S.tfOrig) return tempoNow(); const w = S.warp; S.warp = S.tfOrig; const t = tempoNow(); S.warp = w; return t; }  // the tempo before any try-on
 const tfPend = () => (S.edit.half ? 0.5 : S.edit.double ? 2 : S.edit.tempoMult || 1);  // a tempo change waiting for Set
-function tfBase() { const x = trayOf(S.song); return { mult: tfPend(), feel: (x && x.feel === 'in3' ? 'slow128' : x && TF_FEELS.includes(x.feel) && x.feel) || 'straight', live: false }; }  // Andy 08:27 Dec 18: no Live tempo (warp markers already follow the drums)
+function tfBase() { const x = trayOf(S.song), t = timeNow(), was = x && x.feel === 'in3' ? 'slow128' : (x && x.feel); return { mult: tfPend(), time: t, feel: feelOfTime(t, was), live: false }; }  // Andy 08:27 Dec 18: no Live tempo
 function tfCur() { return S.tf || tfBase(); }
-const tfSame = (a, b) => a && b && a.mult === b.mult && a.feel === b.feel && !!a.live === !!b.live;
-function tfLabel(o) { const bpm = tfRaw() / tfPend() * o.mult; return `${Math.round(bpm)} · ${FEELS[o.feel] || o.feel}`; }
-function tfList() {  // the likely ones, best first (scan's pick, its other tempo, the other swing, slow 12/8 when slow enough)
-  const b = tfBase(), raw = tfRaw() / b.mult, q = S.q && S.q.rel === S.song && S.q.topic === 'tempo' ? S.q : null, out = [b];
-  const alt = q ? (q.alt === 'half' ? 0.5 : 2) : raw >= 100 ? 0.5 : 2; out.push({ mult: alt, feel: b.feel, live: b.live });
-  out.push({ mult: b.mult, feel: b.feel === 'swung' ? 'straight' : 'swung', live: b.live });
-  const slow = [b.mult, alt].find((m) => raw * m >= 45 && raw * m <= 85); if (slow != null) out.push({ mult: slow, feel: 'slow128', live: b.live });
-  return out.filter((o, i) => out.findIndex((y) => tfSame(y, o)) === i); }
-function tfPick(o) { if (typeof handOn === 'function' && handOn() && o.mult !== tfBase().mult) { if (o.feel !== tfCur().feel) S.tf = { ...tfBase(), feel: o.feel }; return handSetTempo(tfBpm(o)); }  // by hand: Tap / the tempo list set the grid's tempo
+const tfSame = (a, b) => a && b && Math.abs(a.mult - b.mult) < 1e-6 && a.time === b.time;
+function tfLabel(o) { return `${Math.round(tfBpm(o))} · ${o.time || '4/4'}`; }
+// The readings of a song as tempo + time pairs, the given one first: as heard in 4/4, a waltz in 3/4, a ballad at its
+// big beat (12/8, 6/8), half, double, two thirds and three halves (swung notes counted as beats). 40-220 BPM (big beats
+// from 30). Each {bpm (exact), time, label}.
+function tsPairs(bpm, time) {
+  const P = isTriple(time) ? bpm * 3 : bpm, seen = new Set(), out = [];
+  const add = (v, t) => { const r = Math.round(v), lo = isTriple(t) ? 30 : 40; if (!(r >= lo && r <= 220) || seen.has(r + t)) return; seen.add(r + t); out.push({ bpm: v, time: t, label: `${r} · ${t}` }); };
+  add(bpm, time || '4/4'); add(P, '4/4'); add(P, '3/4'); add(P / 3, '12/8'); add(P / 2, '4/4'); add(P * 2, '4/4'); add(P * 2 / 3, '4/4'); add(P * 1.5, '4/4'); add(P / 3, '6/8');
+  return out; }
+// Scan's own pair for the song: its tempo as heard (a ballad already at its big beat) and its guessed time
+function scanTime() { const mk = (S.info && S.info.mark) || {}; return TIMES.includes(mk.time_scan) ? mk.time_scan : '4/4'; }
+function tfList() {  // the pairs for the open song, the one on now first
+  const b = tfBase(), per = tfRaw() / tfPend();
+  return tsPairs(tfBpm(b), b.time).map((p) => ({ mult: p.bpm / per, time: p.time, feel: feelOfTime(p.time, b.feel), live: false })); }
+function tfPick(o) { o = { ...o, time: o.time || tfCur().time }; o.feel = feelOfTime(o.time, tfBase().feel);
+  if (typeof handOn === 'function' && handOn()) { const tc = o.time !== tfCur().time; if (tc) tsTime(o.time); if (Math.abs(o.mult - tfBase().mult) > 1e-6 || !S.hand.bpm) return handSetTempo(tfBpm(o)); if (tc) { buildTrack(); draw(); updateHdr(); } return; }  // by hand: the grid's tempo + the time, at once
   S.tf = tfSame(o, tfBase()) ? null : o; updateHdr(); if (typeof PUSH !== 'undefined') PUSH.leds();
   toast((S.tf ? 'Trying ' : 'Back to ') + tfLabel(o), 2500, S.tf ? 'Set keeps it, Revert goes back' : ''); clearTimeout(S.tfT); S.tfT = setTimeout(tfPreview, 1500); }
 function tfStep(d) { if (!S.info) return; const l = tfList(), i = l.findIndex((o) => tfSame(o, tfCur())); tfPick(l[((i < 0 ? 0 : i) + d + l.length) % l.length]); }
 function tfUndoView() { if (S.tfOrig) { S.warp = S.tfOrig; S.tfOrig = null; } if (S.tfTrip != null) { S.triplet = S.tfTrip; S.tfTrip = null; } S.tfMeter = null; }
 function tfPreview() { if (!S.info || !S.warp) return; tfUndoView(); const o = S.tf;
-  if (o) { const k = o.mult / tfBase().mult; if (k !== 1) { S.tfOrig = S.warp; S.warp = S.warp.map((m) => [Math.round(m[0] * k * 1000) / 1000, m[1]]); }
-    S.tfTrip = S.triplet; S.triplet = o.feel === 'slow128'; S.tfMeter = null; }
+  if (o) { const k = o.mult / tfBase().mult; if (Math.abs(k - 1) > 1e-6) { S.tfOrig = S.warp; S.warp = S.warp.map((m) => [Math.round(m[0] * k * 1000) / 1000, m[1]]); }
+    S.tfTrip = S.triplet; S.triplet = isTriple(o.time); S.tfMeter = null; }
   buildTrack(); draw(); updateHdr(); if (o) play(null, secAt(0)); }
 function tfClear() { clearTimeout(S.tfT); S.tf = null; tfUndoView(); }
-async function tfKeep() { const o = S.tf; if (!o) return; const b = tfBase(), bpm = tfBpm(o); tfClear(); if (o.mult !== b.mult) warpFollow();  /* Andy 22:4x Dec 19: tfClear put the old grid back, so parts/loops are re-timed from it before the save (Chorus 2:09 went to 1:03) */  // the try-on becomes real edits; the grid is rebuilt by the save
-  if (o.mult !== b.mult) { delete S.edit.half; delete S.edit.double; delete S.edit.tempo; delete S.edit.tempoMult; if (o.mult === 0.5) S.edit.half = true; else if (o.mult === 2) S.edit.double = true; else if (o.mult !== 1) { S.edit.tempo = Math.round(bpm * 100) / 100; S.edit.tempoMult = o.mult; } /* any other tempo: the BPM he hears; the server works out the ratio */ S.edit.regrid = true; S.dirty = true; }
-  if (o.feel !== b.feel) S.triplet = o.feel === 'slow128';  // Andy 05:46 Dec 16: kept Triplet stays on the triplet grid (tfClear put the old grid back)
-  if (o.feel !== b.feel || !!o.live !== b.live) { const x = trayOf(S.song), body = { rel: S.song, live: !!o.live }; if (o.feel !== b.feel) body.feel = o.feel;  // live is sent with a feel too, so it stays as shown
-    try { await api('/api/song/feel', body); if (x) { x.feel = o.feel; x.live = !!o.live; } S.dirty = true; } catch (y) { toast(y.message); } } }
+async function tfKeep() { const o = S.tf; if (!o) return; const b = tfBase(), bpm = tfBpm(o), mc = Math.abs(o.mult - b.mult) > 1e-6; tfClear(); if (mc) warpFollow();  /* Andy 22:4x Dec 19: tfClear put the old grid back, so parts/loops are re-timed from it before the save (Chorus 2:09 went to 1:03) */  // the try-on becomes real edits; the grid is rebuilt by the save
+  if (mc) { delete S.edit.half; delete S.edit.double; delete S.edit.tempo; delete S.edit.tempoMult; if (Math.abs(o.mult - 0.5) < 1e-6) S.edit.half = true; else if (Math.abs(o.mult - 2) < 1e-6) S.edit.double = true; else { S.edit.tempo = Math.round(bpm * 100) / 100; S.edit.tempoMult = o.mult; } /* any other tempo: the BPM he hears; the server works out the ratio */ S.edit.regrid = true; S.dirty = true; }
+  if (o.time !== b.time) { S.triplet = isTriple(o.time); await tsTime(o.time); S.dirty = true; } }
 function tfBpm(o) { return tfRaw() / tfPend() * o.mult; }
-/* Andy 05:11 Dec 17: tempo and feel are two boxes, each opening a short plain list like Live's key menu */
+/* Andy 05:11 Dec 17: a Live-style box opening a short plain list like Live's key menu */
 function tfList2(b, items) { let m = $('#lvlist'); if (m && m.dataset.for === b.id) return m.remove();  // a second click on the box closes it, as in Live
   if (m) m.remove(); m = document.createElement('div'); m.id = 'lvlist'; m.dataset.for = b.id; m.setAttribute('role', 'listbox');
-  m.innerHTML = items.map((x, i) => (x.sep ? '<div class="lvsep" role="separator"></div>' : '') + `<button data-i="${i}" role="option" aria-selected="${!!x.on}" class="${x.on ? 'on' : ''}">${esc(x.t)}</button>`).join('');
+  m.innerHTML = items.map((x, i) => (x.sep ? '<div class="lvsep" role="separator"></div>' : '') + `<button data-i="${i}" role="option" aria-selected="${!!x.on}" class="${x.on ? 'on' : ''}">${esc(x.t)}${x.tag ? ` <span class="mut">${esc(x.tag)}</span>` : ''}</button>`).join('');
   const r = b.getBoundingClientRect(); Object.assign(m.style, { left: r.left + 'px', top: r.bottom + 'px', minWidth: r.width + 'px' }); document.body.append(m);
   m.onclick = (e) => { const t = e.target.closest('[data-i]'); if (!t) return; m.remove(); items[+t.dataset.i].go(); }; }
 addEventListener('pointerdown', (e) => { const m = $('#lvlist'); if (m && !e.target.closest('#lvlist') && !e.target.closest('#' + m.dataset.for)) m.remove(); });
 addEventListener('keydown', (e) => { const m = $('#lvlist'); if (e.key === 'Escape' && m) { m.remove(); e.stopImmediatePropagation(); } }, true);
-function tfMenuTempo(b) { const cur = tfCur(), base = tfBase();
-  // Andy 21:57 Dec 19: thirds and quarters too (195 -> 65, 130), not only half / as is / double; only 40-220 BPM shown
-  const ms = [1 / 3, 0.5, 2 / 3, 0.75, 1, 4 / 3, 1.5, 2, 3].map((x) => x * base.mult).filter((mu) => { const v = tfBpm({ mult: mu }); return Math.abs(mu - base.mult) < 1e-9 || (v >= 40 && v <= 220); });
-  const items = ms.map((mu) => ({ t: wpBpmTxt(Math.round(tfBpm({ mult: mu }) * 10) / 10), on: Math.abs(mu - cur.mult) < 1e-9, go: () => tfPick({ ...cur, mult: mu }) }));
-  // Andy 04:45 Dec 21: the tempos Scan hears in other parts of the song, with where they play
+const TS_HINT = { '4/4': '', '3/4': 'waltz, loops every 12 beats', '12/8': 'big beats in 3s', '6/8': 'two big beats a bar' };
+function tfMenuTempo(b) { const cur = tfCur(), l = tfList(), per = tfRaw() / tfPend(), st = scanTime();
+  // Scan's own pair carries "Scan" (it heard the song at today's grid unless he changed it)
+  const items = l.map((o) => ({ t: tfLabel(o), tag: [TS_HINT[o.time], o.time === st && Math.abs(o.mult - tfBase().mult) < 1e-6 && !S.edit.tempo && !S.edit.half && !S.edit.double ? 'Scan' : ''].filter(Boolean).join(' · '), on: tfSame(o, cur), go: () => tfPick(o) }));
+  // Andy 04:45 Dec 21: the tempos Scan hears in other parts of the song, with where they play (same time signature)
   const pt = typeof handPartTempos === 'function' ? handPartTempos(null, tfBpm(cur)) : [];
-  pt.forEach((o, i) => items.push({ sep: i === 0, t: o.label, on: false, go: () => (typeof handOn === 'function' && handOn() ? handSetTempo(o.bpm) : tfPick({ ...cur, mult: o.bpm / (tfRaw() / tfPend()) })) }));
+  pt.forEach((o, i) => items.push({ sep: i === 0, t: `${o.label} · ${cur.time}`, on: false, go: () => (typeof handOn === 'function' && handOn() ? handSetTempo(o.bpm) : tfPick({ ...cur, mult: o.bpm / per })) }));
+  items.push({ sep: true, t: 'Tap (T)', on: false, go: () => tfTap() });
   tfList2(b, items); }
-function tfMenuFeel(b) { const cur = tfCur(), tm = timeNow();
-  tfList2(b, TF_FEELS.map((f) => ({ t: FEELS[f] || f, on: f === cur.feel, go: () => tfPick({ ...cur, feel: f }) }))
-    .concat(TIMES.map((x, i) => ({ t: x, on: x === tm, sep: i === 0, go: () => timePick(x) })))); }
-// Time = beats in a bar, a Live tag only (Andy 20:28 Dec 17): the grid stays 4/4. His pick, else Scan's (grooves.time_sig).
-const TIMES = ['4/4', '3/4', '6/8', '12/8'];
-function timeNow() { const mk = (S.info && S.info.mark) || {}, x = trayOf(S.song); if (TIMES.includes(mk.time)) return mk.time; if (mk.meter === '3') return '3/4';
+// The song's time signature: his pick, else Scan's guess for a song heard in 3s, else the old count/feel answers.
+function timeNow() { const mk = (S.info && S.info.mark) || {}, x = trayOf(S.song); if (TIMES.includes(mk.time)) return mk.time; if (TIMES.includes(mk.time_scan)) return mk.time_scan; if (mk.meter === '3') return '3/4';
   return mk.meter === '12/8' || (x && ['slow128', 'in3'].includes(x.feel)) ? '12/8' : '4/4'; }
-async function timePick(t) { if (!S.info) return; try { const r = await api('/api/song/time', { rel: S.song, time: t }); S.info.mark = { ...(S.info.mark || {}), time: t };
-  toast(`Time: ${r.time}`, 2200, "A tag for Live's browser. The grid stays 4/4."); updateHdr(); } catch (y) { toast(y.message); } }
+// a waltz: its 1s every 3 beats from Bar 1 (faint lines; parts snap there; loops are 12 beats)
+function waltzOn() { return !!S.info && (S.tf && S.tf.time ? S.tf.time : timeNow()) === '3/4'; }
+const WALTZ_LOOP = 12;
+// keep a time he picked (a tag for Live, and the triplet grid for 12/8 / 6/8); a Beats answer, like a feel pick was
+async function tsTime(t) { if (!S.info) return; try { const r = await api('/api/song/time', { rel: S.song, time: t, answer: true }); S.info.mark = { ...(S.info.mark || {}), time: t };
+  const x = trayOf(S.song); if (x) { x.time = r.time; x.feel = feelOfTime(t, x.feel); } S.triplet = isTriple(t); updateHdr(); } catch (y) { toast(y.message); } }
 let tfTaps = [];
 // Andy's card 23:47 Dec 19: tapping turns Warp off by itself (he hears the song as recorded while he taps); Set to N,
 // Keep, a match, or Next on the tempo question turns it back on.

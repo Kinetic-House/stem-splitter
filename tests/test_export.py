@@ -125,8 +125,9 @@ def test_groove_tags_one_per_rhythm(monkeypatch):
     assert X.groove_tags("x") == ["Groove|Rock", "Groove|Funk"]
 
 
-def test_rhythm_tags_time_feel_groove_tempo(monkeypatch):
-    """Andy 20:28 UTC Dec 17: Time + Tempo on every stem; Feel + every Groove too on the drums and the full song."""
+def test_rhythm_tags_time_groove_tempo(monkeypatch):
+    """Andy 20:28 UTC Dec 17: Time + Tempo on every stem; every Groove too on the drums and the full song. Andy's
+    grill Dec 23: no Feel tag any more (the triplet is the Time, a shuffle is a Groove name)."""
     import export as X
     import rack
     import lanes
@@ -138,7 +139,7 @@ def test_rhythm_tags_time_feel_groove_tempo(monkeypatch):
     monkeypatch.setattr(lanes, "lane", lambda rel, stem: {"blocks": [{"name": "Shuffle"}, {"name": "Half-time shuffle"}]})
     stems, drums = X.rhythm_tags("x")
     assert stems == ["Time|12/8", "Tempo|60-69"]
-    assert drums == ["Time|12/8", "Tempo|60-69", "Feel|Triplet", "Groove|Shuffle", "Groove|Half-time shuffle"]
+    assert drums == ["Time|12/8", "Tempo|60-69", "Groove|Shuffle", "Groove|Half-time shuffle"]
     marks["time"] = "6/8"  # his pick wins
     assert X.rhythm_tags("x")[0][0] == "Time|6/8"
 
@@ -146,3 +147,26 @@ def test_rhythm_tags_time_feel_groove_tempo(monkeypatch):
 def E_mod():
     import engine
     return engine
+
+
+def test_old_shuffle_feel_becomes_a_groove(monkeypatch):
+    """Andy's grill Dec 23: a song he once called Shuffle (Feel box) with no swinging Groove named gets Groove|Shuffle."""
+    import export as X
+    import rack
+    import lanes
+    monkeypatch.setattr(E_mod(), "rel_to_path", lambda r: Path("/x/Band - Song.flac"))
+    monkeypatch.setattr(E_mod(), "mark_of", lambda p: {"feel": "swung"})
+    monkeypatch.setattr(E_mod(), "tray_row", lambda rel, d=None: {})
+    monkeypatch.setattr(rack, "_tempo", lambda rel: 98)
+    monkeypatch.setattr(lanes, "lane", lambda rel, stem: {"blocks": [{"name": "Motown"}]})
+    assert X.rhythm_tags("x")[1] == ["Time|4/4", "Tempo|90-99", "Groove|Shuffle", "Groove|Motown"]
+    monkeypatch.setattr(lanes, "lane", lambda rel, stem: {"blocks": [{"name": "Swing"}]})
+    assert X.rhythm_tags("x")[1] == ["Time|4/4", "Tempo|90-99", "Groove|Swing"]
+
+
+def test_scan_time_guess_tags(monkeypatch):
+    """Scan's guess for a song heard in 3s (mark time_scan) is its Time until he picks one."""
+    import grooves as G
+    assert G.time_sig({"time_scan": "3/4"}) == "3/4"
+    assert G.time_sig({"time_scan": "3/4", "time": "12/8"}) == "12/8"
+    assert G.time_sig({}) == "4/4"

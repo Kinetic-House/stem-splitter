@@ -940,7 +940,7 @@ body.shell #songbar .nm{max-width:100%;line-height:20px}
 #songbar #sbmid #playbtn.on{color:var(--play-on)}
 #songbar #sbmid .lvb>.tb.on,#songbar #sbmid .lvb>.tb[aria-pressed=true]{color:var(--needs)}
 #songbar #sbmid .grp{gap:1px}#songbar #sbmid .grp:not(#trslot)>span{display:inline-flex;gap:1px}
-#songbar #sbmid .grp .tb.q{border-radius:0}#songbar #sbmid .grp>span:first-child .tb.q,#songbar #sbmid #keybtn{border-radius:var(--radius) 0 0 var(--radius)}#songbar #sbmid #feelbox{border-radius:0 var(--radius) var(--radius) 0}
+#songbar #sbmid .grp .tb.q{border-radius:0}#songbar #sbmid .grp>span:first-child .tb.q,#songbar #sbmid #keybtn{border-radius:var(--radius) 0 0 var(--radius)}#songbar #sbmid #tfbtn{border-radius:0}
 #songbar #sbmid #keybtn:disabled{color:var(--grey-350);opacity:1}
 #songbar #sbmid #tfbtn{min-width:56px;text-align:center}
 #songbar #sbmid .tb.q.on{background:var(--grey-700);color:var(--grey-0)}
