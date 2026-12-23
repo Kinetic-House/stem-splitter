@@ -146,3 +146,45 @@ def test_song_already_in_library_is_skipped(tmp_path, monkeypatch):
     assert Path(row["moved_to"]) == tmp_path / "Stem App" / "Removed songs" / "Duplicates" / "Soulseek" / a.name
     F.undo(r["undo"])
     assert a.exists() and not Path(row["moved_to"]).exists() and (tmp_path / "Stem App" / "Removed songs").exists()
+
+
+def test_settings_renaming_genres_and_lookups(tmp_path, monkeypatch):
+    """Settings > Downloads (Andy's grill Dec 23): file name and folder blocks, duplicates word, the genre list and the
+    Discogs/Deezer switches apply to new downloads."""
+    import engine as E
+    import filing as F
+    import catalog as C
+    root, home = tmp_path / "Music Stems", tmp_path / "Stem App"
+    root.mkdir()
+    monkeypatch.setattr(E, "ROOT", root)
+    monkeypatch.setattr(E, "app_home", lambda: home)
+    monkeypatch.setattr(E, "STATE", tmp_path / "state")
+    (tmp_path / "state").mkdir()
+    E.save_settings({"fBlocks": ["Year", "Artist", "Song"], "fFolders": ["Genre", "Era", "Artist"], "fClash": "Alt 2",
+                     "genres": ["R&B", "Pop", "Mbalax"], "lookDeezer": "Off"})
+    dl = tmp_path / "dl" / "complete"
+    s = {"downloads": str(dl)}
+    a = dl / "a.flac"
+    _song(a, artist="Al Green", title="Love and Happiness", album="I'm Still in Love with You", date="1972", genre="Soul")
+    b = dl / "b.flac"
+    _song(b, artist="Youssou N'Dour", title="Set", date="1990", genre="Mbalax")
+    c = dl / "c.flac"
+    _song(c, artist="Metallica", title="One", date="1988", genre="Rock")  # Rock is off the list: he picks
+    r = F.file_songs([a, b, c], online=False, settings=s)
+    by = {Path(x["old"]).name: x for x in r["songs"]}
+    assert Path(by["a.flac"]["new"]) == root / "R&B" / "70's" / "Al Green" / "Love and Happiness" / \
+        "1972 - Al Green - Love and Happiness (ful).flac"
+    assert Path(by["b.flac"]["new"]).relative_to(root).parts[:2] == ("Mbalax", "90's")
+    assert by["c.flac"]["skipped"] == "no genre"
+    assert "deezer" in C.LOOKUP_OFF and "discogs" not in C.LOOKUP_OFF
+    assert C.deezer_lookup("Al Green", "Love and Happiness") is None
+    # a second copy gets "Alt 2"
+    a2 = dl / "a2.flac"
+    _song(a2, artist="Al Green", title="Love and Happiness", album="I'm Still in Love with You", date="1972", genre="Soul")
+    import catalog_move as M
+    f = {"artist": "Al Green", "title": "Love and Happiness", "album": "Singles", "year": 1972, "album_year": None, "genre": "R&B"}
+    taken = {str(root / "R&B" / "70's" / "Al Green" / "Love and Happiness")}
+    dest, moves = M._dest(a2, f, taken, files=[a2], naming=F.naming_of(E.settings()))
+    assert dest.name == "Love and Happiness Alt 2"
+    assert Path(moves[0][1]).name == "1972 - Al Green - Love and Happiness Alt 2 (ful).flac"
+    C.LOOKUP_OFF.clear()

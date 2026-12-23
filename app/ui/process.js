@@ -131,7 +131,7 @@ async function xpExport() {
   try { await api('/api/export', { answers: ans, rels }); status(`Exporting ${rels.length} song${rels.length === 1 ? '' : 's'}…`, 4000); } catch (x) { status(x.message, 7000); } refreshTray();
 }
 document.addEventListener('change', (e) => { const el = e.target.closest && e.target.closest('#proc [data-xp]'); if (!el || el.dataset.v != null) return; xpSet(el.dataset.xp, el.value); });
-document.addEventListener('click', (e) => { if (!e.target.closest('[data-xpnames]')) return; S.prefSec = 'names'; localStorage.setItem('prefSec', 'names'); if (!S.settingsOpen && typeof COG !== 'undefined') COG.onclick(); else if (typeof showPrefSec === 'function') showPrefSec(); });
+document.addEventListener('click', (e) => { if (!e.target.closest('[data-xpnames]')) return; S.prefSec = 'downloads'; localStorage.setItem('prefSec', 'downloads'); if (!S.settingsOpen && typeof COG !== 'undefined') COG.onclick('downloads'); else if (typeof showPrefSec === 'function') showPrefSec(); });
 whenReady(procInit);
 
 document.addEventListener('toggle', (e) => { const d = e.target; if (!d.dataset || !d.dataset.xf) return; S.xpOpen = S.xpOpen || new Set(); if (d.open) S.xpOpen.add(d.dataset.xf); else S.xpOpen.delete(d.dataset.xf); }, true);

@@ -108,68 +108,100 @@ async function openPanel(name) {
 }
 let preT = 0;
 function presetLater() { clearTimeout(preT); preT = setTimeout(async () => { const n = S.pre.name; const r = await api('/api/preset/save', { name: n, params: S.pre.params, folder: curFolder() }); if (S.pre && S.pre.name === n) { S.pre.score = r.score; renderSettings(); } }, 400); }
-// UI audit item 8 (Andy 20:52): a Live-style Preferences window, one section at a time, tabs on the left
-const PREF_SECS = [['library', 'Library'], ['waveform', 'Waveform'], ['names', 'Names'], ['rack', 'Song rack'], ['scan', 'Scan'], ['clips', 'Clips']];
-const PREF_FOLDER = new Set(['scan', 'clips']);  // the folder's preset: the Preset row shows only on these
-const PREF_OLD = { beat: 'scan', grid: 'scan', stems: 'clips', pickup: 'clips', folders: 'library' };  // pages renamed or merged (Dec 15, Dec 18)
-const prefSec = () => { const k = S.prefSec || localStorage.getItem('prefSec') || 'library'; return PREF_OLD[k] || (PREF_SECS.some(([x]) => x === k) ? k : 'library'); };
-function showPrefSec() { const k = prefSec(), st = $('#settings'); st.querySelectorAll('.pbody>.card').forEach((c) => c.classList.toggle('on', c.dataset.sec === k)); st.querySelectorAll('.pnb').forEach((b) => b.classList.toggle('on', b.dataset.psec === k)); const pr = st.querySelector('.prow'); if (pr) pr.style.display = PREF_FOLDER.has(k) ? '' : 'none'; }
+// Andy's grill Dec 23 (thread "Unify the app's settings into one menu"): ONE Settings window (⌘,) holds every setting,
+// ordered like the songs travel: App (General) on top, then the Process pages Downloads › Library › Scan › Exports.
+// Scan and the Exports page's Clips are this folder's preset (the "uses" row); the rest is app-wide.
+const PREF_SECS = [['general', 'General'], ['downloads', 'Downloads'], ['library', 'Library'], ['scan', 'Scan'], ['exports', 'Exports']];
+const PREF_FOLDER = new Set(['scan', 'exports']);  // pages with a folder preset section
+const PREF_OLD = { beat: 'scan', grid: 'scan', stems: 'exports', pickup: 'exports', folders: 'library', clips: 'exports', rack: 'exports', names: 'downloads', waveform: 'general' };  // pages renamed or merged (Dec 15, Dec 18, Dec 23)
+const prefSec = () => { const k = S.prefSec || localStorage.getItem('prefSec') || 'general'; return PREF_OLD[k] || (PREF_SECS.some(([x]) => x === k) ? k : 'general'); };
+// the page Settings opens on: the one for the tab on screen (Andy's grill Dec 23)
+const PREF_FOR_TAB = { downloads: 'downloads', home: 'library', export: 'exports' };
+function showPrefSec() { const k = prefSec(), st = $('#settings'); st.querySelectorAll('.pbody>.card').forEach((c) => c.classList.toggle('on', c.dataset.sec === k)); st.querySelectorAll('.pnb').forEach((b) => { const on = b.dataset.psec === k; b.classList.toggle('on', on); b.setAttribute('aria-current', on ? 'page' : 'false'); }); const pb = st.querySelector('.pbody'); if (pb) pb.scrollTop = 0; }
+function prefsLoad(force) { if (S.prefsV && !force) return; api('/api/prefs', {}).then((r) => { S.prefsV = r; if (S.settingsOpen) renderSettings(); }).catch(() => {}); }
+// Renaming blocks (Settings › Downloads): the file name and folder blocks, in Andy's order; Song is always the last folder
+const NAME_BLOCKS = ['Artist', 'Song', 'Tempo', 'Key', 'Year', 'Album'], FOLDER_BLOCKS = ['Era', 'Genre', 'Artist', 'Album'];
+const nameBlocks = (s) => (Array.isArray(s.fBlocks) && s.fBlocks.length ? s.fBlocks : ['Artist', 'Song']).filter((b) => NAME_BLOCKS.includes(b));
+const folderBlocks = (s) => (Array.isArray(s.fFolders) ? s.fFolders : FOLDER_BLOCKS).filter((b) => FOLDER_BLOCKS.includes(b));
+// the example under each row: Al Green's Love and Happiness, as it would be filed today
+const EX_SONG = { Artist: 'Al Green', Song: 'Love and Happiness', Tempo: '98', Key: 'G#m', Year: '1972', Album: "I'm Still in Love with You", Era: "70's", Genre: 'R&B' };
+function exampleName(s) { const plain = String(s.fArt || '').startsWith('Plain'), v = (b) => b === 'Artist' && plain ? EX_SONG.Artist.replace(/[’'`]/g, '') : EX_SONG[b];
+  const bl = nameBlocks(s); const got = bl.map(v); if (!bl.includes('Song')) got.push(EX_SONG.Song); return got.join(' - ') + ' (drm).flac'; }
+function exampleFolders(s) { return folderBlocks(s).map((b) => b === 'Album' ? `${EX_SONG.Album} (${EX_SONG.Year})` : EX_SONG[b]).concat(EX_SONG.Song).join(' › '); }
+function blockRow(kind, label, blocks, all, sepr, fixedEnd) {
+  const lbl = (b) => kind === 'f' && b === 'Album' ? 'Album (year)' : b;
+  const chips = blocks.map((b) => `<span class="blk" draggable="true" data-blk="${kind}:${b}" title="Drag to move · × to take out">${esc(lbl(b))}<button class="blkx" data-blkx="${kind}:${b}" aria-label="Take out ${esc(lbl(b))}">${ic('x', 10)}</button></span>`);
+  if (fixedEnd) chips.push(`<span class="blk fixed" title="Always last: each song has its own folder, its stems beside it">${fixedEnd}</span>`);
+  const add = all.filter((b) => !blocks.includes(b)).map((b) => `<button class="blkadd" data-blkadd="${kind}:${b}">+ ${esc(lbl(b))}</button>`).join('');
+  return `<div class="blkrow"><span class="blkl">${label}</span><div class="blkbox" data-blkbox="${kind}">${chips.join(`<span class="blksep">${sepr}</span>`)}${kind === 'n' ? `<span class="blk fixed" title="The stem's tag: (ful), (drm), (ton), (vox)">(stem)</span>` : ''}</div></div>
+    ${add ? `<div class="blkadds">${add}</div>` : ''}`;
+}
+// one switch, Live style: two buttons side by side, the lit one is the setting (Andy's grill Dec 23)
+const onoff = (attr, on, a = 'On', b = 'Off') => `<span class="seg" role="group">${[[a, true], [b, false]].map(([t, v]) => `<button type="button" ${attr}="${v ? 'on' : 'off'}" class="${on === v ? 'on' : ''}" aria-pressed="${on === v}">${t}</button>`).join('')}</span>`;
+const shortPath = (p) => String(p || '').split('/').filter(Boolean).slice(-2).join(' › ') || 'not set';
 function renderSettings() {
   const s = S.settings, P = S.pre; if (!P) return;
-  const pr = P.params, ps = pr.settings || (pr.settings = {});
+  const pr = P.params, ps = pr.settings || (pr.settings = {}), V = S.prefsV || {}; prefsLoad();
   const sel = (k, opts, v) => `<select class="sel" data-k="${k}">${opts.map((o) => `<option ${String(o) === String(v) ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>`;
   const psel = (k, opts, v) => `<select class="sel" data-p="${k}">${opts.map((o) => `<option ${String(o) === String(v) ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>`;
-  const num = (k, v, lo, hi) => `<input class="sel" type="number" min="${lo}" max="${hi}" step="1" data-p="${k}" value="${v}" style="width:58px">`;
-  // Andy 01:19-01:21 Dec 18 (thread "Unify the Preferences menu"): pages grouped by what they change. App-wide first
-  // (Library, Waveform, Names, Song rack), then this folder's preset (Scan, Clips). The preset row shows only on the
-  // folder pages, with grey buttons; the empty "Scan: beats" page and the clips' start levels went.
   const fname = esc((P.folder || 'Music Stems').split('/').pop());
   const w = S.watch || {}, root = (S.rootName || '').replace(/\/$/, ''), wpath = w.home ? root + '/' + w.home : root;
   const used = P.name && !P.name.startsWith('Folder: ') ? 'Saved preset' : P.name ? 'Used by ' + (P.folders.length ? P.folders.join(', ') : 'no folder yet') : 'Used by folders without their own preset';
   if (!S.rkExp) { S.rkExp = {}; api('/api/rack', {}).then((r) => { S.rkExp = r.export || {}; if (S.settingsOpen) renderSettings(); }).catch(() => {}); }
   const X = S.rkExp;
-  const rsel = (k, o) => `<select class="sel" data-rkx="${k}">${o.map((v) => `<option ${(X[k] || o[0]) === v ? 'selected' : ''}>${v}</option>`).join('')}</select>`;  // same dropdowns as every other page (Andy 01:34 Dec 18)
-  const usel = (k, opts, v, u) => { const o = opts.includes(+v) ? opts : opts.concat(+v).sort((a, b) => a - b); return `<select class="sel" data-p="${k}">${o.map((n) => `<option value="${n}" ${+v === n ? 'selected' : ''}>${n} ${u}</option>`).join('')}</select>`; };  // the unit sits inside the box (Andy 01:34 Dec 18)
-  const pct = (k, v) => `<select class="sel" data-p="${k}">${[0, 25, 50, 75, 100].map((n) => `<option value="${n}" ${+v === n ? 'selected' : ''}>${n}%</option>`).join('')}</select>`;  // Andy 01:3x Dec 18: velocity defaults in the Clips page
+  const usel = (k, opts, v, u) => { const o = opts.includes(+v) ? opts : opts.concat(+v).sort((a, b) => a - b); return `<select class="sel" data-p="${k}">${o.map((n) => `<option value="${n}" ${+v === n ? 'selected' : ''}>${n} ${u}</option>`).join('')}</select>`; };
+  const pct = (k, v) => `<select class="sel" data-p="${k}">${[0, 25, 50, 75, 100].map((n) => `<option value="${n}" ${+v === n ? 'selected' : ''}>${n}%</option>`).join('')}</select>`;
   const MS = [5, 10, 15, 20, 25, 30, 40, 50, 60, 80, 100];
   const stemB = (t) => `<b style="color:${TXTC[t] || TAGC[t] || COLORS[t]}">(${t})</b>`;
-  $('#settings').innerHTML = `<div class="phead"><b>Preferences</b><span style="flex:1"></span><button class="tb" id="setclose" aria-label="Close">${ic('x')}</button></div>
-    <div class="prefs"><nav class="pnav" aria-label="Preferences sections">${PREF_SECS.map(([k, l]) => (k === 'library' ? '<div class="pscope">App-wide</div>' : k === 'scan' ? `<div class="pscope" title="${fname}">This folder</div>` : '') + `<button class="pnb ${prefSec() === k ? 'on' : ''}" data-psec="${k}">${l}</button>`).join('')}</nav><div class="pbody">
-    <div class="prow"><span class="mut" title="${esc(used)}">${fname} uses</span>
-      <select class="sel" id="presetpick" title="${esc(used)}">${P.options.map(([v, l]) => `<option value="${esc(v)}" ${v === P.name ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>
-      <button class="tb" id="presaveas" title="Keep these settings as a named preset, e.g. Motown soul. Any folder can start from it or use it.">Save as…</button>
-      ${P.name && !P.name.startsWith('Folder: ') ? '<button class="tb" id="predel" title="Delete this preset (folders keep their copies)">Delete</button>' : ''}
-      ${P.folder != null && P.name !== 'Folder: ' + (P.folder || 'Music Stems') ? `<button class="tb" id="preuse" title="Give ${fname} a copy of this preset. Done songs change only when you rescan the folder.">Use for ${fname}</button>` : ''}
-      <span style="flex:1"></span>
-</div>
-    <div class="card" data-sec="library"><h3>Library</h3>
-      <label><span>Watched folder</span><span class="pwatch"><span class="mut" title="${esc(wpath)}">${esc(wpath.split('/').filter(Boolean).slice(-2).join(' › ') || 'not set')}</span><button class="tb" data-shpick>Change…</button></span></label>
-      <label>New songs start by themselves${sel('watchStart', ['On', 'Off'], s.watchStart === 'Off' ? 'Off' : 'On')}</label><p>On: songs dropped in the watched folder are split and scanned straight away. Off: they wait for you.</p>
-      <label>Songs at once${sel('parallel', ['1', '2', '3', '4'], String(s.parallel || 2))}</label><p>Songs scanned side by side. Each needs ~1.5 GB; the app waits if memory runs low. 2 is safe on 16 GB with Live open.</p>
-      <label>Split as songs land${sel('streamSplit', ['On', 'Off'], s.streamSplit === true || s.streamSplit === 'On' ? 'On' : 'Off')}</label><p>On: each song is split as soon as it passes Check, and scanned when its stems are back. Off: songs go up in groups of 20.</p></div>
-    <div class="card" data-sec="waveform"><h3>Waveform</h3>
+  const folder = (label, path, act, btn = 'Change…') => `<div class="plab"><span>${label}</span><span class="pwatch"><span class="mut" title="${esc(path || '')}">${esc(shortPath(path))}</span><button class="tb" data-pfold="${act}">${btn}</button></span></div>`;
+  // this folder's preset: "<Section> for this folder: New R&B ... uses [Default]" (Scan page top, Clips under Exports)
+  const presetHead = (title) => `<div class="psect"><span class="pst">${title}</span><span class="psf" title="${esc(used)}">for this folder: ${fname}</span><span style="flex:1"></span>
+      <span class="mut">uses</span><select class="sel" data-presetpick title="${esc(used)}">${P.options.map(([v, l]) => `<option value="${esc(v)}" ${v === P.name ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>
+      <button class="tb" data-preset="saveas" title="Keep these settings as a named preset, e.g. Motown soul. Any folder can start from it or use it.">Save as…</button>
+      ${P.name && !P.name.startsWith('Folder: ') ? '<button class="tb" data-preset="del" title="Delete this preset (folders keep their copies)">Delete</button>' : ''}
+      ${P.folder != null && P.name !== 'Folder: ' + (P.folder || 'Music Stems') ? `<button class="tb" data-preset="use" title="Give ${fname} a copy of this preset. Done songs change only when you rescan the folder.">Use for ${fname}</button>` : ''}</div>`;
+  const genres = V.genres || ['R&B', 'Pop', 'Rock', 'Electronic', 'Hip Hop'];
+  const lookOn = (k) => s[k] !== 'Off';
+  $('#settings').innerHTML = `<div class="phead"><b>Settings</b><span style="flex:1"></span><button class="tb" id="setclose" aria-label="Close">${ic('x')}</button></div>
+    <div class="prefs"><nav class="pnav" aria-label="Settings pages">${PREF_SECS.map(([k, l]) => (k === 'general' ? '<div class="pscope">App</div>' : k === 'downloads' ? '<div class="pscope">Process</div>' : '') + `<button class="pnb ${prefSec() === k ? 'on' : ''}" data-psec="${k}">${l}</button>`).join('')}</nav><div class="pbody">
+    <div class="card" data-sec="general"><h3>General</h3>
       <label>Scroll speed${sel('scrollSpeed', ['Slow', 'Medium', 'Fast'], s.scrollSpeed || 'Slow')}</label><p>How far a mouse or trackpad swipe moves the waveform.</p>
-      <h4>While you check</h4>
-      <label>→ skips to likely changes${sel('railsSkip', ['On', 'Off'], s.railsSkip || 'On')}</label><p>While you tap parts, → jumps to 2 bars before the next likely change.</p>
-      <label>Show likely-change marks${sel('railsTicks', ['Off', 'On'], s.railsTicks || 'Off')}</label><p>Orange ticks at likely changes while you tap parts. Off so they don't sway you.</p></div>
-    <div class="card" data-sec="names"><h3>Names</h3><p>Applied at Export, to stems and racks. .asd files move with the audio.</p>${NAME_Q.map(([k, l, o]) => `<label>${l}${sel(k, o, s[k])}</label>`).join('')}<div class="ex">${esc(nameExample(s))}</div></div>
-    <div class="card" data-sec="rack"><h3>Song rack</h3><p>The same settings as under the Export arrow: change either.</p>
-      <label><span>Racks folder</span><input class="sel" data-rkx="rackFolder" value="${esc(X.rackFolder || '')}" spellcheck="false" placeholder="Stem App" style="width:100%"></label><p>Racks go here, in the same decade/genre folders as Music Stems.</p>
-      <label><span>Rack name</span><span class="mut">Follows Names</span></label>
-      <label><span>Live tags</span>${rsel('rackTags', ['On', 'Off'])}</label>
-      <label><span>Missing part</span>${rsel('rackMissing', ['Empty', 'Next', 'Hide'])}</label><p>When a pad's part isn't in a song: leave the pad empty, use the next part, or hide the pad.</p>
-      <h4>Pad layout</h4><p>Each song can have its own pad layout. Songs without one use the shared layout.</p>
-      <div class="rkprefs"><button class="tb" data-rk="setdef" ${S.rk && S.rk.rack ? '' : 'disabled'} title="Songs without their own layout start from this one">Use this song's pad layout for all songs</button>
-      <button class="tb" data-rk="reset" ${S.rk && S.rk.own ? '' : 'disabled'} title="Drop this song's own layout: it follows the shared one again">Put this song back on the shared layout</button></div>
-      <div class="mut" style="font-size:12px">${S.rk ? (S.rk.own ? 'This song has its own layout.' : 'This song uses the shared layout.') : 'Open a song to change its layout.'}</div></div>
-    <div class="card" data-sec="scan"><h3>Scan</h3><p>Finds beats and tempo. The backbeat (snare on 2 and 4) decides 70 vs 140 BPM and swing. Every 5 songs you set, Scan tries better numbers and keeps only what scores better.</p>
-      <label>Warp markers${psel('settings.markerEvery', ['Drift only', 'Every 2 bars', 'Every bar', 'Every 8 bars'], ps.markerEvery || 'Every 2 bars')}</label><p>On the kick of the 1. Bars with no clear hit are skipped.</p>
+      <h4>Runs by itself</h4>
+      <div class="plab">File downloads${onoff('data-autofile', !!V.autoFile)}</div><p>On: Soulseek's finished downloads are renamed and filed into Music Stems by themselves. Off: they stay in Soulseek's folder.</p>
+      <div class="plab">Split and scan new songs${onoff('data-autonew', !!V.autoNew)}</div><p>On: new songs (filed downloads and songs dropped in the watched folder) are split and scanned straight away. Off: they wait for you to press Scan.</p>
+      <h4>Speed</h4>
+      <label>Songs at once${sel('parallel', ['1', '2', '3', '4'], String(s.parallel || 2))}</label><p>Songs scanned side by side. Each needs ~1.5 GB; the app waits if memory runs low. 2 is safe on 16 GB with Live open.</p>
+      <div class="plab">Split as songs land${onoff('data-stream', s.streamSplit === true || s.streamSplit === 'On')}</div><p>On: each song is split as soon as it passes Check, and scanned when its stems are back. Off: songs go up in groups of 20.</p></div>
+    <div class="card" data-sec="downloads"><h3>Downloads</h3>
+      ${folder('Downloading folder', V.incomplete, 'incomplete')}<p>Where Soulseek keeps songs still coming in. The app never touches them.</p>
+      ${folder('Completed folder', V.complete, 'complete')}<p>Where Soulseek puts finished songs. They file from here.</p>
+      ${V.complete && V.found === false ? '<div class="pwarn">Can’t find this folder. Pick the one Soulseek saves finished songs in.</div>' : ''}
+      <h4>Filing</h4>
+      <div class="plab">Fake FLAC check${onoff('data-lossless', s.losslessCheck !== 'Off')}</div><p>A FLAC made from an MP3 has its top end cut off like a wall. On: those go to Stem App › Problems › Not lossless instead of the library.</p>
+      <div class="plab plrow"><span>Genres</span><div class="gchips">${genres.map((g) => `<span class="gchip">${esc(g)}<button data-genrex="${esc(g)}" aria-label="Take ${esc(g)} off the list" title="Take off the list">${ic('x', 10)}</button></span>`).join('')}<button class="blkadd" data-genreadd>+ Genre</button></div></div><p>The genre folders new songs file into. A song whose genre isn't on the list waits under "Needs a genre".</p>
+      <div class="plab"><span>Look up years on</span><span class="ptogs">${[['lookDiscogs', 'Discogs'], ['lookDeezer', 'Deezer']].map(([k, t]) => `<button type="button" class="ptog ${lookOn(k) ? 'on' : ''}" data-look="${k}" aria-pressed="${lookOn(k)}">${t}</button>`).join('')}</span></div><p>When a file doesn't say its year and album, the app asks these. Both off: only the file info and answers it already has.</p>
+      ${lookOn('lookDiscogs') ? `<label><span>Discogs key</span><input class="sel pkey" type="password" data-discogs autocomplete="off" spellcheck="false" placeholder="${V.hasDiscogsKey ? 'Saved · type to replace' : 'Paste your Discogs key'}"></label><p>Your personal Discogs token. Kept only on your drive (Stem App › Catalog).</p>` : ''}
+      <h4>Renaming</h4><p class="keep pnote">For new downloads only: songs already in the library keep their names.</p>
+      ${blockRow('n', 'File name', nameBlocks(s), NAME_BLOCKS, '–')}
+      <div class="pex"><span class="pexl">Example</span>${ic('wave', 14)}<span>${esc(exampleName(s))}</span></div>
+      ${blockRow('f', 'Folders', folderBlocks(s), FOLDER_BLOCKS, '›', 'Song')}
+      <div class="pex"><span class="pexl">Example</span>${ic('fold', 14)}<span>${esc(exampleFolders(s))}</span></div>
+      <label>Duplicates${sel('fClash', ['V2', 'Alt 2', '(2)'], s.fClash || 'V2')}</label><p>What goes after a second copy's name, e.g. Love and Happiness V2.</p>
+      <label>Artist names${sel('fArt', ['Keep as tagged', 'Plain (no apostrophes/accents)'], s.fArt || 'Keep as tagged')}</label></div>
+    <div class="card" data-sec="library"><h3>Library</h3>
+      ${folder('Music Stems folder', V.root || root, 'root', 'Show in Finder')}<p>Where every filed song lives. Moving it is a job for the setup, not this window.</p>
+      ${folder('Watched folder', wpath, 'watch')}<p>Songs dropped here are picked up as new songs.</p></div>
+    <div class="card" data-sec="scan">${presetHead('Scan')}
       <label>Let the band drift up to${usel('settings.driftMs', MS, ps.driftMs ?? 30, 'ms')}</label><p>Past that, the bar's 1 gets a warp marker (for live drummers).</p>
       <label>Felt tempo<select class="sel" data-p="settings.answers.feel">${[['auto', 'As it feels'], ['half', 'Always half time']].map(([v, t]) => `<option value="${v}" ${((ps.answers || {}).feel || 'auto') === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
       <h4>Flag a song when</h4>
       <label>The grid misses the drums by${usel('settings.offDrumsMs', MS, ps.offDrumsMs ?? 20, 'ms')}</label><p>Catches songs that would flam against a click.</p>
       <label>A stem is quieter than usual by${usel('settings.gainWarnDb', [20, 24, 30], Math.max(20, ps.gainWarnDb ?? 20), 'dB')}</label><p>Vs the same stem in this folder's other songs (near-empty stems).</p></div>
-    <div class="card" data-sec="clips"><h3>Clips</h3><p>How each clip plays in Live. A song's own choice from the waveform still wins.</p>
+    <div class="card" data-sec="exports"><h3>Exports</h3>
+      <label><span>Racks folder</span><input class="sel prk" data-rkx="rackFolder" value="${esc(X.rackFolder || '')}" spellcheck="false" placeholder="Stem App"></label><p>Racks go here, in the same era/genre folders as Music Stems.</p>
+      <div class="plab"><span>Live tags</span>${onoff('data-rkseg="rackTags"', (X.rackTags || 'On') === 'On')}</div>
+      <label><span>Missing part</span><select class="sel" data-rkx="rackMissing">${['Empty', 'Next', 'Hide'].map((v) => `<option ${(X.rackMissing || 'Empty') === v ? 'selected' : ''}>${v}</option>`).join('')}</select></label><p>When a pad's part isn't in a song: leave the pad empty, use the next part, or hide the pad.</p>
+      <div class="pdiv">${presetHead('Clips')}</div>
       <h4>Launch</h4>
       ${['ful', 'drm', 'ton', 'vox', 'fill'].map((t) => `<label><span>${stemB(t)}</span>${psel('settings.launch.' + t, LAUNCH, (ps.launch || {})[t] || (t === 'fill' ? 'Gate' : 'Trigger'))}</label>`).join('')}
       <h4>Playing</h4>
@@ -181,11 +213,11 @@ function renderSettings() {
   </div></div>`;
   // help lines become an ⓘ on their setting (hover to read), so the panel shows only the settings (Andy 2026-12-12)
   $('#settings').querySelectorAll('.card p:not(.keep)').forEach((p) => {
-    let t = p.previousElementSibling; while (t && !/^(LABEL|H3|H4)$/.test(t.tagName)) t = t.previousElementSibling;
+    let t = p.previousElementSibling; while (t && !/^(LABEL|H3|H4)$/.test(t.tagName) && !t.classList.contains('plab')) t = t.previousElementSibling;
     if (!t) return;
     let i = t.querySelector('.tipi');
     if (!i) { i = document.createElement('span'); i.className = 'tipi'; i.innerHTML = ic('info', 12); i.dataset.tip = '';
-      if (t.tagName === 'LABEL') {  // keep the label's text and its ⓘ together as the label's first flex item
+      if (t.tagName === 'LABEL' || t.classList.contains('plab')) {  // keep the label's text and its ⓘ together as the label's first flex item
         const w = document.createElement('span'), first = t.firstChild;
         if (first && first.nodeType === 3) { t.insertBefore(w, first); w.appendChild(first); } else if (first && first.tagName === 'SPAN' && !first.querySelector('input,select')) { t.insertBefore(w, first); w.appendChild(first); } else t.insertBefore(w, first);
         w.appendChild(i);
@@ -206,29 +238,71 @@ document.addEventListener('mouseover', (e) => { const i = e.target.closest && e.
   b.style.left = Math.max(6, Math.min(innerWidth - w - 6, r.left - 10)) + 'px'; b.style.top = (r.bottom + 6 + h > innerHeight ? r.top - h - 6 : r.bottom + 6) + 'px'; });
 $('#settings').addEventListener('change', async (e) => {
   const el = e.target;
-  if (el.id === 'presetpick') return openPanel(el.value);
+  if (el.dataset.presetpick != null) return openPanel(el.value);
+  if (el.dataset.discogs != null) { const v = el.value.trim(); if (!v) return; try { await api('/api/discogs/key', { key: v }); status('Discogs key saved on your drive', 3000); } catch (x) { return status(x.message, 5000); } return prefsLoad(true); }
   if (el.dataset.p) { const v = el.type === 'checkbox' ? (el.checked ? 1 : 0) : /^-?\d+(\.\d+)?$/.test(el.value) ? +el.value : el.value; setPre(el.dataset.p, v); presetLater(); return; }
   if (el.dataset.rkx) { const k = el.dataset.rkx, v = el.value.trim(); S.rkExp = Object.assign({}, S.rkExp, { [k]: v }); try { await api('/api/settings', { [k]: v }); } catch (x) { status(x.message, 4000); } S.namesKey = null; if (typeof shellRender === 'function') shellRender(true); return; }
   const k = el.dataset.k; if (!k) return;
   const v = /^-?\d+$/.test(el.value) ? +el.value : el.value;
   S.settings[k] = v; S.settings = await api('/api/settings', S.settings); renderSettings(); listChanged(); renderTray();
 });
+// one setting changed from a switch or a block row: saved at once, the window redrawn
+async function setSetting(o) { try { S.settings = await api('/api/settings', o); } catch (x) { return status(x.message, 4000); } renderSettings(); }
+async function settingsClick(e) {
+  const t = e.target.closest('button'); if (!t) return false; const d = t.dataset;
+  if (d.autofile) { const on = d.autofile === 'on'; try { await api('/api/downloads/auto', { on }); } catch (x) { status(x.message, 4000); } status(on ? 'Finished downloads now rename and file themselves' : 'Downloads stay in Soulseek’s folder', 3500); prefsLoad(true); if (typeof dlLoad === 'function') dlLoad(true); return true; }
+  if (d.autonew) { const on = d.autonew === 'on'; try { await api('/api/auto-new', { on }); } catch (x) { status(x.message, 4000); } status(on ? 'New songs split and scan by themselves' : 'New songs wait for you to press Scan', 3500); S.settings = await api('/api/settings'); prefsLoad(true); return true; }
+  if (d.stream) { await setSetting({ streamSplit: d.stream === 'on' }); return true; }
+  if (d.lossless) { await setSetting({ losslessCheck: d.lossless === 'on' ? 'On' : 'Off' }); return true; }
+  if (d.look) { await setSetting({ [d.look]: S.settings[d.look] === 'Off' ? 'On' : 'Off' }); return true; }
+  if (d.rkseg) { const k = d.rkseg, v = t.textContent.trim(); S.rkExp = Object.assign({}, S.rkExp, { [k]: v }); try { await api('/api/settings', { [k]: v }); } catch (x) { status(x.message, 4000); } renderSettings(); return true; }
+  if (d.pfold) { const k = d.pfold;
+    if (k === 'watch') { if (typeof shAct === 'function') await shAct('pick'); renderSettings(); return true; }
+    if (k === 'root') { try { await api('/api/reveal', { rel: '' }); } catch (x) { status(x.message, 4000); } return true; }
+    status('Pick the folder in the Mac window…', 4000);
+    try { const r = await api('/api/downloads/folder', { which: k }); if (!r.cancelled) status(k === 'complete' ? 'Completed folder set' : 'Downloading folder set', 3000); } catch (x) { status(x.message, 5000); }
+    prefsLoad(true); if (typeof dlLoad === 'function') dlLoad(true); return true; }
+  const G = () => (S.prefsV && S.prefsV.genres) || [];
+  if (d.genrex) { const g = G().filter((x) => x !== d.genrex); if (!g.length) { status('Keep at least one genre', 3000); return true; }
+    if (!(await askBox(`Take <b>${esc(d.genrex)}</b> off the list?`, 'Take it off', 'Enter', 'Songs already filed stay where they are. New songs of that genre wait under “Needs a genre”.'))) return true;
+    await setSetting({ genres: g }); prefsLoad(true); return true; }
+  if (d.genreadd != null) { const n = ((await typeBox('Add a genre', '', 'Add', 'e.g. World')) || '').trim(); if (!n) return true;
+    if (G().some((x) => x.toLowerCase() === n.toLowerCase())) { status(`${n} is already on the list`, 3000); return true; }
+    await setSetting({ genres: G().concat(n) }); prefsLoad(true); return true; }
+  if (d.blkx || d.blkadd) { const [kind, b] = (d.blkx || d.blkadd).split(':'), s0 = S.settings, key = kind === 'n' ? 'fBlocks' : 'fFolders';
+    let L = kind === 'n' ? nameBlocks(s0) : folderBlocks(s0);
+    if (d.blkx) { if (kind === 'n' && b === 'Song') { status('A file always says which song it is', 3000); return true; } L = L.filter((x) => x !== b); }
+    else L = L.concat(b);
+    await setSetting({ [key]: L }); return true; }
+  return false;
+}
+// the renaming blocks move by dragging one onto another (no drag dots: the whole block is the handle, Andy 18:53)
+let blkDrag = null;
+$('#settings').addEventListener('dragstart', (e) => { const b = e.target.closest && e.target.closest('[data-blk]'); if (!b) return; blkDrag = b.dataset.blk; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', blkDrag); b.classList.add('drag'); });
+$('#settings').addEventListener('dragend', (e) => { blkDrag = null; $('#settings').querySelectorAll('.blk.drag,.blk.over').forEach((x) => x.classList.remove('drag', 'over')); });
+$('#settings').addEventListener('dragover', (e) => { const b = e.target.closest && e.target.closest('[data-blk]'); if (!b || !blkDrag || b.dataset.blk.split(':')[0] !== blkDrag.split(':')[0]) return; e.preventDefault(); $('#settings').querySelectorAll('.blk.over').forEach((x) => x !== b && x.classList.remove('over')); b.classList.add('over'); });
+$('#settings').addEventListener('drop', async (e) => { const b = e.target.closest && e.target.closest('[data-blk]'); if (!b || !blkDrag) return; e.preventDefault();
+  const [kind, from] = blkDrag.split(':'), to = b.dataset.blk.split(':')[1]; if (b.dataset.blk.split(':')[0] !== kind || from === to) return;
+  const key = kind === 'n' ? 'fBlocks' : 'fFolders', L = (kind === 'n' ? nameBlocks(S.settings) : folderBlocks(S.settings)).slice(), i = L.indexOf(from), j = L.indexOf(to);
+  L.splice(i, 1); L.splice(j, 0, from); blkDrag = null; await setSetting({ [key]: L }); });
 $('#settings').addEventListener('click', async (e) => {
-  if (e.target.closest('#presaveas')) { const n = await typeBox('Name this preset', '', 'Save', 'e.g. Motown soul'); if (!n) return;
+  if (await settingsClick(e)) return;
+  if (e.target.closest('[data-preset="saveas"]')) { const n = await typeBox('Name this preset', '', 'Save', 'e.g. Motown soul'); if (!n) return;
     if ((S.pre.options || []).some(([v]) => v === n.trim()) && !(await askBox(`<b>${esc(n.trim())}</b> already exists. Replace it?`, 'Replace', 'Enter'))) return;
     try { S.pre = await api('/api/preset/saveas', { new: n.trim(), params: S.pre.params, folder: curFolder() }); renderSettings(); status(`Saved preset "${n.trim()}".`); } catch (x) { status(String(x.message || x), 5000); } return; }
-  if (e.target.closest('#predel')) { const n = S.pre.name; if (!(await askBox(`Delete the preset <b>${esc(n)}</b>?`, 'Delete', 'Enter', 'Folders keep their copies.'))) return;
+  if (e.target.closest('[data-preset="del"]')) { const n = S.pre.name; if (!(await askBox(`Delete the preset <b>${esc(n)}</b>?`, 'Delete', 'Enter', 'Folders keep their copies.'))) return;
     S.pre = await api('/api/preset/delete', { name: n, folder: curFolder() }); renderSettings(); status(`Deleted "${n}".`); return; }
-  if (e.target.closest('#preuse')) { const f = curFolder(), n = S.pre.name, fn = (f || 'Music Stems').split('/').pop();
+  if (e.target.closest('[data-preset="use"]')) { const f = curFolder(), n = S.pre.name, fn = (f || 'Music Stems').split('/').pop();
     if (!(await askBox(`Use <b>${esc(n ? n.replace(/^Folder: /, '') : 'Default')}</b> for ${esc(fn)}?`, 'Use it', 'Enter', `${esc(fn)} gets its own copy, replacing its current settings. Done songs change only when you rescan the folder.`))) return;
     S.pre = await api('/api/preset/use', { name: n, folder: f }); renderSettings(); status(`${fn}: copy of "${n ? n.replace(/^Folder: /, '') : 'Default'}"`); return; }
   const b = e.target.closest('button'); if (!b) return;
-  if (b.dataset.shpick != null) { if (typeof shAct === 'function') shAct('pick'); return; }
   if (b.dataset.psec) { S.prefSec = b.dataset.psec; localStorage.setItem('prefSec', S.prefSec); return showPrefSec(); }
   if (b.id === 'setclose') return COG.click();
   if (b.dataset.open) return openSong(b.dataset.open);
 });
-COG.onclick = async () => { S.settingsOpen = !S.settingsOpen; if (S.settingsOpen) await openPanel(); $('#settings').style.display = S.settingsOpen ? 'flex' : 'none'; COG.classList.toggle('on', S.settingsOpen); };
+// Settings opens on the page for the tab on screen (Downloads, Library, Exports); a link to a page (data-pref) wins
+COG.onclick = async (page) => { S.settingsOpen = !S.settingsOpen;
+  if (S.settingsOpen) { const k = typeof page === 'string' ? page : PREF_FOR_TAB[S.panel]; if (k) { S.prefSec = k; localStorage.setItem('prefSec', k); } prefsLoad(true); await openPanel(); } $('#settings').style.display = S.settingsOpen ? 'flex' : 'none'; COG.classList.toggle('on', S.settingsOpen); };
 
 // ---------- resizable panes ----------
 // Andy 14:44 Dec 15: the panels have fixed sizes, no drag handles: the left panel is the same width for Folders and
@@ -251,3 +325,6 @@ whenReady(fitWindow);
 function fitWindow() { document.body.classList.toggle('narrow', innerWidth < 1100); applySizes(); fitCols(); }
 addEventListener('resize', () => { clearTimeout(fitWindow.t); fitWindow.t = setTimeout(() => { fitWindow(); draw(); drawMinis(); }, 60); });
 
+// a "Settings › <page>" link anywhere outside the panel (the Downloads list's notes) opens that page
+document.addEventListener('click', (e) => { const pf = e.target.closest && e.target.closest('[data-pref]'); if (!pf || pf.closest('#rpanel')) return;
+  S.prefSec = pf.dataset.pref; localStorage.setItem('prefSec', pf.dataset.pref); if (!S.settingsOpen) COG.onclick(pf.dataset.pref); else showPrefSec(); });

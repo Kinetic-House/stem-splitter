@@ -499,9 +499,18 @@ class H(BaseHTTPRequestHandler):
             elif u.path == "/api/downloads/scan":  # ⋯ > Split and scan downloads by themselves / Skip Electronic
                 import downloads
                 self._json(downloads.set_scan(body.get("on"), body.get("skipElectronic")))
-            elif u.path == "/api/downloads/folder":  # ⋯ > Soulseek folder
+            elif u.path == "/api/downloads/folder":  # Settings > Downloads > Completed / Downloading folder
                 import downloads
-                self._json(downloads.pick_folder())
+                self._json(downloads.pick_folder(str(body.get("which") or "complete")))
+            elif u.path == "/api/prefs":  # the Settings window's folders and switches
+                import downloads
+                self._json(downloads.prefs())
+            elif u.path == "/api/auto-new":  # Settings > General > Split and scan new songs (one switch)
+                import downloads
+                self._json(downloads.set_auto_new(bool(body.get("on"))))
+            elif u.path == "/api/discogs/key":  # Settings > Downloads > Discogs key (saved on the drive only)
+                import downloads
+                self._json(downloads.set_discogs_key(str(body.get("key") or "")))
             elif u.path == "/api/home/pick":
                 self._json(E.pick_home())
             elif u.path == "/api/reveal":
@@ -522,5 +531,6 @@ if __name__ == "__main__":
     _RK.start_tag_loop()  # racks sent while Live was open get their tags once it's closed
     E.start_watch()  # watched folders: new songs join the tray and start by themselves
     import downloads
+    downloads.migrate_settings()  # the merged "Split and scan new songs" switch starts Off (Andy, Dec 23)
     downloads.start_loop()  # Soulseek's finished downloads file themselves on open and as they finish (Andy Dec 23)
     srv.serve_forever()

@@ -534,3 +534,15 @@ A **Warp** toggle sits after Tap in the song strip's tempo group (same `.tb.q` c
 - Typing a value (a chord, a preset's name) uses `typeBox(q, value, yes, hint)`: the same box with one text line, the old value selected. Enter gives the words back, Esc or a blank line gives nothing.
 - Never `confirm()`, `prompt()` or `alert()`: the grey "localhost says" box breaks the look, and the Push can't answer it. tools/ui_smoke/popups.test.js fails if one comes back.
 - Where an action can be taken back, the question ends "Undo… (bottom right) …" (§32).
+
+## 25. One Settings window (2026-12-23)
+Andy's grill (thread "Unify the app's settings into one menu"). Replaces section 22's page list.
+- **One window, "Settings" (⌘,)**, opened from ⋯ › Settings… or a "Settings › <page>" link. It opens on the page for the tab on screen (Downloads, Library, Exports).
+- **Pages in the order songs travel**, no numbers. App: **General** (Scroll speed; "Runs by itself": File downloads, Split and scan new songs; "Speed": Songs at once, Split as songs land). Process: **Downloads** (Downloading + Completed folders; Filing: Fake FLAC check, Genres, Look up years on Discogs/Deezer, Discogs key; Renaming), **Library** (Music Stems folder, Watched folder), **Scan** (this folder's preset), **Exports** (Racks folder, Live tags, Missing part; Clips, this folder's preset, under a divider).
+- **⋯ menu** keeps only actions: Refresh folders, Lab, Settings….
+- **On/Off** are Live-style two-button switches (`.seg`), the lit one is the setting.
+- **Every page is 760px wide.**
+- **Renaming blocks:** one-line rows of blocks in a dark box (`--grey-900`), drag a block onto another to move it, × on hover takes it out, "+ Block" chips (dashed) under the box add one back. Folders always end in the song's own folder (grey, fixed). Under each row an "EXAMPLE" caption (10px caps) with a wave or folder icon shows Al Green's Love and Happiness as it would be filed. No left edge bar. Applies to new downloads only.
+- **Folder preset sections** start with "<Section> for this folder: <name>" and "uses [preset]" with Save as… / Delete / Use for …. Under Exports they sit below a 1px `--grey-500` divider.
+- The yellow Exports arrow shows the rack settings, then asks "Send N set songs to Live?" (Cancel / Send).
+- Pad layout buttons moved to the pads' right-click menu.

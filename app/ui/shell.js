@@ -48,7 +48,9 @@ function shellInit() {
   const frame = document.createElement('div'); frame.id = 'frame'; const lcol = document.createElement('div'); lcol.id = 'lcol';
   main.parentElement.insertBefore(frame, main); lcol.append(tb, main);
   const rp = document.createElement('aside'); rp.id = 'rpanel'; rp.setAttribute('aria-label', 'Home, Lab, Export and the song rack');
-  rp.innerHTML = `<div id="rphd"><span class="rptabs" role="tablist"></span><span style="flex:1"></span><button id="rppref" class="rpico" title="More: watched folder, Preferences (⌘,)" aria-label="More" aria-haspopup="menu" aria-expanded="false">${ic('more', 16)}</button><button id="rpgo" class="go"></button></div><div id="rptop"></div><div id="rpbot"></div>`;
+  rp.innerHTML = `<div id="rphd"><span class="rptabs" role="tablist"></span><span style="flex:1"></span><button id="rpgo" class="go"></button></div><div id="rptop"></div><div id="rpbot"></div>`;
+  // Andy 19:38 Dec 23: the settings button sits at the very right of the top bar, as a gear (was ⋯ beside the tabs)
+  tb.insertAdjacentHTML('beforeend', `<button id="rppref" class="rpico" title="Settings (⌘,), Refresh folders, Lab" aria-label="Settings" aria-haspopup="menu" aria-expanded="false">${ic('gear', 16)}</button>`);
   frame.append(rp, lcol); document.body.classList.toggle('padsfold', S.padsFold); requestAnimationFrame(padsFoldWidth);
   const fb = $('#footbar'); if (fb) { frame.after(fb); const sp = document.createElement('div'); sp.id = 'rpstrip'; sp.hidden = true; fb.prepend(sp); }  /* Andy 20:18 Dec 18: the Checking / Scan strip lives at the far left of the footer */  // Andy 23:44 Dec 17: app-wide notes + scan progress in a thin footer the full width of the window, like Live's status bar
   if (typeof applySizes === 'function') requestAnimationFrame(applySizes);  // Andy 06:37 Dec 16: the lower panel fits the rack's 2 rows (needs the panel's width)
@@ -291,7 +293,7 @@ function rpRender(force) {
   go.hidden = !xp && !bulb; go.classList.toggle('lit', learn);  // on Export, 'lit' = settings open (set below)
   // Andy 20:09 Dec 16: on Export the button is an export icon, the same place and style as the lightbulb
   if (xp) { go.innerHTML = ICON.exp; go.dataset.sh = 'xset'; go.disabled = false;  /* Andy 02:56 Dec 18: Export settings */ go.classList.toggle('lit', !!S.rpSetOpen);
-    go.setAttribute('aria-pressed', String(!!S.rpSetOpen)); go.title = S.rpSetOpen ? 'Back to the songs sent to Live' : 'Export settings'; go.setAttribute('aria-label', 'Export settings'); }
+    go.setAttribute('aria-pressed', String(!!S.rpSetOpen)); go.title = S.rpSetOpen ? 'Back to the songs sent to Live' : 'Export: check the rack settings, then send'; go.setAttribute('aria-label', 'Export'); }
   else { go.innerHTML = ICON.bulb; go.dataset.sh = learn ? 'learnoff' : 'learn'; go.disabled = false; go.setAttribute('aria-pressed', String(learn));
     go.title = learn ? 'Checking: click to stop (Esc)' : testRun() ? `Check: start ${testRun().name} (its songs first, one question at a time)` : S.panel === 'tests' && S.tests ? 'Check: make the next test run and start it' : 'Check: go through the songs Scan isn\'t sure of, one question at a time'; go.setAttribute('aria-label', learn ? 'Stop checking' : 'Check'); }
   // Andy 16:59 Dec 17: on Tests the song's steps moved to the Results view over the waveform (results.js); the panel
@@ -371,12 +373,13 @@ function unsentRels() { const V = S.sentV || {}, done = new Set([...(V.sent || [
 function exportHtml() {
   rkExpLoad(); sentLoad(); const V = S.sentV || { sent: [], queue: [] }, X = S.rkExp || {}, un = unsentRels();
   const seg = (k, opts) => `<span class="seg">${opts.map((o) => `<button data-xsv="${k}:${o}" class="${(X[k] || opts[0]) === o ? 'on' : ''}">${o}</button>`).join('')}</span>`;
+  // Andy's grill Dec 23: the yellow arrow starts an export: it shows the rack settings, then asks before sending
   if (S.rpSetOpen) return `<div class="rpbody"><div class="rpset">
-    <label class="rsr"><span>Folder</span><input data-xs="rackFolder" value="${esc(X.rackFolder || '')}" spellcheck="false" title="Racks go here, in the same decade/genre folders as Music Stems"></label>
-    <div class="rsr"><span>Rack name</span><span class="rsname">Same rule as the stems</span></div><div class="rsx"><button class="xlink" data-xpnames title="One naming rule for racks and stems (Andy 15:24 Dec 17)">Naming rule in ${ic('gear', 12)} › Names</button></div>
+    <label class="rsr"><span>Folder</span><input data-xs="rackFolder" value="${esc(X.rackFolder || '')}" spellcheck="false" title="Racks go here, in the same era/genre folders as Music Stems"></label>
     <div class="rsr"><span>Live tags</span>${seg('rackTags', ['On', 'Off'])}</div>
     <div class="rsr"><span title="When a pad's part isn't in a song">Missing part</span>${seg('rackMissing', ['Empty', 'Next', 'Hide'])}</div>
-    <div class="rsgo"><button class="tb" data-sh="xset">Done</button></div></div></div>`;
+    <div class="rsx"><button class="xlink" data-pref="exports">More in Settings › Exports</button></div>
+    <div class="rsgo">${un.length ? `<span class="mut">Send ${un.length} set song${un.length === 1 ? '' : 's'} to Live?</span><button class="tb" data-sh="xset">Cancel</button><button class="tb go" data-sh="sendold">Send</button>` : '<span class="mut">No set songs waiting to go.</span><button class="tb" data-sh="xset">Done</button>'}</div></div></div>`;
   const wait = (x) => !x.tagged && V.tags;
   const row = (rel, when, st) => `<div class="xsrow ${S.song === rel ? 'cur' : ''}" data-brel="${esc(rel)}" title="${esc(shortName(rel))} · click: open it below">${st === 'q' ? `<span class="xsq">${ic('clock', 14)}</span>` : `<span class="xsa">${ICON.exp}</span>`}<span class="nm">${esc(shortName(rel))}</span><span class="mut">${esc(when)}</span></div>`;
   const rows = (V.queue || []).map((r) => row(r, 'sending…', 'q')).join('') + (V.sent || []).map((x) => row(x.rel, wait(x) ? (V.live_open ? 'tags wait: Live open' : 'tags next') : sentAgo(x.at))).join('');
@@ -407,8 +410,10 @@ function xvRender() {
   const h = xvHtml(); if (v.dataset.h !== h) { const st = v.scrollTop; v.dataset.h = h; v.innerHTML = h; v.scrollTop = st; }
 }
 // "Era › Genre" from where a song sits in Music Stems (Era/Genre/Artist/Album/Song)
-function libEra(rel) { const p = String(rel).split('/'); return /^(\d0'?s|\d{4}'?s|Unknown)$/i.test(p[0]) ? p[0] : ''; }
-function libGenre(rel) { const p = String(rel).split('/'); return p.length < 2 ? '' : libEra(rel) ? (p.length > 2 ? p[1] : '') : p[0]; }
+// Settings > Downloads > Renaming can reorder the folders, so the era is whichever of the first two looks like one
+const ERA_RX = /^(\d0'?s|\d{4}'?s|Unknown( era)?)$/i;
+function libEra(rel) { const p = String(rel).split('/'); return p.slice(0, 2).find((x, i) => i < p.length - 1 && ERA_RX.test(x)) || ''; }
+function libGenre(rel) { const p = String(rel).split('/'); if (p.length < 2) return ''; const e = libEra(rel); if (!e) return p[0]; const i = p.indexOf(e); return i === 0 ? (p.length > 2 ? p[1] : '') : p[0]; }
 function libWhere(rel) { return [libEra(rel), libGenre(rel)].filter(Boolean).join(' › '); }
 async function sendToLive(rels) {
   const lib = S.lib || [], set = rels.filter((r) => (lib.find((d) => d.rel === r) || {}).locked);
@@ -423,7 +428,7 @@ function rpChange(e) { const t = e.target; if (!t.dataset || !t.dataset.xs) retu
 async function panelClick(e) {
   const tx = e.target.closest('[data-tx]'); if (tx) { e.stopPropagation(); TREE_X.set(tx.dataset.tx, tx.dataset.o !== '1'); shellRender(true); return; }
   const op = e.target.closest('[data-open]'); if (op) { const r = op.dataset.open; for (const k of [...TREE_X.keys()]) if (r === k || r.startsWith(k + '/')) TREE_X.delete(k); return openFolder(r); }
-  const pf = e.target.closest('[data-pref]'); if (pf) { S.prefSec = pf.dataset.pref; localStorage.setItem('prefSec', pf.dataset.pref); if (!S.settingsOpen) COG.onclick(); else if (typeof showPrefSec === 'function') showPrefSec(); return; }
+  const pf = e.target.closest('[data-pref]'); if (pf) { S.prefSec = pf.dataset.pref; localStorage.setItem('prefSec', pf.dataset.pref); if (!S.settingsOpen) COG.onclick(pf.dataset.pref); else if (typeof showPrefSec === 'function') showPrefSec(); return; }
   const rpb = e.target.closest('[data-rp]'); if (rpb) { if (S.tab === 'learn' && rpb.dataset.rp === S.panel) return; return setTab(rpb.dataset.rp); }
   if (S.panel === 'tests' && typeof testsClick === 'function' && await testsClick(e)) return;
   const xv = e.target.closest('[data-xsv]'); if (xv) { const [k, v] = xv.dataset.xsv.split(':'); if (!S.rkExp) S.rkExp = {}; S.rkExp[k] = v; api('/api/settings', { [k]: v }).catch((x) => status(x.message, 4000)); return shellRender(true); }
@@ -443,7 +448,7 @@ async function shAct(k) {
   if (k === 'learnoff') { S.checkMine = false; localStorage.removeItem('stemapp.checkMine'); if (typeof railsLeave === 'function' && typeof railsOn === 'function' && railsOn()) railsLeave(); return setTab(S.panel); }
   if (k === 'probs') { S.showProb = !S.showProb; return shellRender(true); }
   if (k === 'xset') { S.rpSetOpen = !S.rpSetOpen; return shellRender(true); }
-  if (k === 'sendold') { const rels = unsentRels(); if (!rels.length) return; try { const r = await api('/api/rack/send', { rels }); status(`Sending ${r.queued} song${r.queued === 1 ? '' : 's'} to Live…`, 3000); } catch (x) { status(x.message, 6000); } return sentLoad(true); }
+  if (k === 'sendold') { const rels = unsentRels(); if (!rels.length) return; S.rpSetOpen = false; shellRender(true); try { const r = await api('/api/rack/send', { rels }); status(`Sending ${r.queued} song${r.queued === 1 ? '' : 's'} to Live…`, 3000); } catch (x) { status(x.message, 6000); } return sentLoad(true); }
   if (k === 'export') { const rels = batchGoing(); if (!rels.length || run || S.rkBusy) return;  // Andy v21: racks are the only export
     S.rkBusy = true; shellRender(true);
     try { const r = await api('/api/rack/export', { rels, settings: S.rkExp || {} }), ok = (r.done || []).map((d) => d.rel);
@@ -595,29 +600,13 @@ function warpRowsHtml(rel) { const r = typeof trec === 'function' ? trec(rel) : 
 // (it replaces the set-folder icon that sat next to it on Home, and Preferences > Folders' "Watched folders start").
 // ⌘, still opens Preferences straight away.
 function moreMenu(btn) {
-  const w = S.watch || {}, root = (S.rootName || '').replace(/\/$/, ''), path = w.home ? root + '/' + w.home : root, on = (S.settings || {}).watchStart !== 'Off';
-  const tk = (i) => `<span class="tk">${i ? ic(i, 12) : ''}</span>`, short = path.split('/').filter(Boolean).slice(-2).join(' › ') || 'not set';
-  if (!S.dl && typeof dlLoad === 'function') dlLoad(true);
+  // Andy's grill Dec 23: every setting moved into the one Settings window; ⋯ keeps only actions
+  const tk = (i) => `<span class="tk">${i ? ic(i, 12) : ''}</span>`;
   const items = [
-    [`${tk('fold')}Watched folder <span class="mut" title="${esc(path)}">${esc(short)}</span>`, () => shAct('pick')],
-    [`${tk(on ? 'check' : '')}New songs start by themselves`, async () => { if (!S.settings) return;
-      S.settings.watchStart = on ? 'Off' : 'On'; try { S.settings = await api('/api/settings', S.settings); if (typeof renderSettings === 'function') renderSettings(); } catch (x) { return status(x.message, 4000); }
-      status(on ? 'New songs wait for you' : 'New songs start by themselves', 3500); }],
+    [`${tk('')}Settings…<span class="ky">⌘,</span>`, () => { if (!S.settingsOpen && typeof COG !== 'undefined') COG.onclick(); }],
+    null,
     [`${tk('')}Refresh folders`, () => rescanDrive()],
-    [`${tk('fold')}Soulseek folder <span class="mut" title="${esc((S.dl || {}).complete || '')}">${esc(((S.dl || {}).complete || 'not set').split('/').filter(Boolean).slice(-2).join(' › '))}</span>`, async () => { try { const r = await api('/api/downloads/folder', {}); if (!r.cancelled) { status('Soulseek folder set', 3000); dlLoad(true); } } catch (x) { status(x.message, 5000); } }],
-    [`${tk((S.dl || {}).auto ? 'check' : '')}File downloads by themselves`, async () => { const on = !(S.dl || {}).auto;
-      try { await api('/api/downloads/auto', { on }); } catch (x) { return status(x.message, 4000); }
-      status(on ? 'Finished downloads now rename and file themselves' : 'Downloads stay in Soulseek’s folder', 4000); dlLoad(true); }],
-    [`${tk((S.dl || {}).scan ? 'check' : '')}Split and scan downloads by themselves`, async () => { const on = !(S.dl || {}).scan;
-      try { await api('/api/downloads/scan', { on }); } catch (x) { return status(x.message, 4000); }
-      status(on ? 'Filed downloads now split and scan by themselves' : 'Filed downloads wait for you to press Scan', 4000); dlLoad(true); }],
-    [`${tk((S.dl || {}).skipElectronic ? 'check' : '')}<span class="mut">  Skip Electronic</span>`, async () => { const sk = !(S.dl || {}).skipElectronic;
-      try { await api('/api/downloads/scan', { skipElectronic: sk }); } catch (x) { return status(x.message, 4000); }
-      status(sk ? 'Electronic downloads won’t split or scan by themselves' : 'Electronic downloads split and scan too', 4000); dlLoad(true); }],
-    null,
-    [`${tk(S.panel === 'tests' ? 'check' : '')}Lab <span class="mut">tests and scores</span>`, () => setTab('tests')],
-    null,
-    [`${tk('')}Preferences…<span class="ky">⌘,</span>`, () => { if (!S.settingsOpen && typeof COG !== 'undefined') COG.onclick(); }]];
+    [`${tk(S.panel === 'tests' ? 'check' : '')}Lab <span class="mut">tests and scores</span>`, () => setTab('tests')]];
   const r = btn.getBoundingClientRect(), m = $('#ctx'); showCtx(items, { clientX: r.left, clientY: r.bottom + 4 }); m.style.left = Math.max(4, r.right - m.offsetWidth) + 'px';  // opens under ⋯, right edges lined up
 }
 let moreWasOpen = false;  // a second click on ⋯ closes its menu (the pointerdown that closes menus runs first)

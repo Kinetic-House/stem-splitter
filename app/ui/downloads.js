@@ -18,7 +18,7 @@ function dlTreeHtml() {
   const c = d.counts || {}, f = S.dlStep && DL_ORDER[S.dlStep] != null ? S.dlStep : '';
   const chip = (k, l, n) => `<button class="dlchip ${f === k ? 'on' : ''}" data-dlstep="${k}" title="${k ? 'Show only: ' + l : 'Show every song on its way'}">${l} <span class="q">${(n || 0).toLocaleString()}</span></button>`;
   const all = (d.rows || []).length, where = d.complete.split('/').filter(Boolean).slice(-2).join(' › ');
-  const bar = `<div class="dlbar">${chip('', 'All', all)}${(d.statuses || []).map((k) => chip(k, k, c[k])).join('')}<span class="dlwhere ${d.found ? '' : 'bad'}" title="${esc(d.complete)}">${d.found ? `Soulseek folder: ${esc(where)}` : `Can’t find Soulseek’s folder (${esc(where)}). Set it in ⋯`}${d.auto ? '' : ' · filing is off (turn it on in ⋯)'}</span></div>`;
+  const bar = `<div class="dlbar">${chip('', 'All', all)}${(d.statuses || []).map((k) => chip(k, k, c[k])).join('')}<span class="dlwhere ${d.found ? '' : 'bad'}" title="${esc(d.complete)}">${d.found ? `Soulseek folder: ${esc(where)}` : `Can’t find Soulseek’s folder (${esc(where)}). <button class="xlink" data-pref="downloads">Set it in Settings › Downloads</button>`}${d.auto ? '' : ' · filing is off (<button class="xlink" data-pref="general">turn it on in Settings</button>)'}</span></div>`;
   const rows = (d.rows || []).filter((r) => !f || r.status === f).map((r, i) => [r, i]).sort((x, y) => (DL_ORDER[x[0].status] - DL_ORDER[y[0].status]) || x[1] - y[1]).map((p) => p[0]);
   const head = `<div class="dlrow dlcols dlhead"><span>Song</span><span>Artist</span><span>Where</span><span>Status</span><span></span></div>`;
   const out = rows.slice(0, 3000).map((r) => {

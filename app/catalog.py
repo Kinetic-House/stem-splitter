@@ -583,6 +583,8 @@ def _dz(url: str) -> dict:
 def deezer_lookup(artist: str, title: str, secs: float | None = None, cache: dict | None = None) -> dict | None:
     """{"year", "album", "single"} from Deezer's catalogue, only when the artist and title both match (and the length
     is within 5 s when known). The earliest release wins. A fallback only: never used over a MusicBrainz answer."""
+    if "deezer" in LOOKUP_OFF:
+        return None
     k = f"dz2|{_norm(artist)}|{_norm(title)}"  # dz2: compilations skipped (Andy Dec 23 17:20, Stax box sets)
     if cache is not None and k in cache:
         return cache[k]
@@ -613,6 +615,7 @@ def deezer_lookup(artist: str, title: str, secs: float | None = None, cache: dic
 
 # ---------- Discogs: original years for vinyl-era and white-label records (Andy Dec 23 15:46) ----------
 DISCOGS = "https://api.discogs.com"
+LOOKUP_OFF: set = set()  # "discogs" / "deezer": switched off in Settings > Downloads (Andy's grill Dec 23)
 _DG_LOCK = threading.Lock()
 _DG_LAST = [0.0]
 
@@ -628,6 +631,8 @@ def load_keys(home: Path):
 def discogs_lookup(artist: str, title: str, cache: dict | None = None) -> dict | None:
     """{"year", "album", "single"}: the earliest non-compilation release that lists this track, by this artist.
     Needs DISCOGS_TOKEN; quietly None without it. Discogs allows 60 requests a minute."""
+    if "discogs" in LOOKUP_OFF:
+        return None
     token = os.environ.get("DISCOGS_TOKEN")
     if not token:
         return None

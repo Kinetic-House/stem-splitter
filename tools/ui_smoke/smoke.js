@@ -170,7 +170,7 @@ const api = (p, path, body) => p.evaluate(([path, body]) => fetch(path, { method
   ok('F6a no footer on Export: no Settings toggle, no Empty the tray', !(await p.$('#rptop .rpft')) && !(await p.$('#rptop [data-sh=clear]')) && !(await p.$('#rptop .rpbody [data-sh=xset]')));
   ok('F6b the corner export arrow is always on (it opens the settings)', !(await p.$eval('#rpgo', (b) => b.disabled)));
   await p.click('#rpgo'); await wait(800);
-  ok('F6 the export arrow opens Settings (folder, rack name, Live tags, missing part) in place of the list', !!(await p.$('[data-xs=rackFolder]')) && !!(await p.$('.rsname')) && (await p.$$('[data-xsv]')).length === 5 && !(await p.$('#rptop .xshead')) && await p.evaluate(() => document.getElementById('rpgo').classList.contains('lit')));
+  ok('F6 the export arrow opens the rack settings (folder, Live tags, missing part) in place of the list, then asks before sending', !!(await p.$('[data-xs=rackFolder]')) && !(await p.$('.rsname')) && !!(await p.$('.rsgo [data-sh=xset]')) && (await p.$$('[data-xsv]')).length === 5 && !(await p.$('#rptop .xshead')) && await p.evaluate(() => document.getElementById('rpgo').classList.contains('lit')));
   await p.click('#rpgo'); await wait(600);
 
   // ---- G. Learn again: no stuck state, nothing thrown anywhere
@@ -328,7 +328,7 @@ const api = (p, path, body) => p.evaluate(([path, body]) => fetch(path, { method
     const mm = await p.evaluate(() => { const m = document.getElementById('ctx'); return { open: m.style.display === 'block', items: [...m.querySelectorAll('button')].map((b) => b.textContent.trim()) }; });
     await p.click('#rppref'); await wait(200);
     const mc = await p.evaluate(() => document.getElementById('ctx').style.display !== 'block');
-    ok('U1 the header\'s ⋯ menu holds the watched folder, its start switch, Refresh and Preferences; a second click closes it', fh.gone && mm.open && /^Watched folder/.test(mm.items[0] || '') && mm.items.some((t) => /start by themselves/.test(t)) && mm.items.some((t) => /^Preferences/.test(t)) && mc, { fh, mm, mc });
+    ok('U1 the header\'s ⋯ menu (the gear, Andy 19:38) holds only Settings, Refresh folders and Lab (Andy\'s grill Dec 23); a second click closes it', fh.gone && mm.open && /^Settings/.test(mm.items[0] || '') && mm.items.some((t) => /^Refresh folders/.test(t)) && mm.items.some((t) => /^Lab/.test(t)) && mm.items.some((t) => /^Settings/.test(t)) && mm.items.length === 3 && mc, { fh, mm, mc });
     await p.evaluate(() => setTab('tests'));  /* Lab opens from ⋯ (Andy Dec 23) */ await wait(800);
     const th = await p.evaluate(() => ({ hid: true, libH: document.getElementById('panes').offsetHeight }));
     await p.click('.tcheck:not([data-sh=mine])'); await wait(2500);
