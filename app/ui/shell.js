@@ -608,6 +608,12 @@ function moreMenu(btn) {
     [`${tk((S.dl || {}).auto ? 'check' : '')}File downloads by themselves`, async () => { const on = !(S.dl || {}).auto;
       try { await api('/api/downloads/auto', { on }); } catch (x) { return status(x.message, 4000); }
       status(on ? 'Finished downloads now rename and file themselves' : 'Downloads stay in Soulseek’s folder', 4000); dlLoad(true); }],
+    [`${tk((S.dl || {}).scan ? 'check' : '')}Split and scan downloads by themselves`, async () => { const on = !(S.dl || {}).scan;
+      try { await api('/api/downloads/scan', { on }); } catch (x) { return status(x.message, 4000); }
+      status(on ? 'Filed downloads now split and scan by themselves' : 'Filed downloads wait for you to press Scan', 4000); dlLoad(true); }],
+    [`${tk((S.dl || {}).skipElectronic ? 'check' : '')}<span class="mut">  Skip Electronic</span>`, async () => { const sk = !(S.dl || {}).skipElectronic;
+      try { await api('/api/downloads/scan', { skipElectronic: sk }); } catch (x) { return status(x.message, 4000); }
+      status(sk ? 'Electronic downloads won’t split or scan by themselves' : 'Electronic downloads split and scan too', 4000); dlLoad(true); }],
     null,
     [`${tk(S.panel === 'tests' ? 'check' : '')}Lab <span class="mut">tests and scores</span>`, () => setTab('tests')],
     null,
