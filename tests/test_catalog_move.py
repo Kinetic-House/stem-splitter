@@ -405,3 +405,17 @@ def test_reissue_years_are_not_a_doubt_when_the_earliest_is_firm():
     loose = {**base, "song": "b", "title": "Belle", "year": 1977, "year_from": "file date", "years": {"file date": 1977, "Deezer": 2010}}
     sure, held = M._sure_rows([firm, loose])
     assert [r["song"] for r in sure] == ["a"] and [r["song"] for r in held] == ["b"]
+
+
+def test_web_answers_settle_unsure_songs(tmp_path, monkeypatch):
+    root, E, M = _world(tmp_path, monkeypatch)
+    song = _flac(root / "Motown" / "The Falcons - You're So Fine.flac", 1)
+    row = {"song": str(song), "artist": "The Falcons", "title": "You're So Fine", "album": "Singles", "album_year": None,
+           "genre": "R&B", "styles": [], "key": "", "bpm": None, "year": None, "year_from": "none", "years": {},
+           "to": str(root / "Unknown era" / "x"), "name_from": "file name", "stems": "ok"}
+    assert M._sure_rows([dict(row)])[0] == []
+    rows = [row]
+    assert M._use_answers(rows, {str(song): {"year": 1959, "album": "Singles", "source": "https://example.org"}}) == 1
+    assert rows[0]["era"] == "50's" and "50's/R&B/The Falcons - Singles/You're So Fine" in rows[0]["to"]
+    sure, held = M._sure_rows(rows)
+    assert len(sure) == 1 and not held
