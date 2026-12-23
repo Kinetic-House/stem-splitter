@@ -629,7 +629,13 @@ def folder_bytes(rel: str):
 
 # ---------- prep tray ----------
 def tray():
-    return _read(STATE / "tray.json", [])
+    # Andy Dec 23 20:36: songs in "Music Stems (set aside)" are never listed, scanned or split, so the run list skips
+    # them (the next write drops their rows)
+    return [x for x in _read(STATE / "tray.json", []) if not _set_aside_rel(x.get("rel"))]
+
+
+def _set_aside_rel(rel) -> bool:
+    return isinstance(rel, str) and (rel == SET_ASIDE or rel.startswith(SET_ASIDE + "/"))
 
 
 def tray_map() -> dict:
@@ -849,7 +855,7 @@ def tray_add(rels):
         have = {x["rel"] for x in t}
         for r in rels:
             p = rel_to_path(r)
-            if r in have or not p.is_file():
+            if r in have or _set_aside_rel(r) or not p.is_file():
                 continue
             done = bool(song_status(p)) and has_warp(p)
             t.append({"rel": r, "name": p.name, "st": "done" if done else "waiting", "steps": {}, "flags": []})

@@ -27,3 +27,16 @@ def test_set_aside_songs_are_never_listed(tmp_path, monkeypatch):
     monkeypatch.setattr(E, "ROOT", tmp_path)
     assert E.songs_under("") == [E.path_to_rel(keep / "Al Green - Love (ful).flac")]
     assert not E.in_song_folder(aside / "Al Green - Love (ful).flac")
+
+
+def test_set_aside_songs_leave_the_run_list(tmp_path, monkeypatch):
+    import json
+    aside = tmp_path / E.SET_ASIDE / "70's" / "R&B" / "A" / "Singles" / "A - B"
+    aside.mkdir(parents=True)
+    (aside / "A - B (ful).flac").write_bytes(b"x")
+    rel = f"{E.SET_ASIDE}/70's/R&B/A/Singles/A - B/A - B (ful).flac"
+    (tmp_path / "state").mkdir()
+    (tmp_path / "state" / "tray.json").write_text(json.dumps([{"rel": rel, "st": "waiting"}, {"rel": "x.flac", "st": "done"}]))
+    monkeypatch.setattr(E, "ROOT", tmp_path)
+    monkeypatch.setattr(E, "STATE", tmp_path / "state")
+    assert [x["rel"] for x in E.tray()] == ["x.flac"]

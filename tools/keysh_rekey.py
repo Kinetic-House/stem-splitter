@@ -9,7 +9,7 @@ song's key becomes the Keysh key its last key check found. File names and the FL
     python tools/keysh_rekey.py --write         # write it
     python tools/keysh_rekey.py undo <file>     # take one run back out
 
-Left alone: songs whose key Andy picked, songs with no key check yet (Scan reads them next time).
+Left alone: songs whose key Andy picked, the set-aside folder, songs with no key check yet (Scan reads them next time).
 Old "MIK vs Keysh" ⚑ questions are dropped; a song where Keysh itself is unsure (under 0.5) asks instead.
 Each run that writes keeps what it changed in STATE/undo/keysh-rekey/<time>.json.
 Run it with the app's Python from the repo root.
@@ -25,6 +25,7 @@ import engine as E  # noqa: E402
 import keys  # noqa: E402
 
 WHY = "keysh rekey"
+SET_ASIDE = "Music Stems (set aside)/"
 
 
 def undo_dir() -> Path:
@@ -42,6 +43,9 @@ def plan(prefix: str = "") -> dict:
     for x in E.tray():
         rel = x["rel"]
         if not rel.startswith(pre):
+            continue
+        if rel.startswith(SET_ASIDE):  # the catalog's set-aside dupes: not in the Library, left alone (PR 471)
+            skip("set aside", rel)
             continue
         try:
             s = E.rel_to_path(rel)
