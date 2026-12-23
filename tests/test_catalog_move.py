@@ -467,3 +467,23 @@ def test_compilations_never_become_album_folders(tmp_path, monkeypatch):
              "comp_album": True} for y in (1965, 1971)]
     M._same_album(hits)
     assert {h["album_year"] for h in hits} == {1965}
+
+
+def test_duets_and_features_file_under_the_main_artist(tmp_path, monkeypatch):
+    """Andy Dec 23 17:36: "For any duets or features file under the main artist"."""
+    root, E, M = _world(tmp_path, monkeypatch)
+    import catalog as C
+    known = frozenset({"johnnie taylor", "isaac hayes", "janet jackson"})
+    assert C.main_artist("Johnnie Taylor & Carla Thomas", known) == "Johnnie Taylor"
+    assert C.main_artist("Isaac Hayes and David Porter", known) == "Isaac Hayes"
+    assert C.main_artist("Janet Jackson feat. BLACKstreet", known) == "Janet Jackson"
+    assert C.main_artist("Someone ft. Other") == "Someone"
+    assert C.main_artist("Sam & Dave", known) == "Sam & Dave"  # a duo, not a duet
+    assert C.main_artist("Barbara and Joe", known) == "Barbara and Joe"
+    assert C.main_artist("Diana Ross & The Supremes", frozenset({"diana ross"})) == "Diana Ross & The Supremes"
+    M._KNOWN["a"] = known
+    f = {"artist": "Johnnie Taylor & Carla Thomas", "title": "Just Keep On Loving Me", "album": "Singles", "year": 1969,
+         "album_year": None, "genre": "R&B"}
+    d, _ = M._dest(root / "Motown" / "x.flac", f, set(), files=[])
+    assert d.parent.name == "Johnnie Taylor - Singles" and f["era"] == "60's"
+    M._KNOWN.clear()

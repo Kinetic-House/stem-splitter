@@ -175,6 +175,24 @@ def range_start(name: str | None) -> int | None:
     return int(m.group(1)) if m else None
 
 
+_FEAT = re.compile(r"\s+(?:feat\.?|ft\.?|featuring|with|x)\s+|\s*\((?:feat\.?|ft\.?|featuring|with)\s", re.I)
+_DUO = re.compile(r"\s*(?:&|\band\b|,|/)\s*", re.I)
+
+
+def main_artist(artist: str, known=frozenset()) -> str:
+    """Andy Dec 23 17:36: "For any duets or features file under the main artist". A feature (feat./ft./with/x) always
+    files under the first name. A duet ("Johnnie Taylor & Carla Thomas") files under its first name only when that
+    name is an artist on its own in the library (known = lower-cased names), so groups stay whole: Sam & Dave,
+    Earth, Wind & Fire, Diana Ross & The Supremes."""
+    a = (artist or "").strip()
+    a = _FEAT.split(a, maxsplit=1)[0].strip() or a
+    parts = _DUO.split(a, maxsplit=1)
+    if len(parts) == 2 and parts[0].strip() and parts[0].strip().lower() in known \
+            and not re.match(r"(?i)the\b", parts[1].strip()):
+        return parts[0].strip()
+    return a
+
+
 def looks_compilation(t: dict) -> bool:
     if str(t.get("compilation", "")).strip() in ("1", "true", "yes"):
         return True
