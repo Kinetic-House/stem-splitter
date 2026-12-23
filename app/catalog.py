@@ -348,6 +348,13 @@ def clean_album(name: str) -> str:
     return out or (name or "").strip()
 
 
+def clean_title(title: str) -> str:
+    """A tag's title without reissue words: "Sho' You Right (2009 Remaster)" -> "Sho' You Right"."""
+    t = re.sub(r"\s*[\(\[][^)\]]*\b(?:remaster(?:ed)?|deluxe|bonus track|digitally)\b[^)\]]*[\)\]]", "", title, flags=re.I)
+    t = re.sub(r"\s+-\s+(?:\d{4}\s+)?(?:digital(?:ly)?\s+)?remaster(?:ed)?(?:\s+\d{4})?(?:\s+version)?$", "", t, flags=re.I)
+    return t.strip() or title.strip()
+
+
 def lookup_title(title: str) -> str:
     """The song as it was released: "Let The Music Play Alt 2" / "Pilgrim Of Sorrow 2" / "... V2" -> the plain title."""
     t = re.sub(r"\s+(?:alt(?:ernate)?(?: take)?|take|version|v)\s*\d*$", "", title.strip(), flags=re.I)

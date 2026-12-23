@@ -17,6 +17,7 @@ import glob
 import hashlib
 import json
 import os
+import re
 import shutil
 import socket
 import sys
@@ -76,8 +77,15 @@ def _facts(song: Path, online: bool, cache: dict, folder: dict | None = None, pr
     name = E.parse_song_name(song.stem)
     artist, title = (name.get("artist") or "").strip(), (name.get("title") or song.stem).strip()
     t = C.tags(song) if prefer_tags else _song_tags(song)
-    if prefer_tags and t.get("artist") and t.get("title"):  # a raw download: "01 - Title.mp3", the info is right
-        artist, title = t["artist"].strip(), t["title"].strip()
+    name_artist, name_title = artist, title
+    # Andy, Dec 23: names can be garbled (a find-and-replace ate "am": "Country Grmar", Eminem -> "Shady"), and raw
+    # downloads are "01 - Title". The file's own info wins whenever it has both artist and title.
+    name_from = "file name"
+    if t.get("artist") and t.get("title") and not re.match(r"(?i)various|unknown|track\s*\d", t["artist"]):
+        artist, title, name_from = t["artist"].strip(), C.clean_title(t["title"]), "file info"
+    differs = name_from == "file info" and bool(name_title) and not prefer_tags and (
+        C._norm(C.lookup_title(name_title)) != C._norm(C.lookup_title(title))
+        or (name_artist and C._norm(name_artist) != C._norm(artist)))
     if not artist:
         artist = (t.get("artist") or t.get("albumartist") or "Unknown Artist").strip()
     comp = C.looks_compilation(t)
@@ -102,7 +110,8 @@ def _facts(song: Path, online: bool, cache: dict, folder: dict | None = None, pr
     folder = folder or C.genre_of(E.path_to_rel(song.parent))
     if year is None and folder["decade"]:
         year, src = folder["decade"], "today's folder"
-    return {"artist": artist, "title": title, "year": year, "year_from": src, "years": found, "album": album,
+    return {"artist": artist, "title": title, "name_from": name_from,
+            "name_was": f"{name_artist} - {name_title}" if differs else "", "mb_found": bool(mb), "year": year, "year_from": src, "years": found, "album": album,
             "album_year": album_year, "genre": folder["genre"], "styles": folder["styles"],
             "key": E.song_key(song) or "", "bpm": _tempo(song)}
 

@@ -155,3 +155,22 @@ def test_review_flags_unsure_rows():
     assert R.reasons({**ok, "years": {"MusicBrainz": 1977, "file date": 2003}})
     assert R.reasons({**ok, "title": "03 - Belle [WEB-FLAC]"})
     assert R.reasons({**ok, "to": "/x/Belle V2"})
+
+
+def test_file_info_beats_a_garbled_name(tmp_path, monkeypatch):
+    import catalog_move as M
+    import engine as E
+    import numpy as np
+    import soundfile as sf
+    from mutagen.flac import FLAC
+    monkeypatch.setattr(E, "ROOT", tmp_path)
+    p = tmp_path / "Hip Hop" / "2000's" / "Shady - My Ne Is (ful).flac"
+    p.parent.mkdir(parents=True)
+    sf.write(str(p), np.zeros((4410, 2), "float32"), 44100, format="FLAC")
+    f = FLAC(str(p)); f["artist"] = "Eminem"; f["title"] = "My Name Is"; f["date"] = "1999"; f.save()
+    r = M._facts(p, False, {})
+    assert (r["artist"], r["title"], r["name_from"]) == ("Eminem", "My Name Is", "file info")
+    assert r["name_was"] == "Shady - My Ne Is"
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
+    import catalog_review as R
+    assert any("disagree" in x for x in R.reasons({**r, "stems": "ok", "to": "/x"}))
