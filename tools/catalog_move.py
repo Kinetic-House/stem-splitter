@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import glob
 import hashlib
 import json
 import os
@@ -56,37 +57,64 @@ def _song_tags(song: Path) -> dict:
     return {}
 
 
+def _tempo(song: Path):
+    """The song's tempo: the one set in its warp (.asd), else the one in its name or file info."""
+    try:
+        import export as X
+        b = X._bpm(song)
+        if b:
+            return round(float(b), 2)
+    except Exception:  # noqa: BLE001
+        pass
+    return E.name_bpm(song)
+
+
 def _facts(song: Path, online: bool, cache: dict) -> dict:
+    """Where a song goes. Year = the EARLIEST of every year we can find (the file's original-date tag, the year its
+    album first came out, MusicBrainz's first release of the recording, the file's date): a reissue's year is
+    always later than the song's, so the smallest one is the song's own."""
     name = E.parse_song_name(song.stem)
     artist, title = (name.get("artist") or "").strip(), (name.get("title") or song.stem).strip()
     t = _song_tags(song)
     if not artist:
         artist = (t.get("artist") or t.get("albumartist") or "Unknown Artist").strip()
-    first = C.first_year_tag(t)
     comp = C.looks_compilation(t)
-    year, album, src = first, (None if comp else (t.get("album") or None)), "file info"
-    album_year = first if album else None
-    if (year is None or album is None) and online:
-        mb = C.lookup(artist, title, t.get("musicbrainz_trackid", ""), cache)
-        if mb:
-            year = mb.get("year") or year
-            if mb.get("album"):
-                album, album_year = mb["album"], (None if mb["album"] == "Singles" else (mb.get("year") or year))
-            src = "MusicBrainz"
-    if year is None and not comp:
-        year = C._year(t.get("date") or t.get("year"))
-        src = "file date"
+    album = None if comp else (C.clean_album(t.get("album") or "") or None)
+    years = {"file info": C.first_year_tag(t)}
+    if not comp:
+        years["file date"] = C._year(t.get("date") or t.get("year"))
+    mb, ay = None, None
+    if online:
+        mb = C.lookup(artist, C.lookup_title(title), t.get("musicbrainz_trackid", ""), cache)
+        years["MusicBrainz"] = (mb or {}).get("year")
+        if album:
+            ay = C.album_year(artist, album, cache)
+            years["album's first year"] = ay
+    found = {k: v for k, v in years.items() if v}
+    year = min(found.values()) if found else None
+    src = min(found, key=found.get) if found else "none"
+    if album is None and mb and mb.get("album"):
+        album = mb["album"]
+    album = album or "Singles"
+    album_year = None if album == "Singles" else (ay or year)
     folder = C.genre_of(E.path_to_rel(song.parent))
     if year is None and folder["decade"]:
         year, src = folder["decade"], "today's folder"
-    if album is None:
-        album = "Singles"
-    elif album_year is None:
-        album_year = C._year(t.get("date")) if not comp else None
-        album_year = album_year if album_year and (year is None or album_year >= year) else year
-    return {"artist": artist, "title": title, "year": year, "year_from": src, "album": album, "album_year": album_year,
-            "genre": folder["genre"], "styles": folder["styles"], "key": E.song_key(song) or "",
-            "bpm": E.name_bpm(song)}
+    return {"artist": artist, "title": title, "year": year, "year_from": src, "years": found, "album": album,
+            "album_year": album_year, "genre": folder["genre"], "styles": folder["styles"],
+            "key": E.song_key(song) or "", "bpm": _tempo(song)}
+
+
+def _artist_guess(rows: list):
+    """Andy's pick for songs nothing can place: a best guess. Their artist's most common era in this plan."""
+    by = {}
+    for r in rows:
+        if r.get("year"):
+            by.setdefault(r["artist"].lower(), []).append(r["year"] // 10 * 10)
+    for r in rows:
+        if not r.get("year") and by.get(r["artist"].lower()):
+            ds = by[r["artist"].lower()]
+            r["year"], r["year_from"] = max(set(ds), key=ds.count), "artist's other songs"
 
 
 def _new_name(old: Path, song: Path, base: str) -> str:
@@ -103,12 +131,15 @@ def _new_name(old: Path, song: Path, base: str) -> str:
 def plan(src_rel: str, online: bool = True) -> Path:
     songs = [E.rel_to_path(r) for r in E.songs_under(src_rel)]
     cache = E._read(_mb_cache_file(), {})
-    rows, taken = [], set()
+    facts = []
     for i, song in enumerate(songs):
-        f = _facts(song, online, cache)
+        facts.append((song, _facts(song, online, cache)))
         if i % 25 == 0:
             E._write(_mb_cache_file(), cache)
             print(f"{i}/{len(songs)} {song.name}", flush=True)
+    _artist_guess([f for _s, f in facts])
+    rows, taken = [], set()
+    for song, f in facts:
         if not f["genre"]:
             rows.append({"song": str(song), "skip": "no genre for this folder"})
             continue
@@ -137,13 +168,13 @@ def plan(src_rel: str, online: bool = True) -> Path:
     E._write(out, {"src": src_rel, "stamp": stamp, "rows": rows})
     with open(out.with_suffix(".csv"), "w", newline="") as fh:
         w = csv.writer(fh)
-        w.writerow(["now", "goes to", "era", "year from", "genre", "styles", "album", "key", "bpm"])
+        w.writerow(["now", "goes to", "era", "year from", "every year found", "genre", "styles", "album", "key", "bpm"])
         for r in rows:
             if r.get("skip"):
                 w.writerow([r["song"], "SKIPPED: " + r["skip"]])
             else:
                 w.writerow([E.path_to_rel(Path(r["song"])), E.path_to_rel(Path(r["to"])) if Path(r["to"]).is_relative_to(E.ROOT) else r["to"],
-                            r["era"], r["year_from"], r["genre"], ";".join(r["styles"]), r["album"], r["key"], r["bpm"] or ""])
+                            r["era"], r["year_from"], " ".join(f"{k}={v}" for k, v in r.get("years", {}).items()), r["genre"], ";".join(r["styles"]), r["album"], r["key"], r["bpm"] or ""])
     eras = Counter(r.get("era") for r in rows if not r.get("skip"))
     froms = Counter(r.get("year_from") for r in rows if not r.get("skip"))
     print(json.dumps({"plan": str(out), "songs": len(rows), "skipped": sum(1 for r in rows if r.get("skip")),
@@ -299,6 +330,18 @@ def _carry_folder_state(folders: dict, log: dict):
                 E._write(d / "asd-ledger.json", nl)
             if nws:
                 E._write(d / "warp-stems.json", nws)
+            wf = E._read(od / "warp-full.json", [])
+            nwf = E._read(d / "warp-full.json", [])
+            for oname, nname in pairs:
+                nwf += [{**e, "song": nname} for e in wf if isinstance(e, dict) and e.get("song") == oname]
+                for f in (od / "grid-undo").glob(glob.escape(oname) + ".pkl"):  # Cmd+Z for the grid
+                    (d / "grid-undo").mkdir(exist_ok=True)
+                    shutil.copy2(f, d / "grid-undo" / (nname + ".pkl"))
+                for f in (od / "asd-history").glob(glob.escape(oname) + ".*.asd"):  # earlier warps kept for undo
+                    (d / "asd-history").mkdir(exist_ok=True)
+                    shutil.copy2(f, d / "asd-history" / (nname + f.name[len(oname):]))
+            if nwf:
+                E._write(d / "warp-full.json", nwf)
 
 
 def _carry_presets(rows: list, log: dict):

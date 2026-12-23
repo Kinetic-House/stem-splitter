@@ -96,3 +96,28 @@ def test_clashing_titles_get_v2(tmp_path, monkeypatch):
     tos = sorted(Path(r["to"]).name for r in P["rows"])
     assert tos == ["Song", "Song V2"]
     assert all("/60's/Soul/A/LP (1965)/" in r["to"] for r in P["rows"])
+
+
+def test_earliest_year_wins_and_album_names_are_cleaned(tmp_path, monkeypatch):
+    root, E, M = _world(tmp_path, monkeypatch)
+    _flac(root / "Motown" / "Barry White - Let the Music Play - C.flac", 1,
+          album="Let the Music Play (2015 Remaster)", date="1976", originaldate="2015")
+    r = json.loads(M.plan("Motown", online=False).read_text())["rows"][0]
+    assert r["era"] == "70's" and r["year_from"] == "file date"
+    assert r["to"].endswith("/70's/Soul/Barry White/Let the Music Play (1976)/Let the Music Play")
+
+
+def test_musicbrainz_pick_skips_compilations():
+    import catalog as C
+    rg = lambda t, typ, sec=(): {"title": t, "primary-type": typ, "secondary-types": list(sec)}  # noqa: E731
+    recs = [
+        {"title": "Car Wash", "first-release-date": "1989", "artist-credit": [{"name": "Rose Royce"}],
+         "releases": [{"date": "1989", "release-group": rg("Hits", "Album", ["Compilation"])}]},
+        {"title": "Car Wash", "first-release-date": "1976-09", "artist-credit": [{"name": "Rose Royce"}],
+         "releases": [{"date": "1976-09", "release-group": rg("Car Wash", "Single")},
+                      {"date": "1976-09", "release-group": rg("Car Wash: The Original Soundtrack", "Album", ["Soundtrack"])}]},
+        {"title": "Car Wash", "first-release-date": "1970", "artist-credit": [{"name": "Someone Else"}], "releases": []},
+    ]
+    assert C._pick(recs, "Rose Royce", "Car Wash") == {"year": 1976, "album": "Car Wash: The Original Soundtrack"}
+    assert C.lookup_title("Let The Music Play Alt 2") == "Let The Music Play"
+    assert C.clean_album("Fulfillingness' First Finale (1991 CD)") == "Fulfillingness' First Finale"

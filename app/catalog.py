@@ -20,6 +20,7 @@ import re
 import threading
 import time
 import urllib.parse
+import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -202,14 +203,23 @@ _MB_LAST = [0.0]
 
 
 def _get(url: str) -> dict:
-    with _MB_LOCK:  # MusicBrainz asks for one request a second
-        wait = 1.1 - (time.time() - _MB_LAST[0])
-        if wait > 0:
+    """One MusicBrainz answer; a busy server (503) is asked again after a pause."""
+    for wait in (0, 5, 15, 40):
+        if wait:
             time.sleep(wait)
-        _MB_LAST[0] = time.time()
-    req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "application/json"})
-    with urllib.request.urlopen(req, timeout=20) as r:
-        return json.loads(r.read().decode())
+        with _MB_LOCK:  # MusicBrainz asks for one request a second
+            gap = 1.1 - (time.time() - _MB_LAST[0])
+            if gap > 0:
+                time.sleep(gap)
+            _MB_LAST[0] = time.time()
+        req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "application/json"})
+        try:
+            with urllib.request.urlopen(req, timeout=20) as r:
+                return json.loads(r.read().decode())
+        except urllib.error.HTTPError as e:
+            if e.code not in (503, 429, 502):
+                raise
+    raise RuntimeError("MusicBrainz is busy")
 
 
 def _norm(s: str) -> str:
@@ -249,23 +259,73 @@ def _pick(recs: list, artist: str, title: str) -> dict | None:
 
 def lookup(artist: str, title: str, mbid: str = "", cache: dict | None = None) -> dict | None:
     """{"year", "album"} for a song from MusicBrainz (None when nothing matches). cache: {key: answer} kept by the caller."""
-    k = f"{mbid}|{_norm(artist)}|{_norm(title)}"
+    k = f"v2|{mbid}|{_norm(artist)}|{_norm(title)}"
     if cache is not None and k in cache:
         return cache[k]
     out = None
-    try:
-        if mbid:
-            r = _get(f"{MB}/recording/{urllib.parse.quote(mbid)}?inc=releases+release-groups+artist-credits&fmt=json")
-            out = _pick([r], artist, r.get("title") or title)
-        if out is None or out.get("year") is None:
-            q = f'recording:"{title}"' + (f' AND artist:"{artist}"' if artist else "")
-            r = _get(f"{MB}/recording?query={urllib.parse.quote(q)}&limit=25&fmt=json")
-            out = _pick(r.get("recordings") or [], artist, title) or out
-    except Exception:  # noqa: BLE001  offline or a bad answer: the folder guess stands
-        return None
+    for attempt in (0, 1):
+        try:
+            out = _lookup(artist, title, mbid)
+            break
+        except Exception:  # noqa: BLE001  offline or a bad answer: try once more, then the folder guess stands
+            if attempt:
+                return None
+            time.sleep(3)
     if cache is not None:
         cache[k] = out
     return out
+
+
+def _lookup(artist: str, title: str, mbid: str) -> dict | None:
+    """The file's own recording (when it carries its id) and every recording of that name by that artist: the
+    earliest wins. A hit song has hundreds of recordings (each compilation's copy), so up to 300 are read."""
+    recs = []
+    if mbid:
+        r = _get(f"{MB}/recording/{urllib.parse.quote(mbid)}?inc=releases+release-groups+artist-credits&fmt=json")
+        r["title"] = title  # the id is this song whatever MusicBrainz calls it
+        recs.append(r)
+    q = f'recording:"{title}"' + (f' AND artist:"{artist}"' if artist else "")
+    for off in (0, 100, 200):
+        r = _get(f"{MB}/recording?query={urllib.parse.quote(q)}&limit=100&offset={off}&fmt=json")
+        recs += r.get("recordings") or []
+        if int(r.get("count") or 0) <= off + 100:
+            break
+    return _pick(recs, artist, title)
+
+
+def album_year(artist: str, album: str, cache: dict | None = None) -> int | None:
+    """The year an album first came out (a 2003 CD of a 1961 LP -> 1961)."""
+    k = f"album|{_norm(artist)}|{_norm(album)}"
+    if cache is not None and k in cache:
+        return cache[k]
+    q = f'releasegroup:"{album}"' + (f' AND artist:"{artist}"' if artist else "")
+    try:
+        r = _get(f"{MB}/release-group?query={urllib.parse.quote(q)}&limit=25&fmt=json")
+    except Exception:  # noqa: BLE001
+        return None
+    ys = [_year(g.get("first-release-date")) for g in r.get("release-groups") or []
+          if _norm(clean_album(g.get("title", ""))) == _norm(album) and "Compilation" not in (g.get("secondary-types") or [])]
+    y = min((y for y in ys if y), default=None)
+    if cache is not None:
+        cache[k] = y
+    return y
+
+
+_ALBUM_JUNK = re.compile(r"\s*[\(\[][^\)\]]*\b(?:\d{4}|cd|remaster\w*|deluxe|expanded|edition|bonus|reissue|anniversary|"
+                         r"version|mono|stereo|digital|vinyl|lp|disc|disk)\b[^\)\]]*[\)\]]|\s+-\s+(?:\d{4}\s+)?remaster\w*.*$", re.I)
+
+
+def clean_album(name: str) -> str:
+    """"Fulfillingness' First Finale (1991 CD)" -> "Fulfillingness' First Finale" (no reissue words or years)."""
+    out = _ALBUM_JUNK.sub("", name or "").strip()
+    return out or (name or "").strip()
+
+
+def lookup_title(title: str) -> str:
+    """The song as it was released: "Let The Music Play Alt 2" / "Pilgrim Of Sorrow 2" / "... V2" -> the plain title."""
+    t = re.sub(r"\s+(?:alt(?:ernate)?(?: take)?|take|version|v)\s*\d*$", "", title.strip(), flags=re.I)
+    t = re.sub(r"\s+\d{1,2}$", "", t)
+    return t.strip() or title
 
 
 def clean(s: str) -> str:
