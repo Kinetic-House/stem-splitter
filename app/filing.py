@@ -74,6 +74,10 @@ def _to_flac(src: Path, dest: Path) -> bool:
 
 
 def library_artists() -> dict:
+    return _kept("artists", _library_artists)
+
+
+def _library_artists() -> dict:
     """{artist (plain words): genre} from the songs already in the library: the new layout's Era/Genre/Artist folders,
     and the old genre folders (Motown, Old R&B...) by the artist in each song's name. Most songs wins."""
     votes = {}
@@ -94,6 +98,33 @@ def library_artists() -> dict:
     return {a: max(v, key=v.get) for a, v in votes.items()}
 
 
+_KEPT = {}
+
+
+def _kept(name: str, build, ttl: float = 600):
+    """The library walks are kept 10 minutes (the Downloads tab files one song every 15 s)."""
+    hit = _KEPT.get(name)
+    if hit and time.time() - hit[0] < ttl and hit[2] == str(E.ROOT):
+        return hit[1]
+    v = build()
+    _KEPT[name] = (time.time(), v, str(E.ROOT))
+    return v
+
+
+def library_songs() -> set:
+    return _kept("songs", _library_songs)
+
+
+def _library_songs() -> set:
+    """(artist, title) in plain words for every full song already in Music Stems."""
+    out = set()
+    for rel in E.songs_under(""):
+        n = E.parse_song_name(Path(rel).stem)
+        if n.get("artist") and n.get("title"):
+            out.add((C._norm(n["artist"]), C._norm(C.lookup_title(n["title"]))))
+    return out
+
+
 def _guess_genre(t: dict, artist: str, lib: dict, online: bool, cache: dict) -> tuple[dict, str]:
     """Andy, Dec 23: the file's genre tag; else the same artist already in the library; else MusicBrainz's genre
     for the artist. ({"genre", "styles"}, where it came from)."""
@@ -112,7 +143,7 @@ def _guess_genre(t: dict, artist: str, lib: dict, online: bool, cache: dict) -> 
 def file_songs(paths, online: bool = True, settings: dict | None = None, genres: dict | None = None) -> dict:
     """File each finished download. Returns one row per path: its old path, new path (None when skipped), the
     reason it was skipped ("still downloading", "not audio", "damaged", "no genre",
-    "couldn't make a FLAC copy", "gone"), and its step ("filed" / "skipped"). genres = {path: genre} picked by
+    "couldn't make a FLAC copy", "already in the library", "gone"), and its step ("filed" / "skipped"). genres = {path: genre} picked by
     Andy (right-click "Needs a genre"), which wins over every guess."""
     dirs = C.downloads_dirs(settings if settings is not None else E._read(E.STATE / "settings.json", {}))
     stamp = time.strftime("%Y%m%d-%H%M%S")
@@ -120,7 +151,7 @@ def file_songs(paths, online: bool = True, settings: dict | None = None, genres:
     log = {"stamp": stamp, "kind": "downloads", "moves": [], "made": [], "originals": []}
     out, taken = [], set()
     picked = {str(Path(k)): v for k, v in (genres or {}).items()}
-    lib = None
+    lib, have = None, None
     cache = E._read(M._mb_cache_file(), {})
     ready = []  # the slow part (online lookups, FLAC copies) runs without the app's lock, so the app stays quick
     for raw in paths:
@@ -137,6 +168,12 @@ def file_songs(paths, online: bool = True, settings: dict | None = None, genres:
             if lib is None and not C.genre_from_tag(t.get("genre", ""))["genre"]:
                 lib = library_artists()
             g, gfrom = _guess_genre(t, artist, lib or {}, online, cache)
+        title = (t.get("title") or E.parse_song_name(p.stem).get("title") or "").strip()
+        if have is None:
+            have = library_songs()
+        if artist and title and (C._norm(artist), C._norm(C.lookup_title(title))) in have:
+            row["skipped"] = "already in the library"
+            continue
         f = M._facts(p, online, cache, folder={**g, "decade": None}, prefer_tags=True)
         if not f["genre"]:
             row["skipped"] = "no genre"
@@ -172,6 +209,7 @@ def file_songs(paths, online: bool = True, settings: dict | None = None, genres:
                 M._mv(p, new)
                 log["moves"].append([str(p), str(new)])
             C.write_info(new, M._info_fields(f))
+            library_songs().add((C._norm(f["artist"]), C._norm(C.lookup_title(f["title"]))))
             row.update(new=str(new), step="filed", era=f["era"], genre=f["genre"], album=f["album"],
                        year=f["year"], year_from=f["year_from"], genre_from=gfrom)
             E._write(undo_file, log)
