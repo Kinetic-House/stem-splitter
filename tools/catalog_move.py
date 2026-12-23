@@ -528,11 +528,34 @@ def _genre_rows(rows: list, genre: str | None) -> list:
     return out
 
 
-def apply(plan_file: Path, force_server: bool = False, genre: str | None = None) -> Path:
+HOLD_KINDS = {"year", "who it is"}
+
+
+def _sure_rows(rows: list) -> tuple[list, list]:
+    """(sure, held). Held = a song with a doubt about its year or who it is (Andy's morning cards), plus its duplicates.
+    Andy's own rules are not doubts: an era from today's folder or the artist's other songs (Q7), a split artist (his
+    folder wins), stems to re-split, V2 names."""
+    import catalog_review as R
+    songs = [r for r in rows if not r.get("duplicate_of") and not r.get("orphan")]
+    lib = R.library_reasons(songs)
+    held = set()
+    for r in songs:
+        why = [x for x in R.reasons(r) + lib.get(r["song"], [])
+               if not x.startswith(("era is a guess (today's folder", "era is a guess (artist's other songs"))]
+        if any(R.kind(x) in HOLD_KINDS for x in why):
+            held.add(r["song"])
+    sure = [r for r in rows if r["song"] not in held and r.get("duplicate_of") not in held]
+    return sure, [r for r in rows if r not in sure]
+
+
+def apply(plan_file: Path, force_server: bool = False, genre: str | None = None, sure_only: bool = False) -> Path:
     if _server_up() and not force_server:
         raise SystemExit("The app is running on :8770. Stop it first (launchctl), then apply.")
     P = E._read(plan_file, None)
     rows = _genre_rows([r for r in P["rows"] if not r.get("skip")], genre)
+    if sure_only:
+        rows, held = _sure_rows(rows)
+        print(f"holding {len(held)} unsure songs (and their duplicates) for Andy; moving {len(rows)}")
     src = E.rel_to_path(P["src"])
     if any(d.name == "Ableton Folder Info" for d in [src, *src.rglob("Ableton Folder Info")]):
         print("note: Live browser tags in this folder are NOT carried over yet (the app writes them again at Export)")
@@ -661,6 +684,7 @@ def main(argv=None):
     p = sub.add_parser("plan"); p.add_argument("folder"); p.add_argument("--offline", action="store_true")
     a = sub.add_parser("apply"); a.add_argument("plan"); a.add_argument("--force", action="store_true")
     a.add_argument("--genre", help="only this genre (R&B, Pop, Rock, Electronic, Hip Hop) or Removed")
+    a.add_argument("--sure-only", action="store_true", help="leave songs with a year or who-it-is doubt in place")
     u = sub.add_parser("undo"); u.add_argument("undo"); u.add_argument("--force", action="store_true")
     ns = ap.parse_args(argv)
     E._nb()
@@ -670,7 +694,7 @@ def main(argv=None):
     if ns.cmd == "plan":
         plan(ns.folder, online=not ns.offline)
     elif ns.cmd == "apply":
-        apply(Path(ns.plan), ns.force, ns.genre)
+        apply(Path(ns.plan), ns.force, ns.genre, ns.sure_only)
     else:
         undo(Path(ns.undo), ns.force)
 
