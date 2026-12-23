@@ -52,11 +52,11 @@ def test_motown_song_moves_with_its_stems_and_records(tmp_path, monkeypatch):
     r = P["rows"][0]
     # compilation album: no original album known offline -> Singles; first year from the original-date tag
     assert r["era"] == "70's" and r["genre"] == "R&B" and r["album"] == "Singles"
-    assert r["to"].endswith("70's/R&B/Al Green - Singles/Love and Happiness")
+    assert r["to"].endswith("70's/R&B/Al Green/Singles/Love and Happiness")
     assert song.exists()  # a plan moves nothing
 
     undo = M.apply(plan)
-    dest = root / "70's" / "R&B" / "Al Green - Singles" / "Love and Happiness"
+    dest = root / "70's" / "R&B" / "Al Green" / "Singles" / "Love and Happiness"
     nsong = dest / "Al Green - Love and Happiness (ful).flac"
     nstem = dest / "Al Green - Love and Happiness (drm).flac"
     assert nsong.exists() and nstem.exists() and (dest / (nstem.name + ".asd")).exists()
@@ -95,7 +95,7 @@ def test_clashing_titles_get_v2(tmp_path, monkeypatch):
     P = json.loads(M.plan("Motown", online=False).read_text())
     tos = sorted(Path(r["to"]).name for r in P["rows"])
     assert tos == ["Duplicates", "Song"]  # same artist, title and length: one copy (Andy Dec 23)
-    assert all("/60's/R&B/A - LP (1965)/" in r["to"] for r in P["rows"] if not r.get("duplicate_of"))
+    assert all("/60's/R&B/A/LP (1965)/" in r["to"] for r in P["rows"] if not r.get("duplicate_of"))
 
 
 def test_earliest_year_wins_and_album_names_are_cleaned(tmp_path, monkeypatch):
@@ -104,7 +104,7 @@ def test_earliest_year_wins_and_album_names_are_cleaned(tmp_path, monkeypatch):
           album="Let the Music Play (2015 Remaster)", date="1976", originaldate="2015")
     r = json.loads(M.plan("Motown", online=False).read_text())["rows"][0]
     assert r["era"] == "70's" and r["year_from"] == "file date"
-    assert r["to"].endswith("/70's/R&B/Barry White - Let the Music Play (1976)/Let the Music Play")
+    assert r["to"].endswith("/70's/R&B/Barry White/Let the Music Play (1976)/Let the Music Play")
 
 
 def test_musicbrainz_pick_skips_compilations():
@@ -136,7 +136,7 @@ def test_song_already_in_place_stays(tmp_path, monkeypatch):
     import catalog_move as M
     import engine as E
     monkeypatch.setattr(E, "ROOT", tmp_path)
-    d = tmp_path / "70's" / "R&B" / "Al Green - Singles" / "Belle"
+    d = tmp_path / "70's" / "R&B" / "Al Green" / "Singles" / "Belle"
     d.mkdir(parents=True)
     song = d / "Al Green - Belle (ful).flac"
     song.write_bytes(b"x")
@@ -213,7 +213,7 @@ def test_duplicate_keeps_the_copy_with_stems(tmp_path, monkeypatch):
     undo = M.apply(plan)
     gone = tmp_path / "Stem App" / "Removed songs" / "Duplicates" / "R&B" / "Old R&B" / "Al Green - Belle.flac"
     assert gone.exists() and not b.exists()
-    assert (root / "70's" / "R&B" / "Al Green - Singles" / "Belle" / "Al Green - Belle (ful).flac").exists()
+    assert (root / "70's" / "R&B" / "Al Green" / "Singles" / "Belle" / "Al Green - Belle (ful).flac").exists()
     M.undo(undo)
     assert a.exists() and b.exists() and not gone.exists()
 
@@ -254,12 +254,12 @@ def test_album_keeps_one_era(tmp_path, monkeypatch):
     da, _ = M._dest(root / "x" / "a.flac", a, taken, files=[])
     db, _ = M._dest(root / "x" / "b.flac", b, taken, files=[])
     assert da.parent == db.parent and da.parent.relative_to(root).parts[0] == "2020's"
-    assert da.parent.name == "Thundercat - It Is What It Is (2020)"
+    assert da.parent.name == "It Is What It Is (2020)" and da.parent.parent.name == "Thundercat"
     single = {**base, "album": "Singles", "title": "Them Changes", "year": 2015, "album_year": None}
     ds, _ = M._dest(root / "x" / "c.flac", single, taken, files=[])
     assert ds.relative_to(root).parts[0] == "2010's"
     # a new download joins the album folder that's already there
-    home = root / "2020's" / "Electronic" / "Thundercat - It Is What It Is (2020)"
+    home = root / "2020's" / "Electronic" / "Thundercat" / "It Is What It Is (2020)"
     home.mkdir(parents=True)
     late = {**base, "title": "Dragonball Durag", "year": 2019, "album_year": 2019, "album_year_from": "song"}
     dl, _ = M._dest(root / "x" / "d.flac", late, set(), files=[], join=True)
@@ -305,7 +305,7 @@ def test_sure_only_holds_unsure_songs_and_their_duplicates():
 
 def test_new_layout_stems_go_beside_the_song(tmp_path, monkeypatch):
     root, E, M = _world(tmp_path, monkeypatch)
-    song = root / "70's" / "R&B" / "Al Green - Call Me (1973)" / "Tired" / "Al Green - Tired (ful).flac"
+    song = root / "70's" / "R&B" / "Al Green" / "Call Me (1973)" / "Tired" / "Al Green - Tired (ful).flac"
     old = root / "Old R&B" / "Al Green - Tired.flac"
     assert E.stems_dir(song) == song.parent and E.stems_dir(old) == old.parent / "Stems"
     link = tmp_path / "link"
@@ -320,7 +320,7 @@ def test_new_layout_stems_go_beside_the_song(tmp_path, monkeypatch):
 def test_split_library_finds_filed_songs_without_stems(tmp_path, monkeypatch):
     root, E, M = _world(tmp_path, monkeypatch)
     import split_library as S
-    d = root / "70's" / "R&B" / "Al Green - Call Me (1973)" / "Tired"
+    d = root / "70's" / "R&B" / "Al Green" / "Call Me (1973)" / "Tired"
     song = _flac(d / "Al Green - Tired (ful).flac", 1)
     _flac(root / "Old R&B" / "Al Green - Other.flac", 2)
     got = S.needs("R&B")
@@ -416,7 +416,7 @@ def test_web_answers_settle_unsure_songs(tmp_path, monkeypatch):
     assert M._sure_rows([dict(row)])[0] == []
     rows = [row]
     assert M._use_answers(rows, {str(song): {"year": 1959, "album": "Singles", "source": "https://example.org"}}) == 1
-    assert rows[0]["era"] == "50's" and "50's/R&B/The Falcons - Singles/You're So Fine" in rows[0]["to"]
+    assert rows[0]["era"] == "50's" and "50's/R&B/The Falcons/Singles/You're So Fine" in rows[0]["to"]
     sure, held = M._sure_rows(rows)
     assert len(sure) == 1 and not held
 
@@ -485,5 +485,5 @@ def test_duets_and_features_file_under_the_main_artist(tmp_path, monkeypatch):
     f = {"artist": "Johnnie Taylor & Carla Thomas", "title": "Just Keep On Loving Me", "album": "Singles", "year": 1969,
          "album_year": None, "genre": "R&B"}
     d, _ = M._dest(root / "Motown" / "x.flac", f, set(), files=[])
-    assert d.parent.name == "Johnnie Taylor - Singles" and f["era"] == "60's"
+    assert d.parent.name == "Singles" and d.parent.parent.name == "Johnnie Taylor" and f["era"] == "60's"
     M._KNOWN.clear()
