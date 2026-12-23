@@ -311,9 +311,7 @@ _VLOCK = threading.Lock()
 def view() -> dict:
     """Every song on its way, one row each, for the Downloads tab. On Andy's Mac (~2,200 rows on a 4TB drive) working
     it out takes up to ~50 s, so the tab gets the last list at once and a fresh one is worked out behind it."""
-    if _VIEW["out"] is None:
-        return _view_now()
-    if time.time() - _VIEW["at"] >= EVERY and _VLOCK.acquire(blocking=False):
+    if (_VIEW["out"] is None or time.time() - _VIEW["at"] >= EVERY) and _VLOCK.acquire(blocking=False):
         def run():
             try:
                 _view_now()
@@ -322,6 +320,9 @@ def view() -> dict:
             finally:
                 _VLOCK.release()
         threading.Thread(target=run, daemon=True).start()
+    if _VIEW["out"] is None:  # the first list after a restart takes a while on his Mac (~2 min while filing runs)
+        return {"loading": True, "rows": [], "counts": {}, "statuses": STATUS, "auto": auto_on(), "genres": GENRES,
+                "complete": str(dirs()["complete"]), "found": True}
     return _VIEW["out"]
 
 
@@ -394,6 +395,7 @@ def _view_now() -> dict:
 def start_loop():
     """Andy 02:48 + 02:58 Dec 23: file on open, then each download about 30 s after Soulseek finishes it."""
     move_old_damaged()
+    view()  # start working out the Downloads list now, so the tab is ready sooner
 
     def loop():
         while True:
