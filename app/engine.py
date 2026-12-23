@@ -548,9 +548,11 @@ def library(rel: str, run: int | None = None):
         d = parse_song_name(p.stem)
         if not d.get("key"):
             d["key"] = song_key(p)
+        mk = mark_of(p)
+        if not d.get("key"):
+            d["key"] = mk.get("key")  # Keysh's, until Mixed In Key reads the song (Andy card Dec 23)
         bpm = bpms.get(p.parent, {}).get(p.name) or d.pop("bpm_name", None) or name_bpm(p)
         d.pop("bpm_name", None)
-        mk = mark_of(p)
         inst = ["Instrumental"] if mk.get("instrumental") else []
         cs = mk.get("chord_sum") or {}
         mt, mwhy = last_change(p)
@@ -3885,10 +3887,7 @@ def watch_scan(sizes: dict):
             if sizes.get(r) != sz:
                 sizes[r] = sz
                 continue
-            if not song_key(p):
-                nokey.append(r)
-                continue
-            add.append(r)
+            add.append(r)  # Andy card Dec 23: no Mixed In Key key yet -> Scan uses Keysh's
     WATCH.update(waiting_key=nokey, at=time.time())
     if add:
         tray_add(add)
@@ -4230,8 +4229,8 @@ def decode_check(s: Path):
     info = sf.info(str(s))
     if info.frames < info.samplerate * 5:
         raise ValueError("shorter than 5 s")
-    if not song_key(s):
-        raise ValueError("no Mixed In Key key in the name; scan it with Mixed In Key first")
+    # Andy card 06:50 UTC Dec 23: a song Mixed In Key hasn't read yet (new downloads) is scanned with Keysh's key;
+    # Mixed In Key's replaces it once it's in the name or the file info (keys.decide)
     n = 0
     try:
         with sf.SoundFile(str(s)) as f:
@@ -6081,7 +6080,7 @@ def song_chords(rel: str) -> dict:
     import chords as CH
     s = rel_to_path(rel)
     m = mark_of(s)
-    key = m.get("key") if m.get("key_by_andy") else song_key(s)
+    key = m.get("key") if m.get("key_by_andy") else song_key(s) or m.get("key")
     fixed = m.get("part_chords") or {}
     ps = song_parts(rel).get("parts") or []
     ton = stem_path(s, "ton")
