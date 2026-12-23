@@ -11,6 +11,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "app"))
 
 
 def _song(p: Path, **tags):
+    import filing
+    filing._KEPT.clear()
     p.parent.mkdir(parents=True, exist_ok=True)
     sf.write(str(p), np.zeros((44100, 2), "float32"), 44100, format="FLAC")
     from mutagen.flac import FLAC
@@ -123,3 +125,17 @@ def test_no_genre_tag_uses_artist_in_library_or_your_pick(tmp_path, monkeypatch)
     assert by["b.flac"]["genre"] == "Soul"  # Motown folder -> Soul
     assert by["c.flac"]["skipped"] == "no genre"
     assert by["d.flac"]["genre"] == "Rock" and by["d.flac"]["genre_from"] == "you"
+
+
+def test_song_already_in_library_is_skipped(tmp_path, monkeypatch):
+    import engine as E
+    import filing as F
+    root = tmp_path / "Music Stems"
+    _song(root / "Motown" / "Al Green - Belle (ful).flac", artist="Al Green")
+    monkeypatch.setattr(E, "ROOT", root)
+    monkeypatch.setattr(E, "app_home", lambda: tmp_path / "Stem App")
+    monkeypatch.setattr(E, "STATE", tmp_path / "state")
+    a = tmp_path / "dl" / "03 Belle.flac"
+    _song(a, artist="Al Green", title="Belle", genre="Soul", date="1977")
+    r = F.file_songs([a], online=False, settings={"downloads": str(tmp_path / "dl")})
+    assert r["songs"][0]["skipped"] == "already in the library" and a.exists()
