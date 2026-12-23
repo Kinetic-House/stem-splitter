@@ -94,6 +94,9 @@ def _fp():
         import feel
         format_proof.FEEL = lambda p, b, d, bpm: feel.decide(p, b, d, bpm, stem_path(Path(p), "drm"))
         format_proof.TAPPED = lambda p: andy_tempo((_nb().grid(Path(p)) or (0, 0, ""))[2])  # his tempo outranks the name's
+    if format_proof.CLOUD_BEATS is None:  # Andy Dec 23: beats heard on a Lightning GPU stand in for the Mac's (app/cloud.py)
+        import cloud
+        format_proof.CLOUD_BEATS = cloud.beats
     return format_proof
 
 
