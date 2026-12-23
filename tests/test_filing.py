@@ -93,7 +93,7 @@ def test_mp3_gets_flac_copy_and_original_kept(tmp_path, monkeypatch):
     row = r["songs"][0]
     assert row["step"] == "filed", row
     new = Path(row["new"])
-    assert new.suffix == ".flac" and new.exists() and new.parent.parent.name == "Singles"
+    assert new.suffix == ".flac" and new.exists() and new.parent.parent.name == "Dilla - Singles"
     assert "2000's" in new.parts and "Hip Hop" in new.parts
     kept = list((home / "Originals").rglob("track.mp3"))
     assert len(kept) == 1 and not mp3.exists()

@@ -151,7 +151,10 @@ def _new_name(old: Path, song: Path, base: str) -> str:
 def _dest(song: Path, f: dict, taken: set, files: list | None = None) -> tuple[Path, list]:
     """The song's new folder and its [old, new] file moves. A name already used gets " V2", " V3"."""
     era = C.era_of(f["year"]) or "Unknown era"
-    albumf = C.clean(f["album"]) + (f" ({f['album_year']})" if f["album_year"] else "")
+    if f["album"] == "Singles":  # Andy Dec 23: "Artist Name - Singles"
+        albumf = C.clean(f"{f['artist']} - Singles")
+    else:
+        albumf = C.clean(f["album"]) + (f" ({f['album_year']})" if f["album_year"] else "")
     title = C.clean(f["title"])
     base_title, n = title, 1
     dest = E.ROOT / era / f["genre"] / C.clean(f["artist"]) / albumf / title
@@ -189,6 +192,61 @@ def _scanned(song: Path) -> bool:
         return False
 
 
+def _removed_dir() -> Path:
+    return E.app_home() / "Removed songs" / "Duplicates"
+
+
+def _rel_or_name(p: Path) -> str:
+    try:
+        return E.path_to_rel(p).lstrip("@")
+    except ValueError:
+        return p.name
+
+
+def _quality(song: Path) -> tuple:
+    """Higher is better: (has stems, lossless, sample rate x bits, file size)."""
+    import soundfile as sf
+    try:
+        i = sf.info(str(song))
+        bits = {"PCM_16": 16, "PCM_24": 24, "PCM_32": 32, "FLOAT": 32, "DOUBLE": 64}.get(i.subtype, 16)
+        res = i.samplerate * bits
+    except Exception:  # noqa: BLE001  a damaged file loses
+        res = -1
+    has = bool(E.song_status(song))
+    return (has, song.suffix.lower() in (".flac", ".wav"), res, song.stat().st_size if song.exists() else 0)
+
+
+def _dedupe(facts: list) -> tuple[list, list]:
+    """Andy Dec 23: the same song twice -> keep the copy that already has stems, else the higher quality one. The
+    other copies go to Stem App/Removed songs/Duplicates (undo puts them back). Same song = same artist + title and
+    the same length within 3 s (a version of another length, or one named "Live"/"Remix", stays: it gets V2)."""
+    groups = {}
+    for song, f in facts:
+        k = (C._norm(f["artist"]), C._norm(f["title"]))
+        groups.setdefault(k, []).append((song, f))
+    keep, dups = [], []
+    for g in groups.values():
+        g.sort(key=lambda sf_: _quality(sf_[0]), reverse=True)
+        kept = []  # one per length: a song within 3 s of a kept one is a copy; a longer/shorter one is another version
+        for song, f in g:
+            ln = _length(song)
+            same = next((k for k, kl in kept if ln is not None and kl is not None and abs(ln - kl) <= 3), None)
+            if same is not None:
+                dups.append((song, same))
+            else:
+                kept.append((song, ln))
+                keep.append((song, f))
+    return keep, dups
+
+
+def _length(song: Path):
+    import soundfile as sf
+    try:
+        return sf.info(str(song)).duration
+    except Exception:  # noqa: BLE001
+        return None
+
+
 def plan(src_rel: str, online: bool = True) -> Path:
     songs = [E.rel_to_path(r) for r in E.songs_under(src_rel)]
     cache = E._read(_mb_cache_file(), {})
@@ -199,7 +257,11 @@ def plan(src_rel: str, online: bool = True) -> Path:
             E._write(_mb_cache_file(), cache)
             print(f"{i}/{len(songs)} {song.name}", flush=True)
     _artist_guess([f for _s, f in facts])
+    facts, dups = _dedupe(facts)
     rows, taken = [], set()
+    for song, keeper in dups:
+        rows.append({"song": str(song), "to": str(_removed_dir()), "duplicate_of": str(keeper),
+                     "moves": [[str(old), str(_removed_dir() / _rel_or_name(old))] for old in E._song_files(song)]})
     for song, f in facts:
         if not f["genre"]:
             rows.append({"song": str(song), "skip": "no genre for this folder"})
@@ -218,16 +280,19 @@ def plan(src_rel: str, online: bool = True) -> Path:
         for r in rows:
             if r.get("skip"):
                 w.writerow([r["song"], "SKIPPED: " + r["skip"]])
+            elif r.get("duplicate_of"):
+                w.writerow([E.path_to_rel(Path(r["song"])), "DUPLICATE -> Stem App/Removed songs (keeping " +
+                            E.path_to_rel(Path(r["duplicate_of"])) + ")"])
             else:
                 w.writerow([E.path_to_rel(Path(r["song"])), E.path_to_rel(Path(r["to"])) if Path(r["to"]).is_relative_to(E.ROOT) else r["to"],
                             r["era"], r["year_from"], " ".join(f"{k}={v}" for k, v in r.get("years", {}).items()), r["genre"], ";".join(r["styles"]), r["album"], r["key"], r["bpm"] or "", r["stems"], "yes" if r["scanned"] else ""])
-    eras = Counter(r.get("era") for r in rows if not r.get("skip"))
-    froms = Counter(r.get("year_from") for r in rows if not r.get("skip"))
-    ok = [r for r in rows if not r.get("skip")]
+    ok = [r for r in rows if not r.get("skip") and not r.get("duplicate_of")]
+    eras = Counter(r.get("era") for r in ok)
+    froms = Counter(r.get("year_from") for r in ok)
     stems = Counter(("ok" if r["stems"] == "ok" else "no stems" if r["stems"] == "no stems" else "needs a re-split")
                     for r in ok)
     print(json.dumps({"plan": str(out), "songs": len(rows), "skipped": sum(1 for r in rows if r.get("skip")),
-                      "eras": eras, "year from": froms, "stems": stems,
+                      "duplicates to Removed songs": sum(1 for r in rows if r.get("duplicate_of")), "eras": eras, "year from": froms, "stems": stems,
                       "scanned": sum(1 for r in ok if r["scanned"]),
                       "by genre": Counter(r["genre"] for r in ok)}, indent=1, default=str))
     return out
@@ -318,7 +383,7 @@ def _move_rows(rows: list, log: dict, undo: Path) -> tuple[dict, dict]:
                     pathmap[E.path_to_rel(old)] = E.path_to_rel(new)
                 except ValueError:
                     pass
-                if new.suffix.lower() == ".flac":
+                if new.suffix.lower() == ".flac" and not r.get("duplicate_of"):
                     if C.write_info(new, _info_fields(r)):
                         log["info"] += 1
                     else:
@@ -486,6 +551,9 @@ def main(argv=None):
     u = sub.add_parser("undo"); u.add_argument("undo"); u.add_argument("--force", action="store_true")
     ns = ap.parse_args(argv)
     E._nb()
+    key_file = E.app_home() / "Catalog" / "acoustid-key.txt"  # Andy's AcoustID key lives only on his drive
+    if not os.environ.get("ACOUSTID_API_KEY") and key_file.exists():
+        os.environ["ACOUSTID_API_KEY"] = key_file.read_text().strip()
     if ns.cmd == "plan":
         plan(ns.folder, online=not ns.offline)
     elif ns.cmd == "apply":
