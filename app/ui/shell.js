@@ -160,6 +160,7 @@ function setTab(k, init) {
   if (!init && prev !== k) { if (S.playing && typeof stop === 'function' && (prev === 'learn' || k === 'learn')) stop(); }
   viewList(TAB_LIST[k][0], TAB_LIST[k][1]);
   if (k === 'downloads' && typeof dlLoad === 'function') { dlRender(); dlLoad(true); }
+  if (!init && prev !== k && (k === 'downloads' || prev === 'downloads') && typeof padsFold === 'function') padsFold(k === 'downloads' || localStorage.getItem('stemapp.padsFold') === '1', true);
   if (k === 'export') xvRender();
   if (k === 'home' && S.folder !== '') openFolder('');  // the Library is the whole library (Era and Genre are columns)
   if (k !== 'learn' && typeof rlHint === 'function') rlHint(null);
@@ -236,7 +237,7 @@ function sbIntoRack() {
 }
 // Andy 01:08 Dec 21: a button folds the pads away and the waveform runs the whole width of the window, left to right.
 // The pick is remembered. ⌘⌥B toggles it too (Live's key for folding its browser).
-S.padsFold = localStorage.getItem('stemapp.padsFold') === '1';
+S.padsFold = localStorage.getItem('stemapp.padsFold') === '1' || S.panel === 'downloads';
 function padsFoldBtn() {
   let b = S.padsFoldEl; if (!b) { b = S.padsFoldEl = document.createElement('button'); b.id = 'padsfold'; b.className = 'tb'; b.addEventListener('click', (e) => { e.stopPropagation(); padsFold(!S.padsFold); }); }
   const t = S.padsFold ? 'Show the pads (⌘⌥B)' : 'Fold the pads away: the waveform fills the window (⌘⌥B)';
@@ -244,8 +245,10 @@ function padsFoldBtn() {
   return b;
 }
 function padsFoldWidth() { const rp = $('#rpanel'); if (rp) document.body.style.setProperty('--rpw', rp.offsetWidth + 'px'); }
-function padsFold(on) {
-  S.padsFold = !!on; localStorage.setItem('stemapp.padsFold', on ? '1' : '0');
+// Andy's grill Dec 23 20:01 (Q9): on Downloads the pads always start closed; Library and Exports keep his last pick
+// (a fold or unfold on Downloads isn't remembered)
+function padsFold(on, nosave) {
+  S.padsFold = !!on; if (!nosave && S.panel !== 'downloads') localStorage.setItem('stemapp.padsFold', on ? '1' : '0');
   padsFoldWidth(); document.body.classList.toggle('padsfold', S.padsFold); padsFoldBtn(); sbIntoRack();
   rpFit(); requestAnimationFrame(() => { sbCentre(); if (typeof draw === 'function' && S.info) draw(); });
 }
@@ -391,23 +394,44 @@ function exportHtml() {
 }
 // Andy's grill Dec 23: the Exports tab is one wide list (sent, sending, and set songs not sent yet), and a Library song
 // dragged onto the Exports tab goes to Live at once (set songs only)
+// Andy's grill Dec 23 19:26-20:03 (thread "Unify the Downloads, Library and Exports song lists"): the same list as the
+// Library (songlist.js). Own block: Status, Rack name in Live, Live tags. Process order Set (not sent) > Sending > Exported.
+S.xSort = null; S.xnames = {};
+function xvNames(rels) {  // the rack names, 60 at a time (the server's cap), for the first 600 rows
+  const miss = rels.filter((r) => !(r in S.xnames) && !(S.xnAsk || (S.xnAsk = new Set())).has(r)).slice(0, 600);
+  for (let i = 0; i < miss.length; i += 60) { const part = miss.slice(i, i + 60); part.forEach((r) => S.xnAsk.add(r));
+    api('/api/rack/names', { rels: part }).then((r) => { Object.assign(S.xnames, r.names || {}); xvRender(); }).catch(() => {}); } }
 function xvHtml() {
-  rkExpLoad(); sentLoad(); const V = S.sentV || { sent: [], queue: [] }, un = unsentRels(), wait = (x) => !x.tagged && V.tags;
-  const nm = (rel) => { const d = (S.lib || []).find((y) => y.rel === rel); return d ? [d.title || d.name, d.artist || ''] : [shortName(rel), '']; };
-  const row = (rel, st, cls, when) => { const [t, a] = nm(rel); return `<div class="xvrow ${S.song === rel ? 'cur' : ''}" data-brel="${esc(rel)}" title="${esc(rel)} · click: open it below"><span class="nm">${esc(t)}</span><span class="ar">${esc(a)}</span><span class="wh">${esc(libWhere(rel))}</span><span class="st ${cls}">${esc(st)}</span><span class="mut">${esc(when || '')}</span></div>`; };
-  const rows = (V.queue || []).map((r) => row(r, 'Sending', 'q', 'now')).join('')
-    + (V.sent || []).map((x) => row(x.rel, 'Exported', 'out', wait(x) ? (V.live_open ? 'tags wait: Live open' : 'tags next') : sentAgo(x.at))).join('')
-    + un.map((r) => row(r, 'Set', 'set', 'not sent yet')).join('');
-  const head = `<div class="xvrow xvhead"><span>Song</span><span>Artist</span><span>Where</span><span>Status</span><span>When</span></div>`;
+  rkExpLoad(); sentLoad(); const V = S.sentV || { sent: [], queue: [] }, un = unsentRels(), c = colW();
+  const lib = S.libMap || (S.libMap = {}); if (S.libMapOf !== S.lib) { S.libMapOf = S.lib; S.libMap = Object.fromEntries((S.lib || []).map((d) => [d.rel, d])); }
+  const nm = (rel) => { const d = S.libMap[rel]; return d ? [d.title || d.name, d.artist || ''] : [shortName(rel), '']; };
+  const tags = (x) => !x ? '—' : !V.tags ? 'off' : x.tagged ? 'on' : V.live_open ? 'wait: Live open' : 'next';
+  const all = (V.queue || []).map((r) => ({ rel: r, st: 'Sending', at: Date.now() / 1000 }))
+    .concat((V.sent || []).map((x) => ({ rel: x.rel, st: 'Exported', at: x.at, x })), un.map((r) => ({ rel: r, st: 'Set', at: (S.libMap[r] || {}).mtime })));
+  S.xCount = all.length; xvNames(all.map((r) => r.rel));
+  const val = (r, k) => { const [t, a] = nm(r.rel); return k === 'title' ? fold(t) : k === 'artist' ? fold(a) || '~' : k === 'rack' ? S.xnames[r.rel] || '~' : k === 'tags' ? tags(r.x)
+    : k === 'era' ? libEra(r.rel) || '~' : k === 'genre' ? libGenre(r.rel) || '~' : k === 'date' ? -(r.at || 0) : ''; };
+  const rows = slSort('export', all.filter((r) => slMatch(...nm(r.rel), r.st, S.xnames[r.rel], r.rel)), S.xSort, val, (r) => r.st).map((r) => { const [t, a] = nm(r.rel), tg = tags(r.x);
+    return `<div class="lrow song ${S.song === r.rel ? 'cur' : ''}" data-brel="${esc(r.rel)}"><span class="pkmark" aria-hidden="true"></span>`
+      + `<span class="c-status st-${r.st === 'Sending' ? 'processing' : r.st.toLowerCase()}">${r.st === 'Set' ? 'Set · not sent' : esc(r.st)}</span>`
+      + `<span class="c-rack" title="${esc(S.xnames[r.rel] || '')}">${esc(S.xnames[r.rel] || '')}</span><span class="c-tags ${tg === 'on' ? '' : 'mut'}">${esc(tg)}</span>`
+      + `<span class="pvc"><button class="pvplay" data-xplay="${esc(r.rel)}" aria-label="Play ${esc(t)}" title="Play from Bar 1 · Space or Esc stops">${PV_PLAY_SVG}</button></span>`
+      + `${slSongHtml(t, a, `${r.rel} · click: open it below`)}${slTailHtml(r.rel, r.at, r.st === 'Exported' ? `Sent to Live ${sentAgo(r.at)}` : '')}</div>`; }).join('');
   const foot = `<div class="xvfoot"><span class="mut">Songs go to Live only from here. Drag a set song from the Library onto the Exports tab to send it.</span>${un.length ? `<button class="tb" data-sh="sendold" title="Write the racks of these set songs into Live\'s folder">Send ${un.length} set song${un.length === 1 ? '' : 's'}</button>` : ''}</div>`;
-  return head + (rows || '<div class="hnote">Nothing sent yet.</div>') + foot;
+  return `<div class="lbody slist" style="${slVars('export', c)}">${slHeadHtml('export', slArrow(S.xSort))}${rows || '<div class="hnote">Nothing sent yet.</div>'}</div>${foot}`;
 }
 function xvRender() {
   const panes = $('#panes'); if (!panes) return; let v = $('#xview');
   if (!v) { v = document.createElement('div'); v.id = 'xview'; v.setAttribute('aria-label', 'Songs sent to Live'); panes.append(v);
-    v.addEventListener('click', (e) => { const r = e.target.closest('[data-brel]'); if (r) { openSong(r.dataset.brel); setTimeout(xvRender, 0); return; } const b = e.target.closest('[data-sh]'); if (b) shAct(b.dataset.sh); }); }
+    slViewInit(v, 'export', () => { v.dataset.h = ''; xvRender(); });
+    v.addEventListener('click', (e) => { if (S.gripUp && Date.now() - S.gripUp < 300) return;
+      if (e.target.closest('[data-sthd]')) { slStCycle('export'); S.xSort = null; return xvRender(); }
+      const so = e.target.closest('.lhead [data-sort]'); if (so) { S.xSort = slSortNext(S.xSort, so.dataset.sort); return xvRender(); }
+      const pl = e.target.closest('[data-xplay]'); if (pl && typeof pvPlay === 'function') { e.stopPropagation(); const rel = pl.dataset.xplay; if (S.pv && S.pv.rel === rel && !S.pv.a.paused) return pvStop(); return pvPlay(rel, 'ful'); }
+      const r = e.target.closest('[data-brel]'); if (r) { openSong(r.dataset.brel); setTimeout(xvRender, 0); return; } const b = e.target.closest('[data-sh]'); if (b) shAct(b.dataset.sh); }); }
   if (S.panel !== 'export') return;
-  const h = xvHtml(); if (v.dataset.h !== h) { const st = v.scrollTop; v.dataset.h = h; v.innerHTML = h; v.scrollTop = st; }
+  const h = xvHtml(); if (v.dataset.h !== h) { const sc = v.querySelector('.lbody'), st = sc ? sc.scrollTop : 0, sl = sc ? sc.scrollLeft : 0; v.dataset.h = h; v.innerHTML = h; const nb = v.querySelector('.lbody'); if (nb) { nb.scrollTop = st; nb.scrollLeft = sl; } }
+  if (typeof idleLine === 'function') idleLine();  // "Search N songs" counts this tab's songs
 }
 // "Era › Genre" from where a song sits in Music Stems (Era/Genre/Artist/Album/Song)
 // Settings > Downloads > Renaming can reorder the folders, so the era is whichever of the first two looks like one

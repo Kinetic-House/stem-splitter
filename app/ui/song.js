@@ -144,9 +144,13 @@ document.addEventListener('click', (e) => {
   if (e.target.closest('#veruse')) return useVersion(false);
   if (e.target.closest('#vernow')) return backToNow();
 });
-async function openSong(rel, keepView, force) {
+// plain: Andy's grill Dec 23 20:01-20:02 (thread "Unify the Downloads, Library and Exports song lists"): a Completed or
+// Processing download opens for PLAIN PLAYBACK: waveform, minutes:seconds ruler, play/stop. No beat finding, no grid,
+// parts, key or tempo, and nothing is saved.
+async function openSong(rel, keepView, force, plain) {
   if (!force && hasMoves() && rel !== S.song && S.info) return leaveAsk(rel);
   stop(); if (S.pv) pvStop();  // a library preview never keeps playing under the opened song
+  S.plain = !!plain; document.body.classList.toggle('plainsong', S.plain);
   S.version = null;  // ADR 0089: an earlier version is only ever shown until the song is opened again
   clearTimeout(S.tfT); S.tf = null; S.tfOrig = null; S.tfTrip = null; S.tfMeter = null; S.song = rel; S.keyOpen = false; S.keyShut = false; S.selRange = null; S.edit = {}; S.wmulti = []; S.dispPts = null; S.clip = 'ful'; S.dirty = false; S.undo = []; S.redo = []; renderFiles(); renderTray();
   setLibSel(rel);  // audit 2026-12-13: the library selection follows the opened song, so L locks the song you see
@@ -164,11 +168,13 @@ async function openSong(rel, keepView, force) {
     S.info = info; S.infoRel = rel; S.full = full; S.stemAudio = {};
     if (!keepView) { const mk = info.mark || {}, x = trayOf(rel); S.triplet = ['12/8', '6/8'].includes(mk.time) || (!mk.time && ['12/8', '6/8'].includes(mk.time_scan)) || (!mk.time && !mk.time_scan && (mk.meter === '12/8' || ['slow128', 'in3'].includes(mk.feel) || !!(x && ['slow128', 'in3'].includes(x.feel)))); }  // Andy's grill Dec 23: a 12/8 or 6/8 song (his pick, else Scan's) opens on the triplet grid; a waltz (3/4) is straight  // Andy 05:46 Dec 16: a Triplet-feel song shows (and snaps to) the triplet grid  // ADR 0078 item 3: a slow 12/8 opens on the triplet grid (⌘3 back)
     pruneAudio([rel, ...info.stems.map((st) => st.rel)]);
-    S.warp = info.warp && info.warp.markers ? info.warp.markers.map((m) => [m[0], m[1]]) : null;
+    S.warp = !S.plain && info.warp && info.warp.markers ? info.warp.markers.map((m) => [m[0], m[1]]) : null;
+    if (S.plain) { info.beats = []; info.downs = []; info.has_grid = false; }  // the ruler counts minutes:seconds only
     if (typeof handOpen === 'function') handOpen();
     S.sel = 'drop';
     if (!keepView) { S.p0 = -8; S.span = 40; } S.lastPlayed = null;
-    buildTrack(); draw(); showLock(); loadQ(rel).then(() => reviewStart(rel, true));
+    buildTrack(); draw(); showLock(); if (S.plain) { $('#title').textContent = info.name || 'Stem app'; Promise.allSettled(info.stems.map((st) => decode(st.rel, false).then((a) => { if (S.song === rel) { S.stemAudio[st.tag] = a; draw(); } }))); return; }
+    loadQ(rel).then(() => reviewStart(rel, true));
     S.partsFor = null; if (S.warp) api('/api/song/parts', { rel }).then((r) => { if (S.song !== rel || S.info !== info || S.version) return; info.mark = Object.assign(info.mark || {}, { parts: r.parts }); S.partsFor = rel; draw(); if (typeof rlPartsArrived === 'function') rlPartsArrived(rel); }).catch(() => { S.partsFor = rel; });  // Andy 18:26: parts, names as a guess
     S.chords = null; if (S.warp) loadChords(rel);  // Andy 19:34 Dec 16: chords on each part
     Promise.allSettled(info.stems.map((st) => decode(st.rel, false).then((a) => { if (S.song === rel) { S.stemAudio[st.tag] = a; draw(); } }))).then(() => preloadNext(rel));
@@ -884,7 +890,7 @@ function rulerLabel(b, st) {
   return s16 === 1 ? `${bar}.${beat}` : `${bar}.${beat}.${s16}`;
 }
 // Andy 13:10 Dec 19: the ruler in minutes and seconds (time in the song file; Bar 1's box stays as its handle). Right-click the ruler or click its corner name to switch.
-const rulerTime = () => localStorage.getItem('rulerTime') === '1';
+const rulerTime = () => !!S.plain || localStorage.getItem('rulerTime') === '1';  // plain playback (Downloads): always minutes:seconds
 function setRulerTime(on) { localStorage.setItem('rulerTime', on ? '1' : '0'); const c = document.querySelector('#stemhd [data-b="ruler"]'); if (c) c.textContent = on ? 'Time' : 'Bars'; draw(); }
 function fmtTime(t, st) { const neg = t < 0; t = Math.abs(t); const d = st < 0.5 ? 2 : st < 1 ? 1 : 0, m = Math.floor(t / 60 + 1e-9), s = t - m * 60;
   const ss = d ? s.toFixed(d).padStart(3 + d, '0') : String(Math.round(s)).padStart(2, '0'); return (neg ? '-' : '') + m + ':' + ss; }
@@ -1037,13 +1043,13 @@ function draw() {
   const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
   g.fillStyle = LANE_B; g.fillRect(0, 0, W, H);
   const shBeat = rulerStep(W) < barLen();  // Live: shading swaps per beat once beats are numbered
-  if (S.info) { // alternating bar shades across the whole view; Start..End doesn't change the background (only a loop darkens outside it)
+  if (S.info && !S.plain) { // alternating bar shades across the whole view; Start..End doesn't change the background (only a loop darkens outside it)
     for (let b = Math.floor(S.p0); b < S.p0 + S.span; b++) { const a = beatToX(b, W), z = beatToX(b + 1, W); g.fillStyle = ((((shBeat ? Math.floor(b) : barIdx(b)) % 2) + 2) % 2 === 0) ? LANE_A : LANE_B; g.fillRect(a, 0, z - a + .5, H); }  /* per beat, so bars stay right after a Restart */ } // dark bars like Live's clip view (Andy 2026-12-17, replaces his Dec 12 lighter bars)
   partTints(g, W, H);  // Andy 05:33 Dec 15: the waveform takes each part's colour (the parts band went)
   const pts = mapPts();
   // grid
   const bpp = S.span / W, step = Math.max(gridNow(), bpp * 3); // the lines drawn are the grid that snaps (Live)
-  for (const b of gridSteps(S.p0, S.p0 + S.span, step)) {
+  for (const b of S.plain ? [] : gridSteps(S.p0, S.p0 + S.span, step)) {  // plain playback: no grid
     const x = Math.round(beatToX(b, W)) + .5, bar = onOne(b); g.strokeStyle = bar ? 'rgba(0,0,0,.4)' : 'rgba(0,0,0,.2)'; g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke();
   }
   // Andy's grill Dec 23: a waltz keeps Live's 4/4 grid; a faint light line marks each waltz 1 (every 3 beats from Bar 1),
@@ -1117,7 +1123,7 @@ function draw() {
   }
   { // warp strip + transient ticks (drawn over the top of the waves)
     g.fillStyle = 'rgba(60,60,60,.2)'; g.fillRect(0, 0, W, WARP_LANE);  /* Andy 06:14: see-through so the grid lines show */ g.fillStyle = '#2a2a2a'; g.fillRect(0, WARP_LANE, W, 1);  // Andy 06:12 Dec 15: like Live's warp strip (bar lines run through it, light hit ticks)
-    { const bs = Math.max(gridNow(), S.span / W * 3); for (const b of gridSteps(S.p0, S.p0 + S.span, bs)) { const x = Math.round(beatToX(b, W)) + .5; g.strokeStyle = onOne(b) ? 'rgba(0,0,0,.35)' : 'rgba(0,0,0,.15)'; g.beginPath(); g.moveTo(x, 0); g.lineTo(x, WARP_LANE); g.stroke(); } }
+    { const bs = Math.max(gridNow(), S.span / W * 3); for (const b of S.plain ? [] : gridSteps(S.p0, S.p0 + S.span, bs)) { const x = Math.round(beatToX(b, W)) + .5; g.strokeStyle = onOne(b) ? 'rgba(0,0,0,.35)' : 'rgba(0,0,0,.15)'; g.beginPath(); g.moveTo(x, 0); g.lineTo(x, WARP_LANE); g.stroke(); } }
     if (typeof handStretches === 'function') for (const st of handStretches()) { const x0 = beatToX(st.b0, W), x1 = beatToX(st.b1, W); if (x1 < 0 || x0 > W) continue;  // Andy 07:43 Dec 21: a short/long bar's stretched last beat
       g.fillStyle = 'rgba(243,177,102,.45)'; g.fillRect(x0, 0, x1 - x0, WARP_LANE); if (x1 - x0 > 46) { g.fillStyle = '#1b1b1b'; g.font = '10px ' + (getComputedStyle(document.body).fontFamily || 'sans-serif'); g.fillText(st.kind, x0 + 4, 11); } }
     g.fillStyle = '#7a7a7a'; { const tri = rulerStep(W) < barLen();  /* Live: small down-triangles once zoomed in to beats, tiny ticks further out */ const flagX = (S.warp || []).filter((m, k) => markLabel(k)).map((m) => beatToX(m[0], W)); if (tri) for (const t of hitShown()) { const x = beatToX(beatAt(t), W);  /* Andy 03:42 Dec 17: hit marks only when zoomed in to beats */ if (x < 0 || x > W || flagX.some((f) => Math.abs(f - x) < 4)) continue;  /* no hit tick under a flag (Andy 07:26 Dec 16) */ if (tri) { g.beginPath(); g.moveTo(x - 3, 13); g.lineTo(x + 3, 13); g.lineTo(x, 16.5); g.closePath(); g.fill(); }  /* Live 13: small grey down-triangle at the foot of the strip */ else g.fillRect(Math.round(x), 14, 2, 3); } }

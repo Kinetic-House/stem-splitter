@@ -84,7 +84,7 @@ const api = (p, path, body) => p.evaluate(([path, body]) => fetch(path, { method
   await shot('c-home');
   { const L = await p.evaluate(() => ({ heads: [...document.querySelectorAll('#tray .lgh')].map((h) => h.dataset.head), hd: [...document.querySelectorAll('#tray .lhead > span')].map((x) => x.textContent.trim()).filter(Boolean),
       song: (document.querySelector('#tray .lrow[data-rel] .c-song') || {}).textContent || '' }));
-    ok('W1 the song list is one flat list (no stage headings), one Song · Artist column, BPM before Key, no Start or Tags', L.heads.length === 0 && L.hd[0].startsWith('Song') && L.hd.indexOf('BPM') < L.hd.indexOf('Key') && !L.hd.some((h) => /^(Start|Tags)/.test(h)) && / · /.test(L.song), L); }
+    ok('W1 the song list is one flat list (no stage headings), Status first then its own block, one Song · Artist column, BPM before Key, no Start or Tags', L.heads.length === 0 && L.hd[0] === 'Status' && L.hd.indexOf('Song · Artist') > L.hd.indexOf('Vocals') && L.hd.indexOf('BPM') < L.hd.indexOf('Key') && !L.hd.some((h) => /^(Start|Tags)/.test(h)) && / · /.test(L.song), L); }
 
   // ---- D. a click opens the song in the waveform below (stays Home), Space plays and stops
   await p.click(`#tray .lrow[data-rel="${hr[0]}"] span:nth-of-type(4)`); await wait(2000); s = await st();
@@ -161,7 +161,7 @@ const api = (p, path, body) => p.evaluate(([path, body]) => fetch(path, { method
     const row = (sv.sent || []).find((x) => x.rel === unsetRel);
     ok('F2 setting a song writes its rack by itself (.adg in the export folder)', !!row && /\.adg$/.test(row.path), sv && { sent: (sv.sent || []).length, queue: sv.queue });
     await p.evaluate(() => sentLoad(true)); await wait(1200);
-    ok('F3 the Export tab lists it', await p.$$eval('#xview .xvrow', (rs, r) => rs.some((x) => x.dataset.brel === r), unsetRel));
+    ok('F3 the Export tab lists it', await p.$$eval('#xview .lrow[data-brel]', (rs, r) => rs.some((x) => x.dataset.brel === r), unsetRel));
     await shot('f-export');
     if (row) { await p.click('#rptop [data-sh=undosent]'); await wait(1500); }
     const after = await api(p, '/api/rack/sent', {});
