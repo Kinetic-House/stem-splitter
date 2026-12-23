@@ -143,3 +143,15 @@ def test_song_already_in_place_stays(tmp_path, monkeypatch):
     f = {"artist": "Al Green", "title": "Belle", "year": 1977, "album": "Singles", "album_year": None, "genre": "Soul"}
     dest, moves = M._dest(song, f, set(), files=[song])
     assert dest == d and moves == [[str(song), str(song)]]
+
+
+def test_review_flags_unsure_rows():
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
+    import catalog_review as R
+    ok = {"artist": "Al Green", "title": "Belle", "year_from": "MusicBrainz", "years": {"MusicBrainz": 1977,
+          "file info": 1977}, "stems": "ok", "to": "/x/Belle"}
+    assert R.reasons(ok) == []
+    assert R.reasons({**ok, "year_from": "today's folder"})
+    assert R.reasons({**ok, "years": {"MusicBrainz": 1977, "file date": 2003}})
+    assert R.reasons({**ok, "title": "03 - Belle [WEB-FLAC]"})
+    assert R.reasons({**ok, "to": "/x/Belle V2"})
