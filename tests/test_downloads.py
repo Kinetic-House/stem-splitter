@@ -9,7 +9,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_filing import _song  # noqa: E402
 
 
-def _setup(tmp_path, monkeypatch):
+def _setup(tmp_path, monkeypatch, scan=True):
     import engine as E
     import downloads as D
     root, state = tmp_path / "Music Stems", tmp_path / "state"
@@ -22,7 +22,7 @@ def _setup(tmp_path, monkeypatch):
     monkeypatch.setenv("STEMAPP_FILING_OFFLINE", "1")
     dl = tmp_path / "dl" / "complete"
     (state / "settings.json").write_text(json.dumps({"downloads": str(dl), "downloadsIncomplete": str(tmp_path / "dl" / "incomplete"),
-                                                       "autoFile": True}))
+                                                       "autoFile": True, "autoScan": scan}))
     started = []
     monkeypatch.setattr(E, "start_batch", lambda a, only=None, rescan=False: started.append(list(only or [])))
     monkeypatch.setattr(E, "set_rels", lambda: set())
@@ -112,3 +112,41 @@ def test_downloading_folder_and_problems(tmp_path, monkeypatch):
     assert ("Coming", "Downloading") in st and ("Fake", "Problem") in st
     pr = next(r for r in v["rows"] if r["title"] == "Fake")
     assert pr["where"] == "Problems › Not lossless" and pr["why"] == "not lossless"
+
+
+def test_scan_switch_off_by_default_and_skips_electronic(tmp_path, monkeypatch):
+    """Andy 16:20 Dec 23 "add the switch": split + scan of filed downloads is off until he turns it on; Electronic
+    can be skipped; nothing piles up while it's off; a run's songs never start again by themselves."""
+    E, D, dl, started = _setup(tmp_path, monkeypatch)
+    st = json.loads((E.STATE / "settings.json").read_text())
+    st.pop("autoScan")
+    (E.STATE / "settings.json").write_text(json.dumps(st))
+    assert D.scan_on() is False and D.scan_skip() == ["Electronic"]
+    _song(dl / "a.flac", artist="Al Green", title="Love and Happiness", album="I'm Still in Love with You", date="1972",
+          genre="Soul")
+    r = D.file_now()
+    assert r["filed"] and started == [] and D._read()["pending"] == []  # filed, waits for Scan
+    assert D.set_scan(on=True) == {"autoScan": True, "skipElectronic": True}
+    _song(dl / "b.flac", artist="Burial", title="Archangel", album="Untrue", date="2007", genre="Electronic")
+    _song(dl / "c.flac", artist="Bill Withers", title="Grandma's Hands", album="Just As I Am", date="1971", genre="Soul")
+    r = D.file_now()
+    assert len(r["filed"]) == 2
+    assert len(started) == 1 and len(started[0]) == 1 and "/R&B/" in started[0][0]  # Electronic skipped
+    assert D._read()["pending"] == []
+    D.start_pending()  # e.g. after a restart: the same songs never start again
+    assert len(started) == 1
+    # a run already going: the songs wait on the list and start on the next look
+    D.set_scan(skip_electronic=False)
+    E.JOB["running"] = True
+    try:
+        _song(dl / "d.flac", artist="Four Tet", title="Baby", album="Sixteen Oceans", date="2020", genre="Electronic")
+        D.file_now()
+        assert len(D._read()["pending"]) == 1 and len(started) == 1
+    finally:
+        E.JOB["running"] = False
+    D.start_pending()
+    assert len(started) == 2 and D._read()["pending"] == []
+    # turning it off clears anything waiting to start
+    d = D._read(); d["pending"] = ["x/y/z.flac"]; D._write(d)
+    D.set_scan(on=False)
+    assert D._read()["pending"] == []

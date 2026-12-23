@@ -117,6 +117,38 @@ def set_auto(on: bool) -> dict:
     return {"autoFile": auto_on()}
 
 
+# Andy 16:20 Dec 23 ("add the switch"): splitting + scanning filed downloads is its own ⋯ switch, OFF until he turns it
+# on, and it can skip Electronic ("dont do electronic"). Off = filed songs just wait (Processing) until he presses Scan.
+def scan_on() -> bool:
+    return bool(E.settings().get("autoScan", False))
+
+
+def scan_skip() -> list:
+    return list(E.settings().get("autoScanSkip", ["Electronic"]))
+
+
+def set_scan(on=None, skip_electronic=None) -> dict:
+    ch = {}
+    if on is not None:
+        ch["autoScan"] = bool(on)
+    if skip_electronic is not None:
+        sk = [g for g in scan_skip() if g != "Electronic"]
+        ch["autoScanSkip"] = sk + (["Electronic"] if skip_electronic else [])
+    if ch:
+        E.save_settings(ch)
+    _VIEW["at"] = 0.0
+    if not scan_on():
+        d = _read()
+        if d["pending"]:  # nothing piles up while it's off, so turning it on later never starts a big backlog
+            d["pending"] = []
+            _write(d)
+    return {"autoScan": scan_on(), "skipElectronic": "Electronic" in scan_skip()}
+
+
+def _wants_scan(row: dict) -> bool:
+    return scan_on() and (row.get("genre") or "") not in set(scan_skip())
+
+
 def md_heard(x: dict | None) -> bool:
     return bool(x) and x.get("st") == "done" and str(x.get("beats_by") or "").startswith("md")
 
@@ -184,7 +216,8 @@ def file_now(paths=None, genres: dict | None = None) -> dict:
                 d["songs"][rel] = {"at": time.time(), "from": row["old"], "genre_from": row.get("genre_from"),
                                    "undo": r.get("undo")}
                 d["skipped"].pop(row["old"], None)
-                d["pending"] = sorted(set(d["pending"]) | {rel})
+                if _wants_scan(row):
+                    d["pending"] = sorted(set(d["pending"]) | {rel})
                 filed.append(rel)
             elif row.get("moved_to"):  # already in the library: filing moved it to Removed songs/Duplicates/Soulseek
                 d["skipped"].pop(row["old"], None)
@@ -212,21 +245,37 @@ def _mt(p: Path):
 
 
 def start_pending():
-    """Andy 02:56 Dec 23: new downloads split and scan by themselves; the older backlog never starts here."""
+    """Andy 02:56 Dec 23: new downloads split and scan by themselves; the older backlog never starts here. Since 16:20
+    Dec 23 only when ⋯ > "Split and scan downloads by themselves" is on (off by default)."""
     if os.environ.get("STEMAPP_NO_AUTOSCAN") == "1":
         return
     d = _read()
-    todo = [r for r in d["pending"] if E.rel_to_path(r).is_file()]
+    if not scan_on():
+        if d["pending"]:
+            d["pending"] = []
+            _write(d)
+        return
+    skip = set(scan_skip())
+    todo = [r for r in d["pending"] if E.rel_to_path(r).is_file() and not _genre_of(r) in skip]
     if not todo or E.JOB["running"]:
         return
+    # taken off the list BEFORE the run starts: a restart or a Stop never starts the same songs again by themselves
+    d["pending"] = []
+    _write(d)
     try:
         E.start_batch(E._read(E.STATE / "last-answers.json", E.DEFAULT_ANSWERS), only=todo)
         E._log(f"Downloads: splitting and scanning {len(todo)} new song{'s' if len(todo) > 1 else ''}")
-        d = _read()
-        d["pending"] = [r for r in d["pending"] if r not in set(todo)]
-        _write(d)
     except RuntimeError as e:
+        d = _read()
+        d["pending"] = sorted(set(d["pending"]) | set(todo))  # a run started first: try again next look
+        _write(d)
         E._log(f"Downloads: {e}")
+
+
+def _genre_of(rel: str) -> str:
+    """Music Stems/<Era>/<Genre>/...: the genre is the second folder."""
+    parts = rel.split("/")
+    return parts[1] if len(parts) > 2 else ""
 
 
 def pick_genre(path: str, genre: str) -> dict:
@@ -329,7 +378,7 @@ def view() -> dict:
                 _VLOCK.release()
         threading.Thread(target=run, daemon=True).start()
     if _VIEW["out"] is None:  # the first list after a restart takes a while on his Mac (~2 min while filing runs)
-        return {"loading": True, "rows": [], "counts": {}, "statuses": STATUS, "auto": auto_on(), "genres": GENRES,
+        return {"loading": True, "rows": [], "counts": {}, "statuses": STATUS, "auto": auto_on(), "scan": scan_on(), "skipElectronic": "Electronic" in scan_skip(), "genres": GENRES,
                 "complete": str(dirs()["complete"]), "found": True}
     return _VIEW["out"]
 
@@ -394,7 +443,7 @@ def _view_now() -> dict:
             rows.append(_row("song", "Processing", name, where, rel=r, new=new, why=why))
     counts = {k: sum(1 for x in rows if x["status"] == k) for k in STATUS}
     out = {"complete": str(dd["complete"]), "incomplete": str(dd["incomplete"]), "found": dd["complete"].is_dir(),
-           "rows": rows, "counts": counts, "statuses": STATUS, "auto": auto, "genres": GENRES,
+           "rows": rows, "counts": counts, "statuses": STATUS, "auto": auto, "scan": scan_on(), "skipElectronic": "Electronic" in scan_skip(), "genres": GENRES,
            "busy": STATE["busy"], "looked": STATE["looked"]}
     _VIEW.update(at=time.time(), sig=sig, out=out)
     return out

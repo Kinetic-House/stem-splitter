@@ -496,6 +496,9 @@ class H(BaseHTTPRequestHandler):
             elif u.path == "/api/downloads/auto":  # ⋯ > File downloads by themselves
                 import downloads
                 self._json(downloads.set_auto(bool(body.get("on"))))
+            elif u.path == "/api/downloads/scan":  # ⋯ > Split and scan downloads by themselves / Skip Electronic
+                import downloads
+                self._json(downloads.set_scan(body.get("on"), body.get("skipElectronic")))
             elif u.path == "/api/downloads/folder":  # ⋯ > Soulseek folder
                 import downloads
                 self._json(downloads.pick_folder())
