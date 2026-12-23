@@ -161,7 +161,7 @@ const api = (p, path, body) => p.evaluate(([path, body]) => fetch(path, { method
     const row = (sv.sent || []).find((x) => x.rel === unsetRel);
     ok('F2 setting a song writes its rack by itself (.adg in the export folder)', !!row && /\.adg$/.test(row.path), sv && { sent: (sv.sent || []).length, queue: sv.queue });
     await p.evaluate(() => sentLoad(true)); await wait(1200);
-    ok('F3 the Export tab lists it', await p.$$eval('#rptop .xsrow', (rs, r) => rs.some((x) => x.dataset.brel === r), unsetRel));
+    ok('F3 the Export tab lists it', await p.$$eval('#xview .xvrow', (rs, r) => rs.some((x) => x.dataset.brel === r), unsetRel));
     await shot('f-export');
     if (row) { await p.click('#rptop [data-sh=undosent]'); await wait(1500); }
     const after = await api(p, '/api/rack/sent', {});
