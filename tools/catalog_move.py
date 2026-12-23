@@ -378,13 +378,25 @@ def _quality(song: Path) -> tuple:
     return (has, song.suffix.lower() in (".flac", ".wav"), res, song.stat().st_size if song.exists() else 0)
 
 
+_VERSION = re.compile(r"\b(instrumental|inst|acapella|a\s*cappella|remix|rmx|mix|live|dub|edit|extended|radio|club|vip|"
+                      r"demo|bootleg|rework|refix|clean|explicit|dirty|karaoke|reprise|acoustic)\b", re.I)
+
+
+def _version(title: str, song: Path) -> tuple:
+    """The version words in a song's title or file name: an Instrumental is never a copy of the vocal version, even at
+    the same length (Starjunk 95 "Grimestar", Dec 23: both went to Duplicates and were deleted)."""
+    words = {w.lower().replace(" ", "") for w in _VERSION.findall(f"{title} {Path(song).stem}")}
+    words = {"instrumental" if w == "inst" else "remix" if w == "rmx" else "acapella" if w == "acappella" else w for w in words}
+    return tuple(sorted(words))
+
+
 def _dedupe(facts: list) -> tuple[list, list]:
     """Andy Dec 23: the same song twice -> keep the copy that already has stems, else the higher quality one. The
     other copies go to Stem App/Removed songs/Duplicates (undo puts them back). Same song = same artist + title and
     the same length within 3 s (a version of another length, or one named "Live"/"Remix", stays: it gets V2)."""
     groups = {}
     for song, f in facts:
-        k = (C._norm(f["artist"]), C._norm(f["title"]))
+        k = (C._norm(f["artist"]), C._norm(f["title"]), _version(f["title"], song))
         groups.setdefault(k, []).append((song, f))
     keep, dups = [], []
     for g in groups.values():
