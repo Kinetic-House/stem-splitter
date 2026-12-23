@@ -1,0 +1,98 @@
+"""Andy's catalog (Dec 23): a folder moves into Era / Genre / Artist / Album (year) / Song /, names lose tempo and key
+(they go in the file info), and the app keeps every record of the song; undo puts it all back."""
+import json
+import os
+import sys
+from pathlib import Path
+
+APP = Path(__file__).resolve().parents[1] / "app"
+sys.path.insert(0, str(APP))
+sys.path.insert(0, str(APP.parent / "tools"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from test_learner import setup  # noqa: E402
+from test_notebook import song_audio, write  # noqa: E402
+
+
+def _flac(p, seed, **tags):
+    write(p, song_audio(seed, secs=8))
+    from mutagen.flac import FLAC
+    f = FLAC(str(p))
+    if f.tags is None:
+        f.add_tags()
+    for k, v in tags.items():
+        f[k] = v
+    f.save(padding=lambda i: 4096)
+    return p
+
+
+def _world(tmp_path, monkeypatch):
+    root, nb, E, L = setup(tmp_path, monkeypatch)
+    monkeypatch.setenv("STEMAPP_HOME", str(tmp_path / "Stem App"))
+    E._nb()
+    import catalog_move as M
+    return root, E, M
+
+
+def test_motown_song_moves_with_its_stems_and_records(tmp_path, monkeypatch):
+    root, E, M = _world(tmp_path, monkeypatch)
+    song = _flac(root / "Motown" / "Al Green - Love and Happiness - G#m.flac", 1,
+                 album="Greatest Hits", date="2001", originaldate="1972-10-01")
+    stem = _flac(root / "Motown" / "Al Green - Love and Happiness - G#m (drm).flac", 2)
+    (root / "Motown" / (stem.name + ".asd")).write_bytes(b"asd")
+    fill = _flac(root / "Motown" / "Stems" / "Al Green - Love and Happiness - G#m (fill16).flac", 3)
+    rel = E.path_to_rel(song)
+    E.save_mark(song, drop=1.0)
+    before = E.mark_of(song)
+    E._write(E.STATE / "tray.json", [{"rel": rel, "st": "waiting"}])
+    E._write(E.STATE / "test-runs.json", {"runs": [{"id": 1, "rels": [rel]}]})
+    st = stem.stat()
+
+    plan = M.plan("Motown", online=False)
+    P = json.loads(plan.read_text())
+    r = P["rows"][0]
+    # compilation album: no original album known offline -> Singles; first year from the original-date tag
+    assert r["era"] == "70's" and r["genre"] == "Soul" and r["album"] == "Singles"
+    assert r["to"].endswith("70's/Soul/Al Green/Singles/Love and Happiness")
+    assert song.exists()  # a plan moves nothing
+
+    undo = M.apply(plan)
+    dest = root / "70's" / "Soul" / "Al Green" / "Singles" / "Love and Happiness"
+    nsong = dest / "Al Green - Love and Happiness (ful).flac"
+    nstem = dest / "Al Green - Love and Happiness (drm).flac"
+    assert nsong.exists() and nstem.exists() and (dest / (nstem.name + ".asd")).exists()
+    assert (dest / "Al Green - Love and Happiness (fill16).flac").exists()
+    assert not song.exists()
+    # tempo/key in the file info, size and date untouched
+    import catalog as C
+    assert C.key_tag(nstem) == "G#m" and nstem.stat().st_size == st.st_size and nstem.stat().st_mtime_ns == st.st_mtime_ns
+    assert E.song_key(nsong) == "G#m"
+    # the app still knows the song
+    nrel = E.path_to_rel(nsong)
+    assert E.mark_of(nsong).get("drop") == before.get("drop")
+    assert E._read(E.STATE / "tray.json", [])[0]["rel"] == nrel
+    assert E._read(E.STATE / "test-runs.json", {})["runs"][0]["rels"] == [nrel]
+    assert E.stem_path(nsong, "drm") == nstem
+
+    M.undo(undo)
+    assert song.exists() and stem.exists() and fill.exists() and not dest.exists()
+    assert E._read(E.STATE / "tray.json", [])[0]["rel"] == rel
+    assert E.mark_of(song).get("drop") == before.get("drop")
+
+
+def test_era_and_genre_words():
+    import catalog as C
+    assert C.era_of(1969) == "60's" and C.era_of(2011) == "2010's"
+    g = C.genre_of("Classic Rock & Pop/80's/Hard Rock")
+    assert g == {"genre": "Rock", "styles": ["Hard Rock"], "decade": 1980}
+    assert C.genre_of("R&B/New R&B/Janet Jackson Songs")["genre"] == "R&B"
+    assert C.genre_of("Test Mixed 4")["genre"] is None
+
+
+def test_clashing_titles_get_v2(tmp_path, monkeypatch):
+    root, E, M = _world(tmp_path, monkeypatch)
+    _flac(root / "Motown" / "A - Song - C.flac", 1, album="LP", originaldate="1965")
+    _flac(root / "Motown" / "A - Song - D.flac", 2, album="LP", originaldate="1965")
+    P = json.loads(M.plan("Motown", online=False).read_text())
+    tos = sorted(Path(r["to"]).name for r in P["rows"])
+    assert tos == ["Song", "Song V2"]
+    assert all("/60's/Soul/A/LP (1965)/" in r["to"] for r in P["rows"])

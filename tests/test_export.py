@@ -75,7 +75,8 @@ def test_export_then_undo_puts_everything_back(lib):
     E, X, folder, rels = lib
     before = files(folder)
     plan = X.export_plan(rels[:1], {})
-    assert {Path(p["to"]).name for p in plan} == {f"x_E Marvin Gaye - What's Going On ({t}).flac" for t in ("drm", "ton", "vox")}
+    # plain names by default since the catalog (Andy, Dec 23): tempo and key live in the file info
+    assert {Path(p["to"]).name for p in plan} == {f"Marvin Gaye - What's Going On ({t}).flac" for t in ("drm", "ton", "vox")}
     run(E, X, rels[:1])  # only the song handed in
     after = files(folder)
     assert "Motown/Marvin Gaye - What's Going On - E (ful).flac" not in after  # rel is under the root
@@ -105,7 +106,7 @@ def test_export_writes_drum_midi_and_undo_removes_it(lib, monkeypatch):
     before = files(folder)
     run(E, X, rels[:1])
     mids = [f for f in files(folder) if f.endswith(".mid")]
-    assert mids == ["Stems/x_E Marvin Gaye - What's Going On (drm).mid"]
+    assert mids == ["Stems/Marvin Gaye - What's Going On (drm).mid"]
     stamp = sorted((E.STATE / "exports").glob("export-*.json"))[0].stem.split("-", 1)[1][:15]
     X.undo_export(stamp)
     assert files(folder) == before

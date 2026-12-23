@@ -199,7 +199,7 @@ def check(song: Path, ks: dict | None = None) -> dict | None:
             ks = analyze(song)
         except ImportError:
             return None
-    mik = E.key_of(E.base_name(song))
+    mik = E.song_key(song)
     d = decide(mik, ks)
     m = E.mark_of(song)
     try:

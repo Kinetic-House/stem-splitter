@@ -327,7 +327,7 @@ def folder_of(rel: str) -> str:
 def _tempo_band(x: dict) -> str:
     """Slow / mid / fast from the BPM in the file name (slow songs are named at half-time)."""
     try:
-        bpm = float((E.parse_song_name(E.rel_to_path(x["rel"]).stem) or {}).get("bpm_name") or 0)
+        bpm = float(E.name_bpm(E.rel_to_path(x["rel"])) or 0)
     except Exception:  # noqa: BLE001
         bpm = 0.0
     return "?" if not bpm else "slow" if bpm < 95 else "mid" if bpm < 120 else "fast"

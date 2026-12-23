@@ -358,6 +358,7 @@ def rack_name(rel: str) -> str:
     import export as X
     song = E.rel_to_path(rel)
     key, artist, title = X._parse_full(song.stem)
+    key = key or E.song_key(song)
     mk = E.mark_of(song)
     key = (mk.get("key") if mk.get("key_by_andy") else None) or key or mk.get("key")
     out = X.format_name(key, _tempo(rel), artist, title or song.stem, "x")
@@ -378,7 +379,7 @@ def tags_of(rel: str) -> list:
     kw = []
     key = mk.get("key") if mk.get("key_by_andy") else None
     import export as X
-    key = key or X._parse_full(song.stem)[0] or mk.get("key")
+    key = key or X._parse_full(song.stem)[0] or E.song_key(song) or mk.get("key")
     if key:
         kw.append(f"Key|{key}")
     kw += [k for k in X.rhythm_tags(rel)[1] if k not in kw]  # Time, Tempo, Feel, Groove (same as the full song, Dec 17)

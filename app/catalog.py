@@ -1,0 +1,275 @@
+"""The library catalog (Andy's grill, thread "Organize and catalog the music library", Dec 23 2026).
+
+Music Stems is laid out as Era / Genre / Artist / Album (year) / Song /, one folder per song holding its full song and
+its stems, and every file is named plainly "Artist - Song (tag)". Tempo and key no longer sit in the file name: they
+live in the file info (the FLAC's own BPM and INITIALKEY fields, the ones Mixed In Key writes), and the app shows them.
+
+Andy's picks:
+- Era = the decade the song FIRST came out (the file's original-date tag, else MusicBrainz), not a reissue's year.
+- Album = the song's ORIGINAL album; a song that first came out as a single goes in "Singles".
+- Six genres: Soul, R&B, Pop, Rock, Electronic, Hip Hop. The finer styles (Soft Rock, Jungle, Garage...) are tags.
+- A song nothing can place gets a best guess from the folder it is in today.
+
+This module only reads and plans; tools/catalog_move.py does the moving.
+"""
+from __future__ import annotations
+
+import json
+import os
+import re
+import threading
+import time
+import urllib.parse
+import urllib.request
+from pathlib import Path
+
+GENRES = ("Soul", "R&B", "Pop", "Rock", "Electronic", "Hip Hop")
+
+# today's folder (library path, first match wins) -> (genre, style tag or None, decade the folder stands for or None)
+FOLDER_GENRE = [
+    ("Motown", "Soul", None, None),
+    ("R&B/Old R&B/90's-00's", "R&B", None, 1990),
+    ("R&B/Old R&B", "R&B", None, None),
+    ("R&B/New R&B", "R&B", None, None),
+    ("R&B", "R&B", None, None),
+    ("Classic Rock & Pop/{d}/Pop", "Pop", None, "d"),
+    ("Classic Rock & Pop/{d}/Soft Rock", "Rock", "Soft Rock", "d"),
+    ("Classic Rock & Pop/{d}/Hard Rock", "Rock", "Hard Rock", "d"),
+    ("Classic Rock & Pop/{d}", "Pop", None, "d"),
+    ("Electronic/Indie Electronic", "Electronic", "Indie Electronic", None),
+    ("Electronic/Jungle", "Electronic", "Jungle", None),
+    ("Electronic/Garage/2-Step", "Electronic", "Garage", None),
+    ("Electronic/Garage/4 Floor", "Electronic", "Garage", None),
+    ("Electronic/Garage", "Electronic", "Garage", None),
+    ("Electronic", "Electronic", None, None),
+    ("Hip Hop/{d}", "Hip Hop", None, "d"),
+    ("Hip Hop", "Hip Hop", None, None),
+]
+EXTRA_STYLE = {"Electronic/Garage/2-Step": "2-Step", "Electronic/Garage/4 Floor": "4 Floor"}
+
+COMPILATION = re.compile(r"\b(greatest|best of|the best|hits|collection|anthology|essential|gold|classics|definitive|"
+                         r"ultimate|very best|story|years|retrospective|introducing|playlist|platinum|complete|singles|"
+                         r"masters|legend|legends|treasury|ballads|love songs|selected|archives|box)\b", re.I)
+
+
+def era_of(year: int | None) -> str | None:
+    """1972 -> "70's"; 2004 -> "2000's" (the same words as today's folders)."""
+    if not year or year < 1900:
+        return None
+    d = year // 10 * 10
+    return f"{d % 100:02d}'s" if d < 2000 else f"{d}'s"
+
+
+def _decade(word: str) -> int | None:
+    m = re.match(r"^(\d{2,4})'?s", word or "")
+    if not m:
+        return None
+    n = int(m[1])
+    return n if n >= 1000 else (1900 + n if n >= 30 else 2000 + n)
+
+
+def genre_of(folder_rel: str) -> dict:
+    """Genre, style tag and the decade a library folder stands for, from its path today."""
+    parts = folder_rel.split("/") if folder_rel else []
+    for pat, genre, style, dec in FOLDER_GENRE:
+        p = pat.split("/")
+        if len(parts) < len(p):
+            continue
+        got, ok = None, True
+        for a, b in zip(p, parts):
+            if a == "{d}":
+                got = _decade(b)
+                ok = got is not None
+            elif a != b:
+                ok = False
+            if not ok:
+                break
+        if ok:
+            prefix = "/".join(parts[: len(p)])
+            styles = [s for s in (style, EXTRA_STYLE.get(prefix)) if s]
+            return {"genre": genre, "styles": styles, "decade": got if dec == "d" else dec}
+    return {"genre": None, "styles": [], "decade": None}
+
+
+# ---------- the file's own info ----------
+_TAGS: dict = {}
+
+
+def tags(p: Path) -> dict:
+    """A FLAC's Vorbis comments as {lower-case name: first value} ({} for WAV or an unreadable file); kept per file
+    until its size or date changes."""
+    p = Path(p)
+    try:
+        st = p.stat()
+    except OSError:
+        return {}
+    sig = (st.st_size, st.st_mtime_ns)
+    hit = _TAGS.get(str(p))
+    if hit and hit[0] == sig:
+        return hit[1]
+    out = {}
+    if p.suffix.lower() == ".flac":
+        try:
+            from mutagen.flac import FLAC
+            f = FLAC(str(p))
+            for k, v in (f.tags or {}):
+                out.setdefault(k.lower(), v)
+        except Exception:  # noqa: BLE001  a damaged header: no info, the name still counts
+            out = {}
+    if len(_TAGS) > 20000:
+        _TAGS.clear()
+    _TAGS[str(p)] = (sig, out)
+    return out
+
+
+def _year(v) -> int | None:
+    m = re.search(r"(1[89]\d\d|20\d\d)", str(v or ""))
+    return int(m[1]) if m else None
+
+
+def first_year_tag(t: dict) -> int | None:
+    for k in ("originaldate", "originalyear", "original year", "originalreleasedate", "original release date",
+              "original date"):
+        y = _year(t.get(k))
+        if y:
+            return y
+    return None
+
+
+def looks_compilation(t: dict) -> bool:
+    if str(t.get("compilation", "")).strip() in ("1", "true", "yes"):
+        return True
+    if "compilation" in str(t.get("releasetype", "")).lower() + str(t.get("musicbrainz_albumtype", "")).lower():
+        return True
+    return bool(COMPILATION.search(t.get("album", "") or ""))
+
+
+def key_tag(p: Path) -> str:
+    """The key written in the file info: Mixed In Key's INITIALKEY (or KEY), e.g. "A#m"."""
+    t = tags(p)
+    k = (t.get("initialkey") or t.get("key") or "").strip()
+    return k if re.fullmatch(r"[A-G][#b]?m?", k) else ""
+
+
+def bpm_tag(p: Path) -> float | None:
+    try:
+        b = float(tags(p).get("bpm") or 0)
+    except ValueError:
+        return None
+    return b if 40 <= b <= 250 else None
+
+
+class NoRoom(Exception):
+    pass
+
+
+def _keep_size(info):
+    if info.padding < 0:
+        raise NoRoom()
+    return info.padding
+
+
+def write_info(p: Path, fields: dict) -> bool:
+    """Write tempo/key/year/album/genre/style into a FLAC's file info WITHOUT changing its size or date, so Live's
+    warp (.asd) and every heard cache (keyed by size + date) stay valid. A file whose padding can't hold the new
+    fields is left untouched (False); the app still knows its tempo and key."""
+    p = Path(p)
+    if p.suffix.lower() != ".flac":
+        return False
+    try:
+        from mutagen.flac import FLAC
+        st = p.stat()
+        f = FLAC(str(p))
+        for k, v in fields.items():
+            if v in (None, "", []):
+                continue
+            f[k] = [str(x) for x in v] if isinstance(v, list) else str(v)
+        f.save(padding=_keep_size)  # grow into the padding, never rewrite the file
+        if p.stat().st_size != st.st_size:
+            raise RuntimeError("size changed")
+        os.utime(p, ns=(st.st_atime_ns, st.st_mtime_ns))
+        _TAGS.pop(str(p), None)
+        return True
+    except Exception:  # noqa: BLE001
+        return False
+
+
+# ---------- MusicBrainz: when a song first came out, and on which album ----------
+MB = "https://musicbrainz.org/ws/2"
+UA = "StemApp-catalog/1.0 (personal music library tool)"
+_MB_LOCK = threading.Lock()
+_MB_LAST = [0.0]
+
+
+def _get(url: str) -> dict:
+    with _MB_LOCK:  # MusicBrainz asks for one request a second
+        wait = 1.1 - (time.time() - _MB_LAST[0])
+        if wait > 0:
+            time.sleep(wait)
+        _MB_LAST[0] = time.time()
+    req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "application/json"})
+    with urllib.request.urlopen(req, timeout=20) as r:
+        return json.loads(r.read().decode())
+
+
+def _norm(s: str) -> str:
+    s = re.sub(r"\(.*?\)|\[.*?\]", "", (s or "").lower())
+    return re.sub(r"[^a-z0-9]+", "", s.replace("&", "and"))
+
+
+def _pick(recs: list, artist: str, title: str) -> dict | None:
+    """From MusicBrainz recordings: the first year the song came out and its first studio album (or Singles)."""
+    best_year, rels = None, []
+    for r in recs:
+        if _norm(r.get("title")) != _norm(title):
+            continue
+        names = " ".join(c.get("name", "") + " " + c.get("artist", {}).get("name", "") for c in r.get("artist-credit") or [] if isinstance(c, dict))
+        if _norm(artist) and _norm(artist) not in _norm(names) and _norm(names) not in _norm(artist):
+            continue
+        y = _year(r.get("first-release-date"))
+        if y and (best_year is None or y < best_year):
+            best_year = y
+        for rel in r.get("releases") or []:
+            rg = rel.get("release-group") or {}
+            rels.append((_year(rel.get("date")) or 9999, rg.get("primary-type") or "", rg.get("secondary-types") or [], rg.get("title") or rel.get("title") or ""))
+    if best_year is None and not rels:
+        return None
+    plain = sorted(x for x in rels if not x[2] or x[2] == ["Soundtrack"])
+    year = best_year or (plain[0][0] if plain and plain[0][0] < 9999 else None)
+    album = None
+    for y, typ, _sec, name in plain:
+        if typ == "Album" and (year is None or y <= year + 1):
+            album = name
+            year = min(year or y, y)
+            break
+    if album is None and any(t in ("Single", "EP") for _y, t, _s, _n in plain):
+        album = "Singles"
+    return {"year": year, "album": album}
+
+
+def lookup(artist: str, title: str, mbid: str = "", cache: dict | None = None) -> dict | None:
+    """{"year", "album"} for a song from MusicBrainz (None when nothing matches). cache: {key: answer} kept by the caller."""
+    k = f"{mbid}|{_norm(artist)}|{_norm(title)}"
+    if cache is not None and k in cache:
+        return cache[k]
+    out = None
+    try:
+        if mbid:
+            r = _get(f"{MB}/recording/{urllib.parse.quote(mbid)}?inc=releases+release-groups+artist-credits&fmt=json")
+            out = _pick([r], artist, r.get("title") or title)
+        if out is None or out.get("year") is None:
+            q = f'recording:"{title}"' + (f' AND artist:"{artist}"' if artist else "")
+            r = _get(f"{MB}/recording?query={urllib.parse.quote(q)}&limit=25&fmt=json")
+            out = _pick(r.get("recordings") or [], artist, title) or out
+    except Exception:  # noqa: BLE001  offline or a bad answer: the folder guess stands
+        return None
+    if cache is not None:
+        cache[k] = out
+    return out
+
+
+def clean(s: str) -> str:
+    """A name that is safe as a Finder folder or file name."""
+    s = re.sub(r"[/:\\]", "-", s or "").strip()
+    s = re.sub(r"\s+", " ", s).strip(" .")
+    return s[:120] or "Unknown"
