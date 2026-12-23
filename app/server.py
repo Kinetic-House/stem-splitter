@@ -514,7 +514,7 @@ class H(BaseHTTPRequestHandler):
 if __name__ == "__main__":
     print(f"Stem app on http://localhost:{PORT}  (library: {E.ROOT})")
     srv = Server(("127.0.0.1", PORT), H)
-    E.recover()  # songs left mid-run go back to waiting; an unfinished run starts again by itself
+    E.recover()  # songs left mid-run go back to waiting; nothing restarts by itself
     import rack as _RK
     _RK.start_tag_loop()  # racks sent while Live was open get their tags once it's closed
     E.start_watch()  # watched folders: new songs join the tray and start by themselves
