@@ -164,6 +164,11 @@ def first_year_tag(t: dict) -> int | None:
     return None
 
 
+def compilation_album(name: str | None) -> bool:
+    """An album name from a lookup or a web answer that is a compilation (its date is a reissue's, not the song's)."""
+    return bool(name) and name != "Singles" and bool(COMPILATION.search(name))
+
+
 def looks_compilation(t: dict) -> bool:
     if str(t.get("compilation", "")).strip() in ("1", "true", "yes"):
         return True
@@ -551,7 +556,7 @@ def _dz(url: str) -> dict:
 def deezer_lookup(artist: str, title: str, secs: float | None = None, cache: dict | None = None) -> dict | None:
     """{"year", "album", "single"} from Deezer's catalogue, only when the artist and title both match (and the length
     is within 5 s when known). The earliest release wins. A fallback only: never used over a MusicBrainz answer."""
-    k = f"dz1|{_norm(artist)}|{_norm(title)}"
+    k = f"dz2|{_norm(artist)}|{_norm(title)}"  # dz2: compilations skipped (Andy Dec 23 17:20, Stax box sets)
     if cache is not None and k in cache:
         return cache[k]
     try:
@@ -565,6 +570,10 @@ def deezer_lookup(artist: str, title: str, secs: float | None = None, cache: dic
         best = None
         for h in good[:5]:
             al = _dz(f"{DEEZER}/album/{h['album']['id']}")
+            # A compilation's date is not the song's (The Complete Stax-Volt Soul Singles 2018 put 1968 songs in 2010's)
+            if al.get("record_type") == "compile" or COMPILATION.search(al.get("title") or "") or (
+                    al.get("artist") and _norm(al["artist"].get("name", "")) not in (want_a, "")):
+                continue
             y = _year(al.get("release_date"))
             if y and (best is None or y < best["year"]):
                 best = {"year": y, "album": clean_title(al.get("title", "")), "single": al.get("record_type") == "single"}
