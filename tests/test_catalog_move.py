@@ -216,3 +216,19 @@ def test_duplicate_keeps_the_copy_with_stems(tmp_path, monkeypatch):
     assert (root / "70's" / "R&B" / "Al Green - Singles" / "Belle" / "Al Green - Belle (ful).flac").exists()
     M.undo(undo)
     assert a.exists() and b.exists() and not gone.exists()
+
+
+def test_stems_with_no_full_song_go_to_removed(tmp_path, monkeypatch):
+    root, E, M = _world(tmp_path, monkeypatch)
+    _flac(root / "Hip Hop" / "2000's" / "Jay-Z - Song.flac", 1, originaldate="2001")
+    lone = _flac(root / "Hip Hop" / "2000's" / "Stems" / "UGK - Int'l Players (drm).flac", 2)
+    (lone.parent / (lone.name + ".asd")).write_bytes(b"asd")
+    plan = M.plan("", online=False)
+    P = json.loads(plan.read_text())
+    orph = sorted(Path(r["song"]).name for r in P["rows"] if r.get("orphan"))
+    assert orph == ["UGK - Int'l Players (drm).flac", "UGK - Int'l Players (drm).flac.asd"]
+    undo = M.apply(plan)
+    gone = tmp_path / "Stem App" / "Removed songs" / "No full song" / "Hip Hop" / "2000's" / "Stems" / lone.name
+    assert gone.exists() and not lone.exists()
+    M.undo(undo)
+    assert lone.exists()

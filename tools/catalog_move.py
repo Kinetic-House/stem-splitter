@@ -248,6 +248,31 @@ def _length(song: Path):
         return None
 
 
+def _orphan_rows(src: Path, rows: list) -> list:
+    """Andy Dec 23 (card): stems with no full song are removed: Stem App/Removed songs/No full song (undo puts them
+    back). A stem here = an audio file (or its .asd) that no full song in the plan claims."""
+    claimed = {old for r in rows for old, _new in r.get("moves", [])}
+    claimed |= {str(f) for r in rows if r.get("skip") for f in E._song_files(Path(r["song"]))}  # a skipped song's stems stay
+    out = []
+    for dp, dns, fns in os.walk(src):
+        dns[:] = [d for d in dns if not d.startswith(".")]
+        for n in fns:
+            f = Path(dp) / n
+            if n.startswith(".") or str(f) in claimed or E.is_full_song(f):
+                continue
+            audio = f.with_suffix("") if f.suffix.lower() == ".asd" else f
+            if audio.suffix.lower() not in E.AUDIO:
+                continue
+            files = [f] + ([f.with_name("._" + n)] if f.with_name("._" + n).exists() else [])
+            out.append({"song": str(f), "orphan": True, "to": str(_no_full_dir()),
+                        "moves": [[str(x), str(_no_full_dir() / _rel_or_name(x))] for x in files]})
+    return out
+
+
+def _no_full_dir() -> Path:
+    return E.app_home() / "Removed songs" / "No full song"
+
+
 def plan(src_rel: str, online: bool = True) -> Path:
     songs = [E.rel_to_path(r) for r in E.songs_under(src_rel)]
     cache = E._read(_mb_cache_file(), {})
@@ -270,6 +295,7 @@ def plan(src_rel: str, online: bool = True) -> Path:
         dest, moves = _dest(song, f, taken)
         rows.append({"song": str(song), "to": str(dest), **f, "moves": moves, "stems": _stems_state(song),
                      "scanned": _scanned(song)})
+    rows += _orphan_rows(E.rel_to_path(src_rel), rows)
     E._write(_mb_cache_file(), cache)
     stamp = time.strftime("%Y%m%d-%H%M%S")
     slug = C.clean(src_rel).replace(" ", "-") or "library"
@@ -281,19 +307,22 @@ def plan(src_rel: str, online: bool = True) -> Path:
         for r in rows:
             if r.get("skip"):
                 w.writerow([r["song"], "SKIPPED: " + r["skip"]])
+            elif r.get("orphan"):
+                w.writerow([E.path_to_rel(Path(r["song"])), "NO FULL SONG -> Stem App/Removed songs/No full song"])
             elif r.get("duplicate_of"):
                 w.writerow([E.path_to_rel(Path(r["song"])), "DUPLICATE -> Stem App/Removed songs (keeping " +
                             E.path_to_rel(Path(r["duplicate_of"])) + ")"])
             else:
                 w.writerow([E.path_to_rel(Path(r["song"])), E.path_to_rel(Path(r["to"])) if Path(r["to"]).is_relative_to(E.ROOT) else r["to"],
                             r["era"], r["year_from"], " ".join(f"{k}={v}" for k, v in r.get("years", {}).items()), r["genre"], ";".join(r["styles"]), r["album"], r["key"], r["bpm"] or "", r["stems"], "yes" if r["scanned"] else ""])
-    ok = [r for r in rows if not r.get("skip") and not r.get("duplicate_of")]
+    ok = [r for r in rows if not r.get("skip") and not r.get("duplicate_of") and not r.get("orphan")]
     eras = Counter(r.get("era") for r in ok)
     froms = Counter(r.get("year_from") for r in ok)
     stems = Counter(("ok" if r["stems"] == "ok" else "no stems" if r["stems"] == "no stems" else "needs a re-split")
                     for r in ok)
     print(json.dumps({"plan": str(out), "songs": len(rows), "skipped": sum(1 for r in rows if r.get("skip")),
-                      "duplicates to Removed songs": sum(1 for r in rows if r.get("duplicate_of")), "eras": eras, "year from": froms, "stems": stems,
+                      "duplicates to Removed songs": sum(1 for r in rows if r.get("duplicate_of")),
+                      "stems with no full song": sum(1 for r in rows if r.get("orphan")), "eras": eras, "year from": froms, "stems": stems,
                       "scanned": sum(1 for r in ok if r["scanned"]),
                       "by genre": Counter(r["genre"] for r in ok)}, indent=1, default=str))
     return out
@@ -384,7 +413,7 @@ def _move_rows(rows: list, log: dict, undo: Path) -> tuple[dict, dict]:
                     pathmap[E.path_to_rel(old)] = E.path_to_rel(new)
                 except ValueError:
                     pass
-                if new.suffix.lower() == ".flac" and not r.get("duplicate_of"):
+                if new.suffix.lower() == ".flac" and not r.get("duplicate_of") and not r.get("orphan"):
                     if C.write_info(new, _info_fields(r)):
                         log["info"] += 1
                     else:
