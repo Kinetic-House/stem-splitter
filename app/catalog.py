@@ -61,6 +61,11 @@ def era_of(year: int | None) -> str | None:
     return f"{d % 100:02d}'s" if d < 2000 else f"{d}'s"
 
 
+def era_of_folder(name: str) -> bool:
+    """True for a top-level era folder of the new layout ("70's", "2000's", "Unknown era")."""
+    return name == "Unknown era" or bool(re.fullmatch(r"\d0's|\d{3}0's", name))
+
+
 def _decade(word: str) -> int | None:
     m = re.match(r"^(\d{2,4})'?s", word or "")
     if not m:
@@ -380,3 +385,30 @@ def genre_from_tag(text: str) -> dict:
         if re.search(rx, t):
             return {"genre": g, "styles": styles}
     return {"genre": None, "styles": styles}
+
+
+def artist_genre(artist: str, cache: dict | None = None) -> str | None:
+    """MusicBrainz's genre for an artist (its most-voted genres/tags that map to one of the six), cached."""
+    from urllib.parse import quote
+    cache = cache if cache is not None else {}
+    key = "artist|" + _norm(artist)
+    if key in cache:
+        return cache[key]
+    g = None
+    try:
+        d = _get(f"{MB}/artist/?query=artist:{quote(chr(34) + artist + chr(34))}&limit=5&fmt=json")
+        for a in d.get("artists", []):
+            if _norm(a.get("name", "")) != _norm(artist):
+                continue
+            votes = {}
+            for t in a.get("tags", []) + a.get("genres", []):
+                gg = genre_from_tag(t.get("name", ""))["genre"]
+                if gg:
+                    votes[gg] = votes.get(gg, 0) + int(t.get("count", 1) or 1)
+            if votes:
+                g = max(votes, key=votes.get)
+                break
+    except Exception:  # noqa: BLE001  offline / rate-limited: no guess, not cached
+        return None
+    cache[key] = g
+    return g

@@ -73,15 +73,54 @@ def _to_flac(src: Path, dest: Path) -> bool:
         return False
 
 
-def file_songs(paths, online: bool = True, settings: dict | None = None) -> dict:
+def library_artists() -> dict:
+    """{artist (plain words): genre} from the songs already in the library: the new layout's Era/Genre/Artist folders,
+    and the old genre folders (Motown, Old R&B...) by the artist in each song's name. Most songs wins."""
+    votes = {}
+    for era in (d for d in E.ROOT.iterdir() if d.is_dir() and C.era_of_folder(d.name)):
+        for g in (d for d in era.iterdir() if d.is_dir() and d.name in C.GENRES):
+            for a in (d for d in g.iterdir() if d.is_dir()):
+                votes.setdefault(C._norm(a.name), {}).setdefault(g.name, 0)
+                votes[C._norm(a.name)][g.name] += 1
+    for rel in E.songs_under(""):
+        p = E.rel_to_path(rel)
+        if C.era_of_folder(Path(rel).parts[0]):
+            continue
+        g = C.genre_of(E.path_to_rel(p.parent))["genre"]
+        a = (E.parse_song_name(p.stem).get("artist") or "").strip()
+        if g and a:
+            votes.setdefault(C._norm(a), {}).setdefault(g, 0)
+            votes[C._norm(a)][g] += 1
+    return {a: max(v, key=v.get) for a, v in votes.items()}
+
+
+def _guess_genre(t: dict, artist: str, lib: dict, online: bool, cache: dict) -> tuple[dict, str]:
+    """Andy, Dec 23: the file's genre tag; else the same artist already in the library; else MusicBrainz's genre
+    for the artist. ({"genre", "styles"}, where it came from)."""
+    g = C.genre_from_tag(t.get("genre", ""))
+    if g["genre"]:
+        return g, "file info"
+    if lib.get(C._norm(artist)):
+        return {"genre": lib[C._norm(artist)], "styles": g["styles"]}, "artist in the library"
+    if online and artist:
+        mb = C.artist_genre(artist, cache)
+        if mb:
+            return {"genre": mb, "styles": g["styles"]}, "MusicBrainz artist"
+    return g, "none"
+
+
+def file_songs(paths, online: bool = True, settings: dict | None = None, genres: dict | None = None) -> dict:
     """File each finished download. Returns one row per path: its old path, new path (None when skipped), the
-    reason it was skipped ("still downloading", "not audio", "damaged", "no genre in its file info",
-    "couldn't make a FLAC copy", "gone"), and its step ("filed" / "skipped")."""
+    reason it was skipped ("still downloading", "not audio", "damaged", "no genre",
+    "couldn't make a FLAC copy", "gone"), and its step ("filed" / "skipped"). genres = {path: genre} picked by
+    Andy (right-click "Needs a genre"), which wins over every guess."""
     dirs = C.downloads_dirs(settings if settings is not None else E._read(E.STATE / "settings.json", {}))
     stamp = time.strftime("%Y%m%d-%H%M%S")
     undo_file = M.logs_dir() / f"filed-{stamp}.json"
     log = {"stamp": stamp, "kind": "downloads", "moves": [], "made": [], "originals": []}
     out, taken = [], set()
+    picked = {str(Path(k)): v for k, v in (genres or {}).items()}
+    lib = None
     cache = E._read(M._mb_cache_file(), {})
     with E.LOCK:
         for raw in paths:
@@ -91,10 +130,16 @@ def file_songs(paths, online: bool = True, settings: dict | None = None) -> dict
             if row["skipped"]:
                 continue
             t = C.tags(p)
-            f = M._facts(p, online, cache, folder={**C.genre_from_tag(t.get("genre", "")), "decade": None},
-                         prefer_tags=True)
+            artist = (t.get("artist") or E.parse_song_name(p.stem).get("artist") or "").strip()
+            if str(p) in picked:
+                g, gfrom = {"genre": picked[str(p)], "styles": C.genre_from_tag(t.get("genre", ""))["styles"]}, "you"
+            else:
+                if lib is None and not C.genre_from_tag(t.get("genre", ""))["genre"]:
+                    lib = library_artists()
+                g, gfrom = _guess_genre(t, artist, lib or {}, online, cache)
+            f = M._facts(p, online, cache, folder={**g, "decade": None}, prefer_tags=True)
             if not f["genre"]:
-                row["skipped"] = "no genre in its file info"
+                row["skipped"] = "no genre"
                 continue
             if not f["year"]:
                 f["year_from"] = "none"
@@ -116,7 +161,7 @@ def file_songs(paths, online: bool = True, settings: dict | None = None) -> dict
                 log["moves"].append([str(p), str(new)])
             C.write_info(new, M._info_fields(f))
             row.update(new=str(new), step="filed", era=f["era"], genre=f["genre"], album=f["album"],
-                       year=f["year"], year_from=f["year_from"])
+                       year=f["year"], year_from=f["year_from"], genre_from=gfrom)
             E._write(undo_file, log)
     E._write(M._mb_cache_file(), cache)
     filed = sum(1 for r in out if r["step"] == "filed")

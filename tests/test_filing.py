@@ -44,7 +44,7 @@ def test_file_and_undo(tmp_path, monkeypatch):
     txt.write_bytes(b"x")
     r = F.file_songs([good, nogenre, part, txt], online=False, settings=s)
     by = {Path(x["old"]).name: x for x in r["songs"]}
-    assert by["02 - Thing.flac"]["skipped"] == "no genre in its file info"
+    assert by["02 - Thing.flac"]["skipped"] == "no genre"
     assert by["Song.flac"]["skipped"] == "still downloading"
     assert by["cover.jpg"]["skipped"] == "not audio"
     new = Path(by["01 - Love and Happiness.flac"]["new"])
@@ -97,3 +97,29 @@ def test_mp3_gets_flac_copy_and_original_kept(tmp_path, monkeypatch):
     assert len(kept) == 1 and not mp3.exists()
     F.undo(r["undo"])
     assert mp3.exists() and not new.exists() and not kept[0].exists()
+
+
+def test_no_genre_tag_uses_artist_in_library_or_your_pick(tmp_path, monkeypatch):
+    import engine as E
+    import filing as F
+    root, home = tmp_path / "Music Stems", tmp_path / "Stem App"
+    (root / "70's" / "Soul" / "Al Green" / "Singles" / "Tired").mkdir(parents=True)
+    _song(root / "Motown" / "Marvin Gaye - Mercy Mercy Me (ful).flac", artist="Marvin Gaye")
+    monkeypatch.setattr(E, "ROOT", root)
+    monkeypatch.setattr(E, "app_home", lambda: home)
+    monkeypatch.setattr(E, "STATE", tmp_path / "state")
+    dl = tmp_path / "dl"
+    a = dl / "a.flac"
+    _song(a, artist="Al Green", title="Belle", date="1977")
+    b = dl / "b.flac"
+    _song(b, artist="Marvin Gaye", title="Sexual Healing", date="1982")
+    c = dl / "c.flac"
+    _song(c, artist="Nobody Known", title="Song", date="1990")
+    d = dl / "d.flac"
+    _song(d, artist="Nobody Else", title="Tune", date="1995")
+    r = F.file_songs([a, b, c, d], online=False, settings={"downloads": str(dl)}, genres={str(d): "Rock"})
+    by = {Path(x["old"]).name: x for x in r["songs"]}
+    assert by["a.flac"]["genre"] == "Soul" and by["a.flac"]["genre_from"] == "artist in the library"
+    assert by["b.flac"]["genre"] == "Soul"  # Motown folder -> Soul
+    assert by["c.flac"]["skipped"] == "no genre"
+    assert by["d.flac"]["genre"] == "Rock" and by["d.flac"]["genre_from"] == "you"
