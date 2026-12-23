@@ -488,3 +488,12 @@ def test_duets_and_features_file_under_the_main_artist(tmp_path, monkeypatch):
     d, _ = M._dest(root / "Motown" / "x.flac", f, set(), files=[])
     assert d.parent.name == "Singles" and d.parent.parent.name == "Johnnie Taylor" and f["era"] == "60's"
     M._KNOWN.clear()
+
+
+def test_instrumental_is_never_a_copy_of_the_vocal():
+    """Dec 23: Starjunk 95 "Grimestar" and "Grimestar (Instrumental)" (same length) were both set aside as copies."""
+    from pathlib import Path
+    import catalog_move as M
+    assert M._version("Grimestar (Instrumental)", Path("x.flac")) == ("instrumental",)
+    assert M._version("Grimestar", Path("Starjunk 95 - Grimestar.flac")) == ()
+    assert M._version("Grimestar", Path("Starjunk 95 - Grimestar (Inst).flac")) == ("instrumental",)
