@@ -194,19 +194,22 @@ function tfBpm(o) { return tfRaw() / tfPend() * o.mult; }
 /* Andy 05:11 Dec 17: a Live-style box opening a short plain list like Live's key menu */
 function tfList2(b, items) { let m = $('#lvlist'); if (m && m.dataset.for === b.id) return m.remove();  // a second click on the box closes it, as in Live
   if (m) m.remove(); m = document.createElement('div'); m.id = 'lvlist'; m.dataset.for = b.id; m.setAttribute('role', 'listbox');
-  m.innerHTML = items.map((x, i) => (x.sep ? '<div class="lvsep" role="separator"></div>' : '') + `<button data-i="${i}" role="option" aria-selected="${!!x.on}" class="${x.on ? 'on' : ''}">${esc(x.t)}${x.tag ? ` <span class="mut">${esc(x.tag)}</span>` : ''}</button>`).join('');
+  m.innerHTML = items.map((x, i) => (x.sep ? '<div class="lvsep" role="separator"></div>' : '') + `<button data-i="${i}" role="option" aria-selected="${!!x.on}" class="${[x.on ? 'on' : '', x.cols ? 'ts' : ''].join(' ').trim()}">${x.cols ? x.cols.map((c, k) => `<span class="c${k}">${esc(c)}</span>`).join('') : esc(x.t) + (x.key ? `<span class="key">${esc(x.key)}</span>` : '') + (x.tag ? ` <span class="mut">${esc(x.tag)}</span>` : '')}</button>`).join('');
+  if (items.some((x) => x.cols)) m.classList.add('tsl');
   const r = b.getBoundingClientRect(); Object.assign(m.style, { left: r.left + 'px', top: r.bottom + 'px', minWidth: r.width + 'px' }); document.body.append(m);
   m.onclick = (e) => { const t = e.target.closest('[data-i]'); if (!t) return; m.remove(); items[+t.dataset.i].go(); }; }
 addEventListener('pointerdown', (e) => { const m = $('#lvlist'); if (m && !e.target.closest('#lvlist') && !e.target.closest('#' + m.dataset.for)) m.remove(); });
 addEventListener('keydown', (e) => { const m = $('#lvlist'); if (e.key === 'Escape' && m) { m.remove(); e.stopImmediatePropagation(); } }, true);
-const TS_HINT = { '4/4': '', '3/4': 'waltz, loops every 12 beats', '12/8': 'big beats in 3s', '6/8': 'two big beats a bar' };
+const TS_HINT = { '4/4': '', '3/4': 'waltz', '12/8': 'big beat, 3s', '6/8': '2 big beats' };  // short: the list is read at a glance (Andy 01:08 Dec 23)
 function tfMenuTempo(b) { const cur = tfCur(), l = tfList(), per = tfRaw() / tfPend(), st = scanTime();
   // Scan's own pair carries "Scan" (it heard the song at today's grid unless he changed it)
-  const items = l.map((o) => ({ t: tfLabel(o), tag: [TS_HINT[o.time], o.time === st && Math.abs(o.mult - tfBase().mult) < 1e-6 && !S.edit.tempo && !S.edit.half && !S.edit.double ? 'Scan' : ''].filter(Boolean).join(' · '), on: tfSame(o, cur), go: () => tfPick(o) }));
+  // Andy 01:08 Dec 23 ("more balanced and legible"): columns, tempo | time | what it is | Scan
+  const b0 = tfBpm(tfBase()), sp = (o) => { const r = tfBpm(o) / b0; return [[0.5, 'half'], [2, 'double'], [2 / 3, '⅔ speed'], [1.5, '1½ speed']].reduce((a, [v, w]) => (Math.abs(r - v) < 0.02 ? w : a), ''); };
+  const items = l.map((o) => ({ cols: [Math.round(tfBpm(o)), o.time || '4/4', TS_HINT[o.time] || sp(o), o.time === st && Math.abs(o.mult - tfBase().mult) < 1e-6 && !S.edit.tempo && !S.edit.half && !S.edit.double ? 'Scan' : ''], on: tfSame(o, cur), go: () => tfPick(o) }));
   // Andy 04:45 Dec 21: the tempos Scan hears in other parts of the song, with where they play (same time signature)
   const pt = typeof handPartTempos === 'function' ? handPartTempos(null, tfBpm(cur)) : [];
-  pt.forEach((o, i) => items.push({ sep: i === 0, t: `${o.label} · ${cur.time}`, on: false, go: () => (typeof handOn === 'function' && handOn() ? handSetTempo(o.bpm) : tfPick({ ...cur, mult: o.bpm / per })) }));
-  items.push({ sep: true, t: 'Tap (T)', on: false, go: () => tfTap() });
+  pt.forEach((o, i) => items.push({ sep: i === 0, cols: [o.bpm, cur.time, `${hMSS(o.t0)}–${hMSS(o.t1)}`, ''], on: false, go: () => (typeof handOn === 'function' && handOn() ? handSetTempo(o.bpm) : tfPick({ ...cur, mult: o.bpm / per })) }));
+  items.push({ sep: true, t: 'Tap', key: 'T', on: false, go: () => tfTap() });
   tfList2(b, items); }
 // The song's time signature: his pick, else Scan's guess for a song heard in 3s, else the old count/feel answers.
 function timeNow() { const mk = (S.info && S.info.mark) || {}, x = trayOf(S.song); if (TIMES.includes(mk.time)) return mk.time; if (TIMES.includes(mk.time_scan)) return mk.time_scan; if (mk.meter === '3') return '3/4';
