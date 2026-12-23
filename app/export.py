@@ -24,6 +24,9 @@ NO_SONGS = "Export needs the songs to rename (the open folder's); nothing was re
 
 def _parse_full(stem: str):
     s = re.sub(r" \(ful\)$", "", stem)
+    tag = re.search(r" \[([A-G][#b]?m?) \d{2,3}\]$", s)  # Andy Dec 23 23:04: "Artist - Song [Key BPM]"
+    if tag:
+        s = s[:tag.start()]
     m = re.match(r"^([A-G][#b]?m?) - (?:(\d+(?:\.\d+)?) - )?(.*)$", s)
     if m:
         key, rest = m[1], m[3]
@@ -36,6 +39,8 @@ def _parse_full(stem: str):
     artist, _, title = rest.partition(" - ")
     if not title:
         artist, title = "", rest
+    if tag and not key:
+        key = tag[1]
     return key, artist.strip(), title.strip()
 
 
