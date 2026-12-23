@@ -227,6 +227,9 @@ def in_song_folder(song: Path) -> bool:
     except ValueError:
         return False
     # Era/Genre/Artist/Album (year)/Song/file (Andy Dec 23 17:57); 5 parts = the earlier "Artist - Album" folders
+    # Garage: Era/Garage/Song/file, song folders with no artist or album level (Andy Dec 23 20:04)
+    if len(parts) == 4 and parts[1] == "Garage":
+        return bool(re.fullmatch(r"\d0's|\d{3}0's", parts[0]))
     return len(parts) in (5, 6) and (parts[0] == "Unknown era" or bool(re.fullmatch(r"\d0's|\d{3}0's", parts[0])))
 
 

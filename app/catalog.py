@@ -24,7 +24,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-GENRES = ("R&B", "Pop", "Rock", "Electronic", "Hip Hop", "World")  # World: reggae + Latin (Andy Dec 23 19:13)  # Andy Dec 23 08:36: Soul is R&B (kept as a style tag)
+GENRES = ("R&B", "Pop", "Rock", "Electronic", "Hip Hop", "World", "Garage")  # World: reggae + Latin (Andy Dec 23 19:13); Garage folder (Andy 20:03)  # Andy Dec 23 08:36: Soul is R&B (kept as a style tag)
 
 # today's folder (library path, first match wins) -> (genre, style tag or None, decade the folder stands for or None)
 FOLDER_GENRE = [
