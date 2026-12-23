@@ -396,3 +396,12 @@ def test_album_mates_reuse_the_album_answer(tmp_path, monkeypatch):
     fa = M._facts(a, True, cache)
     fb = M._facts(b, True, cache)
     assert len(calls) == 1 and fb["album_year"] == 1957 and fa["year"] == 1951
+
+
+def test_reissue_years_are_not_a_doubt_when_the_earliest_is_firm():
+    import catalog_move as M
+    base = {"artist": "Al Green", "title": "Tired", "genre": "R&B", "to": "/x/Tired", "name_from": "file info", "stems": "ok"}
+    firm = {**base, "song": "a", "year": 1971, "year_from": "Discogs", "years": {"Discogs": 1971, "file date": 2003}}
+    loose = {**base, "song": "b", "title": "Belle", "year": 1977, "year_from": "file date", "years": {"file date": 1977, "Deezer": 2010}}
+    sure, held = M._sure_rows([firm, loose])
+    assert [r["song"] for r in sure] == ["a"] and [r["song"] for r in held] == ["b"]
