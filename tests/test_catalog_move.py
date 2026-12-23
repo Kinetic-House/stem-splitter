@@ -174,3 +174,18 @@ def test_file_info_beats_a_garbled_name(tmp_path, monkeypatch):
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
     import catalog_review as R
     assert any("disagree" in x for x in R.reasons({**r, "stems": "ok", "to": "/x"}))
+
+
+def test_sound_lookup_fixes_an_untagged_garbled_name(tmp_path, monkeypatch):
+    import catalog as C
+    import catalog_move as M
+    import engine as E
+    monkeypatch.setattr(E, "ROOT", tmp_path)
+    p = tmp_path / "Hip Hop" / "2000's" / "Shady - My Ne Is (ful).wav"
+    p.parent.mkdir(parents=True)
+    p.write_bytes(b"RIFF")
+    monkeypatch.setattr(C, "lookup", lambda a, t, mbid="", cache=None: {"year": 1999, "album": "The Slim Shady LP"} if mbid else None)
+    monkeypatch.setattr(C, "fingerprint", lambda p, cache=None: {"artist": "Eminem", "title": "My Name Is", "mbid": "x", "score": .95})
+    r = M._facts(p, True, {})
+    assert (r["artist"], r["title"], r["name_from"], r["year"]) == ("Eminem", "My Name Is", "sound (AcoustID)", 1999)
+    assert r["name_was"] == "Shady - My Ne Is" and r["album"] == "The Slim Shady LP"

@@ -434,3 +434,32 @@ def artist_genre(artist: str, cache: dict | None = None) -> str | None:
         return None
     cache[key] = g
     return g
+
+
+def fingerprint(p: Path, cache: dict | None = None) -> dict | None:
+    """Who a recording really is, by its sound (AcoustID; Andy Dec 23: "is there a way to search that?"):
+    {"artist", "title", "mbid", "score"} or None. Needs fpcalc (brew install chromaprint), pyacoustid and the
+    ACOUSTID_API_KEY env var; quietly None without them. Cached by file size + date."""
+    key = os.environ.get("ACOUSTID_API_KEY")
+    if not key:
+        return None
+    cache = cache if cache is not None else {}
+    try:
+        st = Path(p).stat()
+    except OSError:
+        return None
+    ck = f"fp|{p}|{st.st_size}|{int(st.st_mtime)}"
+    if ck in cache:
+        return cache[ck]
+    try:
+        import acoustid
+        best = None
+        with _MB_LOCK:  # AcoustID allows ~3 a second; share MusicBrainz's pacing
+            for score, rid, title, artist in acoustid.match(key, str(p)):
+                if title and artist and score >= 0.8 and (best is None or score > best["score"]):
+                    best = {"artist": artist, "title": title, "mbid": rid, "score": round(float(score), 3)}
+            time.sleep(0.34)
+    except Exception:  # noqa: BLE001  no fpcalc / offline / not recognised
+        return None
+    cache[ck] = best
+    return best
