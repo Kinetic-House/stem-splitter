@@ -116,7 +116,10 @@ def _facts(song: Path, online: bool, cache: dict, folder: dict | None = None, pr
     if not comp:
         years["file date"] = C._year(t.get("date") or t.get("year"))
     mb, ay = None, None
-    if online:
+    # Andy's Q2 rule (Dec 23): the file's ORIGINAL-date tag first, MusicBrainz only when it's missing. Songs whose
+    # file already has its original year and album skip the slow lookups (MusicBrainz is 1 request a second).
+    known = bool(years["file info"]) and bool(album) and name_from == "file info"
+    if online and not known:
         mb = C.lookup(artist, C.lookup_title(title), t.get("musicbrainz_trackid", ""), cache)
         years["MusicBrainz"] = (mb or {}).get("year")
         if album:

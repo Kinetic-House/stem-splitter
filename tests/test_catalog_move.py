@@ -337,3 +337,13 @@ def test_cache_writes_merge(tmp_path, monkeypatch):
     M.save_cache(a)
     M.save_cache(b)  # b never saw x: it must not erase it
     assert E._read(M._mb_cache_file(), {}) == {"x": 1, "y": 2} and b == {"x": 1, "y": 2}
+
+
+def test_original_year_tag_skips_the_slow_lookups(tmp_path, monkeypatch):
+    root, E, M = _world(tmp_path, monkeypatch)
+    import catalog as C
+    song = _flac(root / "Motown" / "Al Green - Tired.flac", 1, artist="Al Green", title="Tired", album="Call Me",
+                 originaldate="1973")
+    monkeypatch.setattr(C, "lookup", lambda *a, **k: (_ for _ in ()).throw(AssertionError("looked up")))
+    f = M._facts(song, True, {})
+    assert f["year"] == 1973 and f["album"] == "Call Me"
