@@ -115,7 +115,7 @@ def main(
     threshold_db, fade_ms, recipes = settings.trim.threshold_db, settings.trim.fade_ms, settings.stems.recipes
     # Warp-first stems sit beside their full track, untrimmed, under its MIK name (ADR 0035, 0041).
     out_dir = src if warp_first else (Path(out).expanduser() if out else src / "Stems")
-    tracks = batch.pending_tracks(src, out_dir, limit or None, require_bpm=not warp_first)
+    tracks = batch.pending_tracks(src, out_dir, limit or None, require_bpm=not warp_first, any_name=warp_first)
     if stream:  # the app adds songs as they pass its Check; one long run, each song split as it lands
         return _stream(src, out_dir, fmt, recipes, threshold_db, fade_ms, settings, gpus)
     if not tracks:
@@ -179,7 +179,7 @@ def main(
         for f in summary["failed"]:
             name, _, why = f.partition(": ")
             failed[name] = why
-        remaining = [t for t in batch.pending_tracks(src, out_dir, require_bpm=not warp_first) if t.name in allowed and t.name not in failed and t not in unreadable]
+        remaining = [t for t in batch.pending_tracks(src, out_dir, require_bpm=not warp_first, any_name=warp_first) if t.name in allowed and t.name not in failed and t not in unreadable]
         if len(remaining) == len(tracks):
             break  # no progress
         tracks = remaining
@@ -248,7 +248,7 @@ def _stream(src: Path, out_dir: Path, fmt, recipes, threshold_db, fade_ms, setti
 
     def feeder():
         while True:
-            fresh = [t for t in batch.pending_tracks(src, out_dir, require_bpm=False)
+            fresh = [t for t in batch.pending_tracks(src, out_dir, require_bpm=False, any_name=True)
                      if t.name not in sent and not state.data["done"].get(state.key(t))]
             for t in fresh:
                 sent.add(t.name)

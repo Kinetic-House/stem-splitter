@@ -3792,7 +3792,8 @@ WATCH_EVERY = 60
 
 
 def watching() -> list:
-    return settings().get("watch") or []
+    # Andy Dec 23: an empty path means "no watched folder", never the whole library (Downloads filing has its own loop)
+    return [w for w in (settings().get("watch") or []) if w]
 
 
 def set_watch(rel: str, on: bool):
@@ -4201,6 +4202,7 @@ def _run_batch(rels, answers):
             if (tray_row(r) or {}).get("st") in ("queued", "running"):
                 tray_update(r, st="waiting")
         JOB["running"] = False
+        JOB.update(step="", song="")  # the footer must not keep saying "waiting for stems from Modal"
         JOB["teach"] = None
         JOB["stop"] = False
         _keep_awake(False)
