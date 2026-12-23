@@ -446,11 +446,25 @@ def _swap_state(pathmap: dict) -> int:
     return n
 
 
-def apply(plan_file: Path, force_server: bool = False) -> Path:
+def _genre_rows(rows: list, genre: str | None) -> list:
+    """One genre's share of a plan (Andy Dec 23: file a genre, split it, then the next). Its duplicates go with the
+    genre of the copy that's kept; "Removed" takes the stems that have no full song."""
+    if not genre:
+        return rows
+    keep_genre = {r["song"]: r.get("genre") for r in rows if r.get("genre")}
+    out = []
+    for r in rows:
+        g = r.get("genre") or keep_genre.get(r.get("duplicate_of")) or ("Removed" if r.get("orphan") else None)
+        if g == genre:
+            out.append(r)
+    return out
+
+
+def apply(plan_file: Path, force_server: bool = False, genre: str | None = None) -> Path:
     if _server_up() and not force_server:
         raise SystemExit("The app is running on :8770. Stop it first (launchctl), then apply.")
     P = E._read(plan_file, None)
-    rows = [r for r in P["rows"] if not r.get("skip")]
+    rows = _genre_rows([r for r in P["rows"] if not r.get("skip")], genre)
     src = E.rel_to_path(P["src"])
     if any(d.name == "Ableton Folder Info" for d in [src, *src.rglob("Ableton Folder Info")]):
         print("note: Live browser tags in this folder are NOT carried over yet (the app writes them again at Export)")
@@ -578,6 +592,7 @@ def main(argv=None):
     sub = ap.add_subparsers(dest="cmd", required=True)
     p = sub.add_parser("plan"); p.add_argument("folder"); p.add_argument("--offline", action="store_true")
     a = sub.add_parser("apply"); a.add_argument("plan"); a.add_argument("--force", action="store_true")
+    a.add_argument("--genre", help="only this genre (R&B, Pop, Rock, Electronic, Hip Hop) or Removed")
     u = sub.add_parser("undo"); u.add_argument("undo"); u.add_argument("--force", action="store_true")
     ns = ap.parse_args(argv)
     E._nb()
@@ -587,7 +602,7 @@ def main(argv=None):
     if ns.cmd == "plan":
         plan(ns.folder, online=not ns.offline)
     elif ns.cmd == "apply":
-        apply(Path(ns.plan), ns.force)
+        apply(Path(ns.plan), ns.force, ns.genre)
     else:
         undo(Path(ns.undo), ns.force)
 
