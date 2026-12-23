@@ -178,8 +178,9 @@ def _facts(song: Path, online: bool, cache: dict, folder: dict | None = None, pr
     src = min(found, key=found.get) if found else "none"
     if album is None and mb and mb.get("album"):
         album = mb["album"]
-    if C.compilation_album(album):  # Andy Dec 23 17:20: a box set or best-of is never an album folder
-        album, ay = None, None
+    comp_album = C.compilation_album(album)
+    if comp_album:  # Andy Dec 23 17:22: a box set stays one folder, in the era of its range's first year (or its
+        ay = C.range_start(album)  # earliest song), never the box set's own release year
     album = album or "Singles"
     album_year = None if album == "Singles" else (ay or year)
     folder = folder or C.genre_of(E.path_to_rel(song.parent))
@@ -187,7 +188,7 @@ def _facts(song: Path, online: bool, cache: dict, folder: dict | None = None, pr
         year, src = folder["decade"], "today's folder"
     return {"artist": artist, "title": title, "name_from": name_from,
             "name_was": f"{name_artist} - {name_title}" if differs else "", "mb_found": bool(mb), "year": year, "year_from": src, "years": found, "album": album,
-            "album_year": album_year, "album_year_from": "album" if ay else "song", "genre": folder["genre"], "styles": folder["styles"],
+            "album_year": album_year, "album_year_from": "album" if ay else "song", "comp_album": comp_album, "genre": folder["genre"], "styles": folder["styles"],
             "key": E.song_key(song) or "", "bpm": _tempo(song)}
 
 
@@ -246,6 +247,12 @@ def _same_album(facts: list):
     for fs in by.values():
         known = [f["album_year"] for f in fs if f.get("album_year_from") == "album" and f.get("album_year")]
         ys = known or [f["album_year"] for f in fs if f.get("album_year")]
+        if any(f.get("comp_album") for f in fs):  # a compilation: its range's first year, else its earliest song
+            ys = known or [f["year"] for f in fs if f.get("year")]
+            if ys:
+                for f in fs:
+                    f["album_year"] = min(ys)
+            continue
         if ys:
             y = min(known) if known else max(ys)
             for f in fs:
@@ -639,8 +646,8 @@ def _use_answers(rows: list, answers: dict) -> int:
         f = {k: r.get(k) for k in ("artist", "title", "album", "album_year", "genre", "styles", "key", "bpm")}
         f.update({k: a[k] for k in ("artist", "title") if a.get(k)})
         f["year"], f["album"] = int(a["year"]), a.get("album") or "Singles"
-        if C.compilation_album(f["album"]):  # a web answer naming a box set or best-of: the song is a single
-            f["album"] = "Singles"
+        if C.compilation_album(f["album"]) and C.range_start(f["album"]):  # a box set: its range's first year
+            a = {**a, "album_year": C.range_start(f["album"])}
         f["album_year"] = None if f["album"] == "Singles" else int(a.get("album_year") or a["year"])
         dest, moves = _dest(Path(r["song"]), f, taken, join=True)
         r.update(f, to=str(dest), moves=moves, era=f["era"], year_from="web search",

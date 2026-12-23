@@ -169,6 +169,12 @@ def compilation_album(name: str | None) -> bool:
     return bool(name) and name != "Singles" and bool(COMPILATION.search(name))
 
 
+def range_start(name: str | None) -> int | None:
+    """Andy Dec 23 17:22: a compilation named with a year range ("Vol. 2- 1968-1971") belongs to its FIRST year's era."""
+    m = re.search(r"\b(19\d\d|20\d\d)\s*[-–]\s*(19\d\d|20\d\d|\d\d)\b", name or "")
+    return int(m.group(1)) if m else None
+
+
 def looks_compilation(t: dict) -> bool:
     if str(t.get("compilation", "")).strip() in ("1", "true", "yes"):
         return True
