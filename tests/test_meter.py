@@ -46,3 +46,11 @@ def test_felt_grid_takes_every_third_pulse_on_the_ones():
     assert fb[0] == b[0] and len(fd) == len(fb[::4])
     wb, wd = meter.felt(b, d, "3/4")
     assert len(wb) == len(b)  # a waltz keeps the grid it was heard on
+
+
+def test_no_big_beat_under_40():
+    import numpy as np
+    from meter import kind_from
+    snare = np.tile([1.0, 0, 0, 0, 0, 0], 20)  # a snare every 6 pulses = 12/8 by the drums
+    assert kind_from(snare, 176) == "12/8"
+    assert kind_from(snare, 93.7) == "3/4"  # its third would be 31 BPM: keep the heard tempo

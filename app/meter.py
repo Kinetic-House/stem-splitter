@@ -50,7 +50,9 @@ def kind_from(snare, pulse_bpm: float) -> str:
     """"12/8" or "3/4" for a song heard in 3s, from its snare level per pulse (None or flat = no drums)."""
     s = None if snare is None else np.asarray(snare, float)
     if s is not None and len(s) >= 24 and float(s.std()) > 1e-6:
-        return "12/8" if _ac(s, 6) - _ac(s, 3) >= SNARE_GAP else "3/4"
+        # a big beat under SLOW_BIG means the tracker already counted something slower than the pulse (Dec 23 redo:
+        # 13 songs landed at 31-39 BPM, e.g. Barry White 93.7 -> 30.9): keep the tempo as heard, as a waltz
+        return "12/8" if _ac(s, 6) - _ac(s, 3) >= SNARE_GAP and pulse_bpm / 3 >= SLOW_BIG else "3/4"
     return "12/8" if pulse_bpm / 3 >= SLOW_BIG else "3/4"
 
 
