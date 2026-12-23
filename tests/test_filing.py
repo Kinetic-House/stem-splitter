@@ -1,0 +1,99 @@
+"""Downloads are renamed and filed by themselves (Andy Dec 23 2026), with an undo."""
+import os
+import sys
+import time
+from pathlib import Path
+
+import numpy as np
+import soundfile as sf
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "app"))
+
+
+def _song(p: Path, **tags):
+    p.parent.mkdir(parents=True, exist_ok=True)
+    sf.write(str(p), np.zeros((44100, 2), "float32"), 44100, format="FLAC")
+    from mutagen.flac import FLAC
+    f = FLAC(str(p))
+    for k, v in tags.items():
+        f[k] = v
+    f.save()
+    old = time.time() - 120
+    os.utime(p, (old, old))
+
+
+def test_file_and_undo(tmp_path, monkeypatch):
+    import engine as E
+    import filing as F
+    import catalog_move as M
+    root, home = tmp_path / "Music Stems", tmp_path / "Stem App"
+    root.mkdir()
+    monkeypatch.setattr(E, "ROOT", root)
+    monkeypatch.setattr(E, "app_home", lambda: home)
+    monkeypatch.setattr(E, "STATE", tmp_path / "state")
+    dl = tmp_path / "dl" / "complete"
+    s = {"downloads": str(dl), "downloadsIncomplete": str(tmp_path / "dl" / "incomplete")}
+    good = dl / "Al Green" / "01 - Love and Happiness.flac"
+    _song(good, artist="Al Green", title="Love and Happiness", album="I'm Still in Love with You",
+          date="1972", genre="Soul")
+    nogenre = dl / "x" / "02 - Thing.flac"
+    _song(nogenre, artist="Somebody", title="Thing", date="1999")
+    part = tmp_path / "dl" / "incomplete" / "Song.flac"
+    _song(part, artist="A", title="B", genre="Soul")
+    txt = dl / "cover.jpg"
+    txt.write_bytes(b"x")
+    r = F.file_songs([good, nogenre, part, txt], online=False, settings=s)
+    by = {Path(x["old"]).name: x for x in r["songs"]}
+    assert by["02 - Thing.flac"]["skipped"] == "no genre in its file info"
+    assert by["Song.flac"]["skipped"] == "still downloading"
+    assert by["cover.jpg"]["skipped"] == "not audio"
+    new = Path(by["01 - Love and Happiness.flac"]["new"])
+    assert new == root / "70's" / "Soul" / "Al Green" / "I'm Still in Love with You (1972)" / "Love and Happiness" / \
+        "Al Green - Love and Happiness (ful).flac"
+    assert new.exists() and not good.exists()
+    from mutagen.flac import FLAC
+    assert FLAC(str(new))["GENRE"] == ["Soul"] and FLAC(str(new))["ORIGINALYEAR"] == ["1972"]
+    assert F.undo(r["undo"])["back"] == 1
+    assert good.exists() and not new.exists() and not (root / "70's").exists()
+    assert M.logs_dir().is_relative_to(home)
+
+
+def test_genre_words():
+    import catalog as C
+    assert C.genre_from_tag("Neo-Soul")["genre"] == "R&B"
+    assert C.genre_from_tag("Drum & Bass") == {"genre": "Electronic", "styles": ["Jungle"]}
+    assert C.genre_from_tag("Hip-Hop")["genre"] == "Hip Hop"
+    assert C.genre_from_tag("Jazz")["genre"] is None
+
+
+def test_mp3_gets_flac_copy_and_original_kept(tmp_path, monkeypatch):
+    import shutil
+    import subprocess
+    import pytest
+    if not shutil.which("ffmpeg"):
+        pytest.skip("no ffmpeg")
+    import engine as E
+    import filing as F
+    root, home = tmp_path / "Music Stems", tmp_path / "Stem App"
+    root.mkdir()
+    monkeypatch.setattr(E, "ROOT", root)
+    monkeypatch.setattr(E, "app_home", lambda: home)
+    monkeypatch.setattr(E, "STATE", tmp_path / "state")
+    dl = tmp_path / "dl"
+    dl.mkdir()
+    mp3 = dl / "track.mp3"
+    subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "sine=d=1", "-metadata", "artist=Dilla",
+                    "-metadata", "title=Fall in Love", "-metadata", "genre=Hip-Hop", "-metadata", "date=2001",
+                    str(mp3)], check=True)
+    old = time.time() - 120
+    os.utime(mp3, (old, old))
+    r = F.file_songs([mp3], online=False, settings={"downloads": str(dl)})
+    row = r["songs"][0]
+    assert row["step"] == "filed", row
+    new = Path(row["new"])
+    assert new.suffix == ".flac" and new.exists() and new.parent.parent.name == "Singles"
+    assert "2000's" in new.parts and "Hip Hop" in new.parts
+    kept = list((home / "Originals").rglob("track.mp3"))
+    assert len(kept) == 1 and not mp3.exists()
+    F.undo(r["undo"])
+    assert mp3.exists() and not new.exists() and not kept[0].exists()

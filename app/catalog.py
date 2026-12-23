@@ -96,6 +96,9 @@ def genre_of(folder_rel: str) -> dict:
 _TAGS: dict = {}
 
 
+LOSSY = {".mp3", ".m4a", ".aac", ".ogg", ".opus", ".wma", ".aif", ".aiff", ".alac", ".ape", ".wv"}
+
+
 def tags(p: Path) -> dict:
     """A FLAC's Vorbis comments as {lower-case name: first value} ({} for WAV or an unreadable file); kept per file
     until its size or date changes."""
@@ -116,6 +119,15 @@ def tags(p: Path) -> dict:
             for k, v in (f.tags or {}):
                 out.setdefault(k.lower(), v)
         except Exception:  # noqa: BLE001  a damaged header: no info, the name still counts
+            out = {}
+    elif p.suffix.lower() in LOSSY:  # a download (MP3, M4A, ...): mutagen's plain names (artist, title, date...)
+        try:
+            import mutagen
+            f = mutagen.File(str(p), easy=True)
+            for k, v in (f.tags or {}).items() if f is not None and f.tags is not None else ():
+                if v:
+                    out.setdefault(k.lower(), v[0] if isinstance(v, list) else str(v))
+        except Exception:  # noqa: BLE001
             out = {}
     if len(_TAGS) > 20000:
         _TAGS.clear()
@@ -333,3 +345,38 @@ def clean(s: str) -> str:
     s = re.sub(r"[/:\\]", "-", s or "").strip()
     s = re.sub(r"\s+", " ", s).strip(" .")
     return s[:120] or "Unknown"
+
+
+# ---------- downloads (Andy 02:48 Dec 23: downloads are renamed and filed by themselves when the app opens) ----------
+def downloads_dirs(settings: dict | None = None) -> dict:
+    """Soulseek's folders on the Mac: finished downloads ("complete") and the ones still coming ("incomplete").
+    Preferences can point "downloads" at another folder; SoulseekQt's own default otherwise."""
+    s = settings or {}
+    done = Path(os.path.expanduser(s.get("downloads") or "~/Documents/Soulseek Downloads/complete"))
+    part = Path(os.path.expanduser(s.get("downloadsIncomplete") or str(done.parent / "incomplete")))
+    return {"complete": done, "incomplete": part}
+
+
+GENRE_WORDS = [  # a download's genre tag -> one of the six (first match wins)
+    ("Hip Hop", r"hip.?hop|rap|trap|boom.?bap|g.?funk"),
+    ("Electronic", r"electr|house|techno|jungle|drum\s*(?:n|&|and|\x27n\x27)?\s*bass|dnb|garage|2.?step|dubstep|ambient|idm|trance|"
+                   r"breakbeat|downtempo|edm|dance|synth|chillwave|lo.?fi"),
+    ("Soul", r"soul|funk|motown|disco|gospel|blues|northern|stax"),
+    ("R&B", r"r\s*&\s*b|rnb|r'n'b|rhythm and blues|neo.?soul|new jack"),
+    ("Rock", r"rock|metal|punk|grunge|psychedel|prog|indie|alternative|shoegaze|surf|garage rock"),
+    ("Pop", r"pop|singer.?songwriter|easy listening|vocal|folk|country|adult contemporary"),
+]
+STYLE_WORDS = {"Jungle": r"jungle|drum\s*(?:n|&|and|\x27n\x27)?\s*bass|dnb", "Garage": r"garage|2.?step", "Soft Rock": r"soft rock|yacht",
+               "Hard Rock": r"hard rock|metal", "Indie Electronic": r"indie electr|chillwave|lo.?fi"}
+
+
+def genre_from_tag(text: str) -> dict:
+    """{"genre", "styles"} from a file's genre tag ("Neo-Soul" -> R&B, "Drum & Bass" -> Electronic + Jungle)."""
+    t = (text or "").lower()
+    styles = [s for s, rx in STYLE_WORDS.items() if re.search(rx, t)]
+    if re.search(r"neo.?soul|r\s*&\s*b|rnb|new jack|contemporary r", t):
+        return {"genre": "R&B", "styles": styles}
+    for g, rx in GENRE_WORDS:
+        if re.search(rx, t):
+            return {"genre": g, "styles": styles}
+    return {"genre": None, "styles": styles}
