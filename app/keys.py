@@ -34,6 +34,13 @@ def parse(k: str):
     return (PC[t], "min" if minor else "maj") if t in PC else None
 
 
+def sharp(k: str) -> str:
+    """'Bb' -> 'A#', 'Ebm' -> 'D#m': the app's sharp spelling (file names, tags). Keysh spells some keys with flats."""
+    from chords import key_name
+    p = parse(k or "")
+    return key_name(*p) if p else (k or "")
+
+
 def relation(a: str, b: str) -> str:
     pa, pb = parse(a), parse(b)
     if not pa or not pb:
@@ -114,17 +121,17 @@ def _conf(ks: dict) -> float:
 def decide(mik: str, ks: dict) -> dict:
     """The key to use and whether Andy should pick. Keysh's key always (Andy Dec 23); mik (the old Mixed In Key key
     from the name or file info) is only noted and offered. Returns dict(key, unsure, why, relation, options)."""
-    key = ks["key"]
+    key = sharp(ks["key"])
     rel = relation(mik, key)
     opts = []
-    for k, label in ((key, "Keysh"), (ks.get("runner_up"), "Keysh runner-up"), (relative_of(key), "relative of Keysh's"),
+    for k, label in ((key, "Keysh"), (sharp(ks.get("runner_up")), "Keysh runner-up"), (relative_of(key), "relative of Keysh's"),
                      (mik, "old Mixed In Key")):
         if k and parse(k) and all(parse(k) != parse(o["key"]) for o in opts):
             opts.append({"key": k, "label": label})
     c = _conf(ks)
     out = {"key": key, "unsure": False, "why": f"Keysh {key}", "relation": rel, "options": opts}
     if c < LOW_CONF:
-        out.update(unsure=True, why=f"Keysh unsure ({c:.2f}): {key} or {ks.get('runner_up') or relative_of(key)}?")
+        out.update(unsure=True, why=f"Keysh unsure ({c:.2f}): {key} or {sharp(ks.get('runner_up')) or relative_of(key)}?")
     return out
 
 

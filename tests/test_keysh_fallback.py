@@ -39,3 +39,8 @@ def test_key_used_prefers_mark_then_name(monkeypatch):
     monkeypatch.setattr(E, "song_key", lambda s: "Am")
     assert E.key_used(Path("x.flac"), {"key": "F#m"}) == "F#m"  # Keysh's (or Andy's pick) wins
     assert E.key_used(Path("x.flac"), {}) == "Am"  # old name key only until Keysh reads the song
+
+
+def test_keysh_flats_spelled_sharp():
+    d = keys.decide("", {"key": "Bb", "runner_up": "Ebm", "conf": 0.3})
+    assert d["key"] == "A#" and "A# or D#m?" in d["why"]
