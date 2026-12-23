@@ -314,6 +314,8 @@ def _dest(song: Path, f: dict, taken: set, files: list | None = None, join: bool
     title = C.clean(f["title"])
     base_title, n = title, 1
     dest = E.ROOT / era / f["genre"] / albumf / title
+    if home is not None and top and home.relative_to(E.ROOT).parts[0] != top:
+        home = None  # a 2010's/2020's song never joins an album folder in another era (Ariana, Dec 23)
     if home is not None:
         era, dest = home.relative_to(E.ROOT).parts[0], home / title
     while str(dest) in taken or (dest != song.parent and dest.exists() and any(dest.iterdir())):  # its own folder is fine
