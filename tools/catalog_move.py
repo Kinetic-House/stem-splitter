@@ -141,6 +141,9 @@ def _facts(song: Path, online: bool, cache: dict, folder: dict | None = None, pr
             "key": E.song_key(song) or "", "bpm": _tempo(song)}
 
 
+NO_YEAR, NO_YEAR_FROM = 2020, "no source knows it (2020's rule)"
+
+
 def _artist_guess(rows: list):
     """Andy's pick for songs nothing can place: a best guess. Their artist's most common era in this plan."""
     by = {}
@@ -151,6 +154,9 @@ def _artist_guess(rows: list):
         if not r.get("year") and by.get(r["artist"].lower()):
             ds = by[r["artist"].lower()]
             r["year"], r["year_from"] = max(set(ds), key=ds.count), "artist's other songs"
+    for r in rows:  # Andy Dec 23 09:20: "for soundcloudy artists just put them in 2020's era"
+        if not r.get("year"):
+            r["year"], r["year_from"] = NO_YEAR, NO_YEAR_FROM
 
 
 def _new_name(old: Path, song: Path, base: str) -> str:

@@ -25,7 +25,7 @@ RAW = re.compile(r"^\d{1,3}[\s._-]|\[|\]|\{|\}|web-?flac|flac|320|kbps|\bcd\d|\b
 def reasons(r: dict) -> list[str]:
     out = []
     frm = r.get("year_from")
-    if frm in (None, "none", "today's folder", "artist's other songs"):
+    if frm in (None, "none", "today's folder", "artist's other songs"):  # the 2020's rule is Andy's, not a question
         out.append(f"era is a guess ({frm or 'no year found'})")
     ys = [v for v in (r.get("years") or {}).values() if v]
     if len(ys) > 1 and max(ys) - min(ys) >= 10:

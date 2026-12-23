@@ -183,8 +183,8 @@ def file_songs(paths, online: bool = True, settings: dict | None = None, genres:
         if not f["genre"]:
             row["skipped"] = "no genre"
             continue
-        if not f["year"]:
-            f["year_from"] = "none"
+        if not f["year"]:  # Andy Dec 23 09:20: songs nothing can place (SoundCloud-style artists) go in 2020's
+            f["year"], f["year_from"] = M.NO_YEAR, M.NO_YEAR_FROM
         flac = None
         if p.suffix.lower() != ".flac":
             flac = M.logs_dir() / "making" / f"{stamp}-{len(ready)}.flac"
