@@ -77,7 +77,7 @@ async function askClick(e) {
 
 // ---------- settings (⚙) ----------
 const NAME_Q = [
-  ['nOrder', 'Order', ['BPM_Key Artist - Song (tag)', 'Key_BPM Artist - Song (tag)', 'Artist - Song - BPM_Key (tag)', 'Artist - Song - Key_BPM (tag)', 'Artist - Song - Key (tag)']],
+  ['nOrder', 'Order', ['Artist - Song (tag)', 'BPM_Key Artist - Song (tag)', 'Key_BPM Artist - Song (tag)', 'Artist - Song - BPM_Key (tag)', 'Artist - Song - Key_BPM (tag)', 'Artist - Song - Key (tag)']],
   ['nKey', 'Key style', ['A#m', 'A#min', 'Bbm', 'Camelot (3A)']], ['nBpm', 'BPM', ['Whole (118)', '2 decimals (117.86)']],
   ['nOff', 'Beat offset', ['On (+1)', 'Off']], ['nClash', 'Duplicates', ['V2', 'Alt 2', '(2)']],
   ['nArt', 'Artist names', ['Plain (no apostrophes/accents)', 'Keep as tagged']]];
@@ -85,7 +85,7 @@ function nameExample(s) {
   const key = s.nKey === 'A#min' ? 'A#min' : s.nKey === 'Bbm' ? 'Bbm' : s.nKey.startsWith('Camelot') ? '3A' : 'A#m';
   const b = (s.nBpm || '').startsWith('2') ? '117.86' : '118', a = (s.nArt || '').startsWith('Plain') ? 'Dangelo' : "D'Angelo";
   const one = (tag, x) => { const o = s.nOrder || ''; const body = a + ' - Brown Sugar';
-    const extra = x; if (o.startsWith('BPM_Key')) return `${b}_${key} ${body}${extra} (${tag})`; if (o.startsWith('Key_BPM')) return `${key}_${b} ${body}${extra} (${tag})`;
+    const extra = x; if (o === 'Artist - Song (tag)') return `${body}${extra} (${tag})`; if (o.startsWith('BPM_Key')) return `${b}_${key} ${body}${extra} (${tag})`; if (o.startsWith('Key_BPM')) return `${key}_${b} ${body}${extra} (${tag})`;
     if (o === 'Artist - Song - BPM_Key (tag)') return `${body} - ${b}_${key}${extra} (${tag})`; if (o === 'Artist - Song - Key_BPM (tag)') return `${body} - ${key}_${b}${extra} (${tag})`; return `${body} - ${key}${extra} (${tag})`; };
   const clash = s.nClash === '(2)' ? ' (2)' : ' ' + s.nClash;
   return [one('drm', ''), one('vox', (s.nOff || '').startsWith('On') ? ' +1' : ''), one('ton', ''), one('ton', clash)].join('\n');

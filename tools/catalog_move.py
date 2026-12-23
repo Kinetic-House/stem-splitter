@@ -1,0 +1,454 @@
+"""Move a library folder into the catalog layout (Andy's grill, Dec 23 2026; app/catalog.py has the rules).
+
+    python tools/catalog_move.py plan  "Motown" [--offline]   # writes a plan (JSON + CSV), moves nothing
+    python tools/catalog_move.py apply <plan.json>            # app server must be stopped
+    python tools/catalog_move.py undo  <undo.json>
+
+Each song goes to Music Stems / Era / Genre / Artist / Album (year) / Song / with its stems beside it, every file named
+"Artist - Song (tag)", and tempo + key written into the FLAC file info without changing the file's size or date.
+Everything the app keeps by file path follows the move: the notebook index, heard caches, per-folder warp ledgers,
+folder presets, and every path in the app's state files (run list, tests, Check records...). Nothing is deleted.
+"""
+from __future__ import annotations
+
+import argparse
+import csv
+import glob
+import hashlib
+import json
+import os
+import shutil
+import socket
+import sys
+import time
+from collections import Counter
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(REPO / "app"))
+
+import catalog as C  # noqa: E402
+import engine as E  # noqa: E402
+
+SKIP_STATE_DIRS = {"hear", "hits", "undo", "exports", "removed", "split", "learner", "songformer", "drum-guess",
+                   "train-guess", "section-features", "part-features", "teach", "scoreboard"}
+
+
+def logs_dir() -> Path:
+    d = E.app_home() / "Logs" / "catalog"
+    d.mkdir(parents=True, exist_ok=True)
+    return d
+
+
+def _mb_cache_file() -> Path:
+    d = E.app_home() / "Catalog"
+    d.mkdir(parents=True, exist_ok=True)
+    return d / "musicbrainz.json"
+
+
+def _song_tags(song: Path) -> dict:
+    t = C.tags(song)
+    if t:
+        return t
+    for typ in ("ton", "drm", "vox"):  # a WAV full song: its stems may carry the info
+        f = E.stem_path(song, typ)
+        if f and C.tags(f):
+            return C.tags(f)
+    return {}
+
+
+def _tempo(song: Path):
+    """The song's tempo: the one set in its warp (.asd), else the one in its name or file info."""
+    try:
+        import export as X
+        b = X._bpm(song)
+        if b:
+            return round(float(b), 2)
+    except Exception:  # noqa: BLE001
+        pass
+    return E.name_bpm(song)
+
+
+def _facts(song: Path, online: bool, cache: dict, folder: dict | None = None, prefer_tags: bool = False) -> dict:
+    """Where a song goes. Year = the EARLIEST of every year we can find (the file's original-date tag, the year its
+    album first came out, MusicBrainz's first release of the recording, the file's date): a reissue's year is
+    always later than the song's, so the smallest one is the song's own."""
+    name = E.parse_song_name(song.stem)
+    artist, title = (name.get("artist") or "").strip(), (name.get("title") or song.stem).strip()
+    t = C.tags(song) if prefer_tags else _song_tags(song)
+    if prefer_tags and t.get("artist") and t.get("title"):  # a raw download: "01 - Title.mp3", the info is right
+        artist, title = t["artist"].strip(), t["title"].strip()
+    if not artist:
+        artist = (t.get("artist") or t.get("albumartist") or "Unknown Artist").strip()
+    comp = C.looks_compilation(t)
+    album = None if comp else (C.clean_album(t.get("album") or "") or None)
+    years = {"file info": C.first_year_tag(t)}
+    if not comp:
+        years["file date"] = C._year(t.get("date") or t.get("year"))
+    mb, ay = None, None
+    if online:
+        mb = C.lookup(artist, C.lookup_title(title), t.get("musicbrainz_trackid", ""), cache)
+        years["MusicBrainz"] = (mb or {}).get("year")
+        if album:
+            ay = C.album_year(artist, album, cache)
+            years["album's first year"] = ay
+    found = {k: v for k, v in years.items() if v}
+    year = min(found.values()) if found else None
+    src = min(found, key=found.get) if found else "none"
+    if album is None and mb and mb.get("album"):
+        album = mb["album"]
+    album = album or "Singles"
+    album_year = None if album == "Singles" else (ay or year)
+    folder = folder or C.genre_of(E.path_to_rel(song.parent))
+    if year is None and folder["decade"]:
+        year, src = folder["decade"], "today's folder"
+    return {"artist": artist, "title": title, "year": year, "year_from": src, "years": found, "album": album,
+            "album_year": album_year, "genre": folder["genre"], "styles": folder["styles"],
+            "key": E.song_key(song) or "", "bpm": _tempo(song)}
+
+
+def _artist_guess(rows: list):
+    """Andy's pick for songs nothing can place: a best guess. Their artist's most common era in this plan."""
+    by = {}
+    for r in rows:
+        if r.get("year"):
+            by.setdefault(r["artist"].lower(), []).append(r["year"] // 10 * 10)
+    for r in rows:
+        if not r.get("year") and by.get(r["artist"].lower()):
+            ds = by[r["artist"].lower()]
+            r["year"], r["year_from"] = max(set(ds), key=ds.count), "artist's other songs"
+
+
+def _new_name(old: Path, song: Path, base: str) -> str:
+    """The file's new name: the song's base name + its own tag ("(drm).flac", "(fill16).flac.asd", ...)."""
+    sidecar = old.name.startswith("._")
+    name = old.name[2:] if sidecar else old.name
+    if old == song or name == song.name + ".asd":
+        rest = " (ful)" + name[len(song.stem):]
+    else:
+        rest = name[len(E.base_name(song)):]
+    return ("._" if sidecar else "") + base + rest
+
+
+def _dest(song: Path, f: dict, taken: set, files: list | None = None) -> tuple[Path, list]:
+    """The song's new folder and its [old, new] file moves. A name already used gets " V2", " V3"."""
+    era = C.era_of(f["year"]) or "Unknown era"
+    albumf = C.clean(f["album"]) + (f" ({f['album_year']})" if f["album_year"] else "")
+    title = C.clean(f["title"])
+    base_title, n = title, 1
+    dest = E.ROOT / era / f["genre"] / C.clean(f["artist"]) / albumf / title
+    while str(dest) in taken or (dest.exists() and any(dest.iterdir())):
+        n += 1
+        title = f"{base_title} V{n}"
+        dest = dest.parent / title
+    taken.add(str(dest))
+    f["era"] = era
+    base = C.clean(f"{f['artist']} - {title}")
+    moves = []
+    for old in (files if files is not None else E._song_files(song)):
+        name = _new_name(old, song, base)
+        silent = E.app_home() / "Silent stems" in old.parents
+        to = (E.silent_dir(dest) if silent else dest) / name
+        moves.append([str(old), str(to)])
+    return dest, moves
+
+
+def plan(src_rel: str, online: bool = True) -> Path:
+    songs = [E.rel_to_path(r) for r in E.songs_under(src_rel)]
+    cache = E._read(_mb_cache_file(), {})
+    facts = []
+    for i, song in enumerate(songs):
+        facts.append((song, _facts(song, online, cache)))
+        if i % 25 == 0:
+            E._write(_mb_cache_file(), cache)
+            print(f"{i}/{len(songs)} {song.name}", flush=True)
+    _artist_guess([f for _s, f in facts])
+    rows, taken = [], set()
+    for song, f in facts:
+        if not f["genre"]:
+            rows.append({"song": str(song), "skip": "no genre for this folder"})
+            continue
+        dest, moves = _dest(song, f, taken)
+        rows.append({"song": str(song), "to": str(dest), **f, "moves": moves})
+    E._write(_mb_cache_file(), cache)
+    stamp = time.strftime("%Y%m%d-%H%M%S")
+    slug = C.clean(src_rel).replace(" ", "-") or "library"
+    out = logs_dir() / f"plan-{slug}-{stamp}.json"
+    E._write(out, {"src": src_rel, "stamp": stamp, "rows": rows})
+    with open(out.with_suffix(".csv"), "w", newline="") as fh:
+        w = csv.writer(fh)
+        w.writerow(["now", "goes to", "era", "year from", "every year found", "genre", "styles", "album", "key", "bpm"])
+        for r in rows:
+            if r.get("skip"):
+                w.writerow([r["song"], "SKIPPED: " + r["skip"]])
+            else:
+                w.writerow([E.path_to_rel(Path(r["song"])), E.path_to_rel(Path(r["to"])) if Path(r["to"]).is_relative_to(E.ROOT) else r["to"],
+                            r["era"], r["year_from"], " ".join(f"{k}={v}" for k, v in r.get("years", {}).items()), r["genre"], ";".join(r["styles"]), r["album"], r["key"], r["bpm"] or ""])
+    eras = Counter(r.get("era") for r in rows if not r.get("skip"))
+    froms = Counter(r.get("year_from") for r in rows if not r.get("skip"))
+    print(json.dumps({"plan": str(out), "songs": len(rows), "skipped": sum(1 for r in rows if r.get("skip")),
+                      "eras": eras, "year from": froms}, indent=1, default=str))
+    return out
+
+
+# ---------- apply ----------
+def _server_up(port: int = 8770) -> bool:
+    with socket.socket() as s:
+        s.settimeout(0.5)
+        return s.connect_ex(("127.0.0.1", port)) == 0
+
+
+def _hear_dir() -> Path:
+    return E.STATE / "hear"
+
+
+def _sha(p) -> str:
+    return hashlib.sha1(str(p).encode()).hexdigest()[:20]
+
+
+def _state_files():
+    for dp, dns, fns in os.walk(E.STATE):
+        rel = Path(dp).relative_to(E.STATE)
+        if rel.parts and rel.parts[0] in SKIP_STATE_DIRS:
+            dns[:] = []
+            continue
+        for n in fns:
+            if n.endswith(".json"):
+                yield Path(dp) / n
+
+
+def _swap(obj, m: dict):
+    """Every string (and dict key) that is exactly an old path or library path becomes the new one."""
+    if isinstance(obj, str):
+        return m.get(obj, obj)
+    if isinstance(obj, list):
+        return [_swap(x, m) for x in obj]
+    if isinstance(obj, dict):
+        return {m.get(k, k) if isinstance(k, str) else k: _swap(v, m) for k, v in obj.items()}
+    return obj
+
+
+def _info_fields(r: dict) -> dict:
+    out = {"GENRE": r["genre"]}
+    if r["key"]:
+        out["INITIALKEY"] = r["key"]
+    if r["bpm"]:
+        out["BPM"] = f"{float(r['bpm']):.2f}".rstrip("0").rstrip(".")
+    if r["year"]:
+        out["ORIGINALYEAR"] = str(r["year"])
+    if r["styles"]:
+        out["STYLE"] = r["styles"]
+    return out
+
+
+def _mv(old: Path, new: Path):
+    """Rename on the same drive; copy then remove across drives (a download on the Mac going to the 4TB)."""
+    try:
+        os.rename(old, new)
+    except OSError:
+        shutil.move(str(old), str(new))
+
+
+def _move_rows(rows: list, log: dict, undo: Path) -> tuple[dict, dict]:
+    """Move every planned file, write tempo/key into its info, and move what the app keeps under its path
+    (notebook index, heard caches). Returns ({old path or rel: new}, {old folder: {old name: new path}})."""
+    nb = E._nb()
+    pathmap, folders = {}, {}
+    for i, r in enumerate(rows):
+        for old, new in r["moves"]:
+            old, new = Path(old), Path(new)
+            if not old.exists():
+                continue  # a ._ sidecar that already moved with its file (exFAT)
+            if new.exists():
+                print(f"skip, already there: {new}")
+                continue
+            new.parent.mkdir(parents=True, exist_ok=True)
+            _mv(old, new)
+            log["moves"].append([str(old), str(new)])
+            if new.name.startswith("._"):
+                continue
+            folders.setdefault(old.parent, {})[old.name] = new
+            if new.suffix.lower() in E.AUDIO:
+                pathmap[str(old)] = str(new)
+                try:
+                    pathmap[E.path_to_rel(old)] = E.path_to_rel(new)
+                except ValueError:
+                    pass
+                if new.suffix.lower() == ".flac":
+                    if C.write_info(new, _info_fields(r)):
+                        log["info"] += 1
+                    else:
+                        log["no_room"] += 1
+                nb.moved(old, new)
+                for c in _hear_dir().glob(_sha(old) + "*"):
+                    to = c.with_name(_sha(new) + c.name[20:])
+                    if not to.exists():
+                        os.rename(c, to)
+                        log["hear"].append([str(c), str(to)])
+        if i % 50 == 0:
+            E._write(undo, log)
+            if len(rows) > 50:
+                print(f"{i}/{len(rows)} moved", flush=True)
+    E._write(undo, log)
+    return pathmap, folders
+
+
+def _swap_state(pathmap: dict) -> int:
+    n = 0
+    for f in _state_files():
+        try:
+            d = json.loads(f.read_text())
+        except Exception:  # noqa: BLE001
+            continue
+        d2 = _swap(d, pathmap)
+        if d2 != d:
+            E._write(f, d2)
+            n += 1
+    return n
+
+
+def apply(plan_file: Path, force_server: bool = False) -> Path:
+    if _server_up() and not force_server:
+        raise SystemExit("The app is running on :8770. Stop it first (launchctl), then apply.")
+    P = E._read(plan_file, None)
+    rows = [r for r in P["rows"] if not r.get("skip")]
+    src = E.rel_to_path(P["src"])
+    if any(d.name == "Ableton Folder Info" for d in [src, *src.rglob("Ableton Folder Info")]):
+        print("note: Live browser tags in this folder are NOT carried over yet (the app writes them again at Export)")
+    stamp = time.strftime("%Y%m%d-%H%M%S")
+    backup = logs_dir() / f"state-backup-{stamp}"
+    for f in _state_files():
+        to = backup / f.relative_to(E.STATE)
+        to.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(f, to)
+    undo = logs_dir() / f"undo-{stamp}.json"
+    log = {"plan": str(plan_file), "stamp": stamp, "backup": str(backup), "moves": [], "hear": [], "info": 0, "no_room": 0}
+    pathmap, folders = _move_rows(rows, log, undo)
+    E._write(undo, log)
+    _carry_folder_state(folders, log)
+    _carry_presets(rows, log)
+    n = _swap_state(pathmap)
+    log["state_files"] = n
+    _settings_names(log)
+    E._write(undo, log)
+    print(json.dumps({"moved files": len(log["moves"]), "info written": log["info"], "no room for info": log["no_room"],
+                      "state files updated": n, "undo": str(undo)}, indent=1))
+    return undo
+
+
+def _carry_folder_state(folders: dict, log: dict):
+    """Per-folder warp records (asd-ledger.json: which .asd the app wrote; warp-stems.json: each stem's first sound)."""
+    aps = E._aps()
+    for old_dir, names in folders.items():
+        od = aps.undo_dir(old_dir)
+        led = E._read(od / "asd-ledger.json", {})
+        ws = E._read(od / "warp-stems.json", [])
+        by_new: dict = {}
+        for oname, new in names.items():
+            by_new.setdefault(new.parent, []).append((oname, new.name))
+        for nd, pairs in by_new.items():
+            d = aps.undo_dir(nd)
+            nl = E._read(d / "asd-ledger.json", {})
+            nws = E._read(d / "warp-stems.json", [])
+            for oname, nname in pairs:
+                if oname in led:
+                    nl[nname] = led[oname]
+                for e in ws:
+                    if e.get("stem") == oname:
+                        nws.append({**e, "stem": nname})
+            if nl:
+                E._write(d / "asd-ledger.json", nl)
+            if nws:
+                E._write(d / "warp-stems.json", nws)
+            wf = E._read(od / "warp-full.json", [])
+            nwf = E._read(d / "warp-full.json", [])
+            for oname, nname in pairs:
+                nwf += [{**e, "song": nname} for e in wf if isinstance(e, dict) and e.get("song") == oname]
+                for f in (od / "grid-undo").glob(glob.escape(oname) + ".pkl"):  # Cmd+Z for the grid
+                    (d / "grid-undo").mkdir(exist_ok=True)
+                    shutil.copy2(f, d / "grid-undo" / (nname + ".pkl"))
+                for f in (od / "asd-history").glob(glob.escape(oname) + ".*.asd"):  # earlier warps kept for undo
+                    (d / "asd-history").mkdir(exist_ok=True)
+                    shutil.copy2(f, d / "asd-history" / (nname + f.name[len(oname):]))
+            if nwf:
+                E._write(d / "warp-full.json", nwf)
+
+
+def _carry_presets(rows: list, log: dict):
+    """A folder's preset (Grid/Stems/Clips recipe) goes with its songs to each new song folder."""
+    s = E.settings()
+    ft = dict(s.get("folder_tuning") or {})
+    added = 0
+    for r in rows:
+        try:
+            old = E.path_to_rel(Path(r["song"]).parent)
+            new = E.path_to_rel(Path(r["to"]))
+        except ValueError:
+            continue
+        name = ft.get(old)
+        if name and new not in ft:
+            ft[new] = name
+            added += 1
+    if added:
+        E.save_settings({"folder_tuning": ft})
+    log["presets"] = added
+
+
+def _settings_names(log: dict):
+    """Andy's pick: plain names from now on (Export keeps tempo and key out of the name)."""
+    s = E._read(E.STATE / "settings.json", {})
+    if s.get("nOrder") != "Artist - Song (tag)":
+        log["nOrder_was"] = s.get("nOrder")
+        E.save_settings({"nOrder": "Artist - Song (tag)"})
+
+
+def undo(undo_file: Path, force_server: bool = False):
+    if _server_up() and not force_server:
+        raise SystemExit("The app is running on :8770. Stop it first, then undo.")
+    log = E._read(undo_file, None)
+    nb = E._nb()
+    back = 0
+    for a, b in reversed(log["hear"]):
+        if Path(b).exists() and not Path(a).exists():
+            os.rename(b, a)
+    for a, b in reversed(log["moves"]):
+        a, b = Path(a), Path(b)
+        if b.exists() and not a.exists():
+            a.parent.mkdir(parents=True, exist_ok=True)
+            _mv(b, a)
+            back += 1
+            if a.suffix.lower() in E.AUDIO and not a.name.startswith("._"):
+                nb.moved(b, a)
+    for d in sorted({Path(b).parent for _a, b in log["moves"]}, key=lambda p: -len(p.parts)):
+        p = d
+        while p != E.ROOT and p.exists() and not any(x for x in p.iterdir() if not x.name.startswith("._")):
+            for x in p.iterdir():
+                x.unlink()
+            p.rmdir()
+            p = p.parent
+    bk = Path(log["backup"])
+    for f in bk.rglob("*.json"):
+        to = E.STATE / f.relative_to(bk)
+        to.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(f, to)
+    print(json.dumps({"files back": back, "state restored from": str(bk)}, indent=1))
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser()
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    p = sub.add_parser("plan"); p.add_argument("folder"); p.add_argument("--offline", action="store_true")
+    a = sub.add_parser("apply"); a.add_argument("plan"); a.add_argument("--force", action="store_true")
+    u = sub.add_parser("undo"); u.add_argument("undo"); u.add_argument("--force", action="store_true")
+    ns = ap.parse_args(argv)
+    E._nb()
+    if ns.cmd == "plan":
+        plan(ns.folder, online=not ns.offline)
+    elif ns.cmd == "apply":
+        apply(Path(ns.plan), ns.force)
+    else:
+        undo(Path(ns.undo), ns.force)
+
+
+if __name__ == "__main__":
+    main()

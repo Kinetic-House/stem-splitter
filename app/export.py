@@ -65,9 +65,11 @@ def format_name(key, bpm, artist, title, tag, s=None, offset="", clash=""):
         artist = naming.plain_part(artist, artist=True) if artist else ""
         title = naming.plain_part(title) if title else title
     kb = {"BPM_Key": f"{b or 'x'}_{key or 'x'}", "Key_BPM": f"{key or 'x'}_{b or 'x'}"}
-    order = s.get("nOrder", "BPM_Key Artist - Song (tag)")
+    order = s.get("nOrder", "Artist - Song (tag)")
     body = f"{artist} - {title}" if artist else title
     extra = "".join(" " + x for x in (clash, offset if s.get("nOff", "").startswith("On") else "") if x)
+    if order == "Artist - Song (tag)":  # the catalog's plain names: tempo and key live in the file info (Dec 23)
+        return f"{body}{extra} ({tag})"
     if order.startswith("BPM_Key"):
         return f"{kb['BPM_Key']} {body}{extra} ({tag})"
     if order.startswith("Key_BPM"):
@@ -109,6 +111,7 @@ def export_plan(rels, answers):
     for r in rels:
         song = E.rel_to_path(r)
         key, artist, title = _parse_full(song.stem)
+        key = key or E.song_key(song)
         _m = E.mark_of(song)  # Andy's pick wins; else Mixed In Key (the priority, Andy 2026-12-12)
         key = (_m.get("key") if _m.get("key_by_andy") else None) or key or _m.get("key")
         bpm = _bpm(song)

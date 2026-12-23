@@ -36,7 +36,7 @@ LOCK = threading.RLock()
 
 DEFAULT_ANSWERS = {"feel": "auto"}  # clip starts and the pickup went (every clip starts on Bar 1, Andy 06:26 Dec 18)
 DEFAULT_SETTINGS = {
-    "nOrder": "BPM_Key Artist - Song (tag)", "nKey": "A#m", "nBpm": "Whole (118)", "nOff": "On (+1)", "nClash": "V2",
+    "nOrder": "Artist - Song (tag)", "nKey": "A#m", "nBpm": "Whole (118)", "nOff": "On (+1)", "nClash": "V2",
     "nArt": "Plain (no apostrophes/accents)",
     "streamSplit": False,  # speed review (Andy 19:36): one long Modal run, each song split as it lands; off until tested on a few songs
     "parallel": 2,  # Andy 2026-12-12 11:08 (2 after the 3-at-once sort swapped on the 16 GB Mac): songs listened to at once (worker processes); 1 = one at a time
@@ -291,7 +291,11 @@ def tree(max_depth: int = 3):
         for k in kids:
             # n = songs right in this folder (the Folders panel adds up the subfolders: Andy 2026-12-15 09:52)
             try:
-                n = sum(1 for p in k.iterdir() if p.is_file() and is_full_song(p))
+                if depth + 1 < max_depth:
+                    n = sum(1 for p in k.iterdir() if p.is_file() and is_full_song(p))
+                else:  # the deepest folder listed counts everything under it (catalog: Era/Genre/Artist/Album/Song)
+                    n = sum(1 for dp, dns, fns in os.walk(k) for f in fns
+                            if not dp.endswith("/Stems") and is_full_song(Path(dp) / f))
             except OSError:
                 n = 0
             out.append({"rel": path_to_rel(k), "name": k.name, "depth": depth, "n": n})
@@ -504,7 +508,9 @@ def library(rel: str, run: int | None = None):
         bpms[folder] = _folder_bpms(folder, None if len(ns) > 200 and run is None else ns)
     for r, p, rs in todo:
         d = parse_song_name(p.stem)
-        bpm = bpms.get(p.parent, {}).get(p.name) or d.pop("bpm_name", None)
+        if not d.get("key"):
+            d["key"] = song_key(p)
+        bpm = bpms.get(p.parent, {}).get(p.name) or d.pop("bpm_name", None) or name_bpm(p)
         d.pop("bpm_name", None)
         mk = mark_of(p)
         inst = ["Instrumental"] if mk.get("instrumental") else []
@@ -1933,7 +1939,7 @@ def heard(rel: str) -> dict:
 def song_info(rel: str, compute_beats: bool = True):
     song = rel_to_path(rel)
     mk0 = mark_of(song)
-    out = {"rel": rel, "name": song.name, "key": (mk0.get("key") if mk0.get("key_by_andy") else None) or key_of(base_name(song)) or mk0.get("key"), "stems": [], "flags": [], "mark": mark_of(song),
+    out = {"rel": rel, "name": song.name, "key": (mk0.get("key") if mk0.get("key_by_andy") else None) or song_key(song) or mk0.get("key"), "stems": [], "flags": [], "mark": mark_of(song),
            "lesson": str(song) in (settings().get("teach") or [])}
     import fills as FL
     out["fill_names"] = dict(FL.FILL_NAMES)  # ADR 0076: the page names regions the same way as the files
@@ -1941,8 +1947,8 @@ def song_info(rel: str, compute_beats: bool = True):
     out["sources"] = {"words": SRC.WORDS, "default": SRC.DEFAULT}  # what found each guess, shown on hover (Andy 05:24 Dec 18)
     full = read_asd(song)
     out["warp"] = full
-    nb = re.match(r"^[A-G][#b]?m? - (\d+(?:\.\d+)?) - ", song.stem) or re.match(r"^(\d+(?:\.\d+)?)_", song.stem)
-    out["name_bpm"] = float(nb[1]) if nb and 40 <= float(nb[1]) <= 250 else None  # an unscanned song's stand-in grid (was always 120)
+    nb = name_bpm(song)
+    out["name_bpm"] = nb if nb and 40 <= nb <= 250 else None  # an unscanned song's stand-in grid (was always 120)
     try:  # the page loads the next Check song's beats ahead only once they are found (no second md_beat_this run)
         out["has_grid"] = _nb().grid(song) is not None
     except Exception:  # noqa: BLE001
@@ -2351,6 +2357,22 @@ def grids_ahead(rels, first: bool = False):
 def key_of(stem: str):
     m = re.match(r"^([A-G][#b]?m?) - ", stem) or re.search(r" - ([A-G][#b]?m?)$", stem) or re.match(r"^\d+(?:\.\d+)?_([A-G][#b]?m?) ", stem)
     return m[1] if m else ""
+
+
+def song_key(song: Path) -> str:
+    """Mixed In Key's key for a song: from its name (the old names), else from its file info (the catalog's plain
+    "Artist - Song" names keep tempo and key in the FLAC's INITIALKEY/BPM fields: Andy, Dec 23 2026)."""
+    import catalog
+    return key_of(base_name(song)) or catalog.key_tag(song)
+
+
+def name_bpm(song: Path):
+    """The tempo the song was named or tagged with (Mixed In Key's), or None."""
+    nb = re.match(r"^[A-G][#b]?m? - (\d+(?:\.\d+)?) - ", song.stem) or re.match(r"^(\d+(?:\.\d+)?)_", song.stem)
+    if nb:
+        return float(nb[1])
+    import catalog
+    return catalog.bpm_tag(song)
 
 
 # ---------- write the warp (only when missing, or when Andy edits) ----------
@@ -3820,7 +3842,7 @@ def watch_scan(sizes: dict):
             if sizes.get(r) != sz:
                 sizes[r] = sz
                 continue
-            if not key_of(base_name(p)):
+            if not song_key(p):
                 nokey.append(r)
                 continue
             add.append(r)
@@ -4165,7 +4187,7 @@ def decode_check(s: Path):
     info = sf.info(str(s))
     if info.frames < info.samplerate * 5:
         raise ValueError("shorter than 5 s")
-    if not key_of(base_name(s)):
+    if not song_key(s):
         raise ValueError("no Mixed In Key key in the name; scan it with Mixed In Key first")
     n = 0
     try:
@@ -6016,7 +6038,7 @@ def song_chords(rel: str) -> dict:
     import chords as CH
     s = rel_to_path(rel)
     m = mark_of(s)
-    key = m.get("key") if m.get("key_by_andy") else key_of(base_name(s))
+    key = m.get("key") if m.get("key_by_andy") else song_key(s)
     fixed = m.get("part_chords") or {}
     ps = song_parts(rel).get("parts") or []
     ton = stem_path(s, "ton")
