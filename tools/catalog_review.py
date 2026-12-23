@@ -32,6 +32,8 @@ def reasons(r: dict) -> list[str]:
         out.append("years found disagree: " + ", ".join(f"{k} {v}" for k, v in r["years"].items()))
     if frm == "file date" and len(ys) == 1:
         out.append("only the file's date gave a year")
+    if frm == "Deezer" and len(ys) == 1:
+        out.append(f"only Deezer knew it ({r.get('year')}, may be a reissue year)")
     for k in ("artist", "title"):
         if RAW.search(r.get(k) or "") or (r.get(k) or "").startswith("Unknown"):
             out.append(f"{k} looks like a raw name: {r.get(k)!r}")

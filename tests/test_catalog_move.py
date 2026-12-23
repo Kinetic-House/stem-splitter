@@ -264,3 +264,23 @@ def test_album_keeps_one_era(tmp_path, monkeypatch):
     late = {**base, "title": "Dragonball Durag", "year": 2019, "album_year": 2019, "album_year_from": "song"}
     dl, _ = M._dest(root / "x" / "d.flac", late, set(), files=[], join=True)
     assert dl.parent == home
+
+
+def test_deezer_only_when_musicbrainz_knows_nothing(monkeypatch):
+    import catalog as C
+    calls = []
+
+    def fake(url):
+        calls.append(url)
+        if "/search" in url:
+            return {"data": [{"title": "Sincere (Re-Cue'D)", "title_short": "Sincere", "duration": 337,
+                              "artist": {"name": "MJ Cole"}, "album": {"id": 7}},
+                             {"title_short": "Sincere", "duration": 200, "artist": {"name": "Someone Else"}, "album": {"id": 8}}]}
+        return {"release_date": "1998-05-01", "title": "Sincere (Remastered)", "record_type": "single"}
+    monkeypatch.setattr(C, "_dz", fake)
+    cache = {}
+    got = C.deezer_lookup("MJ Cole", "Sincere", 336, cache)
+    assert got == {"year": 1998, "album": "Sincere", "single": True}
+    n = len(calls)
+    assert C.deezer_lookup("MJ Cole", "Sincere", 336, cache) == got and len(calls) == n  # kept
+    assert C.deezer_lookup("MJ Cole", "Sincere", 100, {}) is None  # wrong length: not this recording

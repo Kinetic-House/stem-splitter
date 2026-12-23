@@ -70,6 +70,15 @@ def _tempo(song: Path):
     return E.name_bpm(song)
 
 
+def _secs(song: Path) -> float | None:
+    try:
+        from mutagen import File as MF
+        m = MF(str(song))
+        return float(m.info.length) if m and m.info else None
+    except Exception:  # noqa: BLE001
+        return None
+
+
 def _facts(song: Path, online: bool, cache: dict, folder: dict | None = None, prefer_tags: bool = False) -> dict:
     """Where a song goes. Year = the EARLIEST of every year we can find (the file's original-date tag, the year its
     album first came out, MusicBrainz's first release of the recording, the file's date): a reissue's year is
@@ -109,6 +118,13 @@ def _facts(song: Path, online: bool, cache: dict, folder: dict | None = None, pr
                     artist, title, name_from = fp["artist"], fp["title"], "sound (AcoustID)"
                 mb = C.lookup(artist, C.lookup_title(title), fp["mbid"], cache)
                 years["MusicBrainz"] = (mb or {}).get("year")
+        if not mb:  # still unknown (white labels, SoundCloud-era UKG): Deezer's catalogue, a fallback only
+            dz = C.deezer_lookup(artist, C.lookup_title(title), _secs(song), cache)
+            if dz:
+                years["Deezer"] = dz["year"]
+                if album is None:
+                    album = "Singles" if dz["single"] else dz["album"]
+                    ay = None if dz["single"] else dz["year"]
     found = {k: v for k, v in years.items() if v}
     year = min(found.values()) if found else None
     src = min(found, key=found.get) if found else "none"
