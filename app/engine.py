@@ -3897,7 +3897,7 @@ def watch_scan(sizes: dict):
         _log(f"Watch: {len(add)} new song{'s' if len(add) > 1 else ''} added to the tray")
         if settings().get("watchStart", "On") != "Off" and not JOB["running"]:
             try:
-                start_batch(_read(STATE / "last-answers.json", DEFAULT_ANSWERS))
+                start_batch(_read(STATE / "last-answers.json", DEFAULT_ANSWERS), only=add)  # only the new songs, never old Waiting ones
                 _log(f"Watch: started extracting {len(add)} new songs")
             except RuntimeError as e:
                 _log(f"Watch: {e}")
@@ -3917,8 +3917,8 @@ def start_watch():
 
 
 def recover():
-    """Fix 1: on server start, songs a crash or sleep left 'running'/'queued' go back to waiting, and a run that
-    didn't finish starts again by itself (same answers) once the drive is back. Setting autoResume = Off stops that."""
+    """Fix 1: on server start, songs a crash or sleep left 'running'/'queued' go back to waiting. Nothing starts by itself
+    (Andy Dec 23): they wait until he presses Scan."""
     with LOCK:
         t = tray()
         stuck = [x for x in t if x["st"] in ("running", "queued")]
@@ -3926,23 +3926,7 @@ def recover():
             x["st"] = "waiting"
         if stuck:
             _save_tray(t)
-    if not RESUME.exists() or settings().get("autoResume") == "Off":
-        return
-    a = _read(RESUME, {}).get("answers") or {}
-
-    def later():
-        for _ in range(60):  # wait up to 10 min for the 4TB to mount after a reboot
-            if ROOT.exists():
-                break
-            time.sleep(10)
-        try:
-            start_batch(a)
-            _log(f"Picked up the run that stopped ({len(stuck)} songs were mid-run).")
-        except RuntimeError as e:
-            _log(f"auto-resume: {e}")
-            if "nothing waiting" in str(e):
-                RESUME.unlink(missing_ok=True)
-    threading.Thread(target=later, daemon=True).start()
+    RESUME.unlink(missing_ok=True)  # Andy Dec 23: a stopped or unfinished scan never restarts by itself; he says "scan"
 
 
 def start_batch(answers: dict, only=None, rescan=False):

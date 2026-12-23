@@ -145,7 +145,6 @@ function renderSettings() {
     <div class="card" data-sec="library"><h3>Library</h3>
       <label><span>Watched folder</span><span class="pwatch"><span class="mut" title="${esc(wpath)}">${esc(wpath.split('/').filter(Boolean).slice(-2).join(' › ') || 'not set')}</span><button class="tb" data-shpick>Change…</button></span></label>
       <label>New songs start by themselves${sel('watchStart', ['On', 'Off'], s.watchStart === 'Off' ? 'Off' : 'On')}</label><p>On: songs dropped in the watched folder are split and scanned straight away. Off: they wait for you.</p>
-      <label>Pick up after a restart${sel('autoResume', ['On', 'Off'], s.autoResume || 'On')}</label>
       <label>Songs at once${sel('parallel', ['1', '2', '3', '4'], String(s.parallel || 2))}</label><p>Songs scanned side by side. Each needs ~1.5 GB; the app waits if memory runs low. 2 is safe on 16 GB with Live open.</p>
       <label>Split as songs land${sel('streamSplit', ['On', 'Off'], s.streamSplit === true || s.streamSplit === 'On' ? 'On' : 'Off')}</label><p>On: each song is split as soon as it passes Check, and scanned when its stems are back. Off: songs go up in groups of 20.</p></div>
     <div class="card" data-sec="waveform"><h3>Waveform</h3>
