@@ -137,7 +137,7 @@ def _dest(song: Path, f: dict, taken: set, files: list | None = None) -> tuple[P
     title = C.clean(f["title"])
     base_title, n = title, 1
     dest = E.ROOT / era / f["genre"] / C.clean(f["artist"]) / albumf / title
-    while str(dest) in taken or (dest.exists() and any(dest.iterdir())):
+    while str(dest) in taken or (dest != song.parent and dest.exists() and any(dest.iterdir())):  # its own folder is fine
         n += 1
         title = f"{base_title} V{n}"
         dest = dest.parent / title
@@ -151,6 +151,24 @@ def _dest(song: Path, f: dict, taken: set, files: list | None = None) -> tuple[P
         to = (E.silent_dir(dest) if silent else dest) / name
         moves.append([str(old), str(to)])
     return dest, moves
+
+
+def _stems_state(song: Path) -> str:
+    """"ok", "no stems", "missing ton", or the length problem ("drm stem is 3.20 s shorter ...")."""
+    have = [t for t in ("drm", "ton", "vox") if E.stem_path(song, t)]
+    if not have:
+        return "no stems"
+    bad = E.stem_length_flags(song)
+    miss = [t for t in ("drm", "ton", "vox") if t not in have]
+    out = ([f"missing {','.join(miss)}"] if miss else []) + bad
+    return "; ".join(out) or "ok"
+
+
+def _scanned(song: Path) -> bool:
+    try:
+        return bool(E._nb().grid(song))
+    except Exception:  # noqa: BLE001
+        return False
 
 
 def plan(src_rel: str, online: bool = True) -> Path:
@@ -169,7 +187,8 @@ def plan(src_rel: str, online: bool = True) -> Path:
             rows.append({"song": str(song), "skip": "no genre for this folder"})
             continue
         dest, moves = _dest(song, f, taken)
-        rows.append({"song": str(song), "to": str(dest), **f, "moves": moves})
+        rows.append({"song": str(song), "to": str(dest), **f, "moves": moves, "stems": _stems_state(song),
+                     "scanned": _scanned(song)})
     E._write(_mb_cache_file(), cache)
     stamp = time.strftime("%Y%m%d-%H%M%S")
     slug = C.clean(src_rel).replace(" ", "-") or "library"
@@ -177,17 +196,22 @@ def plan(src_rel: str, online: bool = True) -> Path:
     E._write(out, {"src": src_rel, "stamp": stamp, "rows": rows})
     with open(out.with_suffix(".csv"), "w", newline="") as fh:
         w = csv.writer(fh)
-        w.writerow(["now", "goes to", "era", "year from", "every year found", "genre", "styles", "album", "key", "bpm"])
+        w.writerow(["now", "goes to", "era", "year from", "every year found", "genre", "styles", "album", "key", "bpm", "stems", "scanned"])
         for r in rows:
             if r.get("skip"):
                 w.writerow([r["song"], "SKIPPED: " + r["skip"]])
             else:
                 w.writerow([E.path_to_rel(Path(r["song"])), E.path_to_rel(Path(r["to"])) if Path(r["to"]).is_relative_to(E.ROOT) else r["to"],
-                            r["era"], r["year_from"], " ".join(f"{k}={v}" for k, v in r.get("years", {}).items()), r["genre"], ";".join(r["styles"]), r["album"], r["key"], r["bpm"] or ""])
+                            r["era"], r["year_from"], " ".join(f"{k}={v}" for k, v in r.get("years", {}).items()), r["genre"], ";".join(r["styles"]), r["album"], r["key"], r["bpm"] or "", r["stems"], "yes" if r["scanned"] else ""])
     eras = Counter(r.get("era") for r in rows if not r.get("skip"))
     froms = Counter(r.get("year_from") for r in rows if not r.get("skip"))
+    ok = [r for r in rows if not r.get("skip")]
+    stems = Counter(("ok" if r["stems"] == "ok" else "no stems" if r["stems"] == "no stems" else "needs a re-split")
+                    for r in ok)
     print(json.dumps({"plan": str(out), "songs": len(rows), "skipped": sum(1 for r in rows if r.get("skip")),
-                      "eras": eras, "year from": froms}, indent=1, default=str))
+                      "eras": eras, "year from": froms, "stems": stems,
+                      "scanned": sum(1 for r in ok if r["scanned"]),
+                      "by genre": Counter(r["genre"] for r in ok)}, indent=1, default=str))
     return out
 
 
@@ -259,6 +283,8 @@ def _move_rows(rows: list, log: dict, undo: Path) -> tuple[dict, dict]:
             old, new = Path(old), Path(new)
             if not old.exists():
                 continue  # a ._ sidecar that already moved with its file (exFAT)
+            if old == new:
+                continue  # already in its place, already named right
             if new.exists():
                 print(f"skip, already there: {new}")
                 continue
