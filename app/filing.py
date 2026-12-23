@@ -156,6 +156,7 @@ def file_songs(paths, online: bool = True, settings: dict | None = None, genres:
     picked = {str(Path(k)): v for k, v in (genres or {}).items()}
     lib, have = None, None
     cache = E._read(M._mb_cache_file(), {})
+    C.load_keys(E.app_home())
     dupes = []
     ready = []  # the slow part (online lookups, FLAC copies) runs without the app's lock, so the app stays quick
     for raw in paths:

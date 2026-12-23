@@ -565,3 +565,64 @@ def deezer_lookup(artist: str, title: str, secs: float | None = None, cache: dic
     if cache is not None:
         cache[k] = best
     return best
+
+
+# ---------- Discogs: original years for vinyl-era and white-label records (Andy Dec 23 15:46) ----------
+DISCOGS = "https://api.discogs.com"
+_DG_LOCK = threading.Lock()
+_DG_LAST = [0.0]
+
+
+def load_keys(home: Path):
+    """Andy's AcoustID key and Discogs token live only on his drive (Stem App/Catalog), never in the repo."""
+    for env, name in (("ACOUSTID_API_KEY", "acoustid-key.txt"), ("DISCOGS_TOKEN", "discogs-token.txt")):
+        f = Path(home) / "Catalog" / name
+        if not os.environ.get(env) and f.exists():
+            os.environ[env] = f.read_text().strip()
+
+
+def discogs_lookup(artist: str, title: str, cache: dict | None = None) -> dict | None:
+    """{"year", "album", "single"}: the earliest non-compilation release that lists this track, by this artist.
+    Needs DISCOGS_TOKEN; quietly None without it. Discogs allows 60 requests a minute."""
+    token = os.environ.get("DISCOGS_TOKEN")
+    if not token:
+        return None
+    k = f"dg1|{_norm(artist)}|{_norm(title)}"
+    if cache is not None and k in cache:
+        return cache[k]
+    q = urllib.parse.urlencode({"artist": artist, "track": title, "type": "release", "per_page": 50})
+    try:
+        with _DG_LOCK:
+            wait = 1.05 - (time.time() - _DG_LAST[0])
+            if wait > 0:
+                time.sleep(wait)
+            _DG_LAST[0] = time.time()
+        req = urllib.request.Request(f"{DISCOGS}/database/search?{q}",
+                                     headers={"User-Agent": UA, "Authorization": f"Discogs token={token}"})
+        with urllib.request.urlopen(req, timeout=15) as r:
+            res = json.loads(r.read().decode()).get("results") or []
+    except Exception:  # noqa: BLE001  offline / rate limited: nothing learned, not cached
+        return None
+    best = discogs_best(res, artist)
+    if cache is not None:
+        cache[k] = best
+    return best
+
+
+def discogs_best(results: list, artist: str) -> dict | None:
+    want = _norm(artist)
+    picks = []
+    for x in results:
+        fmts = " ".join(x.get("format") or []).lower()
+        y = _year(x.get("year"))
+        name = x.get("title") or ""  # "Artist - Release"
+        a, _, rel = name.partition(" - ")
+        if not y or "compilation" in fmts or (want and _norm(a.replace("*", "")) != want):
+            continue
+        single = not any(w in fmts for w in ("album", "lp")) or any(w in fmts for w in ('7"', "single"))
+        picks.append((y, single, clean_album(rel)))
+    if not picks:
+        return None
+    y = min(p[0] for p in picks)
+    lps = sorted(p for p in picks if not p[1])
+    return {"year": y, "album": lps[0][2] if lps and lps[0][0] <= y + 1 else None, "single": not lps or lps[0][0] > y + 1}
