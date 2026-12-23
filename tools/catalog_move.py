@@ -178,6 +178,8 @@ def _facts(song: Path, online: bool, cache: dict, folder: dict | None = None, pr
     src = min(found, key=found.get) if found else "none"
     if album is None and mb and mb.get("album"):
         album = mb["album"]
+    if C.compilation_album(album):  # Andy Dec 23 17:20: a box set or best-of is never an album folder
+        album, ay = None, None
     album = album or "Singles"
     album_year = None if album == "Singles" else (ay or year)
     folder = folder or C.genre_of(E.path_to_rel(song.parent))
@@ -637,6 +639,8 @@ def _use_answers(rows: list, answers: dict) -> int:
         f = {k: r.get(k) for k in ("artist", "title", "album", "album_year", "genre", "styles", "key", "bpm")}
         f.update({k: a[k] for k in ("artist", "title") if a.get(k)})
         f["year"], f["album"] = int(a["year"]), a.get("album") or "Singles"
+        if C.compilation_album(f["album"]):  # a web answer naming a box set or best-of: the song is a single
+            f["album"] = "Singles"
         f["album_year"] = None if f["album"] == "Singles" else int(a.get("album_year") or a["year"])
         dest, moves = _dest(Path(r["song"]), f, taken, join=True)
         r.update(f, to=str(dest), moves=moves, era=f["era"], year_from="web search",

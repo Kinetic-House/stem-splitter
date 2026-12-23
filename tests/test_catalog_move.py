@@ -429,3 +429,31 @@ def test_songs_in_2010s_and_2020s_keep_that_era(tmp_path, monkeypatch):
     assert d.relative_to(root).parts[0] == "2010's"
     d2, _ = M._dest(root / "Classic Rock & Pop" / "a.flac", dict(f), set(), files=[])
     assert d2.relative_to(root).parts[0] == "80's"
+
+
+def test_compilations_never_become_album_folders(tmp_path, monkeypatch):
+    """Andy Dec 23 17:20: J.J. Barnes went to 2010's/"The Complete Stax-Volt Soul Singles, Vol. 2 (2018)"."""
+    root, E, M = _world(tmp_path, monkeypatch)
+    import catalog as C
+
+    def fake(url):
+        if "/search" in url:
+            return {"data": [{"title_short": "Baby Please Come Back Home", "duration": 150,
+                              "artist": {"name": "J.J. Barnes"}, "album": {"id": 1}},
+                             {"title_short": "Baby Please Come Back Home", "duration": 150,
+                              "artist": {"name": "J.J. Barnes"}, "album": {"id": 2}}]}
+        if url.endswith("/1"):
+            return {"release_date": "2018-01-01", "title": "The Complete Stax - Volt Soul Singles, Vol. 2",
+                    "record_type": "compile", "artist": {"name": "Various Artists"}}
+        return {"release_date": "1967-06-01", "title": "Baby Please Come Back Home", "record_type": "single",
+                "artist": {"name": "J.J. Barnes"}}
+    monkeypatch.setattr(C, "_dz", fake)
+    got = C.deezer_lookup("J.J. Barnes", "Baby Please Come Back Home", 150, {})
+    assert got == {"year": 1967, "album": "Baby Please Come Back Home", "single": True}
+    assert C.compilation_album("The Complete Stax - Volt Soul Singles, Vol. 3- 1972-1975")
+    assert not C.compilation_album("Singles") and not C.compilation_album("Curtis")
+    song = _flac(root / "Motown" / "J.J. Barnes - Sweet Sherry.flac", 1)
+    monkeypatch.setattr(C, "fingerprint", lambda p, c: None)
+    monkeypatch.setattr(C, "discogs_lookup", lambda *a: {"year": 1967, "album": "The Complete Stax Singles", "single": False})
+    f = M._facts(song, True, {})
+    assert f["album"] == "Singles" and f["year"] == 1967
