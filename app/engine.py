@@ -216,7 +216,7 @@ def is_full_song(p: Path) -> bool:
 
 
 def stems_dir(song: Path) -> Path:
-    """Where a song's new stems go: beside it in the new layout (Era/Genre/Artist - Album/Song/, Andy Dec 23: one
+    """Where a song's new stems go: beside it in the new layout (Era/Genre/Artist/Album/Song/, Andy Dec 23: one
     folder per song holding ful/drm/ton/vox), else the old Stems/ folder."""
     return song.parent if in_song_folder(song) else song.parent / "Stems"
 
@@ -226,7 +226,8 @@ def in_song_folder(song: Path) -> bool:
         parts = Path(song).relative_to(ROOT).parts
     except ValueError:
         return False
-    return len(parts) == 5 and (parts[0] == "Unknown era" or bool(re.fullmatch(r"\d0's|\d{3}0's", parts[0])))
+    # Era/Genre/Artist/Album (year)/Song/file (Andy Dec 23 17:57); 5 parts = the earlier "Artist - Album" folders
+    return len(parts) in (5, 6) and (parts[0] == "Unknown era" or bool(re.fullmatch(r"\d0's|\d{3}0's", parts[0])))
 
 
 def renamed() -> dict:

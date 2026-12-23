@@ -31,7 +31,7 @@ def songs_of(genre: str) -> list[Path]:
     for era in sorted(d for d in E.ROOT.iterdir() if d.is_dir() and C.era_of_folder(d.name)):
         g = era / genre
         if g.is_dir():
-            out += sorted(p for p in g.glob("*/*/*") if p.is_file() and E.is_full_song(p) and E.in_song_folder(p))
+            out += sorted(p for p in list(g.glob("*/*/*")) + list(g.glob("*/*/*/*")) if p.is_file() and E.is_full_song(p) and E.in_song_folder(p))
     return out
 
 

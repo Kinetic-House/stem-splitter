@@ -260,16 +260,18 @@ def _same_album(facts: list):
 
 
 def _album_home(f: dict) -> Path | None:
-    """An "Artist - Album (year)" folder already in the library for this album, in any era (new downloads join it)."""
-    want = C.clean(f"{f['artist']} - {f['album']}").lower()
+    """An "Artist/Album (year)" folder already in the library for this album, in any era (new downloads join it)."""
+    artist, want = C.clean(f["artist"]).lower(), C.clean(f["album"]).lower()
     try:
         for era in E.ROOT.iterdir():
             g = era / f["genre"]
             if not (C.era_of_folder(era.name) and g.is_dir()):
                 continue
-            for d in g.iterdir():
-                if d.is_dir() and re.sub(r" \(\d{4}\)$", "", d.name).lower() == want:
-                    return d
+            for a in g.iterdir():
+                if a.is_dir() and a.name.lower() == artist:
+                    for d in a.iterdir():
+                        if d.is_dir() and re.sub(r" \(\d{4}\)$", "", d.name).lower() == want:
+                            return d
     except OSError:
         return None
     return None
@@ -279,7 +281,7 @@ _KNOWN = {}
 
 
 def _known_artists() -> frozenset:
-    """Artists with a folder of their own in the library ("Artist - Album" / "Artist - Singles"), lower-cased."""
+    """Artists with a folder of their own in the library (Era/Genre/Artist), lower-cased."""
     if "a" not in _KNOWN:
         names = set()
         try:
@@ -288,7 +290,7 @@ def _known_artists() -> frozenset:
                     continue
                 for g in era.iterdir():
                     if g.is_dir():
-                        names.update(d.name.split(" - ", 1)[0].strip().lower() for d in g.iterdir() if " - " in d.name)
+                        names.update(d.name.split(" - ", 1)[0].strip().lower() for d in g.iterdir() if d.is_dir())
         except OSError:
             pass
         _KNOWN["a"] = frozenset(names)
@@ -306,14 +308,14 @@ def _dest(song: Path, f: dict, taken: set, files: list | None = None, join: bool
     if top:  # Andy Dec 23 16:43: "anything in 2010's is already the year of the folder name same for 2020's"
         era = top
     home = None if single or not join else _album_home({**f, "artist": fa})
-    # Andy Dec 23 08:36: Era / Genre / "Artist - Album (year)" / Song (no separate artist folder); "Artist - Singles"
+    # Andy Dec 23 17:57: Era / Genre / Artist / "Album (year)" / Song; songs not on an album: Artist / Singles / Song
     if f["album"] == "Singles":
-        albumf = C.clean(f"{fa} - Singles")
+        albumf = "Singles"
     else:
-        albumf = C.clean(f"{fa} - {f['album']}" + (f" ({f['album_year']})" if f["album_year"] else ""))
+        albumf = C.clean(f["album"] + (f" ({f['album_year']})" if f["album_year"] else ""))
     title = C.clean(f["title"])
     base_title, n = title, 1
-    dest = E.ROOT / era / f["genre"] / albumf / title
+    dest = E.ROOT / era / f["genre"] / C.clean(fa) / albumf / title
     if home is not None and top and home.relative_to(E.ROOT).parts[0] != top:
         home = None  # a 2010's/2020's song never joins an album folder in another era (Ariana, Dec 23)
     if home is not None:
