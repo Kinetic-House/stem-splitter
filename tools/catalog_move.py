@@ -120,27 +120,39 @@ def _facts(song: Path, online: bool, cache: dict, folder: dict | None = None, pr
     # file already has its original year and album skip the slow lookups (MusicBrainz is 1 request a second).
     known = bool(years["file info"]) and bool(album) and name_from == "file info"
     if online and not known:
-        mb = C.lookup(artist, C.lookup_title(title), t.get("musicbrainz_trackid", ""), cache)
-        years["MusicBrainz"] = (mb or {}).get("year")
-        if album:
-            ay = C.album_year(artist, album, cache)
-            years["album's first year"] = ay
-        if not mb:  # MusicBrainz doesn't know the name (garbled, or an odd spelling): ask by the sound instead
-            fp = C.fingerprint(song, cache)
-            if fp:
-                if name_from == "file name" or C._norm(fp["artist"]) != C._norm(artist):
-                    if not differs and name_from == "file name":
-                        name_artist, name_title, differs = artist, title, True
-                    artist, title, name_from = fp["artist"], fp["title"], "sound (AcoustID)"
-                mb = C.lookup(artist, C.lookup_title(title), fp["mbid"], cache)
-                years["MusicBrainz"] = (mb or {}).get("year")
-        if not mb:  # still unknown (white labels, SoundCloud-era UKG): Deezer's catalogue, a fallback only
-            dz = C.deezer_lookup(artist, C.lookup_title(title), _secs(song), cache)
-            if dz:
-                years["Deezer"] = dz["year"]
-                if album is None:
-                    album = "Singles" if dz["single"] else dz["album"]
-                    ay = None if dz["single"] else dz["year"]
+        # Andy Dec 23 15:42: "can we use something other than musicbrainz?" -> the sound (AcoustID, whose answer has
+        # the release dates) and Deezer first; MusicBrainz only as a quick last try when neither gave a year.
+        hit = C.cached_lookup(artist, C.lookup_title(title), t.get("musicbrainz_trackid", ""), cache)
+        if hit and hit.get("year"):  # answered by MusicBrainz on an earlier run: free
+            mb = hit
+            years["MusicBrainz"] = hit["year"]
+            if album:
+                ay = cache.get(f"album|{C._norm(artist)}|{C._norm(album)}")
+                years["album's first year"] = ay
+        fp = None if mb else C.fingerprint(song, cache)
+        if fp:
+            if name_from == "file name" or C._norm(fp["artist"]) != C._norm(artist):
+                if not differs and name_from == "file name":
+                    name_artist, name_title, differs = artist, title, True
+                artist, title, name_from = fp["artist"], fp["title"], "sound (AcoustID)"
+            if fp.get("year"):
+                mb = {"year": fp["year"], "album": None if fp.get("single") else fp.get("album")}
+            years["AcoustID"] = fp.get("year")
+            if album is None and fp.get("album"):
+                album, ay = fp["album"], fp.get("album_year")
+            elif album is None and fp.get("single"):
+                album = "Singles"
+        dz = None if mb else C.deezer_lookup(artist, C.lookup_title(title), _secs(song), cache)
+        if dz:
+            years["Deezer"] = dz["year"]
+            if album is None:
+                album = "Singles" if dz["single"] else dz["album"]
+                ay = None if dz["single"] else dz["year"]
+        if not mb and not any(v for k, v in years.items() if k != "Deezer"):  # nothing but Deezer (or nothing): MusicBrainz
+            got = C.lookup(artist, C.lookup_title(title), (fp or {}).get("mbid") or t.get("musicbrainz_trackid", ""), cache)
+            if got:
+                mb = got
+                years["MusicBrainz"] = got.get("year")
     found = {k: v for k, v in years.items() if v}
     year = min(found.values()) if found else None
     src = min(found, key=found.get) if found else "none"
@@ -354,6 +366,7 @@ def _no_full_dir() -> Path:
 
 
 def plan(src_rel: str, online: bool = True) -> Path:
+    C.MB_WAITS, C.MB_TIMEOUT = (0,), 8  # MusicBrainz is a quick last try here (it was timing out Dec 23)
     songs = [E.rel_to_path(r) for r in E.songs_under(src_rel)]
     cache = E._read(_mb_cache_file(), {})
     facts = []
