@@ -49,7 +49,7 @@ def save_cache(cache: dict):
     with open(f.with_suffix(".lock"), "w") as lk:
         fcntl.flock(lk, fcntl.LOCK_EX)
         disk = E._read(f, {})
-        disk.update(cache)
+        disk.update(dict(cache))  # a copy: lookup workers may be adding answers meanwhile
         E._write(f, disk)
         cache.update(disk)
 
@@ -389,12 +389,16 @@ def plan(src_rel: str, online: bool = True) -> Path:
     C.MB_WAITS, C.MB_TIMEOUT = (0,), 8  # MusicBrainz is a quick last try here (it was timing out Dec 23)
     songs = [E.rel_to_path(r) for r in E.songs_under(src_rel)]
     cache = E._read(_mb_cache_file(), {})
+    # Andy Dec 23 15:51 "any other ideas to go faster?": 4 songs at a time. Each service keeps its own pace (locks in
+    # catalog), and the slow part, hearing a song for AcoustID, runs on the Mac's other cores.
+    from concurrent.futures import ThreadPoolExecutor
     facts = []
-    for i, song in enumerate(songs):
-        facts.append((song, _facts(song, online, cache)))
-        if i % 25 == 0:
-            save_cache(cache)
-            print(f"{i}/{len(songs)} {song.name}", flush=True)
+    with ThreadPoolExecutor(max_workers=int(os.environ.get("CATALOG_WORKERS", "4"))) as pool:
+        for i, (song, f) in enumerate(zip(songs, pool.map(lambda s: _facts(s, online, cache), songs))):
+            facts.append((song, f))
+            if i % 25 == 0:
+                save_cache(cache)
+                print(f"{i}/{len(songs)} {song.name}", flush=True)
     _artist_guess([f for _s, f in facts])
     for song, f in facts:  # Andy Dec 23 09:20-09:21: SoundCloud-style songs in Music Stems/Electronic go in 2020's
         if not f.get("year") and _in_electronic(song):
