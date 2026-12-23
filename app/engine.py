@@ -419,6 +419,9 @@ def parse_song_name(stem: str):
     """Artist, title and key from the file names the library uses: 'Artist - Title - Key (ful)' (Motown),
     'Key - BPM - Artist - Song' (Mixed In Key) and '118_A#m Artist - Song (ful)' (exports)."""
     s = re.sub(r"\s*\((ful|drm|vox|ton|loop1|loop2|tonA|tonB|fill)\)$", "", stem).strip()
+    m = re.match(r"^(.+?) - (.+) \[([A-G][#b]?m?) (\d{2,3})\]$", s)  # Andy Dec 23 23:04: "Artist - Song [Key BPM]"
+    if m:
+        return {"artist": m[1], "title": m[2], "key": m[3], "bpm_name": float(m[4])}
     m = re.match(r"^([A-G][#b]?m?) - (\d+(?:\.\d+)?) - (.+?) - (.+)$", s)
     if m:
         return {"artist": m[3], "title": m[4], "key": m[1], "bpm_name": float(m[2])}
@@ -2433,7 +2436,8 @@ def grids_ahead(rels, first: bool = False):
 
 
 def key_of(stem: str):
-    m = re.match(r"^([A-G][#b]?m?) - ", stem) or re.search(r" - ([A-G][#b]?m?)$", stem) or re.match(r"^\d+(?:\.\d+)?_([A-G][#b]?m?) ", stem)
+    m = re.match(r"^([A-G][#b]?m?) - ", stem) or re.search(r" - ([A-G][#b]?m?)$", stem) or \
+        re.search(r" \[([A-G][#b]?m?) \d{2,3}\](?: \(ful\))?$", stem) or re.match(r"^\d+(?:\.\d+)?_([A-G][#b]?m?) ", stem)
     return m[1] if m else ""
 
 

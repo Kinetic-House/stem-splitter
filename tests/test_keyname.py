@@ -60,3 +60,13 @@ def test_library_tool_names_and_undoes(tmp_path, monkeypatch):
     T.main(["undo", str(undo)])
     assert song.exists() and (d / "Al Green - Love and Happiness (drm).flac.asd").exists() and not new.exists()
     assert E.mark_of(song).get("key") == "G#m"
+
+
+def test_names_with_key_and_tempo_still_read_right(tmp_path, monkeypatch):
+    root, E, M = _world(tmp_path, monkeypatch)
+    import export as X
+    n = E.parse_song_name("Led Zeppelin - Black Dog [Am 163] (ful)")
+    assert (n["artist"], n["title"], n["key"], n["bpm_name"]) == ("Led Zeppelin", "Black Dog", "Am", 163.0)
+    assert E.key_of("Led Zeppelin - Black Dog [Am 163]") == "Am"
+    assert X._parse_full("Led Zeppelin - Black Dog [Am 163] (ful)") == ("Am", "Led Zeppelin", "Black Dog")
+    assert E.parse_song_name("Ariana Grande - Right There (Ralphi Rosario Radio)")["title"] == "Right There (Ralphi Rosario Radio)"
