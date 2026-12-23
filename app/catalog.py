@@ -24,7 +24,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-GENRES = ("R&B", "Pop", "Rock", "Electronic", "Hip Hop")  # Andy Dec 23 08:36: Soul is R&B (kept as a style tag)
+GENRES = ("R&B", "Pop", "Rock", "Electronic", "Hip Hop", "World")  # World: reggae + Latin (Andy Dec 23 19:13)  # Andy Dec 23 08:36: Soul is R&B (kept as a style tag)
 
 # today's folder (library path, first match wins) -> (genre, style tag or None, decade the folder stands for or None)
 FOLDER_GENRE = [
@@ -431,10 +431,13 @@ GENRE_WORDS = [  # a download's genre tag -> one of the six (first match wins)
                    r"breakbeat|downtempo|edm|dance|synth|chillwave|lo.?fi"),
     ("R&B", r"soul|funk|motown|disco|gospel|blues|northern|stax"),  # Soul is R&B (Andy Dec 23)
     ("R&B", r"r\s*&\s*b|rnb|r'n'b|rhythm and blues|neo.?soul|new jack"),
+    ("R&B", r"jazz|bebop|swing|big band"),  # Andy Dec 23 19:13: "Put jazz in R&B"
+    ("World", r"reggae|ska\b|rocksteady|dancehall|\bdub\b|roots|latin|salsa|cumbia|bossa|samba|mambo|bolero|son cubano|tropical"),
     ("Rock", r"rock|metal|punk|grunge|psychedel|prog|indie|alternative|shoegaze|surf|garage rock"),
     ("Pop", r"pop|singer.?songwriter|easy listening|vocal|folk|country|adult contemporary"),
 ]
-STYLE_WORDS = {"Soul": r"soul|motown|northern|stax", "Funk": r"funk", "Disco": r"disco", "Jungle": r"jungle|drum\s*(?:n|&|and|\x27n\x27)?\s*bass|dnb", "Garage": r"garage|2.?step", "Soft Rock": r"soft rock|yacht",
+STYLE_WORDS = {"Jazz": r"jazz|bebop|swing", "Reggae": r"reggae|ska\b|rocksteady|dancehall|\bdub\b", "Latin": r"latin|salsa|cumbia|bossa|samba|mambo",
+               "Soul": r"soul|motown|northern|stax", "Funk": r"funk", "Disco": r"disco", "Jungle": r"jungle|drum\s*(?:n|&|and|\x27n\x27)?\s*bass|dnb", "Garage": r"garage|2.?step", "Soft Rock": r"soft rock|yacht",
                "Hard Rock": r"hard rock|metal", "Indie Electronic": r"indie electr|chillwave|lo.?fi"}
 
 
