@@ -427,7 +427,7 @@ def _lib_index():
     idx = {}
     try:
         for p in E.ROOT.rglob("*"):
-            if p.suffix.lower() in (".flac", ".wav") and E.is_full_song(p):
+            if p.suffix.lower() in (".flac", ".wav") and E.is_full_song(p) and E.SET_ASIDE not in p.parts:
                 idx.setdefault(_stem(p.name), E.path_to_rel(p))
     except OSError:
         pass

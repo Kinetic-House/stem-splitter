@@ -15,3 +15,15 @@ def test_library_run(tmp_path, monkeypatch):
     monkeypatch.setattr(E, "songs_under", lambda rel: (_ for _ in ()).throw(AssertionError("walked the library")))
     out = E.library("", 2)
     assert [s["rel"] for s in out["songs"]] == ["c.flac", "a.flac"] and out["bytes"] is None
+
+
+def test_set_aside_songs_are_never_listed(tmp_path, monkeypatch):
+    """Andy Dec 23 20:36: Music Stems/"Music Stems (set aside)" keeps the library's layout but the app skips it."""
+    keep = tmp_path / "70's" / "R&B" / "Al Green" / "Singles" / "Al Green - Love"
+    aside = tmp_path / E.SET_ASIDE / "70's" / "R&B" / "Al Green" / "Singles" / "Al Green - Love"
+    for d in (keep, aside):
+        d.mkdir(parents=True)
+        (d / "Al Green - Love (ful).flac").write_bytes(b"x")
+    monkeypatch.setattr(E, "ROOT", tmp_path)
+    assert E.songs_under("") == [E.path_to_rel(keep / "Al Green - Love (ful).flac")]
+    assert not E.in_song_folder(aside / "Al Green - Love (ful).flac")
