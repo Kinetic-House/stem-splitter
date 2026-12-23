@@ -290,3 +290,14 @@ def test_electronic_songs_nothing_can_place_go_in_2020s(tmp_path, monkeypatch):
     root, E, M = _world(tmp_path, monkeypatch)
     assert M._in_electronic(root / "Electronic" / "UKG" / "x.flac")
     assert not M._in_electronic(root / "Old R&B" / "x.flac")
+
+
+def test_sure_only_holds_unsure_songs_and_their_duplicates():
+    import catalog_move as M
+    ok = {"song": "a", "artist": "Al Green", "title": "Tired", "year": 1972, "year_from": "MusicBrainz",
+          "years": {"MusicBrainz": 1972}, "genre": "R&B", "to": "/x/Tired", "name_from": "file info", "stems": "ok"}
+    folder = {**ok, "song": "b", "title": "Belle", "year_from": "today's folder", "years": {}}
+    unsure = {**ok, "song": "c", "title": "Simply Beautiful", "year_from": "none", "year": None, "years": {}}
+    dup = {"song": "d", "duplicate_of": "c"}
+    sure, held = M._sure_rows([ok, folder, unsure, dup])
+    assert [r["song"] for r in sure] == ["a", "b"] and [r["song"] for r in held] == ["c", "d"]
