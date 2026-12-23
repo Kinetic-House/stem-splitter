@@ -184,7 +184,7 @@ def main_artist(artist: str, known=frozenset()) -> str:
     files under the first name. A duet ("Johnnie Taylor & Carla Thomas") files under its first name only when that
     name is an artist on its own in the library (known = lower-cased names), so groups stay whole: Sam & Dave,
     Earth, Wind & Fire, Diana Ross & The Supremes."""
-    a = (artist or "").strip()
+    a = (artist or "").replace("\u2024", ".").strip()  # "Feat․" with a one-dot leader (Janet & Carly Simon)
     a = _FEAT.split(a, maxsplit=1)[0].strip() or a
     parts = _DUO.split(a, maxsplit=1)
     if len(parts) == 2 and parts[0].strip() and parts[0].strip().lower() in known \
