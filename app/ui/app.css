@@ -950,6 +950,15 @@ body.shell #songbar .nm{max-width:100%;line-height:20px}
 #lvlist button{display:block;width:100%;text-align:left;background:none;border:0;color:var(--grey-200);font:400 var(--fs-body)/18px var(--font);padding:1px var(--sp-2) 1px var(--sp-2);cursor:pointer;white-space:nowrap}
 #lvlist button:hover{background:var(--grey-700);color:var(--grey-0)}#lvlist button.on{background:var(--picked);color:var(--picked-ink)}
 #lvlist .lvsep{height:1px;margin:2px 0;background:var(--gap)}
+/* the tempo + time list (Andy 01:08 Dec 23): even columns, tempo right-aligned, what it is and Scan in grey */
+#lvlist.tsl{padding:var(--sp-1) 0}
+#lvlist.tsl button{line-height:22px;padding:0 var(--sp-2) 0 var(--sp-2)}
+#lvlist button.ts{display:grid;grid-template-columns:3ch 4ch 10ch 4ch;column-gap:var(--sp-2);align-items:baseline;font-variant-numeric:tabular-nums}
+#lvlist button.ts .c0{text-align:right;color:var(--grey-0)}
+#lvlist button.ts .c2{color:var(--grey-400)}
+#lvlist button.ts .c3{text-align:right;color:var(--grey-400);font-size:var(--fs-label);text-transform:uppercase;letter-spacing:.04em}
+#lvlist button.ts.on .c2,#lvlist button.ts.on .c3{color:inherit}
+#lvlist .key{float:right;color:var(--grey-400);margin-left:var(--sp-2)}
 /* Andy 05:33 Dec 17: the bar count keeps one width, so changing numbers never shift the controls (blank when stopped, space kept) */
 #songbar #sbmid #barctr{display:inline-block;flex:0 0 auto;width:84px;min-width:84px;padding:0;text-align:center;font:400 var(--fs-body)/20px var(--font);font-variant-numeric:tabular-nums;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #songbar #sbmid #barctr:empty{display:inline-block;visibility:hidden}
