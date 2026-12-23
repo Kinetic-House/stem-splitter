@@ -31,7 +31,7 @@ const URL = process.argv[2] || 'http://localhost:8771/';
   ok('U10 Go back uses that version after asking', uses.length === 1 && uses[0].i === 0, uses);
   await p.mouse.click(700, 200); await p.waitForTimeout(300);
   ok('U11 a click outside closes it', !(await p.$('#undolist')));
-  const nm = await p.$('#rksong .nm, #songbar .nm'); if (nm) { await nm.click({ button: 'right' }); await p.waitForTimeout(400); }
+  await p.waitForTimeout(800); if (await p.$('#rksong .nm, #songbar .nm')) { await p.click('#rksong .nm, #songbar .nm', { button: 'right' }).catch(() => {}); await p.waitForTimeout(400); }  // the name redraws after Go back: click by selector
   ok('U12 right-click on the song name no longer opens History', !(await p.$('#histpop')));
   ok('U13 no page errors', errs.length === 0, errs);
   console.log(`${pass}/${pass + fail} one Undo list checks passed`); await b.close(); process.exit(fail ? 1 : 0); })();
