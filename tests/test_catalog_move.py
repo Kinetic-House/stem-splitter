@@ -382,3 +382,17 @@ def test_discogs_takes_the_original_pressing():
     b = C.discogs_best(res, "MJ Cole")
     assert b["year"] == 1998 and b["single"] and b["album"] is None
     assert C.discogs_best([], "x") is None
+
+
+def test_album_mates_reuse_the_album_answer(tmp_path, monkeypatch):
+    root, E, M = _world(tmp_path, monkeypatch)
+    import catalog as C
+    a = _flac(root / "Motown" / "B.B. King - Three.flac", 1, artist="B.B. King", title="Three", album="Singin' the Blues")
+    b = _flac(root / "Motown" / "B.B. King - Bad Luck.flac", 2, artist="B.B. King", title="Bad Luck", album="Singin' the Blues")
+    calls = []
+    monkeypatch.setattr(C, "fingerprint", lambda p, c: calls.append(p) or {"artist": "B.B. King", "title": "Three",
+                        "mbid": "", "score": .98, "year": 1951, "album": "Singin' the Blues", "album_year": 1957, "single": False})
+    cache = {}
+    fa = M._facts(a, True, cache)
+    fb = M._facts(b, True, cache)
+    assert len(calls) == 1 and fb["album_year"] == 1957 and fa["year"] == 1951
