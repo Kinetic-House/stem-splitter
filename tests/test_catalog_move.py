@@ -478,6 +478,7 @@ def test_duets_and_features_file_under_the_main_artist(tmp_path, monkeypatch):
     assert C.main_artist("Isaac Hayes and David Porter", known) == "Isaac Hayes"
     assert C.main_artist("Janet Jackson feat. BLACKstreet", known) == "Janet Jackson"
     assert C.main_artist("Someone ft. Other") == "Someone"
+    assert C.main_artist("Janet Jackson Feat\u2024 Carly Simon") == "Janet Jackson"
     assert C.main_artist("Sam & Dave", known) == "Sam & Dave"  # a duo, not a duet
     assert C.main_artist("Barbara and Joe", known) == "Barbara and Joe"
     assert C.main_artist("Diana Ross & The Supremes", frozenset({"diana ross"})) == "Diana Ross & The Supremes"
