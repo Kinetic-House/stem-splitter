@@ -221,6 +221,16 @@ def stems_dir(song: Path) -> Path:
     return song.parent if in_song_folder(song) else song.parent / "Stems"
 
 
+# Andy Dec 23 20:36: set-aside songs (damaged, spare copies) live in Music Stems/"Music Stems (set aside)" in the
+# library's own Era/Genre/... layout; the app never lists, scans or splits them
+SET_ASIDE = "Music Stems (set aside)"
+
+
+def skip_dir(name: str) -> bool:
+    """Folders the library walk never enters: app/helper folders, old Stems/ and the set-aside songs."""
+    return name.startswith(("_", ".")) or name in ("Stems", SET_ASIDE)
+
+
 def in_song_folder(song: Path) -> bool:
     try:
         parts = Path(song).relative_to(ROOT).parts
@@ -336,7 +346,7 @@ def tree(max_depth: int = 3):
 
     def walk(d: Path, depth: int):
         try:
-            kids = sorted([k for k in d.iterdir() if k.is_dir() and not k.name.startswith(("_", ".")) and k.name != "Stems"],
+            kids = sorted([k for k in d.iterdir() if k.is_dir() and not skip_dir(k.name)],
                           key=lambda k: k.name.lower())
         except OSError:
             return
@@ -388,7 +398,7 @@ def songs_under(rel: str):
     d = rel_to_path(rel)
     out = []
     for dp, dns, fns in os.walk(d):
-        dns[:] = sorted(n for n in dns if not n.startswith(("_", ".")) and n != "Stems")
+        dns[:] = sorted(n for n in dns if not skip_dir(n))
         for n in sorted(fns):
             p = Path(dp) / n
             if is_full_song(p):
