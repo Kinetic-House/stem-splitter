@@ -143,9 +143,9 @@ def test_song_already_in_library_is_skipped(tmp_path, monkeypatch):
     r = F.file_songs([a], online=False, settings={"downloads": str(tmp_path / "dl")})
     row = r["songs"][0]
     assert row["skipped"] == "already in the library" and not a.exists()
-    assert Path(row["moved_to"]) == tmp_path / "Stem App" / "Removed songs" / "Duplicates" / "Soulseek" / a.name
+    assert Path(row["moved_to"]).parent.parent.name == "Music Stems (set aside)"  # beside the kept song (Andy Dec 23 20:36)
     F.undo(r["undo"])
-    assert a.exists() and not Path(row["moved_to"]).exists() and (tmp_path / "Stem App" / "Removed songs").exists()
+    assert a.exists() and not Path(row["moved_to"]).exists()
 
 
 def test_settings_renaming_genres_and_lookups(tmp_path, monkeypatch):

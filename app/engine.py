@@ -226,6 +226,12 @@ def stems_dir(song: Path) -> Path:
 SET_ASIDE = "Music Stems (set aside)"
 
 
+def set_aside_dir() -> Path:
+    """Music Stems/"Music Stems (set aside)": damaged songs, spare copies, old stems and stems with no full song, each
+    at its library path below it (Andy Dec 23 20:36 + 20:40)."""
+    return ROOT / SET_ASIDE
+
+
 def skip_dir(name: str) -> bool:
     """Folders the library walk never enters: app/helper folders, old Stems/ and the set-aside songs."""
     return name.startswith(("_", ".")) or name in ("Stems", SET_ASIDE)

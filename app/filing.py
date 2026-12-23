@@ -113,17 +113,17 @@ def _kept(name: str, build, ttl: float = 600):
     return v
 
 
-def library_songs() -> set:
+def library_songs() -> dict:
     return _kept("songs", _library_songs)
 
 
-def _library_songs() -> set:
-    """(artist, title) in plain words for every full song already in Music Stems."""
-    out = set()
+def _library_songs() -> dict:
+    """(artist, title) in plain words -> rel, for every full song already in Music Stems."""
+    out = {}
     for rel in E.songs_under(""):
         n = E.parse_song_name(Path(rel).stem)
         if n.get("artist") and n.get("title"):
-            out.add((C._norm(n["artist"]), C._norm(C.lookup_title(n["title"]))))
+            out.setdefault((C._norm(n["artist"]), C._norm(C.lookup_title(n["title"]))), rel)
     return out
 
 
@@ -199,8 +199,9 @@ def file_songs(paths, online: bool = True, settings: dict | None = None, genres:
         title = (t.get("title") or E.parse_song_name(p.stem).get("title") or "").strip()
         if have is None:
             have = library_songs()
-        if artist and title and (C._norm(artist), C._norm(C.lookup_title(title))) in have:
+        if artist and title and (k := (C._norm(artist), C._norm(C.lookup_title(title)))) in have:
             row["skipped"] = "already in the library"
+            row["keeper"] = have[k] if isinstance(have, dict) else None
             dupes.append((p, row))  # Andy Dec 23 (card): the Soulseek copy goes to Removed songs, so complete empties
             continue
         f = M._facts(p, online, cache, folder={**g, "decade": None}, prefer_tags=True)
@@ -229,7 +230,9 @@ def file_songs(paths, online: bool = True, settings: dict | None = None, genres:
                 rel = p.relative_to(dirs["complete"])
             except ValueError:
                 rel = Path(p.name)
-            to = E.app_home() / "Removed songs" / "Duplicates" / "Soulseek" / rel
+            # Andy Dec 23 20:36: the spare copy goes to Music Stems (set aside), beside where the kept song lives
+            keep = row.get("keeper")
+            to = E.set_aside_dir() / (Path(keep).parent / p.name if keep else Path("Soulseek") / rel)
             if to.exists():
                 continue
             to.parent.mkdir(parents=True, exist_ok=True)
@@ -258,7 +261,7 @@ def file_songs(paths, online: bool = True, settings: dict | None = None, genres:
                 M._mv(p, new)
                 log["moves"].append([str(p), str(new)])
             C.write_info(new, M._info_fields(f))
-            library_songs().add((C._norm(f["artist"]), C._norm(C.lookup_title(f["title"]))))
+            library_songs().setdefault((C._norm(f["artist"]), C._norm(C.lookup_title(f["title"]))), E.path_to_rel(new))
             row.update(new=str(new), step="filed", era=f["era"], genre=f["genre"], album=f["album"],
                        year=f["year"], year_from=f["year_from"], genre_from=gfrom)
             E._write(undo_file, log)
@@ -295,7 +298,7 @@ def undo(stamp: str) -> dict:
                 made.unlink(missing_ok=True)  # the copy we made; the original is back
         for d in sorted(made_dirs, key=lambda p: -len(p.parts)):
             p = d
-            while p not in (E.ROOT, originals_dir(), E.app_home(), E.app_home() / "Removed songs") and \
+            while p not in (E.ROOT, originals_dir(), E.app_home(), E.app_home() / "Removed songs", E.set_aside_dir()) and \
                     E.app_home().parent in p.parents and p.exists() and not any(
                     x for x in p.iterdir() if not x.name.startswith("._") and x.name != ".DS_Store"):
                 for x in p.iterdir():
