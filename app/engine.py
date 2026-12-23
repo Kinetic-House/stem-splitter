@@ -560,11 +560,8 @@ def library(rel: str, run: int | None = None):
         bpms[folder] = _folder_bpms(folder, None if len(ns) > 200 and run is None else ns)
     for r, p, rs in todo:
         d = parse_song_name(p.stem)
-        if not d.get("key"):
-            d["key"] = song_key(p)
         mk = mark_of(p)
-        if not d.get("key"):
-            d["key"] = mk.get("key")  # Keysh's, until Mixed In Key reads the song (Andy card Dec 23)
+        d["key"] = mk.get("key") or d.get("key") or song_key(p)  # key_used: Andy's pick, else Keysh's (Dec 23)
         bpm = bpms.get(p.parent, {}).get(p.name) or d.pop("bpm_name", None) or name_bpm(p)
         d.pop("bpm_name", None)
         inst = ["Instrumental"] if mk.get("instrumental") else []
@@ -1998,7 +1995,7 @@ def heard(rel: str) -> dict:
 def song_info(rel: str, compute_beats: bool = True):
     song = rel_to_path(rel)
     mk0 = mark_of(song)
-    out = {"rel": rel, "name": song.name, "key": (mk0.get("key") if mk0.get("key_by_andy") else None) or song_key(song) or mk0.get("key"), "stems": [], "flags": [], "mark": mark_of(song),
+    out = {"rel": rel, "name": song.name, "key": key_used(song, mk0), "stems": [], "flags": [], "mark": mark_of(song),
            "lesson": str(song) in (settings().get("teach") or [])}
     import fills as FL
     out["fill_names"] = dict(FL.FILL_NAMES)  # ADR 0076: the page names regions the same way as the files
@@ -2423,6 +2420,14 @@ def song_key(song: Path) -> str:
     "Artist - Song" names keep tempo and key in the FLAC's INITIALKEY/BPM fields: Andy, Dec 23 2026)."""
     import catalog
     return key_of(base_name(song)) or catalog.key_tag(song)
+
+
+def key_used(song: Path, mk: dict | None = None) -> str:
+    """The key the app uses for a song (names, tags, racks, export, the song view): Andy's pick, else Keysh's
+    (Andy Dec 23: Keysh is the only key finder; both are kept in the mark's "key"), else the old Mixed In Key key
+    from the name or file info until Keysh has read the song."""
+    mk = mark_of(song) if mk is None else mk
+    return mk.get("key") or song_key(song) or ""
 
 
 def name_bpm(song: Path):
@@ -3902,7 +3907,7 @@ def watch_scan(sizes: dict):
             if sizes.get(r) != sz:
                 sizes[r] = sz
                 continue
-            add.append(r)  # Andy card Dec 23: no Mixed In Key key yet -> Scan uses Keysh's
+            add.append(r)  # no key needed: Scan's Keysh finds it (Andy Dec 23)
     WATCH.update(waiting_key=nokey, at=time.time())
     if add:
         tray_add(add)
@@ -4229,8 +4234,6 @@ def decode_check(s: Path):
     info = sf.info(str(s))
     if info.frames < info.samplerate * 5:
         raise ValueError("shorter than 5 s")
-    # Andy card 06:50 UTC Dec 23: a song Mixed In Key hasn't read yet (new downloads) is scanned with Keysh's key;
-    # Mixed In Key's replaces it once it's in the name or the file info (keys.decide)
     n = 0
     try:
         with sf.SoundFile(str(s)) as f:
@@ -4870,7 +4873,7 @@ def _after_clips(s, r, answers, pre, flags, b, pile_in, note, t0, t1, took):
         if mk.get("confirmed"):
             find_after_confirm(s)
         flags += _stem_flags(s, (pre.get("pre") or {}).get("levels"))
-        try:  # key check (Andy 2026-12-11): Keysh as a second opinion to MIK, majority of the song
+        try:  # key check: Keysh is the only key finder (Andy Dec 23), majority of the song
             import keys
             JOB.update(step="Key check", song=s.name)
             flags += keys.flag(keys.check(s, pre.get("ks")))
@@ -6082,7 +6085,7 @@ def song_chords(rel: str) -> dict:
     import chords as CH
     s = rel_to_path(rel)
     m = mark_of(s)
-    key = m.get("key") if m.get("key_by_andy") else song_key(s) or m.get("key")
+    key = key_used(s, m)
     fixed = m.get("part_chords") or {}
     ps = song_parts(rel).get("parts") or []
     ton = stem_path(s, "ton")

@@ -273,7 +273,7 @@ function shortFlags(f) { return (f || []).map((t) => oneTxt(t)
   .replace(/^tempo: tempo mismatch: beat this ([\d.]+) vs name ([\d.]+).*/i, (m, a, b) => `BPM ${(+a).toFixed(1)}, name ${(+b).toFixed(1)}`)
   .replace(/^tempo: /i, '').replace(/^finders disagree on the (Drop|1\.1\.1)$/i, 'Bar 1 unsure').replace(/^(Drop|1\.1\.1) is a guess$/i, 'Bar 1 guessed').replace(/^Drop\b/, 'Bar 1')
   .replace(/^tempo at (?:Drop|1\.1\.1) ([\d.]+) vs ([\d.]+)$/i, 'Bar 1 tempo $1/$2').replace(/^lots of drift markers$/i, 'drifts')
-  .replace(/^key: MIK (\S+) vs Keysh (\S+).*/i, 'key $1 or $2?')
+  .replace(/^key: MIK (\S+) vs Keysh (\S+).*/i, 'key $1 or $2?').replace(/^key: Keysh unsure \([\d.]+\): (\S+) or (\S+)\?.*/i, 'key $1 or $2?')
   .replace(/^can't decode the audio.*/i, "damaged: can't decode audio").replace(/["']?\/(Volumes|Users)\/[^"']*["']?/g, '…')
   .replace(/^(.{70}).+/, '$1…')).join(' · '); }
 function colW() { return Object.assign({ song: 400, scan: 76, bpm: 44, key: 76, chords: 74, feel: 48, drums: 84, inst: 190, vocals: 58, era: 60, genre: 110, status: 104, date: 150, prog: 150, qual: 110, from: 150, rack: 250, tags: 150 }, S.colW || (S.colW = JSON.parse(localStorage.getItem('colW') || '{}'))); }

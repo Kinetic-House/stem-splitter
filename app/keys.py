@@ -1,15 +1,13 @@
-"""Key check (Andy 2026-12-11): Keysh is a second opinion to Mixed In Key's key in the name.
+"""Key check: Keysh is the ONLY key finder (Andy 2026-12-23 20:28 UTC, "ok lets just use Keysh").
 
 - The key is the one that covers MOST of the song: Keysh's network runs on 30 s windows across the whole song and
   the key with the most windows wins, so a key change or a bridge doesn't decide it.
-- Mixed In Key is the PRIORITY (Andy 2026-12-12 04:42): its key is always used unless Andy picks another. Keysh only
-  raises a ⚑ for him to check, and only for a real clash (Andy 2026-12-12 05:32): relative keys (Dm vs F) and fifths
-  (Am vs Em) mix fine, so MIK's key is kept with no flag. Unrelated keys (Am vs F#m) and same-root major/minor
-  (A vs Am) are flagged ⚑ and Andy picks from multiple-choice options in the song view. His pick is the key used for
-  names and tags; MIK's name key stays otherwise.
-- Chord vote (Andy 2026-12-16 19:14-19:28 UTC): the first-1 chord of every part (his parts, else the app's guess) plus
-  the last chord vote for the home chord (chords.vote). It is only a hint in the key check ("chords say X"): scored
-  2026-12-16 it lost to today's rules, so the switch that changed keys by it was removed (Andy 2026-12-17).
+- Keysh's key is used for names, tags, racks and export. Mixed In Key's key (old names, the FLAC's INITIALKEY) no
+  longer wins and no longer raises a flag; it only stands in until Keysh has read a song.
+- ⚑ Unsure only when Keysh itself is shaky (confidence under 0.5, the Dec 11 test's line): Andy picks from
+  multiple-choice options in the song view. His pick always wins and Scan never changes it.
+- Was (2026-12-11 to 12-23): Mixed In Key first, Keysh a second opinion that flagged real clashes.
+- Chord vote (Andy 2026-12-16): only a hint in the key check ("chords say X"); it never changes the key.
 """
 from __future__ import annotations
 
@@ -105,23 +103,28 @@ def analyze(song: Path) -> dict:
             "runner_up": keysh.SHORT[order[0]], "major_p": round(major_p, 3)}
 
 
+LOW_CONF = 0.5  # Keysh under this is shaky: Andy picks (Dec 11 test: it marked Golden Lady, Respect, ...)
+
+
+def _conf(ks: dict) -> float:
+    c = ks.get("conf", ks.get("confidence"))
+    return 1.0 if c is None else float(c)
+
+
 def decide(mik: str, ks: dict) -> dict:
-    """The key to use and whether Andy should pick. Returns dict(key, unsure, why, options)."""
-    rel = relation(mik, ks["key"])
+    """The key to use and whether Andy should pick. Keysh's key always (Andy Dec 23); mik (the old Mixed In Key key
+    from the name or file info) is only noted and offered. Returns dict(key, unsure, why, relation, options)."""
+    key = ks["key"]
+    rel = relation(mik, key)
     opts = []
-    for k, label in ((mik, "Mixed In Key"), (ks["key"], "Keysh"), (ks["runner_up"], "Keysh runner-up"),
-                     (relative_of(mik), "relative of MIK's"), (relative_of(ks["key"]), "relative of Keysh's")):
-        if k and all(parse(k) != parse(o["key"]) for o in opts):
+    for k, label in ((key, "Keysh"), (ks.get("runner_up"), "Keysh runner-up"), (relative_of(key), "relative of Keysh's"),
+                     (mik, "old Mixed In Key")):
+        if k and parse(k) and all(parse(k) != parse(o["key"]) for o in opts):
             opts.append({"key": k, "label": label})
-    out = {"key": mik, "unsure": False, "why": "", "relation": rel, "options": opts}
-    if rel == "same":
-        out["why"] = "MIK and Keysh agree"
-    elif not mik:  # Andy card Dec 23: no Mixed In Key key yet (new downloads): Keysh's is used, no question
-        out.update(key=ks["key"], why=f"no Mixed In Key key yet; Keysh's {ks['key']} used until Mixed In Key reads it")
-    elif rel in ("relative", "fifth"):  # Andy 2026-12-12 05:32: relative keys and fifths mix fine: MIK kept, no flag
-        out["why"] = f"{rel} keys (Keysh {ks['key']}); MIK's {mik} kept"
-    else:  # only real clashes (unrelated keys, major vs minor on the same root) need Andy's ear
-        out.update(unsure=True, why=f"MIK {mik} vs Keysh {ks['key']} ({rel}); MIK's kept until you pick")
+    c = _conf(ks)
+    out = {"key": key, "unsure": False, "why": f"Keysh {key}", "relation": rel, "options": opts}
+    if c < LOW_CONF:
+        out.update(unsure=True, why=f"Keysh unsure ({c:.2f}): {key} or {ks.get('runner_up') or relative_of(key)}?")
     return out
 
 
@@ -208,8 +211,8 @@ def check(song: Path, ks: dict | None = None) -> dict | None:
         pass
     kw = {"key_check": {**ks, "mik": mik, **{k: d[k] for k in ("why", "relation", "options", "unsure")},
                         "chords": d.get("chords")}}
-    if not m.get("key_by_andy"):
-        kw["key"] = d["key"] if d["key"] != mik else None
+    if not m.get("key_by_andy"):  # Andy's pick never changes
+        kw["key"] = d["key"]
     E.save_mark(song, **kw)
     return d
 
