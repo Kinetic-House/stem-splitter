@@ -48,23 +48,64 @@ def reasons(r: dict) -> list[str]:
     return out
 
 
+def kind(reason: str) -> str:
+    """Andy's five kinds of doubt: year, album, genre, which version / who it is, duplicates."""
+    if reason.startswith(("era", "years", "only the file")):
+        return "year"
+    if reason.startswith(("name", "no file info", "artist", "title")):
+        return "who it is"
+    if reason.startswith("same song") or reason.startswith("duplicate"):
+        return "duplicates"
+    if reason.startswith("artist split"):
+        return "genre"
+    if reason.startswith("stems"):
+        return "stems"
+    return "album"
+
+
+def library_reasons(rows: list) -> dict:
+    """Doubts only the whole list shows: one artist's songs split across genres (the folder Andy put each song in
+    wins, so these are just to look at), and the same song in two places."""
+    from collections import defaultdict
+    by_artist, by_song = defaultdict(set), defaultdict(list)
+    for r in rows:
+        a = (r.get("artist") or "").lower().strip()
+        by_artist[a].add(r.get("genre"))
+        by_song[(a, re.sub(r"\W+", " ", (r.get("title") or "").lower()).strip())].append(r)
+    out = defaultdict(list)
+    for r in rows:
+        a = (r.get("artist") or "").lower().strip()
+        if len(by_artist[a]) > 1:
+            out[r["song"]].append("artist split across genres: " + ", ".join(sorted(g for g in by_artist[a] if g)))
+        same = by_song[(a, re.sub(r"\W+", " ", (r.get("title") or "").lower()).strip())]
+        if len(same) > 1:
+            out[r["song"]].append(f"duplicate: {len(same)} copies of this song")
+    return out
+
+
 def main(argv=None):
     plan = Path((argv or sys.argv[1:])[0])
     P = json.loads(plan.read_text())
     rows = [r for r in P["rows"] if not r.get("skip")]
     out = plan.with_name(plan.stem + "-unsure.csv")
-    n = Counter()
+    n, kinds, unsure = Counter(), Counter(), 0
+    lib = library_reasons(rows)
     with open(out, "w", newline="") as fh:
         w = csv.writer(fh)
-        w.writerow(["now", "goes to", "era", "why it's on the list"])
+        w.writerow(["kind", "now", "goes to", "era", "genre", "artist", "title", "why it's on the list"])
         for r in rows:
-            why = reasons(r)
+            why = reasons(r) + lib.get(r["song"], [])
+            if not why:
+                continue
+            unsure += 1
             for x in why:
                 n[x.split(":")[0].split(" (")[0]] += 1
-            if why:
-                w.writerow([r["song"], r["to"], r.get("era"), " | ".join(why)])
-    unsure = sum(1 for r in rows if reasons(r))
-    print(json.dumps({"songs": len(rows), "unsure": unsure, "reasons": n, "list": str(out),
+            ks = sorted({kind(x) for x in why})
+            for k in ks:
+                kinds[k] += 1
+            w.writerow([";".join(ks), r["song"], r["to"], r.get("era"), r.get("genre"), r.get("artist"),
+                        r.get("title"), " | ".join(why)])
+    print(json.dumps({"songs": len(rows), "unsure": unsure, "by kind": kinds, "reasons": n, "list": str(out),
                       "skipped": Counter(r["skip"] for r in P["rows"] if r.get("skip"))}, indent=1))
 
 

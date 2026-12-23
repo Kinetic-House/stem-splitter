@@ -189,3 +189,13 @@ def test_sound_lookup_fixes_an_untagged_garbled_name(tmp_path, monkeypatch):
     r = M._facts(p, True, {})
     assert (r["artist"], r["title"], r["name_from"], r["year"]) == ("Eminem", "My Name Is", "sound (AcoustID)", 1999)
     assert r["name_was"] == "Shady - My Ne Is" and r["album"] == "The Slim Shady LP"
+
+
+def test_review_finds_duplicates_and_split_artists():
+    import catalog_review as R
+    rows = [{"song": "a", "artist": "Prince", "title": "Kiss", "genre": "Pop"},
+            {"song": "b", "artist": "Prince", "title": "Kiss", "genre": "R&B"},
+            {"song": "c", "artist": "Al Green", "title": "Belle", "genre": "Soul"}]
+    lib = R.library_reasons(rows)
+    assert any("duplicate" in x for x in lib["a"]) and any("split" in x for x in lib["b"]) and "c" not in lib
+    assert R.kind("years found disagree: x") == "year" and R.kind("duplicate: 2") == "duplicates"
