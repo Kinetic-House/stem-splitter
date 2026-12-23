@@ -189,7 +189,7 @@ def _facts(song: Path, online: bool, cache: dict, folder: dict | None = None, pr
     return {"artist": artist, "title": title, "name_from": name_from,
             "name_was": f"{name_artist} - {name_title}" if differs else "", "mb_found": bool(mb), "year": year, "year_from": src, "years": found, "album": album,
             "album_year": album_year, "album_year_from": "album" if ay else "song", "comp_album": comp_album, "genre": folder["genre"], "styles": folder["styles"],
-            "key": E.song_key(song) or "", "bpm": _tempo(song)}
+            "key": E.key_used(song), "bpm": _tempo(song)}
 
 
 NO_YEAR, NO_YEAR_FROM = 2020, "no source knows it (2020's rule)"

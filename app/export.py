@@ -111,9 +111,7 @@ def export_plan(rels, answers):
     for r in rels:
         song = E.rel_to_path(r)
         key, artist, title = _parse_full(song.stem)
-        key = key or E.song_key(song)
-        _m = E.mark_of(song)  # Andy's pick wins; else Mixed In Key (the priority, Andy 2026-12-12)
-        key = (_m.get("key") if _m.get("key_by_andy") else None) or key or _m.get("key")
+        key = E.mark_of(song).get("key") or key or E.song_key(song)  # Andy's pick, else Keysh's (Andy Dec 23)
         bpm = _bpm(song)
         items = [(E.stem_path(song, t), t) for t in E.TYPES]
         if answers.get("full") == "yes":

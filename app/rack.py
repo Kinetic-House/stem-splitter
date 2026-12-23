@@ -358,9 +358,7 @@ def rack_name(rel: str) -> str:
     import export as X
     song = E.rel_to_path(rel)
     key, artist, title = X._parse_full(song.stem)
-    key = key or E.song_key(song)
-    mk = E.mark_of(song)
-    key = (mk.get("key") if mk.get("key_by_andy") else None) or key or mk.get("key")
+    key = E.mark_of(song).get("key") or key or E.song_key(song)  # E.key_used, the name's key only until Keysh reads it
     out = X.format_name(key, _tempo(rel), artist, title or song.stem, "x")
     out = re.sub(r" \(x\)$", "", out)
     out = re.sub(r"[/:]", " ", out).strip() or song.stem
@@ -377,9 +375,8 @@ def tags_of(rel: str) -> list:
     song = E.rel_to_path(rel)
     mk = E.mark_of(song)
     kw = []
-    key = mk.get("key") if mk.get("key_by_andy") else None
     import export as X
-    key = key or X._parse_full(song.stem)[0] or E.song_key(song) or mk.get("key")
+    key = mk.get("key") or X._parse_full(song.stem)[0] or E.song_key(song)  # Andy's pick, else Keysh's (Dec 23)
     if key:
         kw.append(f"Key|{key}")
     kw += [k for k in X.rhythm_tags(rel)[1] if k not in kw]  # Time, Tempo, Feel, Groove (same as the full song, Dec 17)

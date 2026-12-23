@@ -59,9 +59,9 @@ def test_vote_is_only_a_note():
     for k in ("Am", "G", "E"):
         d = keys.with_chords(keys.decide("C", KS), vote(k))
         assert d["key"] == "C" and not d["unsure"] and f"chords say {k}" in d["why"]
-    ks = {"key": "E", "runner_up": "Em"}
-    d0 = keys.decide("C", ks)
-    assert keys.with_chords(d0, vote("E"))["unsure"]  # a real clash stays Andy's pick
+    d0 = keys.decide("C", {"key": "E", "runner_up": "Em", "conf": 0.3})
+    d = keys.with_chords(d0, vote("C"))
+    assert d["key"] == "E" and d["unsure"]  # a shaky Keysh stays Andy's pick; the chords never decide (Dec 23)
 
 
 def test_no_vote_changes_nothing():

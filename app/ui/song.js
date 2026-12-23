@@ -239,7 +239,7 @@ function buildTrack() {
   const i = S.info, m = M();
   const mk = i.mark || {}, kc = mk.key_check, keyAsk = kc && S.keyOpen; // ADR 0081: an unsure key is asked in the question strip like every other question; the pop-up only opens from the key button
   // Andy 2026-12-12: a small pop-up on the key button with just the choices (opens by itself when the key is unsure)
-  const short = (l) => /^Mixed/i.test(l) ? 'MIK' : /runner/i.test(l) ? 'Keysh 2nd' : /^Keysh/i.test(l) ? 'Keysh' : /relative/i.test(l) ? 'relative' : l;
+  const short = (l) => /Mixed/i.test(l) ? 'old MIK' : /runner/i.test(l) ? 'Keysh 2nd' : /^Keysh/i.test(l) ? 'Keysh' : /relative/i.test(l) ? 'relative' : l;
   // Andy 21:16 Dec 19: every question over the waveform uses the black overlay with the question on it (like "You moved things")
   const kcard = (o) => `<button class="la-card ${i.key === o.key ? 'pri' : ''}" data-key="${esc(o.key)}" title="${esc(o.label)}"><b>${esc(o.key)}</b><span>${esc(short(o.label))}</span></button>`;
   const keypop = keyAsk && !S.keyShut ? `<div id="keypop" class="waveask" role="dialog" aria-label="Which key?"><div class="la-box"><div class="la-q">Which key?</div>
@@ -249,7 +249,7 @@ function buildTrack() {
   $('#track').innerHTML = `${keybar}${keypop}<div id="songbar">
     <span class="sbside left"><span style="position:relative;display:inline-flex"><button class="settag off" id="lockbtn"></button><div id="chglist"></div></span><span class="nm" title="${esc(i.name)}">${esc(songTitle(i.name).replace(/^.*? - /, ''))}</span><button class="tb" id="nextbtn" title="Set &amp; next: set this song (only this song) and open the next one (Enter)">Set ›</button><span id="trslot" class="grp"></span>
     <span class="grp">
-      ${i.key ? `<span style="position:relative;display:inline-flex"><button class="tb q ${keyAsk && !S.keyShut ? 'on' : ''}" id="keybtn" title="${kc ? 'Key used in names and tags. Click to see the key check and change it' : 'Key from Mixed In Key (no key check yet)'}" ${kc ? '' : 'disabled'}>${esc(i.key)}${mk.key_by_andy ? ' ✓' : ''}</button></span>` : ''}
+      ${i.key ? `<span style="position:relative;display:inline-flex"><button class="tb q ${keyAsk && !S.keyShut ? 'on' : ''}" id="keybtn" title="${kc ? 'Key used in names and tags. Click to see the key check and change it' : 'Key from the file name (Keysh has not read this song yet)'}" ${kc ? '' : 'disabled'}>${esc(i.key)}${mk.key_by_andy ? ' ✓' : ''}</button></span>` : ''}
       <span id="tempotxt" class="mut"></span>
       <span class="seg"><button class="tb q" id="tfprev" title="Previous tempo + time pair" aria-label="Previous option">${ic('left', 12)}</button><button class="tb q" id="tfbtn" title="Tempo and time signature, like Live's transport. Click for other readings of the song as pairs (a waltz in 3/4, a slow ballad at its big beat in 12/8, half, double …). A new pick is tried on (grid redraws in a moment); Set keeps it, Revert goes back">–</button><button class="tb q" id="tfnext" title="Next tempo + time pair" aria-label="Next option">${ic('right', 12)}</button><button class="tb q" id="tftap" title="Tap the beat (or T, 4+ taps): the closest tempo is tried on">Tap</button></span>
       <span class="sep"></span>
