@@ -214,7 +214,7 @@ def file_songs(paths, online: bool = True, settings: dict | None = None, genres:
                 if flac:
                     flac.unlink(missing_ok=True)
                 continue
-            dest, moves = M._dest(p, f, taken, files=[p])
+            dest, moves = M._dest(p, f, taken, files=[p], join=True)
             new = Path(moves[0][1])
             new.parent.mkdir(parents=True, exist_ok=True)
             if flac:
