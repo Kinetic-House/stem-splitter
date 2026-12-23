@@ -355,11 +355,11 @@ def clean(s: str) -> str:
 # ---------- downloads (Andy 02:48 Dec 23: downloads are renamed and filed by themselves when the app opens) ----------
 def downloads_dirs(settings: dict | None = None) -> dict:
     """Soulseek's folders on the Mac: finished downloads ("complete") and the ones still coming ("incomplete").
-    Preferences can point "downloads" at another folder. Andy's SoulseekQt saves into ~/Documents/Soulseek (found on
-    his Mac, Dec 23 2026), with files still coming in sitting there too (the Downloads tab tells them by their age)."""
+    Andy (Dec 23 2026): Soulseek keeps songs still coming in ~/Documents/Soulseek/downloading and finished ones in
+    ~/Documents/Soulseek/complete. Preferences "downloads" / "downloadsIncomplete" can point elsewhere."""
     s = settings or {}
-    done = Path(os.path.expanduser(s.get("downloads") or "~/Documents/Soulseek"))
-    part = Path(os.path.expanduser(s.get("downloadsIncomplete") or str(done.parent / "incomplete")))
+    done = Path(os.path.expanduser(s.get("downloads") or "~/Documents/Soulseek/complete"))
+    part = Path(os.path.expanduser(s.get("downloadsIncomplete") or str(done.parent / "downloading")))
     return {"complete": done, "incomplete": part}
 
 
