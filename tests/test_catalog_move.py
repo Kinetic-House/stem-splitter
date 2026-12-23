@@ -52,11 +52,11 @@ def test_motown_song_moves_with_its_stems_and_records(tmp_path, monkeypatch):
     r = P["rows"][0]
     # compilation album: no original album known offline -> Singles; first year from the original-date tag
     assert r["era"] == "70's" and r["genre"] == "Soul" and r["album"] == "Singles"
-    assert r["to"].endswith("70's/Soul/Al Green/Singles/Love and Happiness")
+    assert r["to"].endswith("70's/Soul/Al Green/Al Green - Singles/Love and Happiness")
     assert song.exists()  # a plan moves nothing
 
     undo = M.apply(plan)
-    dest = root / "70's" / "Soul" / "Al Green" / "Singles" / "Love and Happiness"
+    dest = root / "70's" / "Soul" / "Al Green" / "Al Green - Singles" / "Love and Happiness"
     nsong = dest / "Al Green - Love and Happiness (ful).flac"
     nstem = dest / "Al Green - Love and Happiness (drm).flac"
     assert nsong.exists() and nstem.exists() and (dest / (nstem.name + ".asd")).exists()
@@ -94,8 +94,8 @@ def test_clashing_titles_get_v2(tmp_path, monkeypatch):
     _flac(root / "Motown" / "A - Song - D.flac", 2, album="LP", originaldate="1965")
     P = json.loads(M.plan("Motown", online=False).read_text())
     tos = sorted(Path(r["to"]).name for r in P["rows"])
-    assert tos == ["Song", "Song V2"]
-    assert all("/60's/Soul/A/LP (1965)/" in r["to"] for r in P["rows"])
+    assert tos == ["Duplicates", "Song"]  # same artist, title and length: one copy (Andy Dec 23)
+    assert all("/60's/Soul/A/LP (1965)/" in r["to"] for r in P["rows"] if not r.get("duplicate_of"))
 
 
 def test_earliest_year_wins_and_album_names_are_cleaned(tmp_path, monkeypatch):
@@ -136,7 +136,7 @@ def test_song_already_in_place_stays(tmp_path, monkeypatch):
     import catalog_move as M
     import engine as E
     monkeypatch.setattr(E, "ROOT", tmp_path)
-    d = tmp_path / "70's" / "Soul" / "Al Green" / "Singles" / "Belle"
+    d = tmp_path / "70's" / "Soul" / "Al Green" / "Al Green - Singles" / "Belle"
     d.mkdir(parents=True)
     song = d / "Al Green - Belle (ful).flac"
     song.write_bytes(b"x")
@@ -199,3 +199,20 @@ def test_review_finds_duplicates_and_split_artists():
     lib = R.library_reasons(rows)
     assert any("duplicate" in x for x in lib["a"]) and any("split" in x for x in lib["b"]) and "c" not in lib
     assert R.kind("years found disagree: x") == "year" and R.kind("duplicate: 2") == "duplicates"
+
+
+def test_duplicate_keeps_the_copy_with_stems(tmp_path, monkeypatch):
+    root, E, M = _world(tmp_path, monkeypatch)
+    a = _flac(root / "Motown" / "Al Green - Belle.flac", 1, originaldate="1977")
+    _flac(root / "Motown" / "Al Green - Belle (drm).flac", 2)
+    b = _flac(root / "R&B" / "Old R&B" / "Al Green - Belle.flac", 3, originaldate="1977")
+    plan = M.plan("", online=False)
+    P = json.loads(plan.read_text())
+    dup = [r for r in P["rows"] if r.get("duplicate_of")]
+    assert len(dup) == 1 and dup[0]["song"] == str(b) and dup[0]["duplicate_of"] == str(a)
+    undo = M.apply(plan)
+    gone = tmp_path / "Stem App" / "Removed songs" / "Duplicates" / "R&B" / "Old R&B" / "Al Green - Belle.flac"
+    assert gone.exists() and not b.exists()
+    assert (root / "70's" / "Soul" / "Al Green" / "Al Green - Singles" / "Belle" / "Al Green - Belle (ful).flac").exists()
+    M.undo(undo)
+    assert a.exists() and b.exists() and not gone.exists()

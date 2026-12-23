@@ -86,7 +86,7 @@ def library_reasons(rows: list) -> dict:
 def main(argv=None):
     plan = Path((argv or sys.argv[1:])[0])
     P = json.loads(plan.read_text())
-    rows = [r for r in P["rows"] if not r.get("skip")]
+    rows = [r for r in P["rows"] if not r.get("skip") and not r.get("duplicate_of")]
     out = plan.with_name(plan.stem + "-unsure.csv")
     n, kinds, unsure = Counter(), Counter(), 0
     lib = library_reasons(rows)
@@ -106,7 +106,8 @@ def main(argv=None):
             w.writerow([";".join(ks), r["song"], r["to"], r.get("era"), r.get("genre"), r.get("artist"),
                         r.get("title"), " | ".join(why)])
     print(json.dumps({"songs": len(rows), "unsure": unsure, "by kind": kinds, "reasons": n, "list": str(out),
-                      "skipped": Counter(r["skip"] for r in P["rows"] if r.get("skip"))}, indent=1))
+                      "skipped": Counter(r["skip"] for r in P["rows"] if r.get("skip")),
+                      "duplicates to Removed songs": sum(1 for r in P["rows"] if r.get("duplicate_of"))}, indent=1))
 
 
 if __name__ == "__main__":
