@@ -41,6 +41,19 @@ def logs_dir() -> Path:
     return d
 
 
+def save_cache(cache: dict):
+    """Merge this process's lookups into the shared cache file (the plan and the app's filer both write it; a plain
+    write let each erase the other's new answers). Locked, re-read, merged, written whole."""
+    import fcntl
+    f = _mb_cache_file()
+    with open(f.with_suffix(".lock"), "w") as lk:
+        fcntl.flock(lk, fcntl.LOCK_EX)
+        disk = E._read(f, {})
+        disk.update(cache)
+        E._write(f, disk)
+        cache.update(disk)
+
+
 def _mb_cache_file() -> Path:
     d = E.app_home() / "Catalog"
     d.mkdir(parents=True, exist_ok=True)
@@ -344,7 +357,7 @@ def plan(src_rel: str, online: bool = True) -> Path:
     for i, song in enumerate(songs):
         facts.append((song, _facts(song, online, cache)))
         if i % 25 == 0:
-            E._write(_mb_cache_file(), cache)
+            save_cache(cache)
             print(f"{i}/{len(songs)} {song.name}", flush=True)
     _artist_guess([f for _s, f in facts])
     for song, f in facts:  # Andy Dec 23 09:20-09:21: SoundCloud-style songs in Music Stems/Electronic go in 2020's
@@ -364,7 +377,7 @@ def plan(src_rel: str, online: bool = True) -> Path:
         rows.append({"song": str(song), "to": str(dest), **f, "moves": moves, "stems": _stems_state(song),
                      "scanned": _scanned(song)})
     rows += _orphan_rows(E.rel_to_path(src_rel), rows)
-    E._write(_mb_cache_file(), cache)
+    save_cache(cache)
     stamp = time.strftime("%Y%m%d-%H%M%S")
     slug = C.clean(src_rel).replace(" ", "-") or "library"
     out = logs_dir() / f"plan-{slug}-{stamp}.json"
