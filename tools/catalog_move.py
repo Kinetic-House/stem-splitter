@@ -142,6 +142,14 @@ def _facts(song: Path, online: bool, cache: dict, folder: dict | None = None, pr
                 album, ay = fp["album"], fp.get("album_year")
             elif album is None and fp.get("single"):
                 album = "Singles"
+        if not mb:  # Discogs: original pressings (vinyl-era, white labels); counts as a real source
+            dg = C.discogs_lookup(artist, C.lookup_title(title), cache)
+            if dg:
+                years["Discogs"] = dg["year"]
+                mb = {"year": dg["year"], "album": dg["album"]}
+                if album is None:
+                    album = "Singles" if dg["single"] or not dg["album"] else dg["album"]
+                    ay = None if album == "Singles" else dg["year"]
         dz = None if mb else C.deezer_lookup(artist, C.lookup_title(title), _secs(song), cache)
         if dz:
             years["Deezer"] = dz["year"]
@@ -717,9 +725,7 @@ def main(argv=None):
     u = sub.add_parser("undo"); u.add_argument("undo"); u.add_argument("--force", action="store_true")
     ns = ap.parse_args(argv)
     E._nb()
-    key_file = E.app_home() / "Catalog" / "acoustid-key.txt"  # Andy's AcoustID key lives only on his drive
-    if not os.environ.get("ACOUSTID_API_KEY") and key_file.exists():
-        os.environ["ACOUSTID_API_KEY"] = key_file.read_text().strip()
+    C.load_keys(E.app_home())  # Andy's AcoustID key + Discogs token live only on his drive
     if ns.cmd == "plan":
         plan(ns.folder, online=not ns.offline)
     elif ns.cmd == "apply":

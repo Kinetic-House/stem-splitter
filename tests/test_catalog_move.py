@@ -371,3 +371,14 @@ def test_lookup_order_sound_then_deezer_then_musicbrainz(tmp_path, monkeypatch):
     monkeypatch.setattr(C, "lookup", lambda *a: calls.append("mb") or None)
     f = M._facts(song, True, {})
     assert calls == ["fp", "dz", "mb"] and f["year"] == 2018 and f["year_from"] == "Deezer" and f["album"] == "Singles"
+
+
+def test_discogs_takes_the_original_pressing():
+    import catalog as C
+    res = [{"title": "MJ Cole - Sincere", "year": "1998", "format": ["Vinyl", '12"', "White Label"]},
+           {"title": "MJ Cole - Sincere", "year": "2000", "format": ["CD", "Album"]},
+           {"title": "Various - Ministry Of Sound", "year": "1999", "format": ["CD", "Compilation"]},
+           {"title": "MJ Cole - Sincere (Remastered)", "year": "2010", "format": ["File", "Album"]}]
+    b = C.discogs_best(res, "MJ Cole")
+    assert b["year"] == 1998 and b["single"] and b["album"] is None
+    assert C.discogs_best([], "x") is None
