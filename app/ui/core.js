@@ -64,7 +64,10 @@ function toastTime(ms) { clearTimeout(toastT); toastT = setTimeout(() => { if ($
 function toast(msg, ms = 4000, tip = '') { if (S.partNo && !/^Intro is always/.test(msg)) return;  /* a refused part change: the caller toast stays quiet */
   const t = $('#toast'); t.textContent = msg; t.classList.toggle('hastip', !!tip); if (tip) { const i = document.createElement('span'); i.className = 'tip'; i.textContent = tip; t.append(i); }
   toastShow(t); toastTime(Math.max(2500, Math.min(6000, ms * 1.5))); }
-function status(msg, ms) { const s = $('#statusmsg'); if (!s) return toast(msg, ms); s.textContent = String(msg).replace(/(?<!\.)\.$/, ''); statusShow(); }  /* one footer style: no full stop at the end (Andy 00:04 Dec 18: shorter footer words) */
+// Andy 23:56 Dec 22 ("why is this staying at the footer?"): a footer note clears after its time (ms, else 8 s); a newer note restarts the clock
+let statusT = 0;
+function status(msg, ms) { const s = $('#statusmsg'); if (!s) return toast(msg, ms); const t = String(msg).replace(/(?<!\.)\.$/, ''); s.textContent = t; statusShow();
+  clearTimeout(statusT); statusT = setTimeout(function clear() { if (s.textContent !== t) return; if (s.matches(':hover')) { statusT = setTimeout(clear, 1500); return; } s.textContent = ''; }, Math.max(2500, ms || 8000)); }  /* one footer style: no full stop at the end (Andy 00:04 Dec 18: shorter footer words) */
 function statusHtml(html) { const s = $('#statusmsg'); s.innerHTML = html; statusShow(); return s; }
 function statusShow() { const s = $('#statusmsg'); s.classList.remove('fresh'); void s.offsetWidth; s.classList.add('fresh'); document.body.classList.add('stat'); }
 

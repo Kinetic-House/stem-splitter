@@ -74,3 +74,28 @@ def test_old_redo_paths_are_gone():
     assert not hasattr(TU, "preset_rerun") and not hasattr(TU, "rerun_rels")
     assert not hasattr(E, "redo_done")
     assert "keepDone" not in E.DEFAULT_SETTINGS
+
+
+def test_rescan_moves_the_stems_scan_made_warps_too(monkeypatch, tmp_path):
+    """Andy 23:56 Dec 22 (What the World Needs Now): Scan writes no warps since Dec 21, so a Rescan that left the stems'
+    old Scan-made .asd files kept showing the old grid. They move to the undo folder with the song's; a Live-saved one stays."""
+    rows = [{"rel": "F/a.flac", "st": "done"}]
+    _setup(monkeypatch, tmp_path, rows, {})
+    monkeypatch.setattr(E, "STATE", tmp_path / "state")
+    monkeypatch.setattr(E, "_nb", lambda: type("NB", (), {"grid": lambda self, p: None, "put": lambda self, *a, **k: None})())
+    monkeypatch.setattr(E, "forget_beats", lambda p: None)
+    monkeypatch.setattr(E, "tray_update", lambda r, **k: None)
+    song = tmp_path / "F/a.flac"
+    stems = {t: tmp_path / f"F/a ({t}).flac" for t in ("drm", "ton", "vox")}
+    for f in [song, *stems.values()]:
+        f.write_bytes(b"x")
+        f.with_name(f.name + ".asd").write_bytes(b"warp")
+    monkeypatch.setattr(E, "stem_path", lambda p, t: stems[t])
+    monkeypatch.setattr(E, "_scan_made", lambda p, a: "(vox)" not in a.name)  # the vocal warp was re-saved in Live
+    stamp = E.rescan_start(["F/a.flac"])
+    assert stamp
+    assert not song.with_name(song.name + ".asd").exists()
+    assert not stems["drm"].with_name(stems["drm"].name + ".asd").exists()
+    assert not stems["ton"].with_name(stems["ton"].name + ".asd").exists()
+    assert stems["vox"].with_name(stems["vox"].name + ".asd").exists()  # Live-saved: kept
+    assert len(list((tmp_path / "state").rglob("*.asd"))) == 4  # all four copied to the undo folder
