@@ -35,7 +35,9 @@ def reasons(r: dict) -> list[str]:
     for k in ("artist", "title"):
         if RAW.search(r.get(k) or "") or (r.get(k) or "").startswith("Unknown"):
             out.append(f"{k} looks like a raw name: {r.get(k)!r}")
-    if r.get("name_was"):
+    if r.get("name_was") and r.get("name_from") == "sound (AcoustID)":
+        out.append(f"name fixed by the sound: {r['artist']} - {r['title']}, name was {r['name_was']}")
+    elif r.get("name_was"):
         out.append(f"name and file info disagree: file says {r['artist']} - {r['title']}, name was {r['name_was']}")
     if r.get("name_from") == "file name" and r.get("mb_found") is False:
         out.append("no file info and MusicBrainz doesn't know this name (garbled?)")

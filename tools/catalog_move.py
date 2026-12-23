@@ -100,6 +100,15 @@ def _facts(song: Path, online: bool, cache: dict, folder: dict | None = None, pr
         if album:
             ay = C.album_year(artist, album, cache)
             years["album's first year"] = ay
+        if not mb:  # MusicBrainz doesn't know the name (garbled, or an odd spelling): ask by the sound instead
+            fp = C.fingerprint(song, cache)
+            if fp:
+                if name_from == "file name" or C._norm(fp["artist"]) != C._norm(artist):
+                    if not differs and name_from == "file name":
+                        name_artist, name_title, differs = artist, title, True
+                    artist, title, name_from = fp["artist"], fp["title"], "sound (AcoustID)"
+                mb = C.lookup(artist, C.lookup_title(title), fp["mbid"], cache)
+                years["MusicBrainz"] = (mb or {}).get("year")
     found = {k: v for k, v in years.items() if v}
     year = min(found.values()) if found else None
     src = min(found, key=found.get) if found else "none"
