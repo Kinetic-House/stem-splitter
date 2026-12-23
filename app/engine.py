@@ -216,7 +216,17 @@ def is_full_song(p: Path) -> bool:
 
 
 def stems_dir(song: Path) -> Path:
-    return song.parent / "Stems"
+    """Where a song's new stems go: beside it in the new layout (Era/Genre/Artist - Album/Song/, Andy Dec 23: one
+    folder per song holding ful/drm/ton/vox), else the old Stems/ folder."""
+    return song.parent if in_song_folder(song) else song.parent / "Stems"
+
+
+def in_song_folder(song: Path) -> bool:
+    try:
+        parts = Path(song).relative_to(ROOT).parts
+    except ValueError:
+        return False
+    return len(parts) == 5 and (parts[0] == "Unknown era" or bool(re.fullmatch(r"\d0's|\d{3}0's", parts[0])))
 
 
 def renamed() -> dict:
@@ -5703,6 +5713,7 @@ def _split(folder: Path, songs: list[Path], tries: int = 3):
     SPLIT_BUSY.pop(str(folder), None)
     link = STATE / "split" / (folder.name + "-" + str(abs(hash(str(folder))))[:8])
     dest = stems_dir(songs[0])
+    dests = {base_name(s): stems_dir(s) for s in songs}  # songs from many song folders: each song's stems go home
     for attempt in range(1, tries + 1):
         todo = [s for s in songs if not song_status(s)]
         if not todo:
@@ -5741,7 +5752,7 @@ def _split(folder: Path, songs: list[Path], tries: int = 3):
                     p.kill()
                 hung = True
                 break
-        seen = _move_stems(link, dest)
+        seen = _move_stems(link, dest, dests)
         _log(f"split: {seen} stem files moved to {dest}")
         if p.returncode not in (0, None) and not hung:
             _log(f"split: modal exited with {p.returncode}")
@@ -5839,7 +5850,7 @@ def _split_state(link: Path) -> dict:
         return {}
 
 
-def _move_stems(link: Path, dest: Path) -> int:
+def _move_stems(link: Path, dest: Path, dests: dict | None = None) -> int:
     """Move the stems of songs Modal finished (its state file lists them) into Stems/. A stopped run can leave a
     half-written file; those songs are not in the state file, so they are split again on the next try."""
     moved = 0
@@ -5848,7 +5859,8 @@ def _move_stems(link: Path, dest: Path) -> int:
             f = link / rel
             if not f.is_file() or not STEM_TAG.search(f.stem):
                 continue
-            sub = silent_dir(dest.parent) if "_Silent" in rel else dest
+            home = (dests or {}).get(STEM_TAG.sub("", f.stem), dest)
+            sub = silent_dir(home if in_song_folder(home / "x") else home.parent) if "_Silent" in rel else home
             sub.mkdir(parents=True, exist_ok=True)
             if not (sub / f.name).exists():
                 shutil.move(str(f), sub / f.name)

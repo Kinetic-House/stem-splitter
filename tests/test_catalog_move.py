@@ -301,3 +301,31 @@ def test_sure_only_holds_unsure_songs_and_their_duplicates():
     dup = {"song": "d", "duplicate_of": "c"}
     sure, held = M._sure_rows([ok, folder, unsure, dup])
     assert [r["song"] for r in sure] == ["a", "b"] and [r["song"] for r in held] == ["c", "d"]
+
+
+def test_new_layout_stems_go_beside_the_song(tmp_path, monkeypatch):
+    root, E, M = _world(tmp_path, monkeypatch)
+    song = root / "70's" / "R&B" / "Al Green - Call Me (1973)" / "Tired" / "Al Green - Tired (ful).flac"
+    old = root / "Old R&B" / "Al Green - Tired.flac"
+    assert E.stems_dir(song) == song.parent and E.stems_dir(old) == old.parent / "Stems"
+    link = tmp_path / "link"
+    (link / "x").mkdir(parents=True)
+    (link / "x" / "Al Green - Tired (drm).flac").write_bytes(b"1")
+    (link / ".stemsplit-state.json").write_text(json.dumps({"done": {"a": {"files": ["x/Al Green - Tired (drm).flac"]}}}))
+    song.parent.mkdir(parents=True)
+    assert E._move_stems(link, tmp_path / "wrong", {"Al Green - Tired": song.parent}) == 1
+    assert (song.parent / "Al Green - Tired (drm).flac").exists()
+
+
+def test_split_library_finds_filed_songs_without_stems(tmp_path, monkeypatch):
+    root, E, M = _world(tmp_path, monkeypatch)
+    import split_library as S
+    d = root / "70's" / "R&B" / "Al Green - Call Me (1973)" / "Tired"
+    song = _flac(d / "Al Green - Tired (ful).flac", 1)
+    _flac(root / "Old R&B" / "Al Green - Other.flac", 2)
+    got = S.needs("R&B")
+    assert [(s, st) for s, st in got] == [(song, "no stems")]
+    called = []
+    monkeypatch.setattr(E, "_split", lambda folder, songs: called.append(songs))
+    S.run("R&B")
+    assert called == [[song]]
