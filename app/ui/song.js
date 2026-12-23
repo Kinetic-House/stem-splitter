@@ -162,7 +162,7 @@ async function openSong(rel, keepView, force) {
     const [info, full] = await Promise.all([infoP, decode(rel)]);
     if (S.song !== rel) return;
     S.info = info; S.infoRel = rel; S.full = full; S.stemAudio = {};
-    if (!keepView) { const mk = info.mark || {}, x = trayOf(rel); S.triplet = mk.meter === '12/8' || mk.meter === '3' || ['slow128', 'in3'].includes(mk.feel) || !!(x && ['slow128', 'in3'].includes(x.feel)); }  // Andy 05:46 Dec 16: a Triplet-feel song shows (and snaps to) the triplet grid  // ADR 0078 item 3: a slow 12/8 opens on the triplet grid (⌘3 back)
+    if (!keepView) { const mk = info.mark || {}, x = trayOf(rel); S.triplet = ['12/8', '6/8'].includes(mk.time) || (!mk.time && ['12/8', '6/8'].includes(mk.time_scan)) || (!mk.time && !mk.time_scan && (mk.meter === '12/8' || ['slow128', 'in3'].includes(mk.feel) || !!(x && ['slow128', 'in3'].includes(x.feel)))); }  // Andy's grill Dec 23: a 12/8 or 6/8 song (his pick, else Scan's) opens on the triplet grid; a waltz (3/4) is straight  // Andy 05:46 Dec 16: a Triplet-feel song shows (and snaps to) the triplet grid  // ADR 0078 item 3: a slow 12/8 opens on the triplet grid (⌘3 back)
     pruneAudio([rel, ...info.stems.map((st) => st.rel)]);
     S.warp = info.warp && info.warp.markers ? info.warp.markers.map((m) => [m[0], m[1]]) : null;
     if (typeof handOpen === 'function') handOpen();
@@ -245,7 +245,7 @@ function buildTrack() {
     <span class="grp">
       ${i.key ? `<span style="position:relative;display:inline-flex"><button class="tb q ${keyAsk && !S.keyShut ? 'on' : ''}" id="keybtn" title="${kc ? 'Key used in names and tags. Click to see the key check and change it' : 'Key from Mixed In Key (no key check yet)'}" ${kc ? '' : 'disabled'}>${esc(i.key)}${mk.key_by_andy ? ' ✓' : ''}</button></span>` : ''}
       <span id="tempotxt" class="mut"></span>
-      <span class="seg"><button class="tb q" id="tfprev" title="Previous tempo + feel option" aria-label="Previous option">${ic('left', 12)}</button><button class="tb q" id="tfbtn" title="Tempo: click for other readings (a third, half, two thirds, double …). A new pick is tried on (grid redraws in a moment); Set keeps it, Revert goes back">–</button><button class="tb q" id="feelbox" title="Feel: Straight, Shuffle or Triplet, and Live tempo. A new pick is tried on; Set keeps it, Revert goes back">–</button><button class="tb q" id="tfnext" title="Next tempo + feel option" aria-label="Next option">${ic('right', 12)}</button><button class="tb q" id="tftap" title="Tap the beat (or T, 4+ taps): the closest tempo is tried on">Tap</button></span>
+      <span class="seg"><button class="tb q" id="tfprev" title="Previous tempo + time pair" aria-label="Previous option">${ic('left', 12)}</button><button class="tb q" id="tfbtn" title="Tempo and time signature, like Live's transport. Click for other readings of the song as pairs (a waltz in 3/4, a slow ballad at its big beat in 12/8, half, double …). A new pick is tried on (grid redraws in a moment); Set keeps it, Revert goes back">–</button><button class="tb q" id="tfnext" title="Next tempo + time pair" aria-label="Next option">${ic('right', 12)}</button><button class="tb q" id="tftap" title="Tap the beat (or T, 4+ taps): the closest tempo is tried on">Tap</button></span>
       <span class="sep"></span>
       <span id="spantxt" class="mut"></span>
     </span>
@@ -433,7 +433,6 @@ async function onSongbar(e) {
   if (b.id === 'zfit') { if (S.zoomDragged) { S.zoomDragged = false; return; } S.zoomStack = (S.zoomStack || []).concat([[S.p0, S.span]]);
     if (S.selRange) zoomTo(S.selRange[0], S.selRange[1] - S.selRange[0]); else zoomTo(-1e9, 1e9); }
   if (b.id === 'tfbtn') return tfMenuTempo(b);
-  if (b.id === 'feelbox') return tfMenuFeel(b);
   if (b.id === 'tfprev') return tfStep(-1);
   if (b.id === 'tfnext') return tfStep(1);
   if (b.id === 'tftap') return tfTap();
@@ -916,16 +915,16 @@ function updateHdr() {
   const has = S.selRange && S.sel === 'cursor';
   sb.textContent = has ? '' : sel;
   $('#tempotxt').textContent = wpBpmTxt(tempoNow()) + ' BPM' + (S.edit.half ? ' → ½ on save' : S.edit.half === false ? ' → ×1 on save' : '');
-  { const t = $('#tfbtn'), f = $('#feelbox'), o = tfCur(), b0 = tfBase();  // Andy 05:11 Dec 17: tempo and feel are two Live-style boxes
+  { const t = $('#tfbtn'), o = tfCur(), b0 = tfBase();  // Andy's grill Dec 23: one box, tempo + time signature
     { const hon = typeof handOn === 'function' && handOn(); let h = $('#handhint');   // by hand: his markers' own tempo, a grey hint by the tempo box (Andy's Q2 22:32 Dec 20)
       if (!h && t && hon) { h = document.createElement('span'); h.id = 'handhint'; t.closest('.seg').after(h); }
       if (h) { h.textContent = hon ? handHint() : ''; h.title = hon ? `The tempo your warp markers add up to, Bar 1 to the last one. The grid stays at ${S.hand.bpm || '–'}.` : ''; } }
-    if (t) { t.textContent = typeof handOn === 'function' && handOn() && !S.hand.bpm ? '–' : wpBpmTxt(tfBpm(o)); t.classList.toggle('on', !!S.tf && o.mult !== b0.mult);
+    if (t) { t.textContent = (typeof handOn === 'function' && handOn() && !S.hand.bpm ? '–' : wpBpmTxt(tfBpm(o))) + ' · ' + (o.time || '4/4'); t.classList.toggle('on', !!S.tf && !tfSame(o, b0));
       if (!t.dataset.tip) t.dataset.tip = t.title;  // Andy 05:56 Dec 18: a song that changes tempo lists its tempos on hover
       const p = mapPts(), main = p.length > 2 ? wpMainTempo(p) : null;
       t.title = main ? `This song changes tempo. It plays at ${Math.round(main)}, the tempo most of it is played at:\n`
         + wpSections(p).filter((x) => x.beats >= 16).map((x) => `Bars ${barNo(x.b0)} to ${barNo(x.b1 - 1e-6)}: ${x.bpm.toFixed(1)}`).join('\n') + '\n\n' + t.dataset.tip : t.dataset.tip; }
-    if (f) { f.textContent = (FEELS[o.feel] || o.feel); f.classList.toggle('on', !!S.tf && (o.feel !== b0.feel || !!o.live !== b0.live)); } }
+  }
   // one readout (Andy 2026-12-11): the selection's length in beats when there is one, else how much is in view
   const st = $('#spantxt');
   if (has) {
@@ -973,7 +972,7 @@ function hdrStep() { const bar = $('#songbar'); if (!bar || !S.song) return;
   bar.dataset.step = st;
   const q = S.q && S.q.rel === S.song && !S.q.answered ? S.q.topic : null;
   const tq = ['tempo', 'meter', 'count'].includes(q) || (typeof handOn === 'function' && handOn() && !S.hand.bpm), kq = q === 'key';  // by hand: the empty tempo box asks
-  ['#tfbtn', '#feelbox'].forEach((q) => { const tf = $(q); if (!tf) return; tf.classList.toggle('ask', tq); if (tq) tf.title = 'The app is asking: ' + ((S.q && S.q.q) || 'which tempo / feel? Tap it (T).') + ' Click for the choices.'; });
+  ['#tfbtn'].forEach((q) => { const tf = $(q); if (!tf) return; tf.classList.toggle('ask', tq); if (tq) tf.title = 'The app is asking: ' + ((S.q && S.q.q) || 'which tempo and time? Tap it (T).') + ' Click for the choices.'; });
   const kb = $('#keybtn'); if (kb) { kb.classList.toggle('ask', kq); if (kq && !/\?$/.test(kb.textContent)) kb.textContent += ' ?'; }
   const xn = $('#xname'); if (xn) { if (st !== 'export') { xn.textContent = ''; S.xnFor = null; } else if (S.xnFor !== S.song) { S.xnFor = S.song; const rel = S.song; xn.textContent = ''; if (typeof xpAnswers !== 'function') return;
     api('/api/export/preview', { rels: [rel], answers: (() => { try { return xpAnswers(); } catch (y) { return {}; } })() }).then((r) => { const e = (r.examples || []).find((x) => /\(ful\)|\.(flac|wav)$/i.test(x.to)) || (r.examples || [])[0]; if (S.song === rel && $('#xname')) { let nm = e ? String(e.to).split('/').pop().replace(/\.(flac|wav)$/i, '').replace(/ \((ful|drm|ton|vox|fill)\)$/, '') : null;
@@ -1047,6 +1046,10 @@ function draw() {
   for (const b of gridSteps(S.p0, S.p0 + S.span, step)) {
     const x = Math.round(beatToX(b, W)) + .5, bar = onOne(b); g.strokeStyle = bar ? 'rgba(0,0,0,.4)' : 'rgba(0,0,0,.2)'; g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke();
   }
+  // Andy's grill Dec 23: a waltz keeps Live's 4/4 grid; a faint light line marks each waltz 1 (every 3 beats from Bar 1),
+  // brighter where the 12-beat loop starts over (4 waltz bars = 3 Live bars)
+  if (typeof waltzOn === 'function' && waltzOn() && 3 / bpp >= 6) { for (let b = Math.ceil(S.p0 / 3) * 3; b <= S.p0 + S.span; b += 3) {
+    const x = Math.round(beatToX(b, W)) + .5; g.strokeStyle = ((b % WALTZ_LOOP) + WALTZ_LOOP) % WALTZ_LOOP === 0 ? 'rgba(255,255,255,.55)' : 'rgba(255,255,255,.3)'; g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke(); } }
   // waves
   const lanes = S.view === 'Lanes' ? [['ful', S.full]].concat(S.info.stems.filter((s) => S.stemAudio[s.tag]).map((s) => [s.tag, S.stemAudio[s.tag]])) : null;
   const drawWave = (a, color, y0, h, alpha, half) => {

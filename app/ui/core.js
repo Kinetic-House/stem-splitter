@@ -14,7 +14,7 @@ function savingWrap(name, label) { const f = globalThis[name]; if (typeof f !== 
 addEventListener('DOMContentLoaded', () => setTimeout(() => {
   savingWrap('saveSong', (silent, auto, noReload, draft) => (auto ? null : draft ? 'Saving this step…' : 'Saving the song…'));  // not the quiet auto-save
   savingWrap('saveGroove', () => (S.tgroove && S.tgDirty ? 'Saving the drum groove…' : null));
-  savingWrap('tfKeep', () => (S.tf ? 'Saving tempo + feel, redrawing the grid…' : null));
+  savingWrap('tfKeep', () => (S.tf ? 'Saving tempo + time, redrawing the grid…' : null));
   savingWrap('trainConfirm', () => 'Setting the song…'); }, 0));
 // Andy 21:21 Dec 20: "when the app is doing any processing or loading, signify me somehow". ONE busy sign for the whole app:
 // a turning ring + what it's doing, at the right end of the footer (like Live's status bar), and the mouse shows the busy arrow.
@@ -155,6 +155,8 @@ function syncIntro(ps) { return;  // Andy 07:36 Dec 16: the Intro part no longer
 const STEM_SVG = { ful: IC.ful, drm: IC.drm, ton: IC.ton, vox: IC.vox };  // Live style: audio clip, snare drum, piano keys, mic (Andy 2026-12-17)
 function stemIcon(t, cls, title, data) { return `<i class="si ${cls}" ${data || ''} title="${esc(title || t)}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" ${IC_ATTR}>${STEM_SVG[t] || ''}</svg></i>`; }
 function stemIcons(lit, mk) { const tags = ['ful', 'drm', 'ton', 'vox'].filter((t) => clipTags().includes(t)); return '<span class="sis">' + tags.map((t) => { const on = lit.has(t), d = mk(t, on); return d === null ? '' : stemIcon(t, on ? 'on' : 'ghost', d.title, d.data); }).join('') + '</span>'; }
+// a new loop's length in Live bars from the room the part has: 8, 4 or what fits; a waltz: 6 or 3 (24 or 12 beats, Andy's grill Dec 23)
+function loopBars(len) { if (typeof waltzOn === 'function' && waltzOn()) return len >= 6 ? 6 : 3; return len >= 8 ? 8 : len >= 4 ? 4 : Math.max(1, Math.round(len)); }
 function partAt(b) { const ps = partsNow(); let k = -1; ps.forEach((p, i) => { if (p.b <= b + 0.01) k = i; }); return k; }
 function partAfter(b) { const ps = partsNow(); return ps.findIndex((p) => p.b >= b - 0.01); }
 /* loops with the same start and length are one block; the icons say which stems it is cut from */
@@ -185,9 +187,9 @@ function bandEdge(e, el) { const r = el.getBoundingClientRect(); return e.client
 function moveItem(g, b0, b1) { if (g.kind === 'loop') { g.idx.forEach((i) => setRegion('L' + i, b0, b1)); return g.id; } return setRegion(g.id, b0, b1); }
 function onBandDown(e) { if (e.button !== 0) return; const hit = bandHit(e); if (!hit) return; const [g, el] = hit, host = e.currentTarget, ic = e.target.closest('.si[data-st]');
   e.preventDefault(); if (ic) return toggleLoopStem(g, ic.dataset.st);
-  const edge = bandEdge(e, el), loop = g.kind !== 'fill', bl = barLen(), start = xToBeat(e.clientX, host);
+  const wz = typeof waltzOn === 'function' && waltzOn(), edge = bandEdge(e, el), loop = g.kind !== 'fill', bl = wz ? WALTZ_LOOP : barLen(), su = wz ? 3 : bl, start = xToBeat(e.clientX, host);  // a waltz: loops 12 beats long, on its 1s (Andy's grill Dec 23)
   // Andy 01:49: a loop must be able to start on a part that starts mid-bar: loops snap to the nearest bar line OR part start (⌘ = the grid)
-  const snLoop = (b) => { if (e.metaKey || e.ctrlKey) return snapGrid(b); const c = [Math.round(b / bl) * bl, ...partsNow().filter((p) => p.name).map((p) => p.b)]; return c.reduce((x, y) => (Math.abs(y - b) < Math.abs(x - b) ? y : x)); };
+  const snLoop = (b) => { if (e.metaKey || e.ctrlKey) return snapGrid(b); const c = [Math.round(b / su) * su, ...partsNow().filter((p) => p.name).map((p) => p.b)]; return c.reduce((x, y) => (Math.abs(y - b) < Math.abs(x - b) ? y : x)); };
   const half = (b) => Math.round(b * 2) / 2, sn = (b) => loop ? snLoop(b) : half(b), minLen = loop ? bl : 0.5,  /* Andy 22:14 Dec 17: fills move and resize only by half a beat */ wb = (n) => Math.max(1, Math.round(n / bl)) * bl;
   S.sel = 'rg'; S.selRegion = g.id; host.setPointerCapture(e.pointerId); let moved = false, id = g.id;
   const mv = (m) => { if (moved) creepDrag(m, mv); const b = xToBeat(m.clientX, host); let n = [g.b0, g.b1];
@@ -329,7 +331,7 @@ function onBandMenu(e) { e.preventDefault(); if (!S.info || !S.warp) return; con
   if (hit) { const g = hit[0], rm = () => { if (g.kind === 'loop') setLoops(loopsNow().filter((_, i) => !g.idx.includes(i))); else setRegion(g.id, null); S.selRegion = null; S.selRange = null; unloopPlay(); draw(); updateHdr(); };
     return showCtx([[`Remove ${g.label}`, rm]], e); }  // Andy 22:17 Dec 17: no notes
   const ps = partsNow(), labs = partLabels(ps), b = xToBeat(e.clientX, e.currentTarget), bl = barLen(), items = [];
-  if (isLoop) { const k = partAt(b); if (k >= 0) { const end = k + 1 < ps.length ? ps[k + 1].b : beatAt(S.full.dur), len = (end - ps[k].b) / bl, bars = len >= 8 ? 8 : len >= 4 ? 4 : Math.max(1, Math.round(len)), st = S.clip || 'ful';
+  if (isLoop) { const k = partAt(b); if (k >= 0) { const end = k + 1 < ps.length ? ps[k + 1].b : beatAt(S.full.dur), len = (end - ps[k].b) / bl, bars = loopBars(len), st = S.clip || 'ful';
       items.push([`Add a ${st} loop on ${labs[k]} (${bars} bar${bars === 1 ? '' : 's'})`, () => { const ls = loopsNow().concat([{ b: ps[k].b, bars, stem: st, part: labs[k], by: 'andy' }]); if (setLoops(ls, ls.length - 1) === false) return; draw(); updateHdr(); }]); } }
   else { const k = partAfter(b); if (k > 0) { const a1 = ps[k].b, a0 = a1 - bl; items.push([`Add a fill into ${labs[k]} (last bar before it)`, () => { S.selRegion = setRegion('fnew', a0, a1); S.sel = 'rg'; draw(); updateHdr(); }]); } }
   if (!items.length) items.push([isLoop ? 'Set Bar 1 and parts first' : 'No part after this point', () => {}]);

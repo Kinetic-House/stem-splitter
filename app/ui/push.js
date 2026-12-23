@@ -93,7 +93,7 @@ const PUSH = (() => {
     undoMark();
     const h = at(), pb = x.p.b;
     // Andy 18:08: a plain tap on an empty pad is always a loop (drm = a drum loop); fills only with Shift + tap
-    const len = (partEnd(x.i) - pb) / bl, bars = len >= 8 ? 8 : len >= 4 ? 4 : Math.max(1, Math.round(len));
+    const len = (partEnd(x.i) - pb) / bl, bars = loopBars(len);
     setLoops(loopsNow().concat([{ b: pb, bars, stem, part: labs[x.i], by: 'andy' }]).sort((p, q) => p.b - q.b || ROWS.indexOf(p.stem) - ROWS.indexOf(q.stem)));
     redraw(); toast(`${stem} loop on ${labs[x.i]} (${bars} bar${bars === 1 ? '' : 's'})`);
   }

@@ -16,11 +16,12 @@ const URL = process.argv[2] || 'http://localhost:8771/', SHOTS = process.argv[3]
   await p.evaluate(() => { HAND_SCAN_FIRST = false; });  // these checks walk the from-scratch way (scandone.test.js: test songs open done)
   const cb = await p.$('.tcheck'); if (cb) { await cb.click(); await p.waitForTimeout(5000); }
   const s0 = await p.evaluate(() => ({ on: handOn(), bpm: S.hand && S.hand.bpm, warpOff: S.warpOff, mine: handMine(S.warp).length, tf: $('#tfbtn').textContent, q: (rlQ() || {}).k, btn: true }));
-  ok('H1 Check opens from scratch: by hand, Warp off, tempo empty, only Bar 1', s0.on && s0.bpm == null && s0.warpOff && s0.mine === 1 && s0.tf === '–' && s0.q === 'count' && s0.btn, s0);
+  ok('H1 Check opens from scratch: by hand, Warp off, tempo empty, only Bar 1', s0.on && s0.bpm == null && s0.warpOff && s0.mine === 1 && s0.tf === '– · 4/4' && s0.q === 'count' && s0.btn, s0);
   await shot('hand-1-opens');
   // Andy 01:24 Dec 21 ("show scan tempo"): pick Scan's tempo or a slip of it (½ ×2 ⅔ 3/2) instead of tapping
   const sp = await p.evaluate(() => ({ g: S.hand.guess, picks: handPicks(), hint: ($('#rlhint') || {}).innerText || '' }));
-  ok('H2 the tempo step offers Scan\'s tempo, half, double, 2/3 and 3/2, plus Tap', sp.picks.length >= 4 && sp.picks[0].bpm === sp.g && sp.hint.includes(`Scan hears ${sp.g}`) && /½/.test(sp.hint) && /Tap/.test(sp.hint), sp);
+  // Andy's grill Dec 23: the picks are tempo + time pairs, Scan's first (waltz, 12/8 big beat, half, double, ⅔, 3/2)
+  ok('H2 the tempo step offers Scan\'s tempo + time first, then the other readings, plus Tap', sp.picks.length >= 4 && sp.picks[0].bpm === sp.g && sp.hint.includes(`Scan hears ${sp.g} · 4/4`) && /· 3\/4/.test(sp.hint) && /· 12\/8/.test(sp.hint) && /Tap/.test(sp.hint), sp);
   await p.keyboard.press('4'); await p.waitForTimeout(300);
   const h2b = await p.evaluate(() => ({ bpm: S.hand.bpm, warpOff: S.warpOff, q: rlQ().k }));
   ok('H2b a pick (4 = half) sets the grid there, Warp on, still on the tempo step', h2b.bpm === Math.round(sp.g / 2) && !h2b.warpOff && h2b.q === 'count', h2b);
@@ -31,7 +32,7 @@ const URL = process.argv[2] || 'http://localhost:8771/', SHOTS = process.argv[3]
   await shot('hand-2-tap');
   await p.keyboard.press('Enter'); await p.waitForTimeout(300);
   const s1 = await p.evaluate(() => ({ bpm: S.hand.bpm, t: tempoNow(), warpOff: S.warpOff, tf: $('#tfbtn').textContent, mine: handMine(S.warp).length }));
-  ok('H4 Set to N: grid at a whole-number tempo, Warp back on, markers kept', Number.isInteger(s1.bpm) && Math.abs(s1.bpm - 100) <= 6 && s1.t === s1.bpm && !s1.warpOff && s1.tf === String(s1.bpm) && s1.mine === 1, s1);
+  ok('H4 Set to N: grid at a whole-number tempo, Warp back on, markers kept', Number.isInteger(s1.bpm) && Math.abs(s1.bpm - 100) <= 6 && s1.t === s1.bpm && !s1.warpOff && s1.tf === `${s1.bpm} · 4/4` && s1.mine === 1, s1);
   await p.keyboard.press('Enter'); await p.waitForTimeout(400);
   await p.waitForTimeout(1500); const s5 = await p.evaluate(() => ({ q: (rlQ() || {}).k, song: S.song, step: S.tstep, qs: RL.qs, hand: S.hand })); ok('H5 Enter goes to Bar 1', s5.q === 'one', s5);
   // drop the 1 on the first drum hit: only the 1 moves, nothing rebuilt

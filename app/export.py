@@ -332,8 +332,12 @@ def rhythm_tags(rel: str) -> tuple[list, list]:
     except Exception:  # noqa: BLE001
         tempo = None
     common = [f"Time|{G.time_sig(m, feel)}"] + ([tempo] if tempo else [])
-    fw = G.feel_word(feel)
-    return common, common + ([f"Feel|{fw}"] if fw else []) + groove_tags(rel)
+    # Andy's grill Dec 23: no Feel tag. The triplet is in the Time (12/8, 6/8); a shuffle is a Groove name, so a song
+    # he once called Shuffle (an old Feel pick) with no swinging Groove named gets Groove|Shuffle.
+    gt = groove_tags(rel)
+    if m.get("feel") == "swung" and not any(t in gt for t in (f"Groove|{n}" for n in G.SHUFFLES)):
+        gt = ["Groove|Shuffle"] + gt
+    return common, common + gt
 
 
 def groove_tags(rel: str) -> list:

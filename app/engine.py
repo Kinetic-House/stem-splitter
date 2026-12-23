@@ -627,6 +627,10 @@ def song_feel(x: dict, m: dict | None = None) -> str | None:
         return m["feel"]
     if m.get("meter") in ("12/8", "3"):
         return "slow128"
+    if m.get("time") in ("12/8", "6/8") or (not m.get("time") and m.get("time_scan") in ("12/8", "6/8")):
+        return "slow128"  # Dec 23: a ballad counted at the big beat sits on the triplet grid
+    if m.get("time") == "3/4" or (not m.get("time") and m.get("time_scan") == "3/4"):
+        return "straight"  # a waltz keeps its real tempo, straight beats
     bc = x.get("bar_count") or {}
     if not bc.get("bpm"):
         return None  # not heard yet, or no drums to judge by
@@ -736,6 +740,8 @@ def tray_view():
             d, _ = _tray_folder(fr)
             mm = _marks_cached(d).get(Path(name).stem)
             x["feel"], x["live"] = song_feel(x, mm), song_live(x, mm)
+            import grooves
+            x["time"] = grooves.time_sig(mm or {}, x["feel"]) if x["feel"] != "nobeat" else None  # Dec 23: the library's Time column
             x["set"] = bool(mm and (mm.get("locked") or mm.get("confirmed")))  # audit Dec 17b: the Set button is what makes a song set
             x["fills_open"] = regions_open(mm or {})
             if x["fills_open"]:  # fills that have earned it for this kind of song don't ask (spot checks still do)
@@ -871,6 +877,23 @@ def fill_half(song: Path, b, d, note):
     return b, d, note
 
 
+def meter_guess(song: Path, b, d):
+    """A grid the tracker just heard: Scan's guess for a song heard in 3s (meter.py; Andy's grill Dec 23). A ballad's
+    grid goes to its big beat; the guess is kept as mark time_scan. Never on a set song."""
+    try:
+        m = mark_of(song)
+        if m.get("confirmed") or m.get("locked") or m.get("time"):
+            return None
+        import meter
+        r = meter.apply(song, b, d)
+        if r:
+            _log(f"{song.name}: heard in 3s, Scan guesses {r['time']} ({r['bpm_was']:g} -> {r['bpm']:g} BPM)")
+        return r
+    except Exception as e:  # noqa: BLE001
+        _log(f"{song.name}: 3s check skipped ({e})")
+        return None
+
+
 def beats_for(song: Path):
     """Beat This beats + downbeats and the tempo note, kept in the song's notebook (tracked once)."""
     g = _nb().grid(song)
@@ -878,6 +901,7 @@ def beats_for(song: Path):
         b, d, note = _fp().song_beats(song)
         b, d, note = fill_half(song, b, d, note)
         store_beats(song, b, d, note, model=_fp().BEAT_MODEL)
+        meter_guess(song, b, d)
         g = _nb().grid(song)
     return g
 
@@ -2124,7 +2148,7 @@ def scan_rows(rels: list) -> dict:
                 pred_todo.append(rel)
             out[rel] = {"dur": o and o["dur"], "hop": o and o["hop"], "pk": o and o["pk"], "warp": w.get("markers"), "start": w.get("start"),
                         "pred": pv, "pred_pending": need,
-                        "stems": stems, "mark": {k: mk.get(k) for k in ("drop", "intro", "intro_time", "pickup_time", "section", "fills", "fill", "secA", "secB", "meter", "time", "confirmed", "locked", "parts") if k in mk}}
+                        "stems": stems, "mark": {k: mk.get(k) for k in ("drop", "intro", "intro_time", "pickup_time", "section", "fills", "fill", "secA", "secB", "meter", "time", "time_scan", "confirmed", "locked", "parts") if k in mk}}
         except Exception as e:  # noqa: BLE001
             out[rel] = {"error": str(e)}
     if todo:
@@ -4484,6 +4508,7 @@ def _drop_and_clips(s, r, marks, answers, pre=None, writer=None):
     if pre.get("new_beats"):
         b, d, note = fill_half(s, np.asarray(pre["b"], float), np.asarray(pre["d"], float), pre["note"])
         store_beats(s, b, d, note, model=pre.get("beat_model"))
+        meter_guess(s, b, d)
     b, d, note = beats_for(s)
     try:
         tray_update(r, beats_by=_nb().grid_model(s))  # tests and Check use only songs md_beat_this heard (Andy 02:06 Dec 21)

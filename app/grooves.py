@@ -40,7 +40,8 @@ W = np.r_[np.full(16, 1.0), np.full(16, 1.2), np.full(16, 0.6)]  # kick, snare (
 
 
 # Andy 20:28 UTC Dec 17 (tag plan, settled in the project chat): four drum tag layers, broadest first on Push 2.
-#   Time|4/4 3/4 6/8 12/8 (beats in a bar; tags only, the grid stays 4/4), Feel|Straight Shuffle Triplet,
+#   Time|4/4 3/4 6/8 12/8 (beats in a bar; Live's grid stays 4/4), Feel|Straight Shuffle Triplet (GONE Dec 23: Andy's
+#   grill put the shuffle in the Groove names and the triplet in the time signature; see export.rhythm_tags),
 #   Groove|<name> (one per rhythm on the Drums bar), Tempo|<10-BPM range> (slow songs at half-time like the names).
 # Drums and the full song get all four; tonal and vocal stems get Time and Tempo only.
 TIMES = ["4/4", "3/4", "6/8", "12/8"]
@@ -52,14 +53,20 @@ FEEL_TAG = {"straight": "Straight", "swung": "Shuffle", "slow128": "Triplet", "i
 
 
 def time_sig(m: dict, feel: str | None = None) -> str:
-    """His Time pick, else Scan's: the count answer (3 = 3/4, 12/8) or a Triplet feel (12/8), else 4/4."""
+    """His Time pick, else Scan's guess for a song heard in 3s (meter.py, Dec 23), else the old count answer (3 = 3/4,
+    12/8) or a Triplet feel (12/8), else 4/4."""
     if m.get("time") in TIMES:
         return m["time"]
+    if m.get("time_scan") in TIMES:
+        return m["time_scan"]
     if m.get("meter") == "3":
         return "3/4"
     if m.get("meter") == "12/8" or (feel or m.get("feel")) in ("slow128", "in3"):
         return "12/8"
     return "4/4"
+
+
+SHUFFLES = ("Shuffle", "Half-time shuffle", "Swing")  # the Groove names that swing (triplet quantize, Dec 23)
 
 
 def feel_word(feel: str | None) -> str | None:

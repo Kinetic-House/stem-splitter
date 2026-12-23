@@ -144,15 +144,15 @@ const rlPartPicks = () => (typeof handPartTempos === 'function' && S.hand ? hand
 function rlText(q) { const m = S.info ? M() : {};  // [question, fix line, chips]
   if (!q) return ['', '', []];
   if ((typeof handOn === 'function' && handOn()) && q.k === 'count' && !S.hand.bpm) { const pk = handPicks();  // Andy 01:24 Dec 21: pick from Scan's tempo, Tap if none fits
-    return [pk.length ? `Tempo: Scan hears ${pk[0].bpm}` : 'Tap the tempo', pk.length ? 'Enter takes it; or pick half, double, ⅔, 3/2, another part\u2019s tempo, or Tap (T)' : 'T along with the beat, then Set to N',
-      [...pk.slice(1).map((o) => rlChip(String(o.i + 3), `${o.l} ${o.bpm}`)), ...rlPartPicks().map((o, j) => rlChip(String(j + 8), o.label)), rlChip('t', 'Tap'), ...RL_FEELS.map((f, j) => rlChip(String(j + 1), f[1], f[0] === tfCur().feel))]]; }
+    // Andy's grill Dec 23: tempo + time signature as pairs (Scan's first); keys 2-7 the other readings
+    return [pk.length ? `Scan hears ${pk[0].label}` : 'Tap the tempo', pk.length ? 'Enter takes it; or pick another reading, another part\u2019s tempo, or Tap (T)' : 'T along with the beat, then Set to N',
+      [...pk.slice(1, 7).map((o, j) => rlChip(String(j + 2), o.label)), ...rlPartPicks().map((o, j) => rlChip(String(j + 8), o.label)), rlChip('t', 'Tap')]]; }
   if ((typeof handOn === 'function' && handOn()) && q.k === 'one') return [`Bar 1 on its hit? Grid at ${Math.round(handGridBpm())} BPM`, 'Drag the 1 onto the first beat\u2019s hit on the bar numbers. The grid moves with it; nothing is rebuilt', []];  // Andy 19:47 Dec 21: show the BPM it sets
   if ((typeof handOn === 'function' && handOn()) && q.k === 'end') return [`Whole song on the grid at ${Math.round(handGridBpm())} BPM?`, 'Drag a warp marker onto its beat, or highlight a stretch, right-click, Quantize. The % under the waveform = how much each stretch is sped up or slowed down', [rlChip('q', 'Whole song: every beat'), rlChip('Q', 'every bar (\u21e7Q)')]];
   if (q.k === 'one') return [`Bar 1 right? Grid at ${Math.round(tempoNow())} BPM`, 'Not right: drag the 1 onto the hit on the bar numbers. The grid rebuilds from it at this tempo; your warp markers\u2019 hits stay on beats', []];
-  if (q.k === 'count') { const c = typeof tfCur === 'function' ? tfCur() : null, bpm = c ? String(tfLabel(c)).split(' · ')[0] : '';
-    const fl = c ? (c.feel === 'in3' ? 'slow128' : c.feel) : null, nm = (RL_FEELS.find((f) => f[0] === fl) || [0, FEELS[fl] || fl || ''])[1];
-    return [`${esc(bpm)} BPM, ${esc(nm)}?`, 'Not right: pick a feel (the click changes), or T to tap the beat',
-      [...RL_FEELS.map((f, j) => rlChip(String(j + 1), f[1], f[0] === fl)), rlChip('t', 'Tap')]]; }
+  if (q.k === 'count') { const c = typeof tfCur === 'function' ? tfCur() : null, l = typeof tfList === 'function' ? tfList().slice(0, 7) : [];  // Andy's grill Dec 23: tempo + time pairs
+    return [`${esc(c ? tfLabel(c) : '')}?`, 'Not right: pick another reading (keys 1-7), or T to tap the beat',
+      [...l.map((o, j) => rlChip(String(j + 1), tfLabel(o), c && tfSame(o, c))), rlChip('t', 'Tap')]]; }
   if (q.k === 'end') return ['Still on the beat at the end?', 'Not right: drag a warp flag onto the hit where it drifts. To clear flags: highlight the waveform, drag up into the flag strip, press Delete', []];
   if (q.k === 'intro') { const ib = introBeat(), on = partsNow().some((p) => Math.abs(p.b) < 0.01 && p.name === 'Intro'), has = ib != null || on;
     return [has ? 'Intro here?' : 'No Intro?', has ? 'Not right: press 1 where it starts (near Bar 1 = on Bar 1)' : 'Not right: press 1 where the Intro starts', [rlChip('1', 'Intro')]]; }
@@ -204,7 +204,7 @@ async function rlSaving(fn) { if (RL.busy) return; RL.busy = true; const t = set
 function rlYes() { return rlSaving(rlYes_); }
 async function rlYes_() { const q = rlQ(); if (!q) return await trainEnter();
   {
-    if (q.k === 'count' && (typeof handOn === 'function' && handOn()) && !S.hand.bpm) { const pk = handPicks(); if (!pk.length) return toast('Tap the tempo first (T)', 2500, 'Then Set to N.'); return handSetTempo(pk[0].bpm); }  // Enter = Scan's tempo; he hears it on the grid, then Enter again
+    if (q.k === 'count' && (typeof handOn === 'function' && handOn()) && !S.hand.bpm) { const pk = handPicks(); if (!pk.length) return toast('Tap the tempo first (T)', 2500, 'Then Set to N.'); return handPickPair(pk[0]); }  // Enter = Scan's tempo; he hears it on the grid, then Enter again
     if (q.k === 'count') { if (typeof tapWarpBack === 'function') tapWarpBack(); if (S.tf) await tfKeep(); if (RL.clickWas === false && S.click) toggleClick(); RL.clickWas = null; ttick('count'); }
     if (q.k === 'one') { ttick('one'); if (!(typeof handOn === 'function' && handOn())) { await gridSettled(); await rlFeelFromGroove(); } }  // by hand: nothing re-heard from Bar 1
     if (q.k === 'intro') ttick('intro');
@@ -453,7 +453,7 @@ function rlPauseEnd(go) { const el = $('#rlpause'); if (el) el.style.display = '
 // ---------- focus mode ----------
 function rlFocus(q) { document.querySelectorAll('#songbar .rlon, #songbar .rlup').forEach((x) => x.classList.remove('rlon', 'rlup'));
   const on = (sel) => { const x = $(sel); if (!x) return; x.classList.add('rlon'); for (let p = x.parentElement; p && p.id !== 'sbmid'; p = p.parentElement) p.classList.add('rlup'); };
-  if (q && q.k === 'count') ['#tfbtn', '#feelbox', '#tfprev', '#tfnext', '#tftap', '#tempotxt'].forEach(on); if (q && q.k === 'key') on('#keybtn'); }
+  if (q && q.k === 'count') ['#tfbtn', '#tfprev', '#tfnext', '#tftap', '#tempotxt'].forEach(on); if (q && q.k === 'key') on('#keybtn'); }
 // UX audit Dec 15: leaving Learn (another left icon, Esc, folding the panel) stops its loop too; only the Parts
 // play-through was stopped, so a question's 2-bar loop kept playing under Folders and Export.
 function rlBody() { const on = railsOn(), was = RL.wasOn; RL.wasOn = on; document.body.classList.toggle('rails', on); if (on !== !!was && typeof applySizes === 'function') { applySizes(); if (typeof draw === 'function' && S.full) requestAnimationFrame(() => draw()); } if (!on) rlHint(null); if (!on && RL.play) rlEndPlay(true); else if (!on && was && S.playing) stop(); }
@@ -484,8 +484,8 @@ addEventListener('keydown', (e) => {
   if (k === 'Escape' && plain && !e.shiftKey) { const cm = $('#ctx'); if (cm && cm.style.display === 'block') return; if (S.selRange || S.sel === 'part' || S.sel === 'rg') return; stop2(); return railsLeave(); }
   if (k === 'Enter' && plain) { stop2(); if (e.repeat) return; if (!e.shiftKey && typeof handNextUnsure === 'function' && handNextUnsure()) return; return e.shiftKey ? rlBack() : rlYes(); }
   if (!q || !plain) return;
-  if (q.k === 'count' && /^[1-3]$/.test(k) && !e.shiftKey) { stop2(); const c = tfCur(); tfPick({ ...c, feel: RL_FEELS[+k - 1][0] }); return rlBar(); }  // Andy 08:27 Dec 18: no Live tempo (key 4 gone)
-  if (q.k === 'count' && (typeof handOn === 'function' && handOn()) && !S.hand.bpm && /^[4-7]$/.test(k)) { const o = handPicks().find((x) => String(x.i + 3) === k); if (o) { stop2(); return handSetTempo(o.bpm); } }
+  if (q.k === 'count' && (typeof handOn === 'function' && handOn()) && !S.hand.bpm && /^[1-7]$/.test(k)) { const o = handPicks()[+k - 1]; if (o) { stop2(); return handPickPair(o); } }  // Andy's grill Dec 23: 1 = Scan's pair (as Enter), 2-7 the other readings
+  if (q.k === 'count' && /^[1-7]$/.test(k) && !e.shiftKey) { const o = tfList()[+k - 1]; if (o) { stop2(); tfPick(o); return rlBar(); } }
   if (q.k === 'count' && (typeof handOn === 'function' && handOn()) && !S.hand.bpm && /^[89]$/.test(k)) { const o = rlPartPicks()[+k - 8]; if (o) { stop2(); return handSetTempo(o.bpm); } }
   if (q.k === 'end' && (typeof handOn === 'function' && handOn()) && (k === 'q' || k === 'Q')) { stop2(); return quantizeWhole(k === 'Q' || e.shiftKey ? 'bar' : 'beat'); }  // Andy's card 23:06 Dec 20
   if (q.k === 'key' && /^[1-9]$/.test(k) && !e.shiftKey) { stop2(); return rlKeyPick(+k - 1); }

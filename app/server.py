@@ -423,7 +423,21 @@ class H(BaseHTTPRequestHandler):
                 if t_ is not None and t_ not in G.TIMES:
                     raise ValueError("time is 4/4, 3/4, 6/8 or 12/8")
                 s_ = E.rel_to_path(body["rel"])
-                E.save_mark(s_, time=t_)
+                # Andy's grill Dec 23: one tempo + time box; the time sets the old feel too (12/8, 6/8 = the triplet
+                # grid at the big beat; a shuffle is a Groove name now). The tempo comes as the song's tempo edit.
+                kw = {"time": t_}
+                fl = E.mark_of(s_).get("feel")
+                if t_ in ("12/8", "6/8"):
+                    kw["feel"] = "slow128"
+                elif fl in ("slow128", "in3"):
+                    kw["feel"] = "straight"
+                E.save_mark(s_, **kw)
+                if body.get("answer"):  # picked in the box: a Beats answer, like a feel pick was (Andy's card 23:51 Dec 19)
+                    try:
+                        import train as TR_
+                        TR_.mark_checked(body["rel"], {0})
+                    except Exception:  # noqa: BLE001
+                        pass
                 self._json({"ok": True, "time": G.time_sig(E.mark_of(s_))})
             elif u.path == "/api/song/feel":  # ADR 0082 item 15: Andy picks the feel; the grid is redone on Confirm
                 s_ = E.rel_to_path(body["rel"]); f_ = body.get("feel") or None
