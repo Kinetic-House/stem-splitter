@@ -222,6 +222,18 @@ def _new_name(old: Path, song: Path, base: str) -> str:
     return ("._" if sidecar else "") + base + rest
 
 
+LOCKED_ERAS = {"2010's", "2020's"}
+
+
+def _top_era(song: Path) -> str | None:
+    """The era folder a song already sits in, when Andy has said that folder's era is right."""
+    try:
+        top = Path(song).relative_to(E.ROOT).parts[0]
+    except ValueError:
+        return None
+    return top if top in LOCKED_ERAS else None
+
+
 def _same_album(facts: list):
     """Every song of one album gets one album year: the album's own first year when MusicBrainz knows it, else the
     latest song year (singles come out before their album)."""
@@ -260,6 +272,9 @@ def _dest(song: Path, f: dict, taken: set, files: list | None = None, join: bool
     across two eras (Thundercat's King of the Hill 2018 stays with It Is What It Is 2020)."""
     single = f["album"] == "Singles"
     era = C.era_of(f["year"] if single else (f.get("album_year") or f["year"])) or "Unknown era"
+    top = _top_era(song)
+    if top:  # Andy Dec 23 16:43: "anything in 2010's is already the year of the folder name same for 2020's"
+        era = top
     home = None if single or not join else _album_home(f)
     # Andy Dec 23 08:36: Era / Genre / "Artist - Album (year)" / Song (no separate artist folder); "Artist - Singles"
     if f["album"] == "Singles":

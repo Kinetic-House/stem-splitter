@@ -419,3 +419,13 @@ def test_web_answers_settle_unsure_songs(tmp_path, monkeypatch):
     assert rows[0]["era"] == "50's" and "50's/R&B/The Falcons - Singles/You're So Fine" in rows[0]["to"]
     sure, held = M._sure_rows(rows)
     assert len(sure) == 1 and not held
+
+
+def test_songs_in_2010s_and_2020s_keep_that_era(tmp_path, monkeypatch):
+    root, E, M = _world(tmp_path, monkeypatch)
+    f = {"artist": "Art of Noise", "title": "Moments in Love", "album": "Who's Afraid of the Art of Noise",
+         "album_year": 1984, "year": 1983, "genre": "Pop", "styles": []}
+    d, _ = M._dest(root / "2010's" / "Pop" / "x" / "Moments in Love" / "a.flac", dict(f), set(), files=[])
+    assert d.relative_to(root).parts[0] == "2010's"
+    d2, _ = M._dest(root / "Classic Rock & Pop" / "a.flac", dict(f), set(), files=[])
+    assert d2.relative_to(root).parts[0] == "80's"
