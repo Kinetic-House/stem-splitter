@@ -1114,12 +1114,12 @@ body.shell #statusmsg:not(:empty)+#jobline:not(:empty){border-left:1px solid var
 .pactive::after,#wavewrap>#rlhint.bubble,#rlflash{z-index:var(--z-float)}  /* the Check question bubble and its flash */
 body.shell #songbar{z-index:var(--z-bar)}  /* above the ruler + slide-outs so the volume/metronome sliders and key list hang over them */
 #traycol{z-index:var(--z-panel)}  /* the floating Export tray */
-#undolist,#chglist,.pop,#ctx,#stembox .sset.open,#rlbatch,.lvpop,#cdmenu,#rkstem,#lvlist{z-index:var(--z-pop)}  /* menus and pop-ups */
+#undolist,#problist,#chglist,.pop,#ctx,#stembox .sset.open,#rlbatch,.lvpop,#cdmenu,#rkstem,#lvlist{z-index:var(--z-pop)}  /* menus and pop-ups */
 #renbox,#namerow,#rlskipm,#chordbox{z-index:var(--z-pop-2)}  /* opened from another pop-up */
 #toast,.tq:hover::after,.tq:focus::after{z-index:var(--z-note)}  /* notes and hover tips */
 #overlay,#settings,#cdown,#leaveask,#rlpause{z-index:var(--z-window)}#tipbox{z-index:var(--z-window-tip)}  /* windows that grey the app out; Preferences' ⓘ tip sits on its window */
 /* Floating boxes (Andy 01:23 Dec 18): one soft shadow + one dark edge everywhere; one grey-out behind windows */
-#undolist,#chglist,.pop,#ctx,#stembox .sset.open,.lvpop,#cdmenu,#rkstem,#lvlist,#renbox,#namerow,#rlskipm,#chordbox,#tipbox,#leaveask .la-box,.waveask .la-box,#traycol,#wavewrap>#rlhint.bubble,#rlhint.bubble .bfix{border-color:var(--line-float);box-shadow:var(--shadow-pop)}
+#undolist,#problist,#chglist,.pop,#ctx,#stembox .sset.open,.lvpop,#cdmenu,#rkstem,#lvlist,#renbox,#namerow,#rlskipm,#chordbox,#tipbox,#leaveask .la-box,.waveask .la-box,#traycol,#wavewrap>#rlhint.bubble,#rlhint.bubble .bfix{border-color:var(--line-float);box-shadow:var(--shadow-pop)}
 .tq:hover::after,.tq:focus::after{border:1px solid var(--line-float);box-shadow:var(--shadow-pop)}
 #rlbatch,#wavewrap>#pads,#wavewrap>#drumrows,#toast{box-shadow:var(--shadow-pop)}  /* the Check batch box keeps its orange edge */
 #settings{border-color:var(--line-float);box-shadow:0 0 0 100vmax var(--dim),var(--shadow-pop)}
@@ -1280,18 +1280,18 @@ body.shell #footbar #rpstrip[hidden]{display:none}
 #askbox .ab-in:focus{outline:none;border-color:var(--needs)}
 
 /* the one Undo list (Andy's card 17:22 Dec 20, DESIGN.md §32): opens above the footer's Undo… button */
-#undolist{position:fixed;right:8px;width:440px;max-height:min(70vh,560px);overflow:auto;background:var(--grey-850);border:1px solid var(--line-float);border-radius:var(--radius);padding:var(--sp-1) 0;font-size:var(--fs-body);color:var(--text)}
-#undolist .uh{padding:6px 10px 4px;font-size:var(--fs-label);letter-spacing:.06em;text-transform:uppercase;color:var(--text-quiet)}
-#undolist .ur{display:flex;align-items:center;gap:var(--sp-2);padding:0 10px;min-height:26px}
-#undolist .ur:hover{background:var(--grey-700)}
-#undolist .ut{color:var(--text-quiet);min-width:56px;flex:0 0 auto}
-#undolist .uw{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#undolist .uw[data-look]{cursor:pointer}
-#undolist .ur.done{color:var(--text-faint)}#undolist .ur.done .ut{color:var(--text-faint)}
-#undolist .ur .unow{color:var(--text-quiet)}
-#undolist .ur.chg{color:var(--needs-soft)}
-#undolist .sep{height:1px;background:var(--line-row);margin:var(--sp-1) 0}
-#undolist .unone{padding:4px 10px 6px;color:var(--text-quiet)}
+#undolist,#problist{position:fixed;right:8px;width:440px;max-height:min(70vh,560px);overflow:auto;background:var(--grey-850);border:1px solid var(--line-float);border-radius:var(--radius);padding:var(--sp-1) 0;font-size:var(--fs-body);color:var(--text)}
+#undolist .uh,#problist .uh{padding:6px 10px 4px;font-size:var(--fs-label);letter-spacing:.06em;text-transform:uppercase;color:var(--text-quiet)}
+#undolist .ur,#problist .ur{display:flex;align-items:center;gap:var(--sp-2);padding:0 10px;min-height:26px}
+#undolist .ur:hover,#problist .ur:hover{background:var(--grey-700)}
+#undolist .ut,#problist .ut{color:var(--text-quiet);min-width:56px;flex:0 0 auto}
+#undolist .uw,#problist .uw{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#undolist .uw[data-look],#problist .uw[data-look]{cursor:pointer}
+#undolist .ur.done,#problist .ur.done{color:var(--text-faint)}#undolist .ur.done .ut{color:var(--text-faint)}
+#undolist .ur .unow,#problist .ur .unow{color:var(--text-quiet)}
+#undolist .ur.chg,#problist .ur.chg{color:var(--needs-soft)}
+#undolist .sep,#problist .sep{height:1px;background:var(--line-row);margin:var(--sp-1) 0}
+#undolist .unone,#problist .unone{padding:4px 10px 6px;color:var(--text-quiet)}
 /* Andy 21:21 Dec 20: one busy sign while the app loads or works: a turning ring + what it's doing, at the right end of the footer.
    The mouse shows the busy arrow too (it still clicks). */
 #busy{flex:0 0 auto;display:flex;align-items:center;gap:var(--sp-2);margin-left:auto;padding-left:var(--sp-3);color:var(--grey-0);font-size:13px;white-space:nowrap}
@@ -1422,3 +1422,17 @@ body[data-tab=export] #xview{display:flex;flex-direction:column;flex:1 1 auto;mi
    parts, loops or Bar 1; the ruler is minutes:seconds */
 body.plainsong #lockbtn,body.plainsong #nextbtn,body.plainsong #sbmid>.grp:not(#trslot),body.plainsong #seltxt,body.plainsong #qzone,body.plainsong #xname,
 body.plainsong #partsband,body.plainsong #loopband,body.plainsong #fillband,body.plainsong #ruler .bar1{display:none!important}
+
+/* The footer (Andy's grill Dec 23, thread "Make the footer easier to read", DESIGN.md §34): notes and the busy sign at the left,
+   Scan / Check progress centred with a thin ✕, ⚠ N and History at the right, never moving */
+body.shell #footbar #rpstrip{position:absolute;left:50%;top:0;bottom:0;transform:translateX(-50%);margin:0;max-width:40%;z-index:1}
+#footbar .strow{gap:var(--sp-2)}#footbar .strow .stx{flex:0 1 auto}
+#footbar .stopx{display:flex;align-items:center;justify-content:center;flex:0 0 auto;width:18px;height:18px;padding:0;border:0;border-radius:var(--radius);background:transparent;color:var(--grey-500);cursor:pointer}
+#footbar .stopx:hover{color:var(--grey-0);background:var(--grey-750)}#footbar .stopx:focus-visible{outline:1px solid var(--grey-300)}
+#busy{margin-left:0;padding-left:0}
+body.shell #busy:not([hidden])+#statusmsg:not(:empty){border-left:1px solid var(--grey-750);padding-left:var(--sp-3)}
+body.shell #statusmsg:not(:empty)+#jobline:not(:empty){border-left:0;padding-left:0}
+body.shell #footbar #probbtn{color:var(--needs-soft)}body.shell #footbar #probbtn:hover{color:var(--needs)}
+#problist .ua{color:var(--text-quiet)}#problist .ut{min-width:0;text-align:right}#problist .uw[data-prel]{cursor:pointer}#problist .uw[data-prel]:hover{color:var(--grey-0)}
+#undolist .uwarn{color:var(--needs-soft)}
+#undolist .uend,#problist .uend{justify-content:flex-end}

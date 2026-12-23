@@ -56,9 +56,9 @@ function dlClick(e) {
 function dlMenu(e) {
   const r = e.target.closest('[data-dlneeds]'); if (!r) return; e.preventDefault();
   const path = r.dataset.dlneeds, items = ((S.dl || {}).genres || []).map((g) => [esc(g), async () => {
-    status(`Filing as ${g}…`, 3000);
+    status(`Filing into ${g}…`, 3000);
     try { const out = await api('/api/downloads/genre', { path, genre: g }); const row = (out.songs || [])[0];
-      status(row && row.step === 'filed' ? `Filed in ${row.era} › ${row.genre}` : `Not filed: ${(row && row.skipped) || 'unknown'}`, 5000); } catch (x) { status(x.message, 5000); }
+      status(row && row.step === 'filed' ? `Filed · ${row.era} › ${row.genre}` : `Not filed · ${(row && row.skipped) || 'unknown'}`, 5000); } catch (x) { status(x.message, 5000); }
     dlLoad(true); }]);
   showCtx([[`<span class="mut">File as…</span>`, () => {}], null, ...items], e);
 }

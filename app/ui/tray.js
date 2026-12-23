@@ -336,16 +336,16 @@ async function removeSongs(only) {  // Andy 05:42 Dec 18: "delete it from everyw
   const tk = [...(S.ticked || [])], rels = only ? [only] : tk.length ? tk : S.libRel ? [S.libRel] : S.song ? [S.song] : [];
   if (!rels.length) return status('Pick a song first');
   let pv = null; try { pv = await api('/api/songs/remove/preview', { rels }); } catch (x) { return status(x.message, 6000), false; }
-  const songs = pv.songs || []; if (!songs.length) return status('That song is already gone', 4000), false;
+  const songs = pv.songs || []; if (!songs.length) return status('Song already gone', 4000), false;
   const pl = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
   const line = (x) => { const bits = [x.stems ? pl(x.stems, 'stem') : 'no stems', x.rack ? 'rack in Live' : '', x.tests.length ? 'test ' + x.tests.join(', ') : '', x.set || x.checked ? 'your answers' : ''].filter(Boolean);
     return `• ${qName(x.rel)}\n    ${bits.join(' · ')}`; };
   const list = songs.slice(0, 6).map(line).join('\n') + (songs.length > 6 ? `\n…and ${songs.length - 6} more` : '');
   const one = songs.length === 1;
-  if (!(await askBox(`Delete ${one ? 'this song' : songs.length + ' songs'} from everywhere?`, 'Delete', 'Enter', `${esc(list)}\n\n${one ? 'Its' : 'Their'} files go to the Trash. ${one ? 'It leaves' : 'They leave'} the library, tests and Scan's answers. Undo… (bottom right) brings ${one ? 'it' : 'them'} back.`))) return false;
+  if (!(await askBox(`Delete ${one ? 'this song' : songs.length + ' songs'} from everywhere?`, 'Delete', 'Enter', `${esc(list)}\n\n${one ? 'Its' : 'Their'} files go to the Trash. ${one ? 'It leaves' : 'They leave'} the library, tests and Scan's answers. You can undo it in History.`))) return false;
   try { const r = await api('/api/songs/remove', { rels: songs.map((x) => x.rel) });
     if (S.song && rels.includes(S.song)) S.song = null; S.ticked = new Set(); listChanged();
-    status(`Deleted ${pl(r.songs, 'song')} (${pl(r.files, 'file')} to the Trash) · Undo… (bottom right) takes it back`, 8000); undoListRefresh();
+    status(`${pl(r.songs, 'song')} moved to the Trash`, 6000); undoListRefresh();
     if (typeof testsLoad === 'function') testsLoad(true);
     await openFolder(S.folder); return true; } catch (x) { status(x.message, 6000); return false; } }  // true: deleted (Learn opens the next song)
 function exportRels() { // only the songs the Export tab lists, in the open folder (a bare export renamed every done song on the drive;
@@ -407,41 +407,95 @@ function libSize() { const n = typeof slCount === 'function' ? slCount() : null;
 function idleLine() { const e = $('#libsize'); if (e) e.textContent = libSize(); const q = $('#lsq'), ls = libSize(); if (q) q.placeholder = ls ? 'Search ' + ls : 'Search…'; return ''; } // ADR 0081: the folder status and what to answer next live in the learn tray
 // Andy 00:07 Dec 18: the footer says a running job in plain words, "Scanning 3 of 6 · Electric Khalid" (hover: folder, step, file)
 function jobLine(j) { const verb = j.kind === 'export' ? 'Exporting' : j.kind === 'group' ? 'Grouping' : j.kind === 'keys' ? 'Checking keys' : j.kind === 'sections' ? 'Cutting loops' : /split|modal|upload/i.test(j.step || '') ? 'Splitting' : 'Scanning';
-  const n = j.total ? ` ${Math.min(j.total, (j.done || 0) + 1)} of ${j.total}` : '', song = j.song ? shortName(j.song).replace(/ – /, '\u0000').split('\u0000').pop() : '';
+  const n = j.total ? ` ${Math.min(j.total, (j.done || 0) + 1)} of ${j.total}` : '', song = j.song ? logSong(j.song).title : '';
   return `${verb}${n}${song ? ' · ' + song : ''}`; }
-// Andy 00:09 Dec 18: after a run the footer says the diary's last line in plain words; the clock, file names and the
-// computer's error text stay in Log (and show on hover).
-function plainLog(line) { let t = String(line || '').replace(/^\d{1,2}:\d\d(:\d\d)?\s+/, '').trim();
-  const fin = t.match(/^Scan finished: (\d+) done(?:, (\d+) failed)?/); if (fin) { const d = +fin[1], b = +(fin[2] || 0); return `Scan done: ${d + b} song${d + b === 1 ? '' : 's'}${b ? ' · ' + b + ' failed' : ''}`; }
-  if (/^WARNING: the Mac is on battery/.test(t)) return 'On battery: plug in the Mac';
-  t = t.replace(/[^:]*?\.(flac|wav|mp3|aiff?)\b/gi, (m) => { const nm = shortName(m.trim()); return nm.split(' – ').pop(); });
-  const err = t.search(/\b[A-Z]\w*(Error|Exception)\b|Traceback/);
-  if (err > 0) { const parts = t.slice(0, err).replace(/[:\s(]+$/, '').split(/:\s*/); const song = parts.pop(); return `${song}: ${parts.join(' ') || 'scan'} failed`; }
-  return t.replace(/\s*\([^()]*\)\.?$/, '').replace(/^skip (.+?): /, '$1 skipped: ').replace(/\.$/, ''); }
-// Andy's card 17:22 Dec 20: one Undo list, always in the footer next to Log (no Undo buttons that vanish)
-const FOOT_TAIL = '<button class="tb" id="undolistbtn" title="Everything you can take back, newest first" aria-haspopup="dialog">Undo…</button><button class="tb" id="logbtn">Log</button>';
+// ---------- the footer (Andy's grill Dec 23, thread "Make the footer easier to read", DESIGN.md §34)
+// Left: short notes and the busy sign, both fade. Centre: Scan / Check progress with a thin ✕ (shell.js stripHtml).
+// Right, never moving: ⚠ N (songs that failed, opens a small list) and History (undo + what the app did, one list).
+// Words: "Scanning 3 of 6 · song", "6 songs scanned", "Can't X · why", "Song · what went wrong".
+const logBody = (line) => String(line || '').replace(/^\d{1,2}:\d\d(:\d\d)?\s+/, '').trim();
+// a file name as the song: no tempo/key in front, no ending, "Title · Artist"
+function logSong(fn) { let n = String(fn || '').trim().split('/').pop().replace(/\.(flac|wav|mp3|aiff?)$/i, '').replace(/ \((ful|drm|ton|vox)\)$/, '');
+  n = n.replace(/^\d+(\.\d+)?(_[A-G][#b]?m?)?[\s_]*(-\s+)?/, '').replace(/ - [A-G][#b]?m?$/, '');
+  const pr = n.split(' - '); return pr.length > 1 ? { title: pr.slice(1).join(' - '), artist: pr[0] } : { title: n, artist: '' }; }
+const REASON = [[/beat grid ahead failed|grid failed/i, 'no beat grid'], [/warp failed/i, 'couldn’t warp'], [/can'?t decode|damaged|bad file/i, 'damaged file'],
+  [/split failed/i, 'split failed'], [/scan failed/i, 'scan failed']];
+function plainWhy(t) { for (const [re, w] of REASON) if (re.test(t)) return w; return t.replace(/\s*\([^()]*\)\s*$/, '').replace(/\.$/, '').replace(/^./, (c) => c.toLowerCase()); }
+// a log line that is a song (or run) that went wrong, else null
+function logProblem(line) { const t = logBody(line); if (/^Scan finished/.test(t)) return null;
+  let m = t.match(/^skip (.+?): (.*)$/); if (m) return { file: m[1], ...logSong(m[1]), why: plainWhy(m[2]), line };
+  m = t.match(/^STOPPED: (.*)$/); if (m) return { title: 'Scan stopped', artist: '', why: plainWhy(m[1]), line };
+  m = t.match(/^Watch: scan failed/); if (m) return { title: 'New songs', artist: '', why: 'scan failed', line };
+  m = t.match(/^split failed: (.*)$/); if (m) return { title: 'Split', artist: '', why: plainWhy(m[1]).slice(0, 80), line };
+  m = t.match(/^(.+?\.(?:flac|wav|mp3|aiff?)): (.*\bfailed\b.*)$/i); if (m) return { file: m[1], ...logSong(m[1]), why: plainWhy(m[2]), line };
+  return null; }
+// a log line worth one plain line in History (and a fading note when it lands), else ''
+function logHeadline(line) { const t = logBody(line); let m;
+  if ((m = t.match(/^Scan finished: (\d+) done(?:, (\d+) failed)?/))) { const n = +m[1] + +(m[2] || 0); return `${n} song${n === 1 ? '' : 's'} scanned`; }
+  if ((m = t.match(/^Stopped\. (\d+) song/))) return `Scan stopped · ${m[1]} waiting`;
+  if (/^WARNING: the Mac is on battery/.test(t)) return 'On battery · plug in the Mac';
+  if ((m = t.match(/^Watch: (\d+) new songs? added/))) return `${m[1]} new song${m[1] === '1' ? '' : 's'} added`;
+  if ((m = t.match(/^Rescan: (\d+) songs? reset/))) return `${m[1]} song${m[1] === '1' ? '' : 's'} reset for a rescan`;
+  if (/^Undid rescan/.test(t)) return 'Rescan undone';
+  if ((m = t.match(/^Sorted (\d+) earlier songs: (.*)$/))) return `${m[1]} songs sorted · ${m[2]}`;
+  if ((m = t.match(/^Confirmed (\d+) Easy/))) return `${m[1]} Easy song${m[1] === '1' ? '' : 's'} set`;
+  if ((m = t.match(/^Sent (\d+) Set-all/))) return `${m[1]} song${m[1] === '1' ? '' : 's'} back in Check`;
+  if ((m = t.match(/^([^:]+): (\d+) songs$/))) return `Scan started · ${m[1]}, ${m[2]} songs`;
+  return ''; }
+// what the old footer said for a line (kept for the tip on History rows)
+function plainLog(line) { const p = logProblem(line); if (p) return `${p.title} · ${p.why}`; return logHeadline(line) || logBody(line).replace(/\s*\([^()]*\)\.?$/, '').replace(/\.$/, ''); }
+// a log line's time today (or yesterday when it reads later than now)
+function logAt(line) { const m = String(line || '').match(/^(\d{1,2}):(\d\d)(?::(\d\d))?/); if (!m) return 0; const d = new Date(); d.setHours(+m[1], +m[2], +(m[3] || 0), 0);
+  if (d.getTime() > Date.now() + 60000) d.setDate(d.getDate() - 1); return d.getTime(); }
+// problems Andy hasn't cleared yet (Clear remembers the lines, so a restart doesn't bring them back)
+const PROB_KEY = 'stemapp.probCleared';
+function probCleared() { try { return new Set(JSON.parse(localStorage.getItem(PROB_KEY) || '[]')); } catch (_) { return new Set(); } }
+function problems() { const gone = probCleared(), seen = new Set(), out = [];
+  for (const l of ((S.job || {}).log || [])) { if (gone.has(l)) continue; const p = logProblem(l); if (!p) continue; const k = p.title + '|' + p.why; if (seen.has(k)) continue; seen.add(k); out.push(p); }
+  return out.reverse(); }
+function probClear() { const all = [...probCleared(), ...((S.job || {}).log || []).filter((l) => logProblem(l))]; localStorage.setItem(PROB_KEY, JSON.stringify(all.slice(-500))); }
+const ICX = '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>';
+function footTail() { const n = problems().length;
+  return (n ? `<button class="tb jprob" id="probbtn" title="${n} problem${n === 1 ? '' : 's'}" aria-label="${n} problem${n === 1 ? '' : 's'}" aria-haspopup="dialog">⚠ ${n}</button>` : '')
+    + '<button class="tb" id="undolistbtn" title="What the app did, newest first; undo from here" aria-haspopup="dialog">History</button>'; }
+let footSeen = null;  // the newest log line already shown as a note
 function renderJob() {
-  const j = S.job || {};
-  const pct = j.total ? Math.round(100 * j.done / j.total) : 0;
-  const last = (j.log || []).slice(-1)[0] || '';
-  const teach = false;  // ADR 0089: a batch never waits to be taught
-  const batt = j.running && j.battery ? '<span class="jwarn" title="The run stops if the battery dies; it picks up again when the app restarts">On battery: plug in the Mac</span>' : '';
-  $('#jobline').innerHTML = teach ? `<span style="color:#7fd1ff">Waiting for you to mark songs so Scan can learn: ${Object.entries(j.teach.groups).map(([g, v]) => esc(g) + ' (' + v.count + ')').join(', ')}. Scan: beats › pick the group › mark 5 songs › Fit › Apply.</span>${batt}<div style="flex:1"></div><button class="tb" id="teachopen">Scan: beats</button><button class="tb" id="teachgo" title="Run these groups' Ones with the current numbers">Continue without it</button>${FOOT_TAIL}`
-    : j.running ? `<div style="flex:1"></div>${FOOT_TAIL}`  // Andy 18:44 Dec 18: a running job shows in the strip at the top of the left panel (shell.js stripHtml), not here
-    : j.error ? `<span class="jwarn">Stopped: ${esc(j.error)}</span><div style="flex:1"></div>${FOOT_TAIL}`
-    : (j.log || []).length ? `<span${/\d+ failed|failed$/.test(plainLog(last)) ? ' class="jwarn"' : ''} title="${esc(last)}">${esc(plainLog(last))}</span>${/\d+ failed/.test(last) ? '<button class="tb" id="jobprob" title="Open the Problems tab: failed, damaged and no-beat songs">Show them</button>' : ''}<div style="flex:1"></div>${FOOT_TAIL}` : idleLine() + '<div style="flex:1"></div>' + FOOT_TAIL;
-  $('#log').textContent = (j.log || []).join('\n');
+  const j = S.job || {}, log = j.log || [], last = log[log.length - 1] || '';
+  // a new finished line ("6 songs scanned") shows once as a note on the left and fades
+  if (footSeen !== null && last !== footSeen) { const i = log.lastIndexOf(footSeen), fresh = (i < 0 ? log.slice(-1) : log.slice(i + 1)).map(logHeadline).filter(Boolean);  /* an old list never pours out */ if (fresh.length) status(fresh[fresh.length - 1], 6000); }
+  footSeen = last;
+  const batt = j.running && j.battery ? '<span class="jwarn" title="The run stops if the battery dies; it picks up again when the app restarts">On battery · plug in the Mac</span>' : '';
+  const h = `${batt}<div style="flex:1"></div>${footTail()}`;
+  if ($('#jobline').dataset.h !== h) { $('#jobline').dataset.h = h; $('#jobline').innerHTML = h; }
+  $('#log').textContent = log.join('\n');
+  if ($('#problist')) probListOpen();
   if (typeof stripRender === 'function') stripRender();
 }
-$('#jobline').addEventListener('click', async (e) => {
-  if (e.target.id === 'openflag') return openSong(e.target.dataset.rel);
-  if (e.target.closest('#jobstop')) { e.target.closest('#jobstop').disabled = true; try { const r = await api('/api/job/stop', {}); if (!r.ok) status(r.why || 'Nothing to stop', 4000); } catch (x) { status(x.message, 4000); } return refreshTray(); }
-  if (e.target.id === 'logbtn') { const l = $('#log'); l.style.display = l.style.display === 'block' ? 'none' : 'block'; l.scrollTop = 1e9; }
-  if (e.target.id === 'jobprob') { S.lfilter = 'problems'; listChanged(); return renderTray(); }
-  if (e.target.id === 'jobopen') { openFolder(e.target.dataset.fo); return; }
-  if (e.target.id === 'teachgo') { if (await askBox('Run the untaught groups with the current numbers?', 'Run them', 'Enter')) { await api('/api/batch/continue', {}); refreshTray(); } return; }
-  if (e.target.id === 'undolistbtn') return $('#undolist') ? undoListClose() : undoListOpen();
+$('#jobline').addEventListener('click', (e) => {
+  const t = e.target.closest('button'); if (!t) return;
+  if (t.id === 'probbtn') { undoListClose(); return $('#problist') ? probListClose() : probListOpen(); }
+  if (t.id === 'undolistbtn') { probListClose(); return $('#undolist') ? undoListClose() : undoListOpen(); }
 });
+addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('#log').style.display === 'block' && !$('#undolist') && !$('#problist') && !$('#askbox')) { e.preventDefault(); e.stopImmediatePropagation(); logToggle(false); } }, true);
+function logToggle(on) { const l = $('#log'); l.style.display = (on ?? l.style.display !== 'block') ? 'block' : 'none'; l.scrollTop = 1e9; }
+
+// ---------- ⚠ N: songs that went wrong (Andy's cards 20:41-20:55 Dec 23): a small list above the button, song and a plain
+// reason; clicking a song opens it; Clear empties the list (the lines stay in History and Full log).
+function popBottom(el) { const ft = $('#footbar') || $('#jobline'); el.style.bottom = (ft ? Math.max(8, innerHeight - ft.getBoundingClientRect().top + 4) : 34) + 'px'; }
+function probRel(p) { if (!p.file) return ''; const fn = p.file.split('/').pop(); const x = (S.tray || []).find((y) => y.rel.split('/').pop() === fn) || (S.lib || []).find((y) => y.rel.split('/').pop() === fn); return x ? x.rel : ''; }
+function probListOpen() { const ps = problems(); if (!ps.length) return probListClose();
+  let el = $('#problist'); if (!el) { el = document.createElement('div'); el.id = 'problist'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Problems'); document.body.appendChild(el); }
+  popBottom(el);
+  const h = `<div class="uh">${ps.length} problem${ps.length === 1 ? '' : 's'}</div>` + ps.map((p) => { const rel = probRel(p);
+    return `<div class="ur"><span class="uw" ${rel ? `data-prel="${esc(rel)}" title="Open this song"` : ''}>${esc(p.title)}${p.artist ? ` <span class="ua">· ${esc(p.artist)}</span>` : ''}</span><span class="ut" title="${esc(logBody(p.line))}">${esc(p.why)}</span></div>`; }).join('')
+    + '<div class="ur uend"><button class="tb" id="probclear" title="Empty this list (the lines stay in History)">Clear</button></div>';
+  if (el.dataset.h !== h) { el.dataset.h = h; el.innerHTML = h; } }
+function probListClose() { const el = $('#problist'); if (el) el.remove(); }
+document.addEventListener('click', (e) => { const el = $('#problist'); if (!el) return;
+  if (!e.target.closest('#problist')) { if (!e.target.closest('#probbtn')) probListClose(); return; }
+  if (e.target.closest('#probclear')) { probClear(); probListClose(); return renderJob(); }
+  const s = e.target.closest('[data-prel]'); if (s) { probListClose(); return openSong(s.dataset.prel); } });
+addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('#problist')) { e.preventDefault(); e.stopImmediatePropagation(); probListClose(); } }, true);
 
 // ---------- the one Undo list (Andy's card 17:22 Dec 20, thread "Find what in the app could be unified", DESIGN.md §32)
 // Footer > Undo… opens it. Top: the open song (⌘Z still steps back through unsaved edits; Revert; every saved version
@@ -452,7 +506,7 @@ const undoWhen = (t) => { const d = new Date(t), now = new Date(); if (isNaN(d))
   return d.toDateString() === now.toDateString() ? d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : d.toLocaleDateString([], { month: 'short', day: 'numeric' }); };
 const verAt = (a) => new Date(String(a || '').replace(' ', 'T'));
 async function undoListOpen() {
-  let el = $('#undolist'); if (!el) { el = document.createElement('div'); el.id = 'undolist'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Undo'); document.body.appendChild(el); }
+  let el = $('#undolist'); if (!el) { el = document.createElement('div'); el.id = 'undolist'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'History'); document.body.appendChild(el); }
   const ft = $('#footbar') || $('#jobline'); el.style.bottom = (ft ? Math.max(8, innerHeight - ft.getBoundingClientRect().top + 4) : 34) + 'px';
   el.innerHTML = '<div class="unone">Loading…</div>';
   const rel = S.song, [H, A] = await Promise.all([rel ? api('/api/song/history?rel=' + encodeURIComponent(rel)).catch(() => null) : null, api('/api/undo/list', {}).catch((x) => ({ error: x.message }))]);
@@ -469,9 +523,15 @@ async function undoListOpen() {
     h += '<div class="sep"></div>';
   }
   const items = (A && A.items) || [];
-  h += '<div class="uh">Whole app</div>' + (A && A.error ? `<div class="unone">${esc(A.error)}</div>` : items.length
-    ? items.map((x) => row(undoWhen(x.at * 1000), esc(x.what) + (x.undone ? ' <span class="unow">· undone</span>' : ''), x.undone ? '' : `<button class="tb" data-uid="${esc(x.id)}">Undo</button>`, x.undone ? 'done' : '')).join('')
-    : '<div class="unone">Nothing to take back yet.</div>');
+  // Andy 20:46-20:48 Dec 23: Undo… and Log are one History list: what can be taken back and what the app did (scans
+  // started and done, songs that went wrong) in plain words, newest first; Full log… shows the computer's own lines
+  const done = items.map((x) => ({ at: x.at * 1000, html: row(undoWhen(x.at * 1000), esc(x.what) + (x.undone ? ' <span class="unow">· undone</span>' : ''), x.undone ? '' : `<button class="tb" data-uid="${esc(x.id)}">Undo</button>`, x.undone ? 'done' : '') }));
+  const said = [];
+  for (const l of ((S.job || {}).log || []).slice(-400)) { const p = logProblem(l), hl = p ? '' : logHeadline(l); if (!p && !hl) continue;
+    said.push({ at: logAt(l), html: row(undoWhen(logAt(l)), p ? `<span class="uwarn">${esc(p.title)} · ${esc(p.why)}</span>` : esc(hl), '', '', `title="${esc(logBody(l))}"`) }); }
+  const all = done.concat(said.slice(-30)).sort((a, b) => b.at - a.at);
+  h += '<div class="uh">Whole app</div>' + (A && A.error ? `<div class="unone">${esc(A.error)}</div>` : '') + (all.length ? all.map((x) => x.html).join('') : '<div class="unone">Nothing here yet</div>')
+    + '<div class="ur uend"><button class="tb" id="fulllog" title="Every line the app wrote, with times and the computer’s own words">Full log…</button></div>';
   el.innerHTML = h; el._items = items;
 }
 function undoListClose() { const el = $('#undolist'); if (el) el.remove(); }
@@ -479,11 +539,12 @@ function undoListRefresh() { if ($('#undolist')) undoListOpen(); }
 document.addEventListener('click', async (e) => {
   const el = $('#undolist'); if (!el) return;
   if (!e.target.closest('#undolist')) { if (!e.target.closest('#undolistbtn, #askbox')) undoListClose(); return; }
+  if (e.target.closest('#fulllog')) { undoListClose(); return logToggle(true); }
   const rv = e.target.closest('[data-urevert]'); if (rv) { undoListClose(); return revertSong(); }
   const lk = e.target.closest('[data-look]'); if (lk) { undoListClose(); return openVersion(+lk.dataset.look); }
   const v = e.target.closest('[data-uver]'); if (v) { const rel = S.song; if (!rel) return;
     if (!(await askBox(`Go back to this version of ${esc(shortName(rel))}?`, 'Go back', 'Enter', 'It becomes the current one. The later versions stay in this list, so you can come back.'))) return;
-    try { await api('/api/song/version/use', { rel, i: +v.dataset.uver }); S.dirty = false; await openSong(rel, true, true); refreshTray(); status('Went back to that version', 4000); } catch (x) { status(x.message, 5000); }
+    try { await api('/api/song/version/use', { rel, i: +v.dataset.uver }); S.dirty = false; await openSong(rel, true, true); refreshTray(); status('Went back', 4000); } catch (x) { status(x.message, 5000); }
     return undoListRefresh(); }
   const u = e.target.closest('[data-uid]'); if (!u) return; const x = (el._items || []).find((y) => y.id === u.dataset.uid); if (!x) return;
   if (!(await askBox(`Undo: ${esc(x.what)}?`, 'Undo', 'Enter', esc(x.how || '')))) return;
@@ -654,7 +715,7 @@ function boardHtml(B) {
   return h + '<div style="height:10px"></div>';
 }
 async function boardClick(e) {
-  const c = e.target.closest('#bdcheck'); if (c) { try { const x = await api('/api/scoreboard/check', {}); status(x.started ? 'Checking Scan against your answers…' : `Not started: ${x.why}`, 5000); } catch (y) { status(y.message); } setTimeout(loadTuning, 1500); return true; }
+  const c = e.target.closest('#bdcheck'); if (c) { try { const x = await api('/api/scoreboard/check', {}); status(x.started ? 'Scoring Scan…' : `Not started: ${x.why}`, 5000); } catch (y) { status(y.message); } setTimeout(loadTuning, 1500); return true; }
   const r = e.target.closest('[data-bdmk]'); if (r) { S.boardOpen = Object.assign({}, S.boardOpen, { [r.dataset.bdmk]: !(S.boardOpen || {})[r.dataset.bdmk] }); S.learnKey = null; learnTray(); return true; }
   const o = e.target.closest('[data-bdrel]'); if (o) { openSong(o.dataset.bdrel); return true; }
   return false;
@@ -665,9 +726,9 @@ async function tuneClick(e) {
   const a = e.target.closest('[data-tuask]'); if (a) { const [o, f, mk] = a.dataset.tuask.split('|');
     try { const x = await api('/api/tuning/ask', { prefix: qPrefix(), kind: o + '|' + f, marker: mk }); status(x.songs.length ? `${x.songs.length} song${x.songs.length === 1 ? '' : 's'} added to Check` : 'No unset songs of this kind left', 5000); await refreshQs(); listChanged(); renderTray(); loadTuning(); } catch (y) { status(y.message); } return; }
   const z = e.target.closest('[data-tureset]'); if (z) { const [o, f, mk] = z.dataset.tureset.split('|'), lab = (TUNE_ROWS.find((t) => t[0] === mk) || [])[1];
-    if (!(await askBox(`Reset what Scan learned about the ${esc(lab)} on <b>${esc(kindName(o + '|' + f))}</b> songs?`, 'Reset', 'Enter', 'Its score and settings go back to default so it asks again. Set songs don\'t change. Undo… (bottom right) takes it back.'))) return;
+    if (!(await askBox(`Reset what Scan learned about the ${esc(lab)} on <b>${esc(kindName(o + '|' + f))}</b> songs?`, 'Reset', 'Enter', 'Its score and settings go back to default so it asks again. Set songs don\'t change. You can undo it in History.'))) return;
     try { const x = await api('/api/tuning/reset', { prefix: qPrefix(), kind: o + '|' + f, marker: mk });
-      status(`Reset the ${lab} for ${kindName(o + '|' + f)} · Undo… (bottom right) takes it back`, 8000); undoListRefresh();
+      status(`${lab[0].toUpperCase() + lab.slice(1)} reset · ${kindName(o + '|' + f)}`, 6000); undoListRefresh();
       loadTuning(); refreshQs(); } catch (y) { status(y.message); } }
 }
 // Andy 2026-12-13 23:03 (library-unify.md): no right panel. One drop-down over the list: Listen (setup questions / progress),
@@ -814,7 +875,7 @@ async function refreshTray(poll) {
     else if (r.job.running) { const fin = new Set(S.tray.filter((x) => x.st === 'done' || x.st === 'failed').map((x) => x.rel)), prev = S.finSeen;
       if (prev) { const fresh = [...fin].filter((rel) => !prev.has(rel) && (trayOf(rel) || {}).st === 'done'); if ([...fin].some((rel) => !prev.has(rel))) reloadLib(); if (fresh.length) {  /* audit Dec 15: a failed song isn't "ready to check" */
         if (S.song && fresh.includes(S.song) && !S.dirty) openSong(S.song, true);
-        status(`${fresh.length === 1 ? fresh[0].split('/').pop().replace(/\.(flac|wav)$/i, '') + ' is' : fresh.length + ' songs are'} ready to check`, 4000); } }
+        status(fresh.length === 1 ? `Ready to check · ${logSong(fresh[0]).title}` : `${fresh.length} songs ready to check`, 4000); } }
       S.finSeen = fin; }
     wasRunning = r.job.running; if (!r.job.running) S.finSeen = null;
   } catch (x) { /* server restarting */ } finally { trayBusy = false; }

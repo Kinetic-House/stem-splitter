@@ -252,7 +252,7 @@ const PUSH = (() => {
       for (const [cc, [x, y]] of Object.entries(BTN_POS)) P.out.send([0xb0, +cc, ring(dist(x, y)) ? (RGB_BTN.has(+cc) ? w : 127) : 0]);
       if (++k < 16) setTimeout(step, 50); else { P.anim = false; P.sent = {}; leds(); } };
     step(); }
-  function hello(n) { if (!P.out || P.safe) return; if (n > 5) { P.status = 'Push did not answer: press Reconnect'; status('Push not answering · check the cable, then Reconnect', 5000); try { renderPads(); } catch (x) { /* ignore */ } return; }
+  function hello(n) { if (!P.out || P.safe) return; if (n > 5) { P.status = 'Push did not answer: press Reconnect'; status('Push not answering · check the cable', 5000); try { renderPads(); } catch (x) { /* ignore */ } return; }
     try { P.out.send([0xf0, 0x7e, 0x7f, 0x06, 0x01, 0xf7]); P.out.send([0xf0, 0x00, 0x21, 0x1d, 0x01, 0x01, 0x0a, 0xf7]); } catch (x) { /* no sysex */ }
     P.helloT = setTimeout(() => hello(n + 1), 600); }
   function leds() { if (!P.out || P.anim) return; const sent = P.sent || (P.sent = {});
@@ -285,7 +285,7 @@ const PUSH = (() => {
       const pc = SWAP(+cc); if (x.st === 'blink') { P.out.send([0xb0, pc, 0]); P.out.send([0xbe, pc, x.v]); } else P.out.send([0xb0, pc, x.v]); }  // channel 14 = blink every quarter (Push 2 manual, LED animation)
     [[36, 1, false], [37, 1, true], [38, 0.5, false], [39, 0.5, true], [40, 0.25, false], [41, 0.25, true], [42, 0.125, false], [43, 0.125, true]].forEach(([cc, g, t]) => { const on = S.gridFixed === g && !!S.triplet === t, v = palIdx('#ffffff', !on); /* grid buttons: white, bright = the one in use (DESIGN.md §7) */ if (sent['c' + cc] !== v) { P.out.send([0xb0, cc, v]); sent['c' + cc] = v; } }); if (P.palDirty) { P.out.send([0xf0, 0x00, 0x21, 0x1d, 0x01, 0x01, 0x05, 0xf7]); P.palDirty = false; } }
   async function connect(ask) {
-    if (!navigator.requestMIDIAccess) { if (ask) status('No MIDI here · use Chrome for the Push', 6000); return; }
+    if (!navigator.requestMIDIAccess) { if (ask) status('No MIDI · use Chrome for the Push', 6000); return; }
     try { const acc = await navigator.requestMIDIAccess({ sysex: true }); P.acc = acc;
       const pick = (m) => [...m.values()].find((p) => /push 2/i.test(p.name) && /user/i.test(p.name)) || [...m.values()].find((p) => /push 2/i.test(p.name) && !/live/i.test(p.name));
       if (P.in) P.in.onmidimessage = null; P.in = pick(acc.inputs); P.out = pick(acc.outputs) || null; P.sent = {}; Object.keys(pal).forEach((k) => delete pal[k]); palN = 1;
@@ -296,7 +296,7 @@ const PUSH = (() => {
       P.safe = false; clearTimeout(P.helloT); if (P.out) { P.anim = true; /* everything dark until the Push answers */ try { dark(); P.out.send([0xf0, 0x00, 0x21, 0x1d, 0x01, 0x01, 0x0a, 0x01, 0xf7]); P.out.send([0xf0, 0x00, 0x21, 0x1d, 0x01, 0x01, 0x17, 0x08, 0xf7]); /* touch strip: a point, no spring-back to centre */ } catch (x) { /* no sysex */ } hello(0); }
       acc.onstatechange = () => { if (!P.reconT) P.reconT = setTimeout(() => { P.reconT = null;  /* opening our own ports also fires this: only reconnect when the Push ports really changed (plugged / unplugged), so the pulse plays once */
         const i2 = pick(acc.inputs), o2 = pick(acc.outputs) || null, live = (p) => !p || p.state === 'connected'; if (i2 && P.in && i2.id === P.in.id && (o2 && o2.id) === (P.out && P.out.id) && live(P.in) && live(P.out)) return; connect(false); }, 500); };
-      if (ask) status(P.in ? 'Push 2 connected' : 'No Push 2 found · plug it in and try again', 8000);
+      if (ask) status(P.in ? 'Push connected' : 'No Push · plug it in', 8000);
       renderPads(); } catch (x) { if (ask) status('MIDI not allowed: ' + x.message, 6000); } }
   // Andy 23:17: a press shows on its own square (lit white while held), from the Push or the mouse
   document.addEventListener('pointerdown', (e) => { const b = e.target.closest('#pads .pc[data-pr]'); if (!b) return; padDown(+b.dataset.pr, +b.dataset.pcc, true); b.classList.add('hit');

@@ -523,11 +523,11 @@ A **Warp** toggle sits after Tap in the song strip's tempo group (same `.tb.q` c
 - Right-click the 1 keeps "Regrid from this 1" and "Regrid and drop my markers".
 
 ## 32. One Undo list (Andy's card, 17:22 UTC Dec 20)
-- The footer always ends with **Undo…** then **Log**. Undo… opens one list above the footer, right-aligned, 440px wide, styled like every pop-up (`--grey-850`, `--line-float`, `--shadow-pop`, `--radius`).
+- The footer always ends with **History** (Dec 23: Undo… and Log became one button, §34). History opens one list above the footer, right-aligned, 440px wide, styled like every pop-up (`--grey-850`, `--line-float`, `--shadow-pop`, `--radius`).
 - Top section, when a song is open: its name and "⌘Z steps back". An orange "Not saved yet" row with Revert when there are unsaved changes, then every saved version (You / App / Teach Scan), newest first; the current one says "· now", the others have **Go back**. Clicking a version's words opens it locked to look and listen (the old History pop-up, which is gone, and so is right-click on the song name).
 - "Whole app" section: deleted songs, rescans, Teach Scan lessons, racks sent to Live, export renames, Scan resets and Set-all songs sent back to Check, newest first, kept 30 days (40 at most). Undone ones stay, greyed, with "· undone".
 - Every Undo and Go back asks first in the dark question box (`askBox`), never a browser dialog. Esc or a click outside closes the list.
-- No action shows its own Undo button in the footer any more, and none vanish: the footer message points to "Undo… (bottom right)". The lesson Undo on the Lab tab (§30) stays as a shortcut to the same undo.
+- No action shows its own Undo button in the footer any more, and none vanish. Notes don't point to it either (Dec 23): everything you can undo is always in History. The lesson Undo on the Lab tab (§30) stays as a shortcut to the same undo.
 
 ## 33. One question box, no browser boxes (Andy's card, 17:45 UTC Dec 20: "All of them")
 - Every yes/no question uses the dark box (`askBox(q, yes, yesSub, sub)` in core.js): the question in words, an orange card for the action (Enter) and Cancel (Esc). Name the action on the orange card ("Delete", "Rescan", "No beat"), never "OK". Extra detail goes in `sub`, which keeps line breaks.
@@ -558,3 +558,17 @@ Andy's grill (thread "Unify the app's settings into one menu"). Replaces section
   brings the next status to the top. Every other heading sorts on click; every heading edge drags to resize (one saved set).
 - A Completed or Processing download opens below for plain playback only: minutes:seconds ruler, play/stop, no grid,
   parts, key, tempo or Set, nothing saved. The pads always start closed on Downloads.
+
+## 34. The footer (Andy's grill, Dec 23 2026, thread "Make the footer easier to read")
+Like Live's status bar. Pictures: `app-mockups/footer-2026-12-23/` in the project files.
+- **Left:** the busy sign ("Loading songs…") then short notes, split by a thin line. Every note fades (8 s, or its own time); a finished run's line ("6 songs scanned") shows once as a note and fades. Nothing lingers.
+- **Centre:** what is running, pinned while it runs: "Scanning 3 of 6 · Getting Older" or "Checking 3 of 36 · AI tools test", the thin orange fill bar under it, and a thin grey ✕ (Lucide x, no box, brighter on hover) to stop a Scan (`shell.js stripHtml`).
+- **Right, never moving:** amber **⚠ N** (only when something failed; tip "N problems") and **History**.
+  - ⚠ N opens a small list above it (same look as History): song · artist and a plain reason ("no beat grid", "damaged file"); clicking a song opens it; Clear empties the list (remembered in `localStorage stemapp.probCleared`; the lines stay in History and Full log).
+  - History = the old Undo list plus what the app did, one list newest first: the open song's versions on top (Go back), then "Whole app": undo rows (Undo) mixed with scan started / songs scanned / songs that went wrong (amber) in plain words. **Full log…** at the bottom shows the computer's raw lines (Esc hides them).
+- **Words** (`tray.js logProblem / logHeadline`, every `status()` call):
+  - Working now: "Scanning 3 of 6 · song", "Loading songs…" ("…" only on busy signs).
+  - Finished: number first, past tense: "6 songs scanned", "2 songs moved to the Trash", "3 racks sent to Live".
+  - Can't: "Can't rescan · pause the scan first".
+  - A song's problem: "Here Today · no beat grid". Song names never carry the tempo/key or the file ending.
+  - "·" splits the main words from the extra ones. No full stops, no quotes, no "(bottom right)", no undo hints.

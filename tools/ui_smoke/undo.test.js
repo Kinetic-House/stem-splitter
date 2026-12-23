@@ -13,11 +13,11 @@ const URL = process.argv[2] || 'http://localhost:8771/';
   await p.route('**/api/song/version/use', (r) => { uses.push(JSON.parse(r.request().postData() || '{}')); r.fulfill({ json: { ok: true } }); });
   await p.goto(URL); await p.evaluate(() => localStorage.clear()); await p.reload(); await p.waitForTimeout(3500);
   let pass = 0, fail = 0; const ok = (n, c, x) => { if (c) pass++; else fail++; console.log((c ? 'ok   ' : 'FAIL ') + n + (c ? '' : '  ' + JSON.stringify(x))); };
-  ok('U1 the footer has one Undo… button, next to Log', (await p.$$('#undolistbtn')).length === 1 && !!(await p.$('#logbtn')));
+  ok('U1 the footer has one History button (Undo… and Log are one, Andy Dec 23)', (await p.$$('#undolistbtn')).length === 1 && /History/.test(await p.$eval('#undolistbtn', (e) => e.textContent)) && !(await p.$('#logbtn')));
   ok('U2 no old vanishing / one-off Undo buttons', !(await p.$('#undobtn, #rmundo, #tuundo, #redoundo, #refixundo, [data-sh="undosent"], [data-sh="undoexp"]')));
   await p.click('#undolistbtn'); await p.waitForTimeout(700);
   const txt = await p.$eval('#undolist', (e) => e.innerText).catch(() => '');
-  ok('U3 the list shows the open song and the whole app', /⌘Z steps back/i.test(txt) && /Whole app/i.test(txt) && /Deleted 2 songs/.test(txt) && /Rescan R&B/.test(txt), txt);
+  ok('U3 the list shows the open song and the whole app', /⌘Z steps back/i.test(txt) && /Whole app/i.test(txt) && /Deleted 2 songs/.test(txt) && /Rescan R&B/.test(txt) && /Full log/.test(txt), txt);
   ok('U4 an undone entry has no Undo button', (await p.$$('#undolist [data-uid]')).length === 1);
   ok('U5 a saved version shows Go back; the current one says now', (await p.$$('#undolist [data-uver]')).length === 1 && /· now/.test(txt));
   await p.click('#undolist [data-uid]'); await p.waitForTimeout(400);
@@ -31,7 +31,7 @@ const URL = process.argv[2] || 'http://localhost:8771/';
   ok('U10 Go back uses that version after asking', uses.length === 1 && uses[0].i === 0, uses);
   await p.mouse.click(700, 200); await p.waitForTimeout(300);
   ok('U11 a click outside closes it', !(await p.$('#undolist')));
-  const nm = await p.$('#rksong .nm, #songbar .nm'); if (nm) { await nm.click({ button: 'right' }); await p.waitForTimeout(400); }
+  await p.waitForTimeout(800); if (await p.$('#rksong .nm, #songbar .nm')) { await p.click('#rksong .nm, #songbar .nm', { button: 'right' }).catch(() => {}); await p.waitForTimeout(400); }  // the name redraws after Go back: click by selector
   ok('U12 right-click on the song name no longer opens History', !(await p.$('#histpop')));
   ok('U13 no page errors', errs.length === 0, errs);
   console.log(`${pass}/${pass + fail} one Undo list checks passed`); await b.close(); process.exit(fail ? 1 : 0); })();
