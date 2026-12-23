@@ -145,7 +145,8 @@ def _guess_genre(t: dict, artist: str, lib: dict, online: bool, cache: dict) -> 
 def file_songs(paths, online: bool = True, settings: dict | None = None, genres: dict | None = None) -> dict:
     """File each finished download. Returns one row per path: its old path, new path (None when skipped), the
     reason it was skipped ("still downloading", "not audio", "damaged", "no genre",
-    "couldn't make a FLAC copy", "already in the library", "gone"), and its step ("filed" / "skipped"). genres = {path: genre} picked by
+    "couldn't make a FLAC copy", "already in the library" (that copy is moved to Stem App/Removed songs/Duplicates/
+    Soulseek, its row says where under "moved_to"), "gone"), and its step ("filed" / "skipped"). genres = {path: genre} picked by
     Andy (right-click "Needs a genre"), which wins over every guess."""
     dirs = C.downloads_dirs(settings if settings is not None else E._read(E.STATE / "settings.json", {}))
     stamp = time.strftime("%Y%m%d-%H%M%S")
@@ -155,6 +156,7 @@ def file_songs(paths, online: bool = True, settings: dict | None = None, genres:
     picked = {str(Path(k)): v for k, v in (genres or {}).items()}
     lib, have = None, None
     cache = E._read(M._mb_cache_file(), {})
+    dupes = []
     ready = []  # the slow part (online lookups, FLAC copies) runs without the app's lock, so the app stays quick
     for raw in paths:
         p = Path(raw)
@@ -175,6 +177,7 @@ def file_songs(paths, online: bool = True, settings: dict | None = None, genres:
             have = library_songs()
         if artist and title and (C._norm(artist), C._norm(C.lookup_title(title))) in have:
             row["skipped"] = "already in the library"
+            dupes.append((p, row))  # Andy Dec 23 (card): the Soulseek copy goes to Removed songs, so complete empties
             continue
         f = M._facts(p, online, cache, folder={**g, "decade": None}, prefer_tags=True)
         if not f["genre"]:
@@ -190,6 +193,21 @@ def file_songs(paths, online: bool = True, settings: dict | None = None, genres:
                 continue
         ready.append((p, row, f, gfrom, flac))
     with E.LOCK:  # only the moves and writes
+        for p, row in dupes:
+            if not p.exists():
+                continue
+            try:
+                rel = p.relative_to(dirs["complete"])
+            except ValueError:
+                rel = Path(p.name)
+            to = E.app_home() / "Removed songs" / "Duplicates" / "Soulseek" / rel
+            if to.exists():
+                continue
+            to.parent.mkdir(parents=True, exist_ok=True)
+            M._mv(p, to)
+            log["moves"].append([str(p), str(to)])
+            row["moved_to"] = str(to)
+            E._write(undo_file, log)
         for p, row, f, gfrom, flac in ready:
             if not p.exists():
                 row["skipped"] = "gone"
@@ -217,9 +235,10 @@ def file_songs(paths, online: bool = True, settings: dict | None = None, genres:
             E._write(undo_file, log)
     E._write(M._mb_cache_file(), cache)
     filed = sum(1 for r in out if r["step"] == "filed")
-    if filed:
+    moved = filed + sum(1 for r in out if r.get("moved_to"))
+    if moved:
         E._write(undo_file, log)
-    return {"songs": out, "filed": filed, "undo": stamp if filed else None}
+    return {"songs": out, "filed": filed, "undo": stamp if moved else None}
 
 
 def undo(stamp: str) -> dict:
@@ -247,7 +266,8 @@ def undo(stamp: str) -> dict:
                 made.unlink(missing_ok=True)  # the copy we made; the original is back
         for d in sorted(made_dirs, key=lambda p: -len(p.parts)):
             p = d
-            while p not in (E.ROOT, originals_dir()) and p.exists() and not any(
+            while p not in (E.ROOT, originals_dir(), E.app_home(), E.app_home() / "Removed songs") and \
+                    E.app_home().parent in p.parents and p.exists() and not any(
                     x for x in p.iterdir() if not x.name.startswith("._") and x.name != ".DS_Store"):
                 for x in p.iterdir():
                     x.unlink()

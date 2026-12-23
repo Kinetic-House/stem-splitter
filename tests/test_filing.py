@@ -138,4 +138,8 @@ def test_song_already_in_library_is_skipped(tmp_path, monkeypatch):
     a = tmp_path / "dl" / "03 Belle.flac"
     _song(a, artist="Al Green", title="Belle", genre="Soul", date="1977")
     r = F.file_songs([a], online=False, settings={"downloads": str(tmp_path / "dl")})
-    assert r["songs"][0]["skipped"] == "already in the library" and a.exists()
+    row = r["songs"][0]
+    assert row["skipped"] == "already in the library" and not a.exists()
+    assert Path(row["moved_to"]) == tmp_path / "Stem App" / "Removed songs" / "Duplicates" / "Soulseek" / a.name
+    F.undo(r["undo"])
+    assert a.exists() and not Path(row["moved_to"]).exists() and (tmp_path / "Stem App" / "Removed songs").exists()
