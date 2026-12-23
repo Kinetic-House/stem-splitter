@@ -186,6 +186,9 @@ def file_now(paths=None, genres: dict | None = None) -> dict:
                 d["skipped"].pop(row["old"], None)
                 d["pending"] = sorted(set(d["pending"]) | {rel})
                 filed.append(rel)
+            elif row.get("moved_to"):  # already in the library: filing moved it to Removed songs/Duplicates/Soulseek
+                d["skipped"].pop(row["old"], None)
+                E._log(f"Downloads: {Path(row['old']).name} is already in the library -> {row['moved_to']}")
             elif row["skipped"] in STAY:
                 if row["skipped"] == "no genre":
                     d["skipped"][row["old"]] = {"why": row["skipped"], "mtime": _mt(Path(row["old"]))}
