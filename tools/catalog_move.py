@@ -119,6 +119,13 @@ def _facts(song: Path, online: bool, cache: dict, folder: dict | None = None, pr
     # Andy's Q2 rule (Dec 23): the file's ORIGINAL-date tag first, MusicBrainz only when it's missing. Songs whose
     # file already has its original year and album skip the slow lookups (MusicBrainz is 1 request a second).
     known = bool(years["file info"]) and bool(album) and name_from == "file info"
+    # Andy Dec 23 15:50: once one song of an album is found, its album-mates reuse the answer (the album folder's era
+    # is the album's year anyway). Only for tagged, non-compilation albums, keyed by artist + album.
+    akey = f"albumyr|{C._norm(artist)}|{C._norm(album)}" if album and name_from == "file info" else None
+    if akey and not known and cache.get(akey):
+        ay = cache[akey]
+        years["album's first year"] = ay
+        known = True
     if online and not known:
         # Andy Dec 23 15:42: "can we use something other than musicbrainz?" -> the sound (AcoustID, whose answer has
         # the release dates) and Deezer first; MusicBrainz only as a quick last try when neither gave a year.
@@ -140,6 +147,9 @@ def _facts(song: Path, online: bool, cache: dict, folder: dict | None = None, pr
             years["AcoustID"] = fp.get("year")
             if album is None and fp.get("album"):
                 album, ay = fp["album"], fp.get("album_year")
+            elif album and fp.get("album") and C._norm(fp["album"]) == C._norm(album):
+                ay = fp.get("album_year")
+                years["album's first year"] = ay
             elif album is None and fp.get("single"):
                 album = "Singles"
         if not mb:  # Discogs: original pressings (vinyl-era, white labels); counts as a real source
@@ -161,6 +171,8 @@ def _facts(song: Path, online: bool, cache: dict, folder: dict | None = None, pr
             if got:
                 mb = got
                 years["MusicBrainz"] = got.get("year")
+    if akey and ay and not cache.get(akey):
+        cache[akey] = ay
     found = {k: v for k, v in years.items() if v}
     year = min(found.values()) if found else None
     src = min(found, key=found.get) if found else "none"
