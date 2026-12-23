@@ -94,7 +94,17 @@ def genre_of(folder_rel: str) -> dict:
             prefix = "/".join(parts[: len(p)])
             styles = [s for s in (style, EXTRA_STYLE.get(prefix)) if s]
             return {"genre": genre, "styles": styles, "decade": got if dec == "d" else dec}
-    return {"genre": None, "styles": [], "decade": None}
+    # any other folder (the new Era/Genre layout, or Andy's own sorting): the first folder name that is one of the
+    # six genres or reads as one ("Funk", "Drum & Bass"), and the first decade folder, in the top two levels
+    genre, styles, dec = None, [], None
+    for i, a in enumerate(parts):
+        if dec is None and i < 2 and _decade(a):
+            dec = _decade(a)
+        if genre is None and i < 2:  # only the top two folders: an artist named "Popcaan" isn't Pop
+            g = {"genre": a, "styles": []} if a in GENRES else genre_from_tag(a, whole_words=True)
+            if g["genre"]:
+                genre, styles = g["genre"], g["styles"]
+    return {"genre": genre, "styles": styles, "decade": dec}
 
 
 # ---------- the file's own info ----------
@@ -376,14 +386,18 @@ STYLE_WORDS = {"Jungle": r"jungle|drum\s*(?:n|&|and|\x27n\x27)?\s*bass|dnb", "Ga
                "Hard Rock": r"hard rock|metal", "Indie Electronic": r"indie electr|chillwave|lo.?fi"}
 
 
-def genre_from_tag(text: str) -> dict:
+def genre_from_tag(text: str, whole_words: bool = False) -> dict:
     """{"genre", "styles"} from a file's genre tag ("Neo-Soul" -> R&B, "Drum & Bass" -> Electronic + Jungle)."""
     t = (text or "").lower()
-    styles = [s for s, rx in STYLE_WORDS.items() if re.search(rx, t)]
-    if re.search(r"neo.?soul|r\s*&\s*b|rnb|new jack|contemporary r", t):
+    if whole_words:  # a folder name: "Funk" or "Drum & Bass" yes, "Popcaan" no
+        hit = lambda rx: re.search(rf"\b(?:{rx})\b", t)  # noqa: E731
+    else:
+        hit = lambda rx: re.search(rx, t)  # noqa: E731
+    styles = [s for s, rx in STYLE_WORDS.items() if hit(rx)]
+    if hit(r"neo.?soul|r\s*&\s*b|rnb|new jack|contemporary r"):
         return {"genre": "R&B", "styles": styles}
     for g, rx in GENRE_WORDS:
-        if re.search(rx, t):
+        if hit(rx):
             return {"genre": g, "styles": styles}
     return {"genre": None, "styles": styles}
 

@@ -121,3 +121,25 @@ def test_musicbrainz_pick_skips_compilations():
     assert C._pick(recs, "Rose Royce", "Car Wash") == {"year": 1976, "album": "Car Wash: The Original Soundtrack"}
     assert C.lookup_title("Let The Music Play Alt 2") == "Let The Music Play"
     assert C.clean_album("Fulfillingness' First Finale (1991 CD)") == "Fulfillingness' First Finale"
+
+
+def test_genre_from_any_layout():
+    import catalog as C
+    assert C.genre_of("2020's/Electronic/Kaytranada/Singles/Song")["genre"] == "Electronic"
+    assert C.genre_of("Soul/70's") == {"genre": "Soul", "styles": [], "decade": 1970}
+    assert C.genre_of("Funk")["genre"] == "Soul"
+    assert C.genre_of("Misc/Popcaan")["genre"] is None
+    assert C.genre_of("Motown")["genre"] == "Soul"
+
+
+def test_song_already_in_place_stays(tmp_path, monkeypatch):
+    import catalog_move as M
+    import engine as E
+    monkeypatch.setattr(E, "ROOT", tmp_path)
+    d = tmp_path / "70's" / "Soul" / "Al Green" / "Singles" / "Belle"
+    d.mkdir(parents=True)
+    song = d / "Al Green - Belle (ful).flac"
+    song.write_bytes(b"x")
+    f = {"artist": "Al Green", "title": "Belle", "year": 1977, "album": "Singles", "album_year": None, "genre": "Soul"}
+    dest, moves = M._dest(song, f, set(), files=[song])
+    assert dest == d and moves == [[str(song), str(song)]]
