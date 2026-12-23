@@ -241,3 +241,26 @@ def test_apply_one_genre_at_a_time():
     assert [r["song"] for r in M._genre_rows(rows, "R&B")] == ["a", "c"]
     assert [r["song"] for r in M._genre_rows(rows, "Removed")] == ["d"]
     assert len(M._genre_rows(rows, None)) == 4
+
+
+def test_album_keeps_one_era(tmp_path, monkeypatch):
+    """Andy Dec 23: an album's songs share the album's era (a 2018 lead single stays with its 2020 album)."""
+    root, E, M = _world(tmp_path, monkeypatch)
+    base = {"artist": "Thundercat", "album": "It Is What It Is", "genre": "Electronic", "styles": []}
+    a = {**base, "title": "King of the Hill", "year": 2018, "album_year": 2018, "album_year_from": "song"}
+    b = {**base, "title": "Black Qualls", "year": 2020, "album_year": 2020, "album_year_from": "song"}
+    M._same_album([a, b])
+    taken = set()
+    da, _ = M._dest(root / "x" / "a.flac", a, taken, files=[])
+    db, _ = M._dest(root / "x" / "b.flac", b, taken, files=[])
+    assert da.parent == db.parent and da.parent.relative_to(root).parts[0] == "2020's"
+    assert da.parent.name == "Thundercat - It Is What It Is (2020)"
+    single = {**base, "album": "Singles", "title": "Them Changes", "year": 2015, "album_year": None}
+    ds, _ = M._dest(root / "x" / "c.flac", single, taken, files=[])
+    assert ds.relative_to(root).parts[0] == "2010's"
+    # a new download joins the album folder that's already there
+    home = root / "2020's" / "Electronic" / "Thundercat - It Is What It Is (2020)"
+    home.mkdir(parents=True)
+    late = {**base, "title": "Dragonball Durag", "year": 2019, "album_year": 2019, "album_year_from": "song"}
+    dl, _ = M._dest(root / "x" / "d.flac", late, set(), files=[], join=True)
+    assert dl.parent == home

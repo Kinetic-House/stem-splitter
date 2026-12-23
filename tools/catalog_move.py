@@ -121,7 +121,7 @@ def _facts(song: Path, online: bool, cache: dict, folder: dict | None = None, pr
         year, src = folder["decade"], "today's folder"
     return {"artist": artist, "title": title, "name_from": name_from,
             "name_was": f"{name_artist} - {name_title}" if differs else "", "mb_found": bool(mb), "year": year, "year_from": src, "years": found, "album": album,
-            "album_year": album_year, "genre": folder["genre"], "styles": folder["styles"],
+            "album_year": album_year, "album_year_from": "album" if ay else "song", "genre": folder["genre"], "styles": folder["styles"],
             "key": E.song_key(song) or "", "bpm": _tempo(song)}
 
 
@@ -148,9 +148,45 @@ def _new_name(old: Path, song: Path, base: str) -> str:
     return ("._" if sidecar else "") + base + rest
 
 
-def _dest(song: Path, f: dict, taken: set, files: list | None = None) -> tuple[Path, list]:
-    """The song's new folder and its [old, new] file moves. A name already used gets " V2", " V3"."""
-    era = C.era_of(f["year"]) or "Unknown era"
+def _same_album(facts: list):
+    """Every song of one album gets one album year: the album's own first year when MusicBrainz knows it, else the
+    latest song year (singles come out before their album)."""
+    by = {}
+    for f in facts:
+        if f.get("album") and f["album"] != "Singles":
+            by.setdefault((f["artist"].lower(), f["album"].lower()), []).append(f)
+    for fs in by.values():
+        known = [f["album_year"] for f in fs if f.get("album_year_from") == "album" and f.get("album_year")]
+        ys = known or [f["album_year"] for f in fs if f.get("album_year")]
+        if ys:
+            y = min(known) if known else max(ys)
+            for f in fs:
+                f["album_year"] = y
+
+
+def _album_home(f: dict) -> Path | None:
+    """An "Artist - Album (year)" folder already in the library for this album, in any era (new downloads join it)."""
+    want = C.clean(f"{f['artist']} - {f['album']}").lower()
+    try:
+        for era in E.ROOT.iterdir():
+            g = era / f["genre"]
+            if not (C.era_of_folder(era.name) and g.is_dir()):
+                continue
+            for d in g.iterdir():
+                if d.is_dir() and re.sub(r" \(\d{4}\)$", "", d.name).lower() == want:
+                    return d
+    except OSError:
+        return None
+    return None
+
+
+def _dest(song: Path, f: dict, taken: set, files: list | None = None, join: bool = False) -> tuple[Path, list]:
+    """The song's new folder and its [old, new] file moves. A name already used gets " V2", " V3".
+    Era: Singles by the song's own first year; an album folder by the album's year, so an album is never split
+    across two eras (Thundercat's King of the Hill 2018 stays with It Is What It Is 2020)."""
+    single = f["album"] == "Singles"
+    era = C.era_of(f["year"] if single else (f.get("album_year") or f["year"])) or "Unknown era"
+    home = None if single or not join else _album_home(f)
     # Andy Dec 23 08:36: Era / Genre / "Artist - Album (year)" / Song (no separate artist folder); "Artist - Singles"
     if f["album"] == "Singles":
         albumf = C.clean(f"{f['artist']} - Singles")
@@ -159,6 +195,8 @@ def _dest(song: Path, f: dict, taken: set, files: list | None = None) -> tuple[P
     title = C.clean(f["title"])
     base_title, n = title, 1
     dest = E.ROOT / era / f["genre"] / albumf / title
+    if home is not None:
+        era, dest = home.relative_to(E.ROOT).parts[0], home / title
     while str(dest) in taken or (dest != song.parent and dest.exists() and any(dest.iterdir())):  # its own folder is fine
         n += 1
         title = f"{base_title} V{n}"
@@ -283,6 +321,7 @@ def plan(src_rel: str, online: bool = True) -> Path:
             E._write(_mb_cache_file(), cache)
             print(f"{i}/{len(songs)} {song.name}", flush=True)
     _artist_guess([f for _s, f in facts])
+    _same_album([f for _s, f in facts])
     facts, dups = _dedupe(facts)
     rows, taken = [], set()
     for song, keeper in dups:
