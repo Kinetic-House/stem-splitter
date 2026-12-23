@@ -229,11 +229,14 @@ _MB_LOCK = threading.Lock()
 _MB_LAST = [0.0]
 
 
+MB_OFF = True  # Andy Dec 23 15:48: "musicbrainz is slow can we just use discogs?" Saved answers are still used.
 MB_WAITS, MB_TIMEOUT = (0, 5, 15, 40), 20  # the catalog plan sets (0,), 8: MusicBrainz is only a last try there
 
 
 def _get(url: str) -> dict:
     """One MusicBrainz answer; a busy server (503) is asked again after a pause."""
+    if MB_OFF:
+        raise RuntimeError("MusicBrainz is switched off")
     for wait in MB_WAITS:
         if wait:
             time.sleep(wait)
@@ -300,6 +303,8 @@ def lookup(artist: str, title: str, mbid: str = "", cache: dict | None = None) -
     if cache is not None and k in cache:
         return cache[k]
     out = None
+    if MB_OFF:
+        return None
     for attempt in (0, 1):
         try:
             out = _lookup(artist, title, mbid)
