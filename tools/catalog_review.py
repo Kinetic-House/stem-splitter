@@ -86,7 +86,7 @@ def library_reasons(rows: list) -> dict:
 def main(argv=None):
     plan = Path((argv or sys.argv[1:])[0])
     P = json.loads(plan.read_text())
-    rows = [r for r in P["rows"] if not r.get("skip") and not r.get("duplicate_of")]
+    rows = [r for r in P["rows"] if not r.get("skip") and not r.get("duplicate_of") and not r.get("orphan")]
     out = plan.with_name(plan.stem + "-unsure.csv")
     n, kinds, unsure = Counter(), Counter(), 0
     lib = library_reasons(rows)
