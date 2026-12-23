@@ -122,41 +122,53 @@ def file_songs(paths, online: bool = True, settings: dict | None = None, genres:
     picked = {str(Path(k)): v for k, v in (genres or {}).items()}
     lib = None
     cache = E._read(M._mb_cache_file(), {})
-    with E.LOCK:
-        for raw in paths:
-            p = Path(raw)
-            row = {"old": str(p), "new": None, "skipped": _why_not(p, dirs), "step": "skipped"}
-            out.append(row)
-            if row["skipped"]:
+    ready = []  # the slow part (online lookups, FLAC copies) runs without the app's lock, so the app stays quick
+    for raw in paths:
+        p = Path(raw)
+        row = {"old": str(p), "new": None, "skipped": _why_not(p, dirs), "step": "skipped"}
+        out.append(row)
+        if row["skipped"]:
+            continue
+        t = C.tags(p)
+        artist = (t.get("artist") or E.parse_song_name(p.stem).get("artist") or "").strip()
+        if str(p) in picked:
+            g, gfrom = {"genre": picked[str(p)], "styles": C.genre_from_tag(t.get("genre", ""))["styles"]}, "you"
+        else:
+            if lib is None and not C.genre_from_tag(t.get("genre", ""))["genre"]:
+                lib = library_artists()
+            g, gfrom = _guess_genre(t, artist, lib or {}, online, cache)
+        f = M._facts(p, online, cache, folder={**g, "decade": None}, prefer_tags=True)
+        if not f["genre"]:
+            row["skipped"] = "no genre"
+            continue
+        if not f["year"]:
+            f["year_from"] = "none"
+        flac = None
+        if p.suffix.lower() != ".flac":
+            flac = M.logs_dir() / "making" / f"{stamp}-{len(ready)}.flac"
+            if not _to_flac(p, flac):
+                row["skipped"] = "couldn't make a FLAC copy"
                 continue
-            t = C.tags(p)
-            artist = (t.get("artist") or E.parse_song_name(p.stem).get("artist") or "").strip()
-            if str(p) in picked:
-                g, gfrom = {"genre": picked[str(p)], "styles": C.genre_from_tag(t.get("genre", ""))["styles"]}, "you"
-            else:
-                if lib is None and not C.genre_from_tag(t.get("genre", ""))["genre"]:
-                    lib = library_artists()
-                g, gfrom = _guess_genre(t, artist, lib or {}, online, cache)
-            f = M._facts(p, online, cache, folder={**g, "decade": None}, prefer_tags=True)
-            if not f["genre"]:
-                row["skipped"] = "no genre"
+        ready.append((p, row, f, gfrom, flac))
+    with E.LOCK:  # only the moves and writes
+        for p, row, f, gfrom, flac in ready:
+            if not p.exists():
+                row["skipped"] = "gone"
+                if flac:
+                    flac.unlink(missing_ok=True)
                 continue
-            if not f["year"]:
-                f["year_from"] = "none"
             dest, moves = M._dest(p, f, taken, files=[p])
             new = Path(moves[0][1])
-            if p.suffix.lower() != ".flac":
+            new.parent.mkdir(parents=True, exist_ok=True)
+            if flac:
                 new = new.with_suffix(".flac")
-                if not _to_flac(p, new):
-                    row["skipped"] = "couldn't make a FLAC copy"
-                    continue
+                M._mv(flac, new)
                 keep = originals_dir() / dest.relative_to(E.ROOT) / p.name
                 keep.parent.mkdir(parents=True, exist_ok=True)
                 M._mv(p, keep)
                 log["made"].append(str(new))
                 log["originals"].append([str(p), str(keep)])
             else:
-                new.parent.mkdir(parents=True, exist_ok=True)
                 M._mv(p, new)
                 log["moves"].append([str(p), str(new)])
             C.write_info(new, M._info_fields(f))
