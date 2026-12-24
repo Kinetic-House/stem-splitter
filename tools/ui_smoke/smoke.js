@@ -48,7 +48,7 @@ const api = (p, path, body) => p.evaluate(([path, body]) => fetch(path, { method
   const hl = await p.evaluate(() => hookList());
   ok('A7 screen hooks run in their set order (draw: train, frame, rails, results, play line)', JSON.stringify(hl.draw) === JSON.stringify(['after 10 train', 'after 30 shell', 'after 40 rails', 'after 50 results', 'after 99 playline']), hl.draw);
   const other = await p.evaluate(() => (S.lib || []).map((d) => d.rel).find((r) => r !== S.song));
-  await p.click(`#tray .lrow[data-rel="${other}"] span:nth-of-type(4)`, { force: true }).catch(() => {}); await wait(800);
+  await p.click(`#tray .lrow[data-rel="${other}"] .c-song`, { force: true }).catch(() => {}); await wait(800);
   ok('A8 another library row opens when clicked in Learn (Andy Dec 19: rows stay clickable)', (await st()).song === other);
   await p.evaluate((r) => openSong(r, false, true), s.song); await wait(1500);  // back to the Learn song for the steps below
   const n0 = await p.evaluate(() => ((S.info && S.info.mark && S.info.mark.parts) || []).length);
@@ -85,10 +85,10 @@ const api = (p, path, body) => p.evaluate(([path, body]) => fetch(path, { method
   await shot('c-home');
   { const L = await p.evaluate(() => ({ heads: [...document.querySelectorAll('#tray .lgh')].map((h) => h.dataset.head), hd: [...document.querySelectorAll('#tray .lhead > span')].map((x) => x.textContent.trim()).filter(Boolean),
       song: (document.querySelector('#tray .lrow[data-rel] .c-song') || {}).textContent || '' }));
-    ok('W1 the song list is one flat list (no stage headings), Status first then its own block, one Song · Artist column, BPM before Key, no Start or Tags', L.heads.length === 0 && L.hd[0] === 'Status' && L.hd.indexOf('Song · Artist') > L.hd.indexOf('Vocals') && L.hd.indexOf('BPM') < L.hd.indexOf('Key') && !L.hd.some((h) => /^(Start|Tags)/.test(h)) && / · /.test(L.song), L); }
+    ok('W1 the song list is one flat list (no stage headings), Status first, then Song · Artist, then the tags (BPM before Key), no Start, Tags, Era or Vocals', L.heads.length === 0 && L.hd[0] === 'Status' && L.hd.indexOf('Song · Artist') < L.hd.indexOf('BPM') && L.hd.indexOf('BPM') < L.hd.indexOf('Key') && !L.hd.some((h) => /^(Start|Tags|Era|Vocals)/.test(h)) && / · /.test(L.song), L); }
 
   // ---- D. a click opens the song in the waveform below (stays Home), Space plays and stops
-  await p.click(`#tray .lrow[data-rel="${hr[0]}"] span:nth-of-type(4)`); await wait(2000); s = await st();
+  await p.click(`#tray .lrow[data-rel="${hr[0]}"] .c-song`); await wait(2000); s = await st();
   ok('D1 a click opens the song below and stays Home', s.tab === 'home' && s.song === hr[0], s);
   await p.keyboard.press(' '); await wait(800);
   ok('D2 Space plays it', await p.evaluate(() => S.playing));

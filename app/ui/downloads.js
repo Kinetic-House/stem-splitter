@@ -16,30 +16,36 @@ document.addEventListener('contextmenu', (e) => { const b = e.target.closest && 
   showCtx([['Refresh <span class="mut">look at Soulseek\'s folder now</span>', async () => { status('Looking at Soulseek\'s folder…', 2000); await api('/api/downloads/refresh', {}, true).catch(() => null); setTimeout(() => dlLoad(true), 1500); }]], e); });
 const DL_ORDER = { Downloading: 0, Processing: 1, Completed: 2, Problem: 3 };
 function downloadsHtml() { return '<div class="rpbody"></div>'; }
-// Andy's grill Dec 23 19:26-20:03 (thread "Unify the Downloads, Library and Exports song lists"): the same list as the
-// Library (songlist.js). Own block: Status, Progress (words, no %), Quality ("FLAC 16 · 44.1k", orange Not lossless),
-// Soulseek folder. No status buttons: process order, the Status heading brings one status to the top.
+// The same list as the Library (songlist.js): Andy's grill Dec 24 00:56-02:16. No Progress, Quality or Soulseek folder
+// columns: the Status words say the step ("Waiting in line", "Splitting", "Filed in R&B"), orange "Not lossless" or
+// "Needs a genre" when it needs him; quality and the Soulseek folder are on hover of the Status.
 S.dlSort = null;
-const dlVal = (r, k) => k === 'title' ? fold(r.title || '') : k === 'artist' ? fold(r.artist || '') || '~' : k === 'status' ? DL_ORDER[r.status] : k === 'prog' ? dlProg(r) || '~'
-  : k === 'qual' ? r.quality || '~' : k === 'from' ? r.from || '~' : k === 'era' ? (r.rel && libEra(r.rel)) || '~' : k === 'genre' ? (r.rel && libGenre(r.rel)) || '~' : k === 'date' ? -(r.mtime || 0) : '';
-const dlProg = (r) => r.needs ? 'needs a genre' : r.status === 'Downloading' ? 'downloading' : r.why || '';
-const dlOpens = (r) => !!r.rel && (r.status === 'Completed' || r.status === 'Processing');  // Andy 20:02: these open below for plain playback
+const dlGenre = (r) => (r.rel && libGenre(r.rel)) || '';
+function dlWord(r) { const w = r.why || '';
+  if (r.status === 'Downloading') return 'Downloading';
+  if (r.status === 'Problem') return r.quality === 'Not lossless' || w === 'not lossless' ? 'Not lossless' : r.needs ? 'Needs a genre' : w === 'damaged' ? 'Damaged' : 'Couldn’t file';
+  if (r.status === 'Processing') return w === 'filing next' ? 'Waiting in line' : w === 'filing is off' ? 'Filing is off' : w === 'splitting' ? 'Splitting'
+    : w.startsWith('filed') ? (dlGenre(r) ? `Filed in ${dlGenre(r)}` : 'Filed') : w.startsWith('waiting for') ? 'Waiting for “scan”' : 'Working on it';
+  return w === 'scanning' ? 'Scanning' : w.startsWith('waiting for') ? 'Split · waiting for “scan”' : 'Split · scanning next'; }
+const dlNeeds = (r) => r.status === 'Problem' && (r.needs || dlWord(r) === 'Not lossless');
+const dlVal = (r, k) => k === 'title' ? fold(r.title || '') : k === 'artist' ? fold(r.artist || '') || '~' : k === 'status' ? DL_ORDER[r.status] : k === 'date' ? -(r.mtime || 0) : slTagVal(libItem(r.rel), r.rel, k);
+const dlOpens = (r) => !!r.rel && (r.status === 'Completed' || r.status === 'Processing');  // Andy 20:02 Dec 23: these open below for plain playback
 function dlTreeHtml() {
   const d = S.dl; if (!d || d.loading) return '<div class="hnote">Looking at Soulseek’s folder and the library… (a minute or two after the app starts)</div>';
   const where = d.complete.split('/').filter(Boolean).slice(-2).join(' › '), c = colW();
-  const rows = slSort('downloads', (d.rows || []).filter((r) => slMatch(r.title, r.artist, r.status, dlProg(r), r.quality, r.from, r.rel)).map((r) => Object.assign(r, { mtime: r.mtime > 1e12 ? r.mtime / 1e9 : r.mtime })), S.dlSort, dlVal, (r) => r.status);
+  const rows = slSort('downloads', (d.rows || []).filter((r) => slMatch(r.title, r.artist, r.status, dlWord(r), r.why, r.quality, r.from, r.rel, ...slWords(libItem(r.rel)))).map((r) => Object.assign(r, { mtime: r.mtime > 1e12 ? r.mtime / 1e9 : r.mtime })), S.dlSort, dlVal, (r) => r.status);
   const out = rows.slice(0, 3000).map((r) => {
-    const song = dlOpens(r) ? `data-dlrel="${esc(r.rel)}"` : '', needs = r.needs ? `data-dlneeds="${esc(r.path)}"` : '', fake = r.quality === 'Not lossless';
-    const tip = r.needs ? 'Needs a genre: right-click to pick one' : dlOpens(r) ? `${r.rel} · click: play it below` : (r.path || r.rel || '');
-    return `<div class="lrow ${dlOpens(r) ? 'song' : 'nosong'} ${r.needs ? 'needs' : ''} ${r.rel && S.song === r.rel ? 'cur' : ''}" ${song} ${needs}><span class="pkmark" aria-hidden="true"></span>`
-      + `<span class="c-status st-${r.status.toLowerCase()}">${esc(r.status)}</span><span class="c-prog mut">${esc(dlProg(r))}${r.needs ? ' · right-click' : ''}</span>`
-      + `<span class="c-qual ${fake ? 'fake' : 'mut'}">${esc(r.quality || '')}</span><span class="c-from mut" title="${esc(r.from || '')}">${esc(r.from || '')}</span>`
-      + `<span class="pvc"></span>${slSongHtml(r.title, r.artist, tip)}${slTailHtml(r.rel, r.mtime, r.path || r.rel)}</div>`; });
+    const word = dlWord(r), tip = [r.why && !word.toLowerCase().includes(r.why) ? r.why : '', r.quality ? `Quality: ${r.quality}` : '', r.from ? `Soulseek folder: ${r.from}` : '', r.where ? `Where: ${r.where}` : '', r.needs ? 'Right-click to pick a genre' : ''].filter(Boolean).join('\n');
+    return slRowHtml({ cls: `${dlOpens(r) ? 'song' : 'nosong'} ${r.needs ? 'needs' : ''} ${r.rel && S.song === r.rel ? 'cur' : ''}`,
+      attrs: `${dlOpens(r) ? `data-dlrel="${esc(r.rel)}"` : ''} ${r.needs ? `data-dlneeds="${esc(r.path)}"` : ''}`,
+      status: word, stCls: `st-${r.status.toLowerCase()} ${dlNeeds(r) ? 'st-needs' : ''}`, stTip: tip, rel: r.rel, play: dlOpens(r), title: r.title, artist: r.artist,
+      songTip: dlOpens(r) ? `${r.rel} · click: play it below` : (r.path || r.rel || ''), d: libItem(r.rel), mtime: r.mtime,
+      dateTip: r.mtime ? `${r.status === 'Downloading' ? 'Downloading' : r.rel ? 'Filed' : 'Downloaded'} · ${new Date(r.mtime * 1000).toLocaleString()}` : '' }); });
   if (!out.length) out.push('<div class="hnote">Nothing on its way. New Soulseek downloads show up here.</div>');
   else if (rows.length > 3000) out.push(`<div class="hnote">And ${(rows.length - 3000).toLocaleString()} more. Sort by a column to see others.</div>`);
   // the Soulseek folder note (was in the status buttons row) is the footer now
   const foot = `<div class="xvfoot dlfoot"><span class="dlwhere ${d.found ? '' : 'bad'}" title="${esc(d.complete)}">${d.found ? `Soulseek folder: ${esc(where)}` : `Can’t find Soulseek’s folder (${esc(where)}). <button class="xlink" data-pref="downloads">Set it in Settings › Downloads</button>`}${d.auto ? '' : ' · filing is off (<button class="xlink" data-pref="general">turn it on in Settings</button>)'}</span><span class="mut">${(d.rows || []).length.toLocaleString()} songs</span></div>`;
-  return `<div class="lbody slist" style="${slVars('downloads', c)}">${slHeadHtml('downloads', slArrow(S.dlSort))}${out.join('')}</div>${foot}`;
+  return `<div class="lbody slist h-scan" style="${slVars('downloads', c, SL_NOSCAN)}">${slHeadHtml('downloads', slArrow(S.dlSort), SL_NOSCAN)}${out.join('')}</div>${foot}`;
 }
 function dlRender() {
   const panes = $('#panes'); if (!panes) return; let v = $('#dlview');

@@ -208,7 +208,8 @@ Change these only together with the JavaScript that measures them:
 | size | in CSS | in JS |
 |---|---|---|
 | song row 30px | `--row-h` | `LIB_RH` in `tray.js` |
-| library column gap 6px | `.lrow` `column-gap` | `colNeed()` in `tray.js` |
+| library column gap 6px | `.lrow` `column-gap` | `SL_GAP` in `songlist.js` |
+| ▶ column 24px, pick mark 6px | song list grid | `SL_PLAY_W`, `SL_PICK` in `songlist.js` |
 | warp strip 18px | song view bands | `WARP_LANE` in `song.js` |
 | Song rack pad gap 8px | `.rkgrid` `gap` | `rkFit()` / `rkLowH()` in `rack.js` |
 
@@ -547,18 +548,48 @@ Andy's grill (thread "Unify the app's settings into one menu"). Replaces section
 - The yellow Exports arrow shows the rack settings, then asks "Send N set songs to Live?" (Cancel / Send).
 - Pad layout buttons moved to the pads' right-click menu.
 
-## 34. One song list look: Downloads, Library, Exports (Andy's grill, Dec 23 2026)
+## 34. One song list: Downloads, Library, Exports (Andy's grills, Dec 23 + Dec 24 2026)
 
-- Every tab's list: [the tab's own block] | ▶ | Song · Artist | Era | Genre | Date Modified (app/ui/songlist.js).
-- **The search box sits dead centre of the window** (Andy, Dec 24), 380px wide, above the transport (`shell.js alignSearch`).
-- The own block is at the far left, Status first, and adds up to the same width on every tab (`SL_BLOCK_W`), so the song
-  name never moves when you switch tabs. It is shaded `--grey-750` on the list's `--grey-800`, with no line or heading.
-  Library: Status, BPM, Key, Time, Chords, Drums, Vocals (Instruments on hover of the song). Downloads: Status, Progress,
-  Quality, Soulseek folder. Exports: Status, Rack name in Live, Live tags.
+Dec 24 (thread "Design a look for Ableton tag values", replaces the Dec 23 own blocks and shade). Pictures:
+`app-mockups/tag-look-2026-12-24/` in the project files. Code: `app/ui/songlist.js`.
+- **The same columns on every tab; the tabs only filter:** Status | ▶ | Song · Artist | BPM · Key · Chords · Genre ·
+  Drums · Time | Date Modified. No Era, Vocals, Progress, Quality, Soulseek folder, Rack name or Live tags columns (Era
+  stays a Live tag; Vocals and Instruments are on hover of the song).
+- **Placement:** Status pinned left (11.5px, `--text-quiet`), Song · Artist right after it (title `--grey-0` weight 500,
+  artist quiet), the tag block centred on the list (the song column is `max(200px, 50% − left columns − half the tag
+  block)`), Date Modified pinned right (quiet, right aligned). Same grey for every row, no shaded block.
+- **Status words:** Library Ready / Set / Exporting / Exported / Problem. Downloads say the step: Downloading, Waiting in
+  line, Splitting, Filed in R&B, Split · scanning next; orange (`--needs`) "Not lossless" and "Needs a genre". Quality,
+  Soulseek folder and where it sits are on hover of the Status. Date Modified is the last thing that happened
+  (downloaded, filed, scanned, set, exported); hover says which.
+- **Exports** = the set songs (Set > Exporting > Exported). A song gets there by right-click › Send to Export (first
+  item) or by dragging it onto the Exports tab or the orange Export button.
+- **The ▶** is always there in `--grey-400`, no circle; the row under the mouse lights it (`--grey-600` circle, white
+  ▶); the song that is playing shows a white circle with a dark pause sign. Downloads still downloading have none.
+- **The search box sits dead centre of the window** (Andy, Dec 24), 380px wide, with no line between it and the tabs.
 - No status buttons. Lists run in process order (earliest step on top, Problem last); each click on the Status heading
-  brings the next status to the top. Every other heading sorts on click; every heading edge drags to resize (one saved set).
+  brings the next status to the top. Every other heading sorts on click; heading edges drag to resize (saved as `colW2`).
 - A Completed or Processing download opens below for plain playback only: minutes:seconds ruler, play/stop, no grid,
   parts, key, tempo or Set, nothing saved. The pads always start closed on Downloads.
+
+### Live tags look like tags
+Anything that ends up a Live tag is a small grey box: `--tag-bg` (`--grey-700`), `--radius`, 3px 6px padding, 12px
+type; on the picked row `--picked-box` with `--picked-ink`. A coloured 1.5px inner edge (`--tag-edge`) only where the
+colour means something:
+
+| column | look |
+|---|---|
+| BPM | plain box |
+| Key | edge `--key-major` #97c3fa (blue) or `--key-minor` #eb4a41 (red); hover lists key changes |
+| Chords | one box per part with its own loop, edge = that part's `--part-*` colour; chord names (A♯m F♯ G♯), hover = part and numbers (Chorus: 1-♭6-♭7) |
+| Genre | edge `--genre-*`, soft colours from THE ABLETON COLOR PALETTE's 4th row: R&B #baa0bc, Pop #8ba4bf, Hip Hop #beba74, Electronic #94c0ba, Rock #be948d, World #88af5a, Garage #a296b3 |
+| Drums | plain box |
+| Time | plain words, no box |
+
+- **♯ and ♭ are real music signs** drawn in Bravura Text (SIL OFL, `ui/bravura-text.woff2`, `.sg`), because DM Sans has
+  none. Only the drawing changes: stored keys, file names and Live tags keep `#` and `b`, and typing either finds the
+  song (Bbm finds A#m, `keyFold`).
+- Live gets both `Chords|1-b6-b7` and `Chord names|A#m F# G#` for every part loop (`engine.chord_tags`).
 
 ## 34. The footer (Andy's grill, Dec 23 2026, thread "Make the footer easier to read")
 Like Live's status bar. Pictures: `app-mockups/footer-2026-12-23/` in the project files.

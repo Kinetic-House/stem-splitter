@@ -97,6 +97,16 @@ def test_song_chords_per_part_with_a_part_key_and_tags(song_lib):
     assert sc["keys"] == ["C", "D"]
     tags = E.chord_tags("Band - Song")
     assert "Chords|6-4-1-5" in tags and "Chord family|Pop four (1-5-6-4)" in tags and "Key|D" in tags
+    assert "Chord names|Am F C G" in tags and "Chord names|D G A" in tags  # Andy 01:13 UTC Dec 24: both tags
+
+
+def test_song_list_gets_one_chord_box_per_part(song_lib):
+    E = keys.E
+    E.song_chords("Band - Song")
+    cs = song_lib["chord_sum"]  # saved for the song list (Andy's grill Dec 24)
+    assert cs["parts"] == [{"n": "Verse", "c": "Am F C G", "num": "6-4-1-5"}, {"n": "Bridge", "c": "D G A", "num": "1-4-5"}]
+    assert E.chord_parts({"parts": [{"name": "Verse", "letters": ["Bb", "N", "Ebm"], "numbers": "1-4"}, {"name": "Chorus", "letters": ["Bb", "Ebm"]}]}) == \
+        [{"n": "Verse", "c": "A# D#m", "num": "1-4"}]  # sharps like the keys; a loop already shown is not repeated
 
 
 def test_typed_chords_win_and_bad_chords_are_refused(song_lib):
