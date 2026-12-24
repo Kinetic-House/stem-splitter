@@ -10,6 +10,9 @@ const URL = process.argv[2] || 'http://localhost:8771/', DIR = process.argv[3] |
   await p.click('#tagsbtn'); await p.waitForTimeout(400);
   ok('G2 it opens the Song tags pop-up with Instruments, Vocals, Mood', await p.evaluate(() => [...document.querySelectorAll('#stpop .st-row[data-kind]')].map((r) => r.dataset.kind).join()) === 'instruments,vocals,mood');
   const inp = '#stpop .st-in[data-kind="instruments"]';
+  ok('G2b it opens ready to type, with no list over the other rows (walkthrough Dec 24)', await p.evaluate(() => document.activeElement && document.activeElement.matches('#stpop .st-in[data-kind="instruments"]') && document.querySelector('#stpop .st-sug').hidden));
+  await p.keyboard.press('ArrowDown'); await p.waitForTimeout(150);
+  ok('G2c ↓ opens the list', await p.evaluate(() => !document.querySelector('#stpop .st-sug').hidden));
   await p.click(inp); await p.keyboard.type('hor'); await p.waitForTimeout(200);
   ok('G3 typing suggests from the starter list', await p.evaluate(() => (document.querySelector('#stpop .st-sug button.hi') || {}).textContent) === 'Horns');
   const playing0 = await p.evaluate(() => !!S.playing);

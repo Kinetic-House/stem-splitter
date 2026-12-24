@@ -24,6 +24,8 @@ const py = (code, pid) => execFileSync('python3', ['-c', `import sys; sys.path.i
   const order = ['NEEDS YOU', 'RUNNING NOW', 'SONGS BY STEP'].map((w) => txt.toUpperCase().indexOf(w));
   ok('H6 problems first: Needs you > Running now > Songs by step', order[0] > 0 && order[0] < order[1] && order[1] < order[2], order);
   ok('H7 a Downloads problem shows by its plain name', /Needs a genre\n1/.test(txt), txt);
+  await p.mouse.down(); await p.mouse.up(); await p.waitForTimeout(400);
+  ok('H4b a click right after the hover keeps it open (walkthrough Dec 24)', await p.$eval('#hlpanel', (e) => !e.hidden));
   await p.mouse.move(400, 500); await p.waitForTimeout(500);
   ok('H8 moving away closes it', await p.$eval('#hlpanel', (e) => e.hidden));
   // a tool job running outside the app (catalog filing), then finishing

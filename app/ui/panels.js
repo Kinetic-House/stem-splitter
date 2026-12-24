@@ -252,7 +252,7 @@ function renderSettings() {
 function rackPage() {
   const R = S.rkDef || { pads: [], stems: {} }, tip = (h) => `<span class="tipi" data-tip="${esc(h)}">${ic('info', 12)}</span>`;
   const NOTES = ['C1', 'C#1', 'D1', 'D#1', 'E1', 'F1', 'F#1', 'G1', 'G#1', 'A1', 'A#1', 'B1', 'C2', 'C#2', 'D2', 'D#2'];
-  const pad = (i) => { const p = (R.pads || [])[i] || [], first = p[0], c = first ? (PARTC[first] || (/^Fill/.test(first) ? '#d9a066' : 'var(--grey-600)')) : null;
+  const pad = (i) => { const p = (R.pads || [])[i] || [], first = p[0], c = first ? (padColour(first) || 'var(--grey-600)') : null;
     return `<div class="rkpad ${c ? '' : 'empty'}" style="${c ? `background:${c}` : ''}" title="${esc(p.join(' · ') || 'Empty pad')}"><span>${esc(p.join(' · '))}</span><small>${NOTES[i]}</small></div>`; };
   const grid = [12, 13, 14, 15, 8, 9, 10, 11, 4, 5, 6, 7, 0, 1, 2, 3].map(pad).join('');
   const WARP = ['Beats', 'Tones', 'Texture', 'Re-Pitch', 'Complex', 'Complex Pro'];
