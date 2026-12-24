@@ -1455,12 +1455,16 @@ body.shell #footbar #probbtn{color:var(--needs-soft)}body.shell #footbar #probbt
 #hlbtn .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 #hlpanel{position:fixed;right:0;width:320px;max-height:calc(100vh - 80px);overflow:auto;box-sizing:border-box;padding:var(--sp-2) var(--sp-3) var(--sp-3);background:var(--grey-900);border:1px solid var(--line-box);box-shadow:var(--shadow-pop);z-index:var(--z-pop);font-size:var(--fs-body);color:var(--text)}
 #hlpanel[hidden]{display:none}
-#hlpanel .hlbig{font-size:var(--fs-title);color:var(--ring-done);margin-top:2px}#hlpanel .hlbig span{font-size:22px}
-#hlpanel .hls{margin:var(--sp-3) 0 var(--sp-1);font-size:var(--fs-label);letter-spacing:.06em;text-transform:uppercase;color:var(--text-quiet)}
-#hlpanel .hlrow{display:flex;width:100%;justify-content:space-between;gap:var(--sp-2);padding:3px var(--sp-1) 3px var(--sp-2);border:0;border-radius:var(--radius);background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+#hlpanel .hlbig{font-size:var(--fs-title);color:var(--ring-done);line-height:1.1}#hlpanel .hlbig span{font-size:34px;font-weight:300;letter-spacing:-.01em;margin-right:2px}
+#hlpanel .hls{margin:var(--sp-2) 0 2px;font-size:var(--fs-label);letter-spacing:.06em;text-transform:uppercase;color:var(--text-quiet)}
+#hlpanel .hlrow{display:flex;width:100%;justify-content:space-between;gap:var(--sp-2);padding:2px var(--sp-1) 2px var(--sp-2);border:0;border-radius:var(--radius);background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
 #hlpanel button.hlrow:hover{background:var(--grey-800)}#hlpanel .hlrow.fin{cursor:default}
 #hlpanel .hlrow b{font-weight:400;color:var(--grey-0,#fff)}#hlpanel .hlrow.prob,#hlpanel .hlrow.prob b{color:var(--needs)}
 #hlpanel .hlmut{color:var(--text-quiet)}#hlpanel .hlnone{padding:3px var(--sp-2);color:var(--text-faint)}
 #hlpanel .hljob{padding:6px var(--sp-2);background:var(--grey-800);border-radius:var(--radius)}#hlpanel .hljob b{font-weight:400;color:var(--grey-0,#fff)}
-#hlpanel .hlbar{height:3px;margin:6px 0 var(--sp-1);background:var(--grey-700);border-radius:2px}#hlpanel .hlbar i{display:block;height:3px;border-radius:2px;background:var(--ring-done)}
+#hlpanel .hlbar{height:3px;margin:var(--sp-1) 0 2px;background:var(--grey-700);border-radius:2px}#hlpanel .hlbar i{display:block;height:3px;border-radius:2px;background:var(--ring-done)}
 #hlpanel .hlbar.run i{background:var(--needs)}
+/* Andy 14:49 Dec 24: songs by step quieter (smaller grey words, two columns) so the panel is shorter */
+#hlpanel .hlsteps{display:grid;grid-template-columns:1fr 1fr;column-gap:var(--sp-3)}
+#hlpanel .hlsteps .hlrow{padding:1px var(--sp-1);font-size:var(--fs-label);color:var(--text-quiet)}#hlpanel .hlsteps .hlrow b{color:var(--text-quiet)}
+#hlpanel .hljob{padding:var(--sp-1) var(--sp-2)}
