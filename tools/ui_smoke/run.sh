@@ -20,6 +20,7 @@ for i in $(seq 40); do curl -s -o /dev/null "localhost:$PORT/" && break; sleep 0
 node "$HERE/bars.test.js" "http://localhost:$PORT/" || rc=1
 node "$HERE/click.test.js" "http://localhost:$PORT/" || rc=1
 node "$HERE/scores.test.js" "http://localhost:$PORT/" || rc=1  # scores on the Lab tab only (Andy 2026-12-20)
+node "$HERE/xpsettings.test.js" "http://localhost:$PORT/" || rc=1  # Export tab settings = the app-wide settings (Andy Dec 24)
 node "$HERE/rescan.test.js" "http://localhost:$PORT/" || rc=1  # one smart Rescan (Andy 2026-12-20)
 node "$HERE/teach.test.js" "http://localhost:$PORT/" || rc=1  # one way Scan learns (Andy 2026-12-20)
 node "$HERE/bar1one.test.js" "http://localhost:$PORT/" || rc=1  # a new 1 always redraws the grid (Andy 2026-12-20)

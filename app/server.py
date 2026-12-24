@@ -301,12 +301,6 @@ class H(BaseHTTPRequestHandler):
                 self._json(E.save_song(body["rel"], ed))
             elif u.path == "/api/settings":
                 self._json(E.save_settings(body))
-            elif u.path == "/api/preset":
-                self._json(TU.preset_get(body.get("folder"), body.get("name")))
-            elif u.path == "/api/preset/save":
-                self._json(TU.preset_save(body.get("name") or "", body["params"], body.get("folder")))
-            elif u.path == "/api/preset/use":
-                self._json(TU.preset_use(body.get("name") or "", body["folder"]))
             elif u.path == "/api/batch/preview":
                 self._json(E.batch_preview(body.get("rels") or [], bool(body.get("rescan"))))
             elif u.path == "/api/song/lock":  # ADR 0089: the padlock is Confirm (closed = confirmed)
