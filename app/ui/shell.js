@@ -226,9 +226,15 @@ document.addEventListener('click', (e) => { const b = e.target.closest('#cdropbt
 // Andy 16:43 Dec 17: the Song rack and waveform share one header bar; the song's save icon (padlock / Set tag) and its
 // name sit on its left end, over the pads. Kept by reference: rkRender rebuilds the rack's strip, buildTrack the song bar.
 // Andy 17:35 Dec 24: clicking the song's name in the waveform header jumps the Library list to that song's row
+// Bug scan Dec 24 evening #2 + #4: a song not in the Library yet (a Downloads song still on its way) lights up in Downloads
+// instead, and a song the search or the Status menu hides says so instead of doing nothing
+function flashRow(row) { row.scrollIntoView({ block: 'center' }); row.classList.remove('lflash'); void row.offsetWidth; row.classList.add('lflash'); setTimeout(() => row.classList.remove('lflash'), 1400); }
 document.addEventListener('click', (e) => { const n = e.target.closest && e.target.closest('#rksong .nm, #songbar .nm'); if (!n || !S.song) return;
+  const inLib = S.tab === 'learn' || !!libItem(S.song);
+  if (!inLib && S.tab === 'downloads') { const r = document.querySelector(`[data-dlrel="${CSS.escape(S.song)}"]`); if (r) flashRow(r.closest('.lrow') || r); else status('Not in this list yet', 3000); return; }
+  if (!inLib) { status('Not in the Library yet · still on its way in Downloads', 4000); return; }
   if (S.tab === 'downloads' || S.tab === 'export') setTab('home');
-  const go = (k = 0) => { const row = rowEl(S.song); if (row) { row.scrollIntoView({ block: 'center' }); row.classList.remove('lflash'); void row.offsetWidth; row.classList.add('lflash'); setTimeout(() => row.classList.remove('lflash'), 1400); } else if (k < 10) setTimeout(() => go(k + 1), 120); };
+  const go = (k = 0) => { const row = rowEl(S.song); if (row) flashRow(row); else if (k < 10) setTimeout(() => go(k + 1), 120); else status('Not shown in the list · the search or the Status menu hides it', 4000); };
   go(); });
 function sbIntoRack() {
   const sb = $('#songbar'), lk = sb && sb.querySelector('#lockbtn'), nm = sb && sb.querySelector('.nm');

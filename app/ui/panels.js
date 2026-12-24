@@ -293,7 +293,9 @@ function tipShow(i, at) { const b = $('#tipbox'), t = tipText(i); if (!b || !t.t
   const r = (at || i).getBoundingClientRect(), w = b.offsetWidth, h = b.offsetHeight;
   b.style.left = Math.max(6, Math.min(innerWidth - w - 6, r.left - 10)) + 'px'; b.style.top = (r.bottom + 6 + h > innerHeight ? Math.max(6, r.top - h - 6) : r.bottom + 6) + 'px'; }
 function tipFind(t) { return t && t.closest ? t.closest('.tipi,[data-gtip],.tq[data-tip],[title]') : null; }
-function tipOver(e) { const i = tipFind(e.target);
+function tipUnmute() { for (const a of tipMuted) { if (a.dataset.ttl != null && !a.hasAttribute('title')) a.setAttribute('title', a.dataset.ttl); delete a.dataset.ttl; } tipMuted = []; }
+function tipOver(e) { if (tipMuted.length && !(tipEl && tipEl.contains(e.target))) tipUnmute();  // back on a parent: its own title counts again (bug scan Dec 24 evening #3)
+  const i = tipFind(e.target);
   if (i === tipEl) { if (i && i.hasAttribute('title')) { i.dataset.ttl = i.title; i.removeAttribute('title'); if (tipTimer === 0 && $('#tipbox').style.display === 'block') tipShow(i); } return; }  // its title changed while hovered
   tipHide(); if (!i || i.closest('#tipbox')) return; tipEl = i; tipMute(i);
   if (i.hasAttribute('title')) { i.dataset.ttl = i.title; i.removeAttribute('title'); }
