@@ -18,7 +18,7 @@ def test_preload_next_in_check():
     js = fn + warm + """
 const S = { tab: 'learn', song: 'a', full: 'A', stemAudio: { drm: 'Ad' } }, done = [], audioKeep = new Set(), preInfo = {}, prePred = { b: 1 };
 let preFull = {};
-const testsOnly = () => true, testNextRel = () => 'b', decode = async (r) => r;
+const testsOnly = () => true, testNextRel = () => 'b', decode = async (r) => r, hasSamples = (a) => !!a;  // song.js hasSamples: these stand-in audios are plain names
 const api = async () => ({ stems: [{ rel: 'b(drm)', tag: 'drm' }], warp: { markers: [[0, 0], [4, 2]] } });
 const wpPts = () => [[0, 0], [4, 2]], wpModeOf = (t) => (t === 'drm' ? 'beats' : 'tones');
 const wpGet = (a, p, m) => { done.push(a + ' ' + m); return { p: Promise.resolve() }; };

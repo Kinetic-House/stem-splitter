@@ -56,3 +56,19 @@ def test_same_answers_as_the_page():
                          capture_output=True, text=True, check=True).stdout
     for (name, x, rec, chk), want in zip(CASES, json.loads(out)):
         assert status.status_of(x, rec, chk) == want, name
+
+
+def test_open_fills_are_not_done_on_the_server_either(monkeypatch):
+    """Dec 24 review: the Lab view and Export read the page's rows (tray_view), so a song whose fills are still open
+    is not done, the same as on the page. The stored row has no fills_open, which made it look done."""
+    import sys
+    from pathlib import Path
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "app"))
+    import engine as E
+    stored = {"rel": "F/a.flac", "st": "done"}
+    view = {**stored, "fills_open": True, "set": False}
+    monkeypatch.setattr(E, "tray_view", lambda: [view])
+    monkeypatch.setattr(E, "_TRAY_VIEW", {})
+    assert E.tray_view_row("F/a.flac")["fills_open"] is True and E.tray_view_row("nope") == {}
+    import status
+    assert not status.status_of(view, {})["finished"]

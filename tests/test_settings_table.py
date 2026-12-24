@@ -86,3 +86,12 @@ def test_missing_stem_only_if_it_had_sound_switch(tmp_path, monkeypatch):
         stepset.forget()
         assert E._stem_flags(Path("song.flac")) == want
     assert E.split_flags(["drm stem silent"])[0] == ["drm stem silent"]  # a Missing stem mark (markMissing on)
+
+
+def test_saving_one_setting_keeps_only_his_choices(tmp_path, monkeypatch):
+    """A save writes his change, never a frozen copy of every default (a default changed later still reaches him)."""
+    import engine as E
+    monkeypatch.setattr(E, "STATE", tmp_path)
+    out = E.save_settings({"chordsOn": False})
+    assert json.loads((tmp_path / "settings.json").read_text()) == {"chordsOn": False}
+    assert out["chordsOn"] is False and out["partsOn"] is True and out["driftMs"] == 30

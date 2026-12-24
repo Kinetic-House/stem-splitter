@@ -210,15 +210,21 @@ def settings(folder: Path | None = None):
 
 
 def save_settings(new: dict):
-    s = settings()
-    s.update(new or {})
-    _write(STATE / "settings.json", s)
+    """Write only Andy's own choices: settings.json keeps what he changed, never a copy of the defaults (a default
+    changed later in stepset.TABLE or DEFAULT_SETTINGS then reaches him). Read and written under one lock."""
+    with _SETTINGS_LOCK:
+        s = _read(STATE / "settings.json", {})
+        s.update(new or {})
+        _write(STATE / "settings.json", s)
     try:
         import stepset
         stepset.forget()
     except Exception:  # noqa: BLE001
         pass
-    return s
+    return settings()
+
+
+_SETTINGS_LOCK = threading.RLock()
 
 
 def copy_old_presets() -> Path | None:
@@ -936,6 +942,15 @@ def tray_view():
             x["feel"] = None
     _TRAY_VIEW.update(key=key, t=t, v=_TRAY_VIEW.get("v", 0) + 1)
     return t
+
+
+def tray_view_row(rel: str) -> dict:
+    """One song's row as the page sees it (tray_view: feel, set, fills_open, cut_ready), {} when it isn't on the list.
+    The stored row (tray_row) has none of those: reading fills_open there always said "no fills open"."""
+    t = tray_view()
+    if _TRAY_VIEW.get("by_for") is not t:
+        _TRAY_VIEW.update(by={x.get("rel"): x for x in t}, by_for=t)
+    return dict(_TRAY_VIEW["by"].get(rel) or {})
 
 
 def tray_version() -> int:
@@ -3349,6 +3364,22 @@ def tray_flags_clear(rel):
 JOB = {"running": False, "log": [], "step": "", "song": "", "done": 0, "total": 0, "error": None, "kind": "", "stop": False}
 
 
+def claim_job(kind: str, total: int = 0, **more) -> None:
+    """The one way a background job starts (Dec 24 review): checks and claims the job slot in one step under LOCK, so
+    two quick presses can't start two jobs. RuntimeError when one is already going. The job sets running=False when
+    it ends (or release_job if it can't start after all)."""
+    with LOCK:
+        if JOB["running"]:
+            raise RuntimeError("a run is already going")
+        JOB.update({"running": True, "log": [], "step": "", "song": "", "done": 0, "total": total, "error": None, "kind": kind,
+                    "stop": False, **more})
+
+
+def release_job() -> None:
+    with LOCK:
+        JOB.update(running=False, stop=False)
+
+
 def stop_job():
     """Andy 2026-12-13 02:07: the ✕ on a running job stops RIGHT AWAY. Listening in progress is thrown away (it has
     written nothing yet) and those songs go back to Waiting; a file being written is finished first, so nothing is
@@ -3572,25 +3603,27 @@ def start_batch(answers: dict, only=None, rescan=False):
     if only:
         tray_add(only)
     with LOCK:
-        if JOB["running"]:
-            raise RuntimeError("a run is already going")
         todo = [x["rel"] for x in tray() if x["st"] in ("waiting", "queued", "failed") and (not only or x["rel"] in set(only))]
         if not todo:
             raise RuntimeError("nothing waiting in the tray")
+        claim_job("batch", len(todo))  # checked and claimed in one step: a second press is refused here
         a = dict(DEFAULT_ANSWERS)
         a.update(answers or {})
         _write(STATE / "last-answers.json", a)
-    if a.get("from"):  # ADR 0071: each folder in the run starts from its own copy of the chosen preset
-        import tuning
-        for fr in sorted({r.rsplit("/", 1)[0] for r in todo if "/" in r}):
-            tuning.start_from(fr, a["from"])
-    with LOCK:
-        _write(RESUME, {"answers": a, "at": time.time()})
-        for r in todo:
-            tray_update(r, st="queued")
-        fos = sorted({r.rsplit("/", 1)[0] for r in todo if "/" in r})
-        JOB.update(running=True, log=[], step="", song="", done=0, total=len(todo), error=None, kind="batch", stop=False,
-                   teach=None, teach_go=False, battery=on_battery(), folder=fos[0] if len(fos) == 1 else "")
+    try:
+        if a.get("from"):  # ADR 0071: each folder in the run starts from its own copy of the chosen preset
+            import tuning
+            for fr in sorted({r.rsplit("/", 1)[0] for r in todo if "/" in r}):
+                tuning.start_from(fr, a["from"])
+        with LOCK:
+            _write(RESUME, {"answers": a, "at": time.time()})
+            for r in todo:
+                tray_update(r, st="queued")
+            fos = sorted({r.rsplit("/", 1)[0] for r in todo if "/" in r})
+            JOB.update(teach=None, teach_go=False, battery=on_battery(), folder=fos[0] if len(fos) == 1 else "")
+    except Exception:
+        release_job()
+        raise
     _keep_awake(True)
     threading.Thread(target=_run_batch, args=(todo, a), daemon=True).start()
     threading.Thread(target=_battery_watch, daemon=True).start()
