@@ -60,12 +60,14 @@ listen_image = (
     .add_local_file(str(REPO / "app" / "chords.py"), "/root/code/chords.py")
     .add_local_file(str(REPO / "tools" / "format_proof.py"), "/root/code/format_proof.py")
     .add_local_file(str(REPO / "tools" / "cloud_scan" / "listen.py"), "/root/code/listen.py")
+    .add_local_python_source("stemsplit")  # modal_app imports stemsplit.config in every container
 )
 voices_image = (
     modal.Image.debian_slim(python_version="3.12")
     .apt_install("ffmpeg", "libsndfile1")
     .pip_install("audio-separator[gpu]==0.49.2", "librosa==1.0.1")
     .add_local_file(str(REPO / "tools" / "cloud_scan" / "voices.py"), "/root/code/voices.py")
+    .add_local_python_source("stemsplit")
 )
 # The drum listening model's ears (build order step 6, Andy's grill Q10): MERT on the Drums stem, one embedding per
 # 2 bars from md_beat_this's downbeats; the head (tools/drum_model/head.py) names grooves and fills on the Mac.
@@ -75,6 +77,7 @@ drums_image = (
     .pip_install("torch", "transformers==5.27.1", "librosa==1.0.1", "nnAudio")
     .env({"HF_HOME": "/weights/hf", "HF_HUB_DISABLE_XET": "1"})
     .add_local_file(str(REPO / "tools" / "drum_model" / "embed.py"), "/root/code/drum_embed.py")
+    .add_local_python_source("stemsplit")
 )
 # SongFormer's own pinned stack (torch 2.4), as songformer-batch/modal/sf_modal.py ran it on Dec 22: its code,
 # checkpoints and MuQ live on the "songformer" Volume that run made (run_sf.py, SongFormer/, hf/).
@@ -82,6 +85,7 @@ sf_image = (
     modal.Image.debian_slim(python_version="3.11")
     .apt_install("ffmpeg", "libsndfile1")
     .pip_install_from_requirements(str(REPO / "tools" / "cloud_scan" / "songformer-requirements.txt"))
+    .add_local_python_source("stemsplit")
 )
 sf_volume = modal.Volume.from_name("songformer", create_if_missing=True)
 # All-In-One (Kim & Nam 2023, the maintained all-in-one-infer: pure-PyTorch attention, no NATTEN build), for the
@@ -91,6 +95,7 @@ a1_image = (
     .apt_install("ffmpeg", "libsndfile1")
     .pip_install("torch", "torchaudio", "all-in-one-infer==3.1.0")
     .env({"TORCH_HOME": "/weights/torch", "HF_HOME": "/weights/hf", "HF_HUB_DISABLE_XET": "1"})
+    .add_local_python_source("stemsplit")
 )
 
 weights_volume = modal.Volume.from_name("stem-splitter-weights", create_if_missing=True)
