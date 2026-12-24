@@ -39,6 +39,9 @@ def pick(args) -> dict:
     elif args.no_parts:
         import songformer as SF
         rels = [x["rel"] for x in E.tray() if SF.load(x["rel"]) is None and E.stem_path(E.rel_to_path(x["rel"]), "ton")][: args.no_parts]
+    elif args.unsure_keys:  # the chord-fit key switch's songs (tools/chord_fit_keys.py): their Tonal chords from the cloud
+        rels = [x["rel"] for x in E.tray() if any(str(f).startswith("key:") for f in x.get("flags") or [])
+                and E.stem_path(E.rel_to_path(x["rel"]), "ton")][: args.unsure_keys]
     else:
         rels = [x["rel"] for x in E.tray() if x.get("st") == "waiting"][: args.waiting]
     import cloud
@@ -207,6 +210,7 @@ def main():
     g.add_argument("--folder")
     g.add_argument("--waiting", type=int)
     g.add_argument("--no-parts", type=int, metavar="N", help="the catch-up: N songs with stems and no SongFormer parts yet")
+    g.add_argument("--unsure-keys", type=int, metavar="N", help="N songs whose key is still unsure (chords for chord_fit_keys)")
     p.add_argument("--full-size", action="store_true", help="send the files as they are (no 24-bit 22 kHz copies)")
     p.add_argument("--sf-full", action="store_true", help="SongFormer gets the full song as it is (no 24 kHz copy)")
     for c in ("apply", "compare"):
