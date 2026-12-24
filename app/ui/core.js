@@ -39,7 +39,7 @@ function busyShow(l) { busyOn = !!l; let b = document.getElementById('busy');
   if (!b) { const fb = document.getElementById('footbar'); if (!fb) return; b = document.createElement('span'); b.id = 'busy'; b.setAttribute('role', 'status'); b.setAttribute('aria-live', 'polite'); b.innerHTML = '<i class="bring" aria-hidden="true"></i><span class="btx"></span>'; fb.insertBefore(b, document.getElementById('statusmsg')); }  /* Andy Dec 23: the busy sign sits at the left with the notes */
   b.hidden = !l; if (l) b.querySelector('.btx').textContent = l + '…'; }
 // what the sign says for a server call; a call the list doesn't know says Loading (asks) or Working (changes)
-const BUSY_WORDS = [[/^\/api\/library|^\/api\/ls\b|^\/api\/tree/, 'Loading songs'], [/^\/api\/song\/save|^\/api\/song\/lock|^\/api\/train\/(finish|step)/, 'Saving the song'],
+const BUSY_WORDS = [[/^\/api\/tests\/next/, 'Making the test'], [/^\/api\/tests\/rename/, 'Renaming the test'], [/^\/api\/library|^\/api\/ls\b|^\/api\/tree/, 'Loading songs'], [/^\/api\/song\/save|^\/api\/song\/lock|^\/api\/train\/(finish|step)/, 'Saving the song'],
   [/^\/api\/song(\?|$)/, 'Loading the song'], [/^\/api\/song\/(lane|stem)/, 'Loading the stems'], [/^\/api\/tests|^\/api\/tuning|^\/api\/scoreboard/, 'Loading the Lab'],
   [/^\/api\/(rack|preset)/, 'Loading the rack'], [/^\/api\/export/, 'Getting the export ready'], [/^\/api\/(cut|sections|questions)/, 'Working out the parts'],
   [/^\/api\/undo/, 'Loading the undo list'], [/^\/api\/settings/, 'Loading Preferences'], [/^\/api\/songs\/remove/, 'Removing songs']];
