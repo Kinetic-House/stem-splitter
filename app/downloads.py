@@ -343,7 +343,7 @@ def start_pending():
     d["pending"] = []
     _write(d)
     try:
-        E.start_batch(E._read(E.STATE / "last-answers.json", E.DEFAULT_ANSWERS), only=todo)
+        E.start_batch(E.last_answers(), only=todo)
         E._log(f"Downloads: splitting and scanning {len(todo)} new song{'s' if len(todo) > 1 else ''}")
     except RuntimeError as e:
         d = _read()

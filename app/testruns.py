@@ -400,5 +400,5 @@ def next_run(n: int = RUN_SIZE, name: str | None = None, what: str | None = None
         _write(d)
     _tag(rels, rid)
     if scan:
-        E.start_batch(E._read(E.STATE / "last-answers.json", {}), rels, True)
+        E.start_batch(E.last_answers(), rels, True)
     return view()

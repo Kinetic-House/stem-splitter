@@ -275,14 +275,20 @@ def reset_undo(stamp: str) -> dict:
             E._write(FILE, d)
     if u.get("learned"):
         import learner
-        raw = E._read(E.STATE / "settings.json", {})
-        for where, op, key, val in u["learned"]:
-            if where == "learner":
-                learner.set_kind(op, key, val)
-                continue
-            tl = raw.setdefault("typeLearned", {}) if where == "app" else raw["tunings"][where[7:]].setdefault("settings", {}).setdefault("typeLearned", {})
-            tl.setdefault(op, {})[key] = val
-        E._write(E.STATE / "settings.json", raw)
+        with E._SETTINGS_LOCK:  # the same lock as save_settings, so a save at the same moment isn't lost
+            raw = E._read(E.STATE / "settings.json", {})
+            back = {}
+            for where, op, key, val in u["learned"]:
+                if where == "learner":
+                    learner.set_kind(op, key, val)
+                    continue
+                if where == "app":
+                    tl = back.setdefault("typeLearned", raw.get("typeLearned") or {})
+                else:
+                    tl = back.setdefault("tunings", raw.get("tunings") or {})[where[7:]].setdefault("settings", {}).setdefault("typeLearned", {})
+                tl.setdefault(op, {})[key] = val
+            if back:
+                E.save_settings(back)
     f.rename(f.with_suffix(".undone"))
     return {"ok": True}
 

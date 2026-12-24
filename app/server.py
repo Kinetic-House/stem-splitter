@@ -231,7 +231,7 @@ class H(BaseHTTPRequestHandler):
                     raise ValueError("Open the folder in the library first; Start only runs the open folder's songs")
                 ans = body.get("answers")
                 if ans is None:  # Rescan this folder (Dec 20): no questions, the last run's answers (never "start from" a preset again)
-                    ans = {k: v for k, v in E._read(E.STATE / "last-answers.json", {}).items() if k != "from"}
+                    ans = E.last_answers()
                 E.start_batch(ans, rels, "all" if body.get("rescan") == "all" else bool(body.get("rescan")))
                 self._json({"ok": True})
             elif u.path == "/api/scan-songs":  # the main button: Split and scan / Scan N songs (Andy's grill Dec 24)
