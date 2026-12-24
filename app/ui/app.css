@@ -33,6 +33,12 @@
   --mark-warp:#f3b166;/* a plain warp marker tab (by-hand Quantize ticks too) */--mark-drop:#111111;--mark-intro:#d2b48c;--mark-section:#efe3a0;
   /* Andy's later picks (Dec 15) that DESIGN.md doesn't list yet: closed padlock yellow, ring key green for finished */
   --lock:#fcf15e;/* Set = yellow (Andy 17:36 Dec 17, from THE ABLETON COLOR PALETTE row 2; was done green) */--lock-hi:#f7f48d;--ring-done:#5fbf6a;
+  /* Live tags in the song lists (DESIGN.md §1, Andy's grill Dec 24 00:56-02:16): grey boxes like Live's tags; a coloured
+     edge on Key (major blue, minor red), on each part's chords (that part's colour) and on Genre (soft colours from
+     THE ABLETON COLOR PALETTE's 4th row); BPM and Drums plain, Time no box */
+  --tag-bg:var(--grey-700);--tag-text:var(--grey-200);--tag-edge:1.5px;
+  --key-major:#97c3fa;--key-minor:#eb4a41;
+  --genre-rnb:#baa0bc;--genre-pop:#8ba4bf;--genre-hiphop:#beba74;--genre-electronic:#94c0ba;--genre-rock:#be948d;--genre-world:#88af5a;--genre-garage:#a296b3;
   /* names used in DESIGN.md */
   --accent:var(--needs);--danger:var(--bad);--row-hover:var(--grey-800);
   /* shape and type */
@@ -1408,14 +1414,8 @@ body[data-tab=export] #xview{display:flex;flex-direction:column;flex:1 1 auto;mi
 #settings .pdiv{margin:32px 0 var(--sp-2);padding-top:18px;border-top:1px solid var(--grey-500)}
 #topbar #rppref{position:absolute;right:var(--sp-2);top:50%;transform:translateY(-50%)}  /* Andy 19:38 Dec 23: settings gear at the very right of the top bar */
 
-/* One song list look (Andy's grill Dec 23 19:26-20:03, songlist.js): the tab's own columns at the far left, Status first,
-   one block the same width on every tab, in a slightly different shade (grey-750 on the list's grey-800, no line or heading) */
-.lbody .lrow:not(.lgh):not(.lhead){background-image:linear-gradient(to right,var(--grey-750) 0 var(--shadex,0),transparent var(--shadex,0))}
-.lbody .lrow.cur:not(.lgh):not(.lhead),.lbody .lrow.lsel:not(.lgh):not(.lhead){background-image:none}
 .slist{flex:1 1 auto;overflow:auto;min-height:0}
 .slist .lrow.nosong{cursor:default}
-.slist .lrow.needs .c-prog{color:var(--needs-soft)}
-.lrow .c-qual.fake{color:var(--needs)}
 .lhead .sthd{cursor:pointer}.lhead .sthd:hover{color:var(--grey-200)}.lhead .sthd b{font-weight:400;color:var(--grey-150)}
 .dlfoot .dlwhere{padding:0}
 /* Plain playback (Andy's grill Dec 23 20:01): a download opened from the Downloads tab only plays. No Set, key, tempo,
@@ -1439,3 +1439,28 @@ body.shell #footbar #probbtn{color:var(--needs-soft)}body.shell #footbar #probbt
 /* Andy Dec 24: search box dead centre of the window (shell.js alignSearch sets --sx) */
 #tleft.centred{left:var(--sx);max-width:none;width:380px}
 #tleft.centred #lsearch{flex:1 1 auto;width:auto}
+
+/* One song list for Downloads, Library and Exports (Andy's grill Dec 24 00:56-02:16, songlist.js): Status pinned left,
+   Song · Artist next to it, the Live-tag block in the middle of the list, Date Modified pinned right. No shaded block. */
+@font-face{font-family:'Bravura Text';font-display:swap;src:url(bravura-text.woff2) format('woff2');unicode-range:U+266D-266F}  /* SIL OFL, ui/bravura-OFL.txt: real sharp and flat signs (DM Sans has none) */
+.sg{font-family:'Bravura Text',var(--font);font-size:1.12em;line-height:1;margin:0 1px;vertical-align:-.02em}
+.lrow .c-status{font-size:11.5px;color:var(--text-quiet)}
+.lrow .c-status.st-needs{color:var(--needs)}.lrow .c-status.st-problem:not(.st-needs){color:var(--bad)}
+.lrow.cur .c-status,.lrow.lsel .c-status{color:var(--picked-quiet)}
+.lrow .c-song b{font-weight:500;color:var(--grey-0)}
+.lrow.cur .c-song b,.lrow.lsel .c-song b{color:var(--picked-ink)}
+.lrow .c-date,.lhead .c-date{justify-self:end;text-align:right}.lrow .c-date{font-size:11.5px;color:var(--text-quiet)}
+.lrow.cur .c-date,.lrow.lsel .c-date{color:var(--picked-quiet)}
+.lrow:not(.lhead) .c-feel{color:var(--tag-text)}.lrow.cur .c-feel,.lrow.lsel .c-feel{color:var(--picked-ink)}
+.lrow>.c-chords{display:flex;gap:var(--sp-1)}
+.tg{display:inline-block;background:var(--tag-bg);color:var(--tag-text);border-radius:var(--radius);padding:3px 6px;line-height:14px;font-size:12px;white-space:nowrap;font-variant-numeric:tabular-nums;vertical-align:middle}
+.tg.edge{box-shadow:inset 0 0 0 var(--tag-edge) var(--edge)}
+.lrow.cur .tg,.lrow.lsel .tg{background:var(--picked-box);color:var(--picked-ink)}
+/* the ▶: always there (quiet), lit on the row under the mouse, a white pause button while that song plays (Andy 02:16 Dec 24) */
+.lrow .pvplay,.lrow:not(:hover):not(.cur):not(.pvrow) .pvplay{visibility:visible;width:20px;height:20px;padding:0;background:transparent;color:var(--grey-400)}
+.lrow:hover .pvplay{background:var(--grey-600);color:var(--grey-0)}.lrow .pvplay:hover{background:var(--grey-500)}
+.lrow.cur .pvplay,.lrow.lsel .pvplay{color:var(--picked-quiet)}.lrow.cur:hover .pvplay,.lrow.lsel:hover .pvplay{background:var(--picked-box);color:var(--picked-ink)}
+.lrow.pvrow .pvplay,.lrow.pvrow:hover .pvplay{background:var(--grey-0);color:var(--grey-950)}
+.pvplay svg+svg,.lrow.pvrow .pvplay svg:first-child{display:none}.lrow.pvrow .pvplay svg+svg{display:block}
+/* no gap (the thin line) between the tabs' header and the top bar with the search box (Andy 02:14 Dec 24) */
+#topbar{box-shadow:calc(-1 * var(--panel-gap) - 2px) 0 0 var(--grey-800)}
