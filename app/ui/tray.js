@@ -5,7 +5,7 @@ const COG = document.getElementById('cog');
 // ADR 0080: library search. One box, built once so typing survives the list's redraws; not saved across reloads.
 const fold = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 const SEARCH = (() => { const w = document.createElement('span'); w.id = 'lsearch';
-  w.innerHTML = `${ic('search', 12)}<input id="lsq" type="search" placeholder="Search…" aria-label="Search this folder (⌘F)" title="Artist, title, key or tag in this folder (⌘F). Esc clears." autocomplete="off" spellcheck="false"><button id="lsx" aria-label="Clear search" title="Clear (Esc)">✕</button>`;
+  w.innerHTML = `${ic('search', 12)}<input id="lsq" type="search" placeholder="Search…" aria-label="Search this folder (⌘F)" title="Search (⌘F)\nArtist, title, key or tag in this folder · Esc: clear" autocomplete="off" spellcheck="false"><button id="lsx" aria-label="Clear search" title="Clear (Esc)">✕</button>`;
   const q = w.querySelector('input'), x = w.querySelector('button');
   const upd = () => { S.lq = q.value; x.style.visibility = q.value ? 'visible' : 'hidden'; renderTray(); if (S.panel === 'downloads' && typeof dlRender === 'function') dlRender(); if (S.panel === 'export' && typeof xvRender === 'function') xvRender(); };  // the search box searches the tab you're on (Dec 23)
   q.addEventListener('input', upd); x.addEventListener('click', () => { q.value = ''; upd(); q.focus(); });
@@ -60,7 +60,7 @@ function stepKeyOf(rel) { return songStatus(rel).step; }  // rules: status.js
 const STEP_RANK = { answer: 0, easy: 1, listen: 2, ready: 3, problems: 4 };
 function stepColCell(d) { const k = stepKeyOf(d.rel), x = trayOf(d.rel), r = (S.train && S.train.songs && S.train.songs[d.rel]) || {};
   if (k === 'answer') { const first = x && isCheckSong(d.rel), o = typeof learnOpen === 'function' ? learnOpen(d.rel) : 0;
-    return `<span class="sc stepc tr ${o ? '' : 'sure'}" title="Check: ${o ? `${o} line${o === 1 ? '' : 's'} for you to check` : 'Scan is sure of every line (Enter sets)'}${first ? ' · first song of its kind: check it first' : ''}${r.left_open ? ' · left open' : ''}">${first ? '<span class="star">' + ic('star', 12) + '</span> ' : ''}${r.left_open ? 'Left open' : o ? `Check · ${o} to check` : 'Check · sure'}</span>`; }
+    return `<span class="sc stepc tr ${o ? '' : 'sure'}" title="Check\n${o ? `${o} line${o === 1 ? '' : 's'} for you to check` : 'Scan is sure of every line (Enter sets)'}${first ? '\nFirst song of its kind: check it first' : ''}${r.left_open ? '\nLeft open' : ''}">${first ? '<span class="star">' + ic('star', 12) + '</span> ' : ''}${r.left_open ? 'Left open' : o ? `Check · ${o} to check` : 'Check · sure'}</span>`; }
   if (k === 'ready') return `<span class="sc stepc" title="${x && x.exported ? 'Exported with final names' : 'Finished: waiting to be exported'}">${x && x.exported ? 'Exported' : 'Export'}</span>`;
   return `<span class="sc stepc ${k === 'problems' ? 'bad' : ''}">${PSTEP_NAME[k]}</span>`; }
 // Andy 2026-12-15 16:13 (thread "Grill the app's balance and layout"): the row's mini waveform and the Step words go;
@@ -113,11 +113,11 @@ const LIB_COLS = ['status', 'scan', 'bpm', 'key', 'chords', 'genre', 'drums', 'f
 // or has a Problem
 function libStatus(d) { const k = stepKeyOf(d.rel), x = trayOf(d.rel); return k === 'problems' ? ST.problem : d.locked ? (x && x.exported ? ST.exported : ((S.sentV || {}).queue || []).includes(d.rel) ? ST.exporting : ST.set) : d.unscanned ? ST.notScanned : ST.ready; }  // Dec 24: Exporting while it goes to Live; Andy's card 05:25 Dec 24: a song Scan hasn't heard says Not scanned
 function libRowHtml(d, tick) { if (d.head) return libHeadHtml(d); const byArtist = S.lsort && S.lsort[0] === 'artist';
-  const a = esc(d.artist || ''), t = esc(d.title || d.name), rl = d.relearned ? ` <span class="relrn" title="Redone when Scan learned (#${d.relearned})'s markers (see History)">${ic('redo', 11)}</span>` : '';
+  const a = esc(d.artist || ''), t = esc(d.title || d.name), rl = d.relearned ? ` <span class="relrn" title="Redone by Scan\nWhen Scan learned (#${d.relearned})'s markers (see History)">${ic('redo', 11)}</span>` : '';
   const name = byArtist ? `<b>${a}</b>${t ? `<span class="sart"> · ${t}</span>` : ''}` : `<b>${t}</b>${a ? `<span class="sart"> · ${a}</span>` : ''}`;
   const st = libStatus(d);
   return `<div class="lrow ${S.song === d.rel ? 'cur' : ''} ${S.libRel === d.rel ? 'lsel' : ''} ${typeof pvNow === 'function' && pvNow() === d.rel ? 'pvrow' : ''} ${tick.has(d.rel) ? 'picked' : ''}" role="option" aria-selected="${S.libRel === d.rel}" data-rel="${esc(d.rel)}"><span class="pkmark" aria-hidden="true"></span>`
-    + `<span class="c-status st-${st.toLowerCase().replace(/ /g, '-')}"${st === ST.notScanned ? ' title="Scan hasn’t listened to this song yet: no tempo, key or Bar 1 guess"' : ''}>${st}</span>`
+    + `<span class="c-status st-${st.toLowerCase().replace(/ /g, '-')}"${st === ST.notScanned ? ' title="Not scanned yet\nNo tempo, key or Bar 1 guess"' : ''}>${st}</span>`
     + `<span class="c-scan">${typeof scanCellHtml === 'function' ? scanCellHtml(d.rel) : ''}</span>`
     + `<span class="pvc">${slPlayHtml(d.rel, d.title)}</span>`
     + `<span class="c-song" title="${esc([d.name, (d.inst_all || d.inst || []).length ? 'Instruments: ' + (d.inst_all || d.inst).join(', ') : '', d.vocals ? 'Vocals: ' + d.vocals : ''].filter(Boolean).join('\n'))}">${name}${rl}</span>`  /* Instruments and Vocals on hover of the song */
@@ -206,11 +206,11 @@ function renderTray() {
   learnTray(); if (key === S.trayKey) { markCurRow(); return renderJob(); } S.trayKey = key; S.trayCur = S.song;
   const sc = tray.querySelector('.lbody'), top = sc ? sc.scrollTop : 0, oldMini = {};
   tray.querySelectorAll('canvas.mini').forEach((c) => { oldMini[c.dataset.mini] = c; });
-  const why = (x) => { if (!x) return ''; if (isDamaged(x)) return '<span class="why bad" title="Can\'t decode the audio: find a fresh copy (Problems tab)">damaged file</span>'; if (x.st === 'failed') return `<span class="why bad">${ic('x', 12)} ${esc(shortFlags(x.flags) || 'failed')}</span>`; if (x.pile === 'nobeat' && !x.reviewed) return `<span class="why" title="${esc((x.pile_why || [])[0] || '')}">no beat: set aside</span>`;
+  const why = (x) => { if (!x) return ''; if (isDamaged(x)) return '<span class="why bad" title="Damaged file\nCan\'t decode the audio: find a fresh copy (Problems tab)">damaged file</span>'; if (x.st === 'failed') return `<span class="why bad">${ic('x', 12)} ${esc(shortFlags(x.flags) || 'failed')}</span>`; if (x.pile === 'nobeat' && !x.reviewed) return `<span class="why" title="${esc((x.pile_why || [])[0] || '')}">no beat: set aside</span>`;
     const parts = []; { const fx = S.fixMap && S.fixMap[x.rel]; if (fx) parts.push(`<span class="why" style="color:#7fd17f" title="What Fix them would do">→ ${esc(fixMove(fx))}</span>`); }
-    { const pl = pileOf(x); if (pl === 'hard' || pl === 'check') parts.push(`<span class="why"><span class="pdot ${pl}" title="${pl === 'hard' ? 'Problem' : 'The app was a little unsure'}"></span>${esc(qText(x))}</span>`); } if (x.auto) parts.push(`<span class="why fill" title="Re-fixed after you fixed ${esc(x.auto)}">auto</span>`); return parts.join(' '); };
+    { const pl = pileOf(x); if (pl === 'hard' || pl === 'check') parts.push(`<span class="why"><span class="pdot ${pl}" title="${pl === 'hard' ? 'Problem' : 'The app was a little unsure'}"></span>${esc(qText(x))}</span>`); } if (x.auto) parts.push(`<span class="why fill" title="Re-fixed\nAfter you fixed ${esc(x.auto)}">auto</span>`); return parts.join(' '); };
   const ar = (k) => S.lsort && S.lsort[0] === k ? ((S.lsort[1] > 0) !== (k === 'date') ? ' ' + ic('up', 10) : ' ' + ic('down', 10)) : '';  // Date: first click = newest first, arrow down like Finder
-  const hd = (k, l) => `<span class="c-${k}" data-sort="${k}" style="position:relative">${l}${ar(k)}<i class="colgrip" data-col="${k}" title="Drag to resize"></i></span>`;
+  const hd = (k, l) => `<span class="c-${k}" data-sort="${k}" style="position:relative">${l}${ar(k)}<i class="colgrip" data-col="${k}" title="Drag: resize"></i></span>`;
   const allOn = rows.length && rows.every((d) => tick.has(d.rel));
   // Andy 2026-12-12: one line per song. Columns resize by dragging a header edge (saved); Reason is always as wide as its
   // longest text in this list, and Artist/Title shrink (with …) when space runs short.
@@ -223,7 +223,7 @@ function renderTray() {
     <span id="libsize">${libSize()}</span><div style="flex:1"></div>
     ${nTicked ? `<span class="mut" style="font-size:12px">${nTicked} picked · <button class="ltab" id="untick" style="padding:0 4px" title="Unpick all (Esc)">clear</button></span>` : ''}
     
-    <span id="actgrp" style="display:none"><button class="tb" id="startbtn" ${run || !nStart ? 'disabled' : ''} title="${nTicked ? 'Runs the picked songs that are waiting' : 'Runs every waiting song in this folder (subfolders too)'}">Start extracting${nStart ? ' (' + nStart + ')' : ''}</button>
+    <span id="actgrp" style="display:none"><button class="tb" id="startbtn" ${run || !nStart ? 'disabled' : ''} title="Start\n${nTicked ? 'Runs the picked songs that are waiting' : 'Runs every waiting song in this folder (subfolders too)'}">Start extracting${nStart ? ' (' + nStart + ')' : ''}</button>
 </span></div>
     <div class="lbody" tabindex="0" role="listbox" aria-label="Songs: ↑ ↓ to move, Enter to open" style="flex:1 1 auto;overflow:auto;${slVars(S.tab, cw, colHidden())}">
     ${slHeadHtml(S.tab, ar, colHidden())}
@@ -447,14 +447,14 @@ function probClear() { const all = [...probCleared(), ...((S.job || {}).log || [
 const ICX = '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>';
 function footTail() { const n = problems().length;
   return (n ? `<button class="tb jprob" id="probbtn" title="${n} problem${n === 1 ? '' : 's'}" aria-label="${n} problem${n === 1 ? '' : 's'}" aria-haspopup="dialog">⚠ ${n}</button>` : '')
-    + '<button class="tb" id="undolistbtn" title="What the app did, newest first; undo from here" aria-haspopup="dialog">History</button>'; }
+    + '<button class="tb" id="undolistbtn" title="History\nWhat the app did, newest first · undo from here" aria-haspopup="dialog">History</button>'; }
 let footSeen = null;  // the newest log line already shown as a note
 function renderJob() {
   const j = S.job || {}, log = j.log || [], last = log[log.length - 1] || '';
   // a new finished line ("6 songs scanned") shows once as a note on the left and fades
   if (footSeen !== null && last !== footSeen) { const i = log.lastIndexOf(footSeen), fresh = (i < 0 ? log.slice(-1) : log.slice(i + 1)).map(logHeadline).filter(Boolean);  /* an old list never pours out */ if (fresh.length) status(fresh[fresh.length - 1], 6000); }
   footSeen = last;
-  const batt = j.running && j.battery ? '<span class="jwarn" title="The run stops if the battery dies; it picks up again when the app restarts">On battery · plug in the Mac</span>' : '';
+  const batt = j.running && j.battery ? '<span class="jwarn" title="On battery\nThe run stops if the battery dies, picks up again when the app restarts">On battery · plug in the Mac</span>' : '';
   const h = `${batt}<div style="flex:1"></div>${footTail()}`;
   if ($('#jobline').dataset.h !== h) { $('#jobline').dataset.h = h; $('#jobline').innerHTML = h; }
   $('#log').textContent = log.join('\n');
@@ -477,7 +477,7 @@ function probListOpen() { const ps = problems(); if (!ps.length) return probList
   let el = $('#problist'); if (!el) { el = document.createElement('div'); el.id = 'problist'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Problems'); document.body.appendChild(el); }
   popBottom(el);
   const h = `<div class="uh">${ps.length} problem${ps.length === 1 ? '' : 's'}</div>` + ps.map((p) => { const rel = probRel(p);
-    return `<div class="ur"><span class="uw" ${rel ? `data-prel="${esc(rel)}" title="Open this song"` : ''}>${esc(p.title)}${p.artist ? ` <span class="ua">· ${esc(p.artist)}</span>` : ''}</span><span class="ut" title="${esc(logBody(p.line))}">${esc(p.why)}</span></div>`; }).join('')
+    return `<div class="ur"><span class="uw" ${rel ? `data-prel="${esc(rel)}" title="Click: open this song"` : ''}>${esc(p.title)}${p.artist ? ` <span class="ua">· ${esc(p.artist)}</span>` : ''}</span><span class="ut" title="${esc(logBody(p.line))}">${esc(p.why)}</span></div>`; }).join('')
     + '<div class="ur uend"><button class="tb" id="probclear" title="Empty this list (the lines stay in History)">Clear</button></div>';
   if (el.dataset.h !== h) { el.dataset.h = h; el.innerHTML = h; } }
 function probListClose() { const el = $('#problist'); if (el) el.remove(); }
@@ -511,7 +511,7 @@ async function undoListOpen(forRel) {
     if (open && (S.dirty || S.tf)) h += row('now', 'Not saved yet', '<button class="tb" data-urevert="1" title="Throw away the unsaved changes">Revert</button>', 'chg');
     const rows = (H && H.rows) || [];
     h += rows.length ? rows.slice(0, 16).map((r) => { const what = `<span class="uwho">${esc(r.who || '')}</span> ${esc(r.what || 'changed')}`;
-      if (r.i != null) return row(undoWhen(r.at * 1000), r.now ? `${what} <span class="unow">· now</span>` : what, r.now ? '' : `<button class="tb" data-uver="${r.i}" title="Make this version the song's current one (later ones stay here)">Go back</button>`, '', r.now ? '' : `data-look="${r.i}" title="Open this version to look and listen (locked)"`);
+      if (r.i != null) return row(undoWhen(r.at * 1000), r.now ? `${what} <span class="unow">· now</span>` : what, r.now ? '' : `<button class="tb" data-uver="${r.i}" title="Make this version the song's current one (later ones stay here)">Go back</button>`, '', r.now ? '' : `data-look="${r.i}" title="Click: open this version to look and listen (locked)"`);
       if (r.undone) return row(undoWhen(r.at * 1000), `${what} <span class="unow">· undone</span>`, '', 'done');
       if (r.op && r.undo) return row(undoWhen(r.at * 1000), what, `<button class="tb" data-uop="${esc(r.op)}" data-uwhat="${esc(r.what)}" title="Put its files back as they were before this">Undo</button>`);
       if (r.uid) return row(undoWhen(r.at * 1000), what, `<button class="tb" data-usent="${esc(r.uid)}" title="Take its rack back out of Live's folder">Undo</button>`);
@@ -612,12 +612,12 @@ function qMarkT(q) { if (q.topic === 'drop') return dropTime(); const sec = (S.e
 const isCheckSong = (rel) => !!(S.checks || []).find((c) => c.rel === rel && c.status === 'todo');  // ADR 0082 item 13
 function qBarHtml() {
   const q = S.q;
-  if ((!q || q.rel !== S.song) && isCheckSong(S.song)) return `<span class="qask" title="A check song tests the default for its type. Play it with the click, fix what's wrong, then Enter."><b>Check:</b><span class="mut">Bar 1, parts and tempo right? Drag what's wrong, then Set</span></span>`;
+  if ((!q || q.rel !== S.song) && isCheckSong(S.song)) return `<span class="qask" title="Check song\nTests the default for its type\nPlay it with the click, fix what's wrong, then Enter"><b>Check:</b><span class="mut">Bar 1, parts and tempo right? Drag what's wrong, then Set</span></span>`;
   if (!q || q.rel !== S.song) return '';
   const short = q.topic === 'drop' ? 'Bar 1?' : q.topic === 'section' ? 'Next part?' : q.topic === 'intro' ? 'Intro?' : q.topic === 'tempo' ? 'Tempo?' : q.topic === 'meter' ? 'Feel?' : 'Key?';
   const tip = `${q.q}\nKeys 1 2${q.topic === 'drop' || q.topic === 'section' ? ' hear the marker and the other guess' : ' 3 hear, ⌘1 ⌘2 pick'} · Enter: ${q.left ? `next question (${q.left} more)` : 'set and open the next song'}`;
   if (q.answered) return `<span class="qask done"><b>${esc(q.answered.what || short.replace('?', ''))}</b><span>${esc(q.answered.say || q.answered.pick)} ✓</span></span>`;
-  const L = 'ABCD', btn = (k, t, label, extra, tip) => `<button class="tb qpick ${S.qHeard === k ? 'on' : ''}" data-k="${k}" data-t="${t}" ${extra || ''} title="${tip}. Click${L.indexOf(k) < 2 ? ' or ' + k : ''} to hear it, ⌘-click or ⌘${L.indexOf(k) + 1} to pick it">${label}</button>`;
+  const L = 'ABCD', btn = (k, t, label, extra, tip) => `<button class="tb qpick ${S.qHeard === k ? 'on' : ''}" data-k="${k}" data-t="${t}" ${extra || ''} title="${tip}\nClick${L.indexOf(k) < 2 ? ' or ' + k : ''}: hear it\n⌘-click or ⌘${L.indexOf(k) + 1}: pick it">${label}</button>`;
   let body = '';
   /* Andy 20:07: keep the strip short, the how-to and "Scan also learns" go on hover */
   const how = q.topic === 'drop' || q.topic === 'section' ? `Drag ${q.topic === 'drop' ? 'Bar 1' : 'the next part start'} if it's wrong, then Set.` : '';
@@ -725,14 +725,14 @@ function fixBox(tk, then) {
   const helps = timed || x.topic === 'fill' || x.topic === 'loop' ? `<div style="margin-top:4px">Matches your ${x.topic === 'fill' || x.topic === 'loop' ? 'regions' : 'answers'}: <b>${x.now}</b> of ${x.n} now → <b>${x.new}</b> of ${x.n}</div>` : '';
   let last = -1; const rows = ch.map((c, i) => { const g = grp(c), hd = g !== last && GN[g] ? `<div class="mut" style="margin:8px 0 2px;font-size:12px;text-transform:uppercase;letter-spacing:.04em">${GN[g]} · ${ch.filter((d) => grp(d) === g).length}</div>` : ''; last = g;
     const tip = typeof c.old === 'number' ? `${unit(c.old)} → ${unit(c.new)}` : '';
-    return hd + `<div class="fxrow" style="display:flex;flex-wrap:wrap;gap:2px 6px;align-items:center;padding:3px 0;border-top:1px solid var(--line-row);${picks.has(i) ? '' : 'opacity:.7'}"><a href="#" class="fxopen" data-rel="${esc(c.rel)}" title="Open it in the waveform (green flag = where Fix them puts it)" style="flex:1 0 100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:inherit;text-decoration:none">${esc(qName(c.rel))}</a><span class="mut" style="flex:1" title="${tip}">${esc(mv(c))}</span>${picks.has(i) && typeof c.old === 'number' && x.topic !== 'tempo' ? `<button class="tb fxp" data-rel="${esc(c.rel)}" data-t="${c.old}" title="Hear it where it is now (${unit(c.old)})">${ic('play', 10)} Now</button><button class="tb fxp go" data-rel="${esc(c.rel)}" data-t="${c.new}" title="Hear where it would go (${unit(c.new)})">${ic('play', 10)} Fixed</button>` : picks.has(i) ? `<button class="tb fxp" data-rel="${esc(c.rel)}" title="Hear the song">${ic('play', 10)}</button>` : ''}</div>`; }).join('');
+    return hd + `<div class="fxrow" style="display:flex;flex-wrap:wrap;gap:2px 6px;align-items:center;padding:3px 0;border-top:1px solid var(--line-row);${picks.has(i) ? '' : 'opacity:.7'}"><a href="#" class="fxopen" data-rel="${esc(c.rel)}" title="Click: open it in the waveform\nGreen flag: where Fix them puts it" style="flex:1 0 100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:inherit;text-decoration:none">${esc(qName(c.rel))}</a><span class="mut" style="flex:1" title="${tip}">${esc(mv(c))}</span>${picks.has(i) && typeof c.old === 'number' && x.topic !== 'tempo' ? `<button class="tb fxp" data-rel="${esc(c.rel)}" data-t="${c.old}" title="Hear it where it is now (${unit(c.old)})">${ic('play', 10)} Now</button><button class="tb fxp go" data-rel="${esc(c.rel)}" data-t="${c.new}" title="Hear where it would go (${unit(c.new)})">${ic('play', 10)} Fixed</button>` : picks.has(i) ? `<button class="tb fxp" data-rel="${esc(c.rel)}" title="Hear the song">${ic('play', 10)}</button>` : ''}</div>`; }).join('');
   // Andy 01:57: a tray at the right of the library, only while a fix is ready; it never stops the answering
   const o = $('#fixtray'), dg = o; S.fixOpen = tk; S.drop = null; if ($('#traycol')) $('#traycol').classList.add('open');
   dg.innerHTML = `<div>
-    <h3><span>Learned: ${esc(String(y.label || '').replace(/ songs? · /, ' · '))}</span><button class="tb" id="fxhide" title="Hide (it comes back with See what Scan learned)" aria-label="Hide">${ic('x')}</button></h3><div>${esc(String(x.said || '').replace(/^for [^:]+:\s*/i, '').replace(/^./, (c) => c.toUpperCase()))}</div>${helps}
+    <h3><span>Learned: ${esc(String(y.label || '').replace(/ songs? · /, ' · '))}</span><button class="tb" id="fxhide" title="Hide\nIt comes back with See what Scan learned" aria-label="Hide">${ic('x')}</button></h3><div>${esc(String(x.said || '').replace(/^for [^:]+:\s*/i, '').replace(/^./, (c) => c.toUpperCase()))}</div>${helps}
     <div style="margin:10px 0 4px"><b>${ch.length}</b> song${ch.length === 1 ? '' : 's'} would change. Compare a few with Now / Fixed.</div>
     <div style="border:1px solid var(--line-box);border-radius:3px;padding:4px 8px;font-size:12px">${rows || '<span class="mut">No other songs of this type to change.</span>'}</div>
-    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px;position:sticky;bottom:-10px;background:#262626;padding:8px 0"><button class="tb" id="fxkeep">Keep old</button><button class="tb go" id="fxuse" title="Only songs you haven't set change; old warps are kept. Set songs never change.">Fix them</button></div></div>`;
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px;position:sticky;bottom:-10px;background:#262626;padding:8px 0"><button class="tb" id="fxkeep">Keep old</button><button class="tb go" id="fxuse" title="Only songs you haven't set change\nOld warps are kept, set songs never change">Fix them</button></div></div>`;
   o.onclick = async (e) => {
     const fo = e.target.closest('.fxopen'); if (fo) { e.preventDefault(); if (S.pv) pvStop(); setLibSel(fo.dataset.rel); await openSong(fo.dataset.rel);
       const c = S.fixMap && S.fixMap[fo.dataset.rel]; if (c && S.song === c.rel && S.full && typeof c.new === 'number') { const bl = barLen(), a = beatAt(Math.min(c.old ?? c.new, c.new)), z = beatAt(Math.max(c.old ?? c.new, c.new)); S.followPaused = true; zoomTo(a - 2 * bl, z - a + 4 * bl); } // both spots on screen (Follow waits till the next Play)

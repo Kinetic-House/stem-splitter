@@ -114,8 +114,8 @@ function exampleName(s) { const plain = String(s.fArt || '').startsWith('Plain')
 function exampleFolders(s) { return folderBlocks(s).map((b) => b === 'Album' ? `${EX_SONG.Album} (${EX_SONG.Year})` : EX_SONG[b]).concat(EX_SONG.Song).join(' › '); }
 function blockRow(kind, label, blocks, all, sepr, fixedEnd) {
   const lbl = (b) => kind === 'f' && b === 'Album' ? 'Album (year)' : b;
-  const chips = blocks.map((b) => `<span class="blk" draggable="true" data-blk="${kind}:${b}" title="Drag to move · × to take out">${esc(lbl(b))}<button class="blkx" data-blkx="${kind}:${b}" aria-label="Take out ${esc(lbl(b))}">${ic('x', 10)}</button></span>`);
-  if (fixedEnd) chips.push(`<span class="blk fixed" title="Always last: each song has its own folder, its stems beside it">${fixedEnd}</span>`);
+  const chips = blocks.map((b) => `<span class="blk" draggable="true" data-blk="${kind}:${b}" title="Drag: move it\n×: take it out">${esc(lbl(b))}<button class="blkx" data-blkx="${kind}:${b}" aria-label="Take out ${esc(lbl(b))}">${ic('x', 10)}</button></span>`);
+  if (fixedEnd) chips.push(`<span class="blk fixed" title="Song folder (always last)\nEach song has its own folder, its stems beside it">${fixedEnd}</span>`);
   const add = all.filter((b) => !blocks.includes(b)).map((b) => `<button class="blkadd" data-blkadd="${kind}:${b}">+ ${esc(lbl(b))}</button>`).join('');
   return `<div class="blkrow"><span class="blkl">${label}</span><div class="blkbox" data-blkbox="${kind}">${chips.join(`<span class="blksep">${sepr}</span>`)}${kind === 'n' ? `<span class="blk fixed" title="The stem's tag: (ful), (drm), (ton), (vox)">(stem)</span>` : ''}</div></div>
     ${add ? `<div class="blkadds">${add}</div>` : ''}`;
@@ -263,7 +263,7 @@ function rackPage() {
       <label>Volume${opt('vol', [0, -3, -6, -9, -12, -15, -18, -24].map((n) => [n, n + ' dB']), Math.round(o.vol ?? -12))}</label>
       <label>Low cut${opt('hp', [[0, 'Off'], [40, '40 Hz'], [80, '80 Hz'], [120, '120 Hz'], [200, '200 Hz']], o.hp || 0)}</label>
       <button type="button" class="ptog ${o.prio ? 'on' : ''}" data-rkprio="${t}" aria-pressed="${!!o.prio}">Priority</button></div>`; };
-  return `<div class="rkwrap"><div class="rkgrid" title="Right-click the pads in a song to change the layout">${grid}</div>
+  return `<div class="rkwrap"><div class="rkgrid" title="Pad layout\nRight-click the pads in a song: change it">${grid}</div>
       <div class="rkside"><div class="rkknob"><svg width="64" height="64" viewBox="0 0 74 74" aria-hidden="true"><circle cx="37" cy="37" r="26" fill="var(--grey-850)"/><path d="M 18.6 55.4 A 26 26 0 1 1 55.4 55.4" fill="none" stroke="var(--grey-600)" stroke-width="5"/><path d="M 18.6 55.4 A 26 26 0 1 1 55.4 55.4" fill="none" stroke="var(--orange, #ff9b3d)" stroke-width="5"/><line x1="37" y1="37" x2="55" y2="55" stroke="var(--grey-0)" stroke-width="3" stroke-linecap="round"/></svg>
         <div><div>Blend${tip('One knob in Live turns every pad: Vocals, Tonal, Drums, then Full at the right end, where each song starts.')}</div><div class="mut">Vocals › Tonal › Drums › <b class="rkfull">Full</b></div></div></div>
         <div class="mut rkhint">Pad layout: right-click the pads in any song.${tip('“Use this pad layout for all songs” is in that menu too. Fill pads hold the Drums stem only and play while held (Gate).')}</div></div></div>
@@ -283,7 +283,11 @@ function tipHide() { clearTimeout(tipTimer); tipTimer = 0; const b = $('#tipbox'
   if (tipEl && tipEl.dataset.ttl != null && !tipEl.hasAttribute('title')) tipEl.setAttribute('title', tipEl.dataset.ttl);  // put it back so code that reads .title still works
   if (tipEl) delete tipEl.dataset.ttl; tipEl = null; }
 function tipText(i) { const own = i.classList.contains('tipi') || i.classList.contains('tq'); return i.dataset.gtip || (own ? i.dataset.tip : i.dataset.ttl || i.dataset.tip) || ''; }
-function tipShow(i, at) { const b = $('#tipbox'), t = tipText(i); if (!b || !t.trim()) return; b.textContent = t; b.style.display = 'block';
+/* one wording format (Andy Dec 24): the first line names the thing (white), each next line is one action or fact (grey),
+   actions as "Click: …", "Right-click: …", "Drag: …", the key in brackets, no full stops */
+function tipShow(i, at) { const b = $('#tipbox'), t = tipText(i); if (!b || !t.trim()) return;
+  const [head, ...rest] = t.split('\n'); b.replaceChildren(); const hd = document.createElement('span'); hd.className = 'tt'; hd.textContent = head; b.append(hd);
+  if (rest.length) { const rd = document.createElement('span'); rd.className = 'td'; rd.textContent = rest.join('\n'); b.append(rd); } b.style.display = 'block';
   const r = (at || i).getBoundingClientRect(), w = b.offsetWidth, h = b.offsetHeight;
   b.style.left = Math.max(6, Math.min(innerWidth - w - 6, r.left - 10)) + 'px'; b.style.top = (r.bottom + 6 + h > innerHeight ? Math.max(6, r.top - h - 6) : r.bottom + 6) + 'px'; }
 function tipFind(t) { return t && t.closest ? t.closest('.tipi,[data-gtip],.tq[data-tip],[title]') : null; }

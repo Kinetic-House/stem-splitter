@@ -1482,6 +1482,7 @@ body.shell #footbar #probbtn{color:var(--needs-soft)}body.shell #footbar #probbt
 :root{--tip-bg:#000;--tip-text:var(--grey-0);--tip-quiet:var(--grey-300)}
 #tipbox{background:var(--tip-bg);color:var(--tip-text);border:0;border-radius:var(--radius-panel);padding:7px 10px;max-width:320px;font-size:12px;line-height:1.45;box-shadow:0 6px 18px rgba(0,0,0,.55)}
 .tq:hover::after,.tq:focus::after{content:none;display:none}
+#tipbox .tt{display:block;color:var(--tip-text)}#tipbox .td{display:block;margin-top:2px;color:var(--tip-quiet)}
 #rlhint.bubble .bfix{background:var(--tip-bg);color:var(--tip-text);border:0}
 #toast{background:var(--tip-bg);color:var(--tip-text)}#toast .tip{color:var(--tip-quiet)}
 .chcard{background:var(--tip-bg);color:var(--tip-text);border:0;border-radius:var(--radius-panel);box-shadow:0 6px 18px rgba(0,0,0,.55)}

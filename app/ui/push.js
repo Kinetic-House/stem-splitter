@@ -51,7 +51,7 @@ const PUSH = (() => {
     return { lab: '', col: '#2a2a2a', lit: true, off: true, tip: stem === 'drm' ? `Empty: tap = a drum loop on ${labs[x.i]} · Shift + tap = a fill into it` : `Empty: tap = a ${stem} loop on ${labs[x.i]} · fills come from the drums (Shift + an empty drm pad)` };
   }
   function html() {
-    let h = `<div class="phd"><span class="mut">${esc(pushStatus())}</span><button class="tb" id="pushconn" title="Connect Ableton Push 2 over MIDI (Chrome). Press User on the Push to hand it to the app.">${P.out ? 'Reconnect' : 'Connect Push'}</button></div><div class="pgrid">`;
+    let h = `<div class="phd"><span class="mut">${esc(pushStatus())}</span><button class="tb" id="pushconn" title="Push 2\nClick: connect it over MIDI\nUser on the Push: hand it to the app">${P.out ? 'Reconnect' : 'Connect Push'}</button></div><div class="pgrid">`;
     for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) { const x = cell(r, c);
       h += x ? `<button class="pc ${x.lit ? '' : 'dim'} ${x.ring ? 'ring' : ''} ${x.now ? 'now' : ''} ${P.down && P.down.has(r * 8 + c) ? 'hit' : ''} " data-pr="${r}" data-pcc="${c}" style="background:${x.col};color:${inkOn(x.col)};--wl:${Math.max(4, ...String(x.lab).split(/[\s-]/).map((w) => w.length))}" title="${esc(x.tip || x.lab)}">${esc(x.lab)}</button>` : '<span class="pc off"></span>'; }
     return h + '</div>';
