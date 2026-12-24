@@ -125,7 +125,7 @@ function libRowHtml(d, tick) { if (d.head) return libHeadHtml(d); const byArtist
     + `<span class="c-spare"></span><span class="c-date" title="${d.mtime ? esc([d.mwhy, fmtDate(d.mtime * 1000)].filter(Boolean).join(' · ')) : ''}">${esc(finderDate(d.mtime))}</span></div>`; }
 // Andy Dec 24: every date uses fmtDate (core.js), "Dec 23, 2026 at 8:05 PM", no Today/Yesterday.
 // Andy 21:35 Dec 19: the date is the song's last scan, Set or change (engine.last_change); hover says what changed
-function finderDate(s) { return s ? fmtDate(s * 1000) : ''; }
+function finderDate(s) { return s ? fmtDateCol(s * 1000) : ''; }
 function libWindow(n) { const b = tray.querySelector('.lbody'), top = b ? b.scrollTop : (S.vTop || 0), h = b ? b.clientHeight : 800;
   const s0 = Math.max(0, Math.floor(top / LIB_RH) - LIB_BUF); return [s0, Math.min(n, s0 + Math.ceil(h / LIB_RH) + 2 * LIB_BUF)]; }
 function libRowsHtml(rows, tick) { S.rowRels = rows.filter((d) => !d.head).map((d) => d.rel); S.rowData = rows; S.rowTick = tick;
