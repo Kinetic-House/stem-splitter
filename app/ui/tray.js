@@ -270,7 +270,7 @@ function shortFlags(f) { return (f || []).map((t) => oneTxt(t)
   .replace(/^key: MIK (\S+) vs Keysh (\S+).*/i, 'key $1 or $2?').replace(/^key: Keysh unsure \([\d.]+\): (\S+) or (\S+)\?.*/i, 'key $1 or $2?')
   .replace(/^can't decode the audio.*/i, "damaged: can't decode audio").replace(/["']?\/(Volumes|Users)\/[^"']*["']?/g, '…')
   .replace(/^(.{70}).+/, '$1…')).join(' · '); }
-function colW() { return Object.assign({ song: 400, scan: 76, status: 110, bpm: 46, key: 52, chords: 170, genre: 88, drums: 80, feel: 36, date: 120, inst: 190 }, S.colW || (S.colW = JSON.parse(localStorage.getItem('colW2') || '{}'))); }  // colW2: the Dec 24 tag layout (old saved widths were for the Dec 23 columns)
+function colW() { return Object.assign({ song: 400, scan: 76, status: 110, bpm: 46, key: 42, chords: 170, genre: 88, drums: 80, feel: 36, date: 120, inst: 190 }, S.colW || (S.colW = JSON.parse(localStorage.getItem('colW2') || '{}'))); }  // colW2: the Dec 24 tag layout (old saved widths were for the Dec 23 columns)
 tray.addEventListener('pointerdown', (e) => {
   const g = e.target.closest('.colgrip'); if (!g) return; e.preventDefault(); e.stopPropagation();
   const k = g.dataset.col, x0 = e.clientX, w0 = colW()[k], body = tray.querySelector('.lbody');

@@ -65,7 +65,7 @@ document.addEventListener('mouseout', (e) => { const h = e.target.closest && e.t
 S.chScroll = 0;
 document.addEventListener('scroll', (e) => { const el = e.target; if (!el || !el.classList || !el.classList.contains('c-chords') || el.scrollLeft === S.chScroll) return;
   S.chScroll = el.scrollLeft; slChSync(); }, true);
-function slChSync() { document.querySelectorAll('.lrow>.c-chords').forEach((c) => { if (c.scrollLeft !== S.chScroll) c.scrollLeft = S.chScroll; }); }
+function slChSync() { document.querySelectorAll('.lrow:not(.lhead)>.c-chords').forEach((c) => { if (c.scrollLeft !== S.chScroll) c.scrollLeft = S.chScroll; }); }
 new MutationObserver(() => { if (S.chScroll) slChSync(); }).observe(document.body, { childList: true, subtree: true });  // rows drawn while scrolling the list start at the same place
 // rank of a status in the list: the picked status first, then process order
 function slStRank(tab, st) { const o = slOrder(slTab(tab)), top = slStTop(tab), i = o.indexOf(st); return st === top ? -1 : i < 0 ? o.length : i; }

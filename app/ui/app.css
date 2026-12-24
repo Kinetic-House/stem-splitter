@@ -1398,7 +1398,7 @@ body.shell #footbar #probbtn{color:var(--needs-soft)}body.shell #footbar #probbt
 .lrow .c-date,.lhead .c-date{justify-self:end;text-align:right}.lrow .c-date{font-size:11.5px;color:var(--text-quiet)}
 .lrow.cur .c-date,.lrow.lsel .c-date{color:var(--picked-quiet)}
 .lrow:not(.lhead) .c-feel{color:var(--tag-text)}.lrow.cur .c-feel,.lrow.lsel .c-feel{color:var(--picked-ink)}
-.lrow>.c-chords{display:flex;gap:var(--sp-1);overflow:hidden;scrollbar-width:none;overscroll-behavior-x:contain}.lrow:hover>.c-chords{overflow:auto hidden}.lrow>.c-chords::-webkit-scrollbar{display:none}  /* slides sideways over the mouse (songlist.js). Only the row under the mouse is a scroller: a scroller in every row made ~90 layers the browser rebuilt on each fast scroll, so the list showed grey (Andy Dec 24). Hidden cells still follow scrollLeft */
+.lrow>.c-chords{display:flex;gap:var(--sp-1);overflow:hidden;scrollbar-width:none;overscroll-behavior-x:contain}.lrow:not(.lhead):hover>.c-chords{overflow:auto hidden}.lrow>.c-chords::-webkit-scrollbar{display:none}  /* slides sideways over the mouse (songlist.js). Only the row under the mouse is a scroller: a scroller in every row made ~90 layers the browser rebuilt on each fast scroll, so the list showed grey (Andy Dec 24). Hidden cells still follow scrollLeft */
 .tg{display:inline-block;background:var(--tag-bg);color:var(--tag-text);border-radius:var(--radius);padding:3px 6px;line-height:14px;font-size:12px;white-space:nowrap;font-variant-numeric:tabular-nums;vertical-align:middle}
 .tg.edge{box-shadow:inset 0 0 0 var(--tag-edge) var(--edge)}
 .lrow.cur .tg,.lrow.lsel .tg{background:var(--picked-box);color:var(--picked-ink)}
