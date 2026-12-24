@@ -138,6 +138,9 @@ class H(BaseHTTPRequestHandler):
             elif u.path == "/api/outline/fine":  # the song view's quick outline while the audio unpacks (Andy Dec 24)
                 import outline as OL
                 self._json(OL.fine(E.rel_to_path(q["rel"])))
+            elif u.path == "/api/song/tagwords":  # the Tags pop-up's suggestions (Andy's grill Dec 24)
+                import songtags
+                self._json({k: songtags.words(k) for k in songtags.KINDS})
             elif u.path == "/api/song/heard":  # what Scan heard (slow part of a song's details)
                 E.page_busy()
                 self._json(E.heard(q["rel"]))
@@ -478,6 +481,9 @@ class H(BaseHTTPRequestHandler):
             elif u.path == "/api/song/unflag":
                 import flags
                 self._json({"andy_flags": flags.remove(body["rel"], int(body["i"]))})
+            elif u.path == "/api/song/tags":  # the Tags pop-up in the waveform header (Andy's grill Dec 24)
+                import songtags
+                self._json(songtags.save(body["rel"], body["kind"], body.get("vals") or []))
             elif u.path == "/api/song/key":
                 import keys
                 self._json(keys.pick(body["rel"], body["key"]))

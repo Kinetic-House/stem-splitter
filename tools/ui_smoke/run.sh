@@ -45,6 +45,7 @@ node "$HERE/search.test.js" "http://localhost:$PORT/" "${SHOTS:-$SB/shots}" || r
 node "$HERE/settings.test.js" "http://localhost:$PORT/" "${SHOTS:-$SB/shots}" || rc=1  # settings by pipeline step (Andy 2026-12-24)
 node "$HERE/fold.test.js" "http://localhost:$PORT/" "${SHOTS:-$SB/shots}" || rc=1  # fold the pads, waveform full width (Andy 2026-12-21)
 node "$HERE/title.test.js" "http://localhost:$PORT/" || rc=1  # header song name like a Library row (Andy 2026-12-24)
+node "$HERE/songtags.test.js" "http://localhost:$PORT/" || rc=1  # Tags pop-up: instruments, vocals, mood (Andy 2026-12-24)
 node "$HERE/monitor.test.js" "http://localhost:$PORT/" "${SHOTS:-$SB/shots}" || rc=1  # the one big-monitor shot (Andy 2026-12-18)
 pkill -f sandbox_server.py; sleep 0.5; rm -rf "$SB"; tar xzf "$BASE" -C "$(dirname "$SB")"  # a Parts test on SongFormer's parts (Andy 2026-12-22)
 ( export STEMAPP_ROOT="$SB/Music Stems" STEMAPP_STATE="$SB/state" STEMAPP_HOME="$SB/Stem App" STEMAPP_NOTEBOOKS="$SB/nb" STEMAPP_SINGERS=off STEMAPP_PORT=$PORT
