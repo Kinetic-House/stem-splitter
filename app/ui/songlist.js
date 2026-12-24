@@ -52,9 +52,9 @@ function slStPick(tab, st) { S.stTop[slTab(tab)] = st; localStorage.setItem('ste
   S.lsort = null; S.trayKey = null; listChanged(); renderTray(); }
 function slStMenu(tab, e) { const o = slOrder(tab), top = slStTop(tab), mark = (on) => on ? '✓ ' : '&nbsp;&nbsp;&nbsp;';
   showCtx([['Statuses · pick one to show first', null], ...o.map((s) => [mark(s === top || (!top && s === o[0])) + esc(s), () => {
-    const t = $('[data-rp="home"]'); if (tab === 'home' && t && !t.classList.contains('on') && S.panel !== 'home') t.click();  // open the Library, then show that status first
+    if (tab === 'home' && S.panel !== 'home') setTab('home');  // open the Library (the same call a tab click makes), then show that status first
     slStPick(tab, s === o[0] ? '' : s); }])], e); }
-const slTabOf = (h) => h.closest('#dlview') ? 'downloads' : h.closest('#xview') ? 'export' : 'home';
+const slTabOf = () => slTab(S.panel);  // a Status heading belongs to the list on show: the open tab's
 document.addEventListener('contextmenu', (e) => { const h = e.target.closest && e.target.closest('[data-sthd]'); if (!h) return; e.preventDefault(); e.stopPropagation(); slStMenu(slTabOf(h), e); }, true);
 // rest the mouse on the Library tab for a beat (0.5 s) and the status menu opens; passing over it quickly does nothing (Andy Dec 24)
 let slStTimer = 0;

@@ -69,6 +69,21 @@ def test_undo_a_rename_then_the_filing_from_the_timeline(tmp_path, monkeypatch):
     filed = next(x for x in t["rows"] if x["what"].startswith("Filed"))
     out = moves.undo_song(back["rel"], filed["op"])
     assert good.exists() and not plain.exists() and out["rel"] is None  # back in the download folder
+    import placement as P
+    assert not (P.logs_dir() / "moves-undo.json").exists()  # idea 6: the diary is the only record of a put-back
+
+
+def test_one_rename_needs_no_undo_file_and_lands_in_the_diary(tmp_path, monkeypatch):
+    """Dec 24 architecture review idea 6: moves.rename is the one way a library song is renamed; the diary is its
+    record, and an older step's own undo file is only written when that step asks for it."""
+    E, root, good, r, named = _file_and_name(tmp_path, monkeypatch)
+    import moves
+    new = named.with_name("Al Green - Love and Happiness V9 (ful).flac")
+    assert moves.rename(named, new, kind="named") == new and new.exists() and not named.exists()
+    last = moves.lines()[-1]
+    assert last["kind"] == "named" and last["a"] == str(named) and last["b"] == str(new)
+    assert moves.where(named) == new
+    assert E.mark_of(new).get("key") == "G#m"  # the notebook followed
 
 
 def test_undo_filing_skips_past_a_later_rename(tmp_path, monkeypatch):
