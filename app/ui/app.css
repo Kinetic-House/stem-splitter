@@ -1296,6 +1296,7 @@ body.shell #footbar #rpstrip[hidden]{display:none}
 #undolist .uw[data-look],#problist .uw[data-look]{cursor:pointer}
 #undolist .ur.done,#problist .ur.done{color:var(--text-faint)}#undolist .ur.done .ut{color:var(--text-faint)}
 #undolist .ur .unow,#problist .ur .unow{color:var(--text-quiet)}
+#undolist .uwho{color:var(--text-quiet)}
 #undolist .ur.chg,#problist .ur.chg{color:var(--needs-soft)}
 #undolist .sep,#problist .sep{height:1px;background:var(--line-row);margin:var(--sp-1) 0}
 #undolist .unone,#problist .unone{padding:4px 10px 6px;color:var(--text-quiet)}
