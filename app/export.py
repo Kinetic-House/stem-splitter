@@ -254,9 +254,8 @@ def _tags(plan, answers):
             if e["song"] not in groove_kw:
                 groove_kw[e["song"]] = rhythm_tags(e["song"])
             kw += [k for k in groove_kw[e["song"]][1] if k not in kw]
-            for m in E.mark_of(E.rel_to_path(e["song"])).get("mood") or []:  # Mood and Parts as on the rack (Andy 08:03 Dec 18)
-                if f"Mood|{m}" not in kw:
-                    kw.append(f"Mood|{m}")
+            import songtags  # Instrument, Vocals and Mood from the Tags pop-up, as on the rack (Andy Dec 24)
+            kw += [k for k in songtags.live_tags(E.mark_of(E.rel_to_path(e["song"]))) if k not in kw]
             for nm in sorted({p.get("name") for p in E.mark_of(E.rel_to_path(e["song"])).get("parts") or [] if isinstance(p, dict) and p.get("name")}):
                 if f"Parts|{nm}" not in kw:
                     kw.append(f"Parts|{nm}")

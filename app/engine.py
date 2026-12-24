@@ -548,8 +548,10 @@ def list_cols(rel: str, mk: dict, cs: dict) -> dict:
         f = x[0] if isinstance(x, (list, tuple)) else x
         if f and f not in fams:
             fams.append(f)
+    import songtags  # vocals: one word (old) or his list from the Tags pop-up (Dec 24)
+    voc = ", ".join(songtags.as_list(mk.get("vocals"))) or None
     return {"era": song_era(rel), "chords": cs.get("numbers") or None, "family": cs.get("family") or None,
-            "cparts": cs.get("parts") or [], "keys": cs.get("keys") or [], "vocals": mk.get("vocals") or None, "drums": mk.get("drums") or None,
+            "cparts": cs.get("parts") or [], "keys": cs.get("keys") or [], "vocals": voc, "mood": songtags.as_list(mk.get("mood")), "drums": mk.get("drums") or None,
             "inst": fams, "inst_all": [x[1] if isinstance(x, (list, tuple)) and len(x) > 1 else x for x in ins]}
 
 
