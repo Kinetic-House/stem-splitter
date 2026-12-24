@@ -14,7 +14,7 @@ const URL = process.argv[2] || 'http://localhost:8771/', SHOTS = process.argv[3]
   const shot = async (n) => { if (SHOTS) { await p.evaluate(() => { const t = document.querySelector('#toast'); if (t) t.style.display = 'none'; }); await p.screenshot({ path: `${SHOTS}/${n}.png` }); } };
   await p.click('#rppref'); await p.click('#ctx button:has-text("Lab")').catch(() => {});  // Lab lives in the ⋯ menu (Andy Dec 23) await p.waitForTimeout(1500);
   await p.evaluate(() => { HAND_SCAN_FIRST = false; });  // these checks walk the from-scratch way (scandone.test.js: test songs open done)
-  const cb = await p.$('.tcheck'); if (cb) { await cb.click(); await p.waitForTimeout(5000); }
+  if (await p.evaluate(() => S.panel === 'tests')) { await p.click('#rpgo'); await p.waitForTimeout(5000); }
   const s0 = await p.evaluate(() => ({ on: handOn(), bpm: S.hand && S.hand.bpm, warpOff: S.warpOff, mine: handMine(S.warp).length, tf: $('#tfbtn').textContent, q: (rlQ() || {}).k, btn: true }));
   ok('H1 Check opens from scratch: by hand, Warp off, tempo empty, only Bar 1', s0.on && s0.bpm == null && s0.warpOff && s0.mine === 1 && s0.tf === '– · 4/4' && s0.q === 'count' && s0.btn, s0);
   await shot('hand-1-opens');

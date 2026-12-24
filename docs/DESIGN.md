@@ -604,3 +604,16 @@ Like Live's status bar. Pictures: `app-mockups/footer-2026-12-23/` in the projec
   - Can't: "Can't rescan · pause the scan first".
   - A song's problem: "Here Today · no beat grid". Song names never carry the tempo/key or the file ending.
   - "·" splits the main words from the extra ones. No full stops, no quotes, no "(bottom right)", no undo hints.
+
+## 35. The main button (Andy's grill, Dec 24 2026, thread "Design a main button for each tab")
+One orange button (`#rpgo`, app/ui/maingo.js) at the top right of the top bar, just left of ⋯, on every tab. It names the
+next step for that tab's songs with a count, and the count goes down as songs move on:
+- Downloads: "Split and scan N songs" (filed songs; songs that need Andy, Needs a genre / Not lossless, are left out).
+- Library: "Scan N songs" while any song waits for Scan, then "Check N songs" (top of the list down, in the shown sort).
+  While checking: orange "Stop checking · 2 of 5" (Esc works too).
+- Exports: "Export N songs", then a small "Export N songs to Live?" Cancel / Export box under the button.
+- Lab: "Check next test song".
+- Picked songs: the button does only those ("Check 2 picked songs").
+- Busy or nothing to do: grey (disabled) with words: "Scanning 2 of 3…", "Nothing to split", "Nothing to export".
+- No keyboard key. One orange button per screen: the old corner lightbulb, the Export arrow, the Exports bottom strip and
+  the Lab test box's Check button are gone.

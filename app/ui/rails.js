@@ -411,7 +411,8 @@ async function rlSkip(why) { const m = $('#rlskipm'); if (m) m.remove(); const r
 const rlRecheck = (rel) => /^Groove re-check/.test((((S.train && S.train.songs) || {})[rel] || {}).why || '');
 function rlOrder(rows) { const T = (S.train && S.train.songs) || {}, sk = (d) => (T[d.rel] || {}).skipped_at || 0, un = rows.filter((d) => !sk(d));
   return un.filter((d) => rlRecheck(d.rel)).concat(un.filter((d) => !rlRecheck(d.rel)), rows.filter((d) => sk(d)).sort((a, b) => sk(a) - sk(b))); }
-function rlNext(cur) { if (typeof testsOnly === 'function' && testsOnly()) return testNextRel(cur);  // Tests: down the run's list, top to bottom (Andy 17:37)
+function rlNext(cur) { if (typeof testsOnly === 'function' && testsOnly()) return testNextRel(cur);
+  if (S.checkList && typeof mgCheckNext === 'function') return mgCheckNext(cur);  // the main button's "Check N songs": top of the list down (Andy's grill Dec 24)  // Tests: down the run's list, top to bottom (Andy 17:37)
   const lib = S.lib || [], open = trainRows(lib, 'open').map((d) => d.rel).filter((r) => r !== cur), todo = trainRows(lib, 'todo').filter((d) => d.rel !== cur);
   if (open.length) return open[0];
   const rc = todo.find((x) => rlRecheck(x.rel) && !((S.train.songs || {})[x.rel] || {}).skipped_at); if (rc) return rc.rel;

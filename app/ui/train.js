@@ -88,7 +88,8 @@ function trainRows(lib, sub = S.tsub) {
 /* Andy 09:15-09:17 Dec 15: Confirm | Learn | Open become ONE list: left-open songs first, then the songs to learn, then the
    songs passed with Confirm all (dimmer, Bring back). The panel shows the three counts side by side; a count jumps there. */
 function learnAll(lib) { const seen = new Set(), out = []; for (const sub of ['open', 'todo', 'bulk']) for (const d of trainRows(lib, sub)) if (!seen.has(d.rel)) { seen.add(d.rel); out.push(d); } return out; }
-function trainNextAfter(cur) { if (typeof testsOnly === 'function' && testsOnly()) return testNextRel(cur);  // Tests: down the run's list (Andy 17:37)
+function trainNextAfter(cur) { if (typeof testsOnly === 'function' && testsOnly()) return testNextRel(cur);
+  if (S.checkList && typeof mgCheckNext === 'function') return mgCheckNext(cur);  // "Check N songs" (maingo.js)  // Tests: down the run's list (Andy 17:37)
   const lib = S.lib || [], rows = trainRows(lib, 'open').concat(typeof testFirst === 'function' ? testFirst(trainRows(lib, 'todo')) : trainRows(lib, 'todo')).map((d) => d.rel).filter((r) => r !== cur && (typeof testsKeep !== 'function' || testsKeep(r))); return rows[0] || null; }
 function kindWords(x) { const o = x && x.opening, f = x && x.feel; return [typeof START_TYPES !== 'undefined' && START_TYPES[o] ? START_TYPES[o] : o, typeof FEELS !== 'undefined' && FEELS[f] ? FEELS[f] : f].filter(Boolean).join(' · ') || 'other'; }
 function trainAfterTray() {
