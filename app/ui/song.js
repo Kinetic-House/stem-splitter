@@ -276,8 +276,7 @@ function buildTrack() {
     <span id="seltxt" class="mut" style="font-size:12px"></span></span>
     <span id="qzone"><span id="qstrip" class="${S.q && S.q.rel === i.rel ? (S.q.answered ? 'done' : 'ask') : isCheckSong(i.rel) ? 'ask' : ''}"><span id="qslot">${qBarHtml()}</span></span></span>
     <span class="sbside right"><span id="xname" class="mut"></span>
-    <span class="grp">
-      </span>
+    <span class="grp">${typeof stBtnHtml === 'function' ? stBtnHtml() : ''}</span>
     ${i.beats_error ? `<span style="color:#ff9b9b">Beats: ${esc(i.beats_error)}</span>` : ''}</span>
     </div>
     <div id="tbody"><div id="stemcol"></div><div id="wavewrap"><div id="secrow" aria-hidden="true"></div><div id="ruler" title="Click to set the play point"></div><div id="partsband" title="Lane: shows what the picked stem does. Full: song parts (click a part to pick it; right-click to rename, move or remove its start, or start a new part). Tonal: every chord (right-click to change it). Drums: the groove. Vocals: who sings."></div><div id="loopband" data-name="Loops" title="Loops. Each block is a loop on a part; the icons say which stems it is cut from (hover to add one). Right-click an empty spot to add a loop."></div><div id="fillband" data-name="Fills" title="Drum fills. Each block leads into the part it names. Right-click an empty spot to add a fill."></div><canvas id="cv" tabindex="0" aria-label="Waveform. Double-click in the marker lane at the top adds a warp marker; drag an orange tab to warp; Delete removes it."></canvas></div></div>`;

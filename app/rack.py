@@ -380,8 +380,8 @@ def tags_of(rel: str) -> list:
     if key:
         kw.append(f"Key|{key}")
     kw += [k for k in X.rhythm_tags(rel)[1] if k not in kw]  # Time, Tempo, Feel, Groove (same as the full song, Dec 17)
-    for m in mk.get("mood") or []:
-        kw.append(f"Mood|{m}")
+    import songtags  # Instrument, Vocals and Mood from the Tags pop-up (Andy Dec 24)
+    kw += [k for k in songtags.live_tags(mk) if k not in kw]
     for nm in sorted({p.get("name") for p in mk.get("parts") or [] if isinstance(p, dict) and p.get("name")}):
         kw.append(f"Parts|{nm}")
     try:  # chord tags too: every song, stem and rack gets every tag (Andy 08:03 UTC Dec 18)
