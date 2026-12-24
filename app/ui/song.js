@@ -344,7 +344,7 @@ function renderStemCol() {
     if (st.gone) return `<div class="stem gone" data-gone="${st.tag}" title="${({ drm: 'Drums', ton: 'Tonal', vox: 'Vocals' })[st.tag]}: no sound in this song, so Scan deleted the stem"><div class="h"><b>${STEM_SVG[st.tag] ? `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square" stroke-linejoin="miter">${STEM_SVG[st.tag]}</svg>` : ''}${st.tag}</b></div><div class="ssum">No sound</div></div>`;
     return `<div class="stem ${S.clip === st.tag ? 'on' : ''}" data-clip="${st.tag}" title="${({ ful: 'Full song', drm: 'Drums', ton: 'Tonal', vox: 'Vocals', fill: 'Fills' })[st.tag] || st.tag} · click: show and hear it · right-click: its settings" style="border-left-color:${TAGC[st.tag] || COLORS[st.tag]};opacity:${show ? 1 : .55}">
       <div class="h"><b style="color:${TXTC[st.tag] || TAGC[st.tag] || COLORS[st.tag]};display:inline-flex;align-items:center;gap:4px">${STEM_SVG[st.tag] ? `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="${TAGC[st.tag]}" stroke-width="1.5" stroke-linecap="square" stroke-linejoin="miter" style="color:${TAGC[st.tag]}">${STEM_SVG[st.tag]}</svg>` : ''}${st.tag}</b>${S.clip === st.tag && S.mix === 'solo' && st.tag !== 'ful' ? '<span class="flag" title="Only this stem plays · click it again: the others back at half">solo</span>' : ''}${st.silent ? '<span class="flag" title="Moved to Stem App/Silent stems">silent</span>' : ''}
-      ${(i.flags || []).some((f) => f.startsWith(st.tag + ' low')) ? '<span class="flag">' + ic('warn', 12) + ' low</span>' : ''}
+      ${(i.notes || []).some((n) => (n.why || '').startsWith(st.tag + ' low')) ? '<span class="flag">' + ic('warn', 12) + ' low</span>' : ''}
       <div style="flex:1"></div><button class="sgear ${S.stemSet === st.tag ? 'on' : ''}" data-sset="${st.tag}" title="${st.tag} settings" aria-label="${st.tag} settings" aria-expanded="${S.stemSet === st.tag}"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M2 4h8M13 4h1M2 8h2M7 8h7M2 12h6M11 12h3"/><circle cx="11.5" cy="4" r="1.5"/><circle cx="5.5" cy="8" r="1.5"/><circle cx="9.5" cy="12" r="1.5"/></svg></button></div>
       <div class="ssum">${esc(stemSummary(st, m))}</div>
       <div class="sset ${S.stemSet === st.tag ? 'open' : ''}" data-sfor="${st.tag}"><div class="ssh" style="color:${TXTC[st.tag] || TAGC[st.tag] || COLORS[st.tag]}">${st.tag} settings</div>
@@ -787,13 +787,43 @@ function onWaveMenu(e) {
   // Andy 22:20 Dec 17: no waveform menu. A right-click is the ⌘R type box for the stem's bar under the mouse;
   // inside a selection it names that whole stretch (select + ⌘R). Keys still do the rest: ⌘I ⌘U = - 0, Delete
   { const bar = barNow(); if (!bar || !S.warp) return; const at = xToBeat(e.clientX), sr = S.selRange && S.selRange[1] - S.selRange[0] > 0.01 ? S.selRange.slice() : null;
-    if (sr && at >= sr[0] && at <= sr[1]) return showCtx([...(typeof handOn === 'function' && handOn() ? [...quantMenuItems(sr), null] : []), ['Fill (F)', () => makeFill()], ['Name it… (⌘R)', () => { barTypeBox(bar, sr[0], e, sr); draw(); updateHdr(); }]], e);  // Andy 08:03 Dec 18: highlight + right-click > Fill
+    if (sr && at >= sr[0] && at <= sr[1]) return showCtx([...(typeof handOn === 'function' && handOn() ? [...quantMenuItems(sr), null] : []), ['Fill (F)', () => makeFill()], ['Name it… (⌘R)', () => { barTypeBox(bar, sr[0], e, sr); draw(); updateHdr(); }], null, ...flagAsItems(sr)], e);  // Andy 08:03 Dec 18: highlight + right-click > Fill
+    { const fi = flagUnder(e); if (fi >= 0) return showCtx([[`Remove flag “${esc(S.info.andy_flags[fi].kind)}”`, () => unflagSong(fi)]], e); }
     barTypeBox(bar, at, e);
     draw(); updateHdr(); }
 }
 addEventListener('pointerdown', (e) => { const m = $('#ctx'); if (m && m.style.display === 'block' && !e.target.closest('#ctx')) m.style.display = 'none'; });
 addEventListener('keydown', (e) => { const m = $('#ctx'); if (e.key === 'Escape' && m && m.style.display === 'block') { m.style.display = 'none'; e.stopImmediatePropagation(); } }, true);  // Esc closes any right-click menu
 addEventListener('pointerdown', (e) => { const c = $('#chglist'); if (c && c.classList.contains('open') && !e.target.closest('#chglist')) c.classList.remove('open'); });
+// ---------- Flag as… (Andy 23:46 UTC Dec 23): highlight + right-click. Each flag is a lesson for the next retrain;
+// "Check later" also goes on his Check later list. Flags sit in orange on the warp % line under the waveform, beside
+// Scan's own notes (tempo changes, beats off the drums: Andy 23:24 Dec 23, notes there instead of Problem marks).
+const FLAG_KINDS = ['Long intro', 'Tempo change', 'Fill', 'Pickup', 'Loose timing', 'Check later'];
+const FLAG_LINE = 14;  // the warp % line's height along the waveform's bottom (the stretch shading above uses it too)
+function flagAsItems(sr) {
+  return [['Flag as…', null], ...FLAG_KINDS.map((k) => [k, () => flagSong(sr, k)])]; }
+async function flagSong(sr, kind) {
+  const rel = S.song, t0 = secAt(sr[0]), t1 = secAt(sr[1]);
+  const r = await api('/api/song/flag', { rel, t0, t1, kind }, true).catch(() => null); if (!r || S.song !== rel) return;
+  S.info.andy_flags = r.andy_flags; draw(); toast(kind === 'Check later' ? 'Flagged: on your Check later list' : `Flagged as ${kind}: kept as a lesson for the next retrain`, 2500); }
+async function unflagSong(i) {
+  const rel = S.song, r = await api('/api/song/unflag', { rel, i }, true).catch(() => null); if (!r || S.song !== rel) return;
+  S.info.andy_flags = r.andy_flags; draw(); }
+function flagUnder(e) {  // the flag of his under the mouse on the warp % line, or -1
+  const cv = $('#cv'), r = cv.getBoundingClientRect(), y = e.clientY - r.top, x = e.clientX - r.left; if (y < r.height - FLAG_LINE) return -1;
+  return (S.info.andy_flags || []).findIndex((f) => { const a = beatToX(beatAt(f.t0), r.width), b = beatToX(beatAt(f.t1), r.width); return x >= Math.min(a, b) - 3 && x <= Math.max(a, b, a + 6) + 3; }); }
+function drawFlagLine(g, W, H) {
+  const fl = (S.info && S.info.andy_flags) || [], notes = (S.info && S.info.notes) || []; if (!fl.length && !notes.length) return;
+  g.save(); g.font = `10px ${FONT}`; const y = H - FLAG_LINE;
+  const label = (t, x, c) => { g.fillStyle = c; g.fillText(t, x, H - 4); return g.measureText(t).width; };
+  for (const n of notes) { if (n.t == null) continue; const x = Math.round(beatToX(beatAt(n.t), W)) + .5; if (x < -60 || x > W) continue;
+    g.fillStyle = tok('text-quiet'); g.fillRect(x, y, 1, FLAG_LINE); label(n.what, x + 3, tok('text-quiet')); }
+  const whole = notes.filter((n) => n.t == null).map((n) => n.what).join(' · ');
+  if (whole) { const w = g.measureText(whole).width; g.fillStyle = tok('panel'); g.fillRect(W - w - 10, y, w + 10, FLAG_LINE); label(whole, W - w - 5, tok('text-quiet')); }
+  for (const f of fl) { const a = beatToX(beatAt(f.t0), W), b = Math.max(a + 2, beatToX(beatAt(f.t1), W)); if (b < 0 || a > W) continue;
+    g.fillStyle = tok('needs-line'); g.fillRect(a, y, b - a, FLAG_LINE); g.fillStyle = tok('needs'); g.fillRect(a, y, 2, FLAG_LINE);
+    label(f.kind, a + 5, tok('needs-soft')); }
+  g.restore(); }
 // Set The One Here: renumber the grid so this marker is the 1 (markers keep their audio; nothing re-detected)
 // labels sit on warp markers: The One is the marker at beat 0; the Intro/Pickup is the marker at its time
 function markLabel(k) {
@@ -1117,13 +1147,14 @@ function draw() {
     const tgt = (typeof handOn === 'function' && handOn() && S.hand.bpm) ? 60 / handGridBpm() : avg; g.font = `10px ${FONT}`;
     for (let k = 0; k < w.length - 1; k++) { const a = beatToX(w[k][0], W), b = beatToX(w[k + 1][0], W); if (b < 0 || a > W) continue;
       const pct = (((w[k + 1][1] - w[k][1]) / ((w[k + 1][0] - w[k][0]) || 1)) / tgt - 1) * 100; if (Math.abs(pct) < 0.5) continue;
-      g.fillStyle = pct < 0 ? 'rgba(80,140,255,.12)' : 'rgba(255,150,60,.12)'; g.fillRect(a, H - 14, b - a, 14);
+      g.fillStyle = pct < 0 ? 'rgba(80,140,255,.12)' : 'rgba(255,150,60,.12)'; g.fillRect(a, H - FLAG_LINE, b - a, FLAG_LINE);
       if (b - a > 34) { const t = (pct > 0 ? '+' : '') + pct.toFixed(Math.abs(pct) < 10 ? 1 : 0) + '%'; g.fillStyle = pct < 0 ? '#6fa8ff' : '#ffb27a'; g.fillText(t, (a + b) / 2 - g.measureText(t).width / 2, H - 4); } }
     // Live's look: orange tabs on their own strip, a line down through the wave when selected
     const wsl = wSelSet(); w.forEach((mk, k) => { const x = beatToX(mk[0], W); if (x < -8 || x > W + 8) return; const on = wsl.has(k), dr = S.dragWarpK === k;
       if (!on && !dr) return;  // Andy 06:45 Dec 15: a marker's line shows only while it's picked or being set
       g.fillStyle = 'rgba(255,255,255,.85)'; g.fillRect(Math.round(x), WARP_LANE, 1, H - WARP_LANE); });
   }
+  drawFlagLine(g, W, H);
   { // warp strip + transient ticks (drawn over the top of the waves)
     g.fillStyle = 'rgba(60,60,60,.2)'; g.fillRect(0, 0, W, WARP_LANE);  /* Andy 06:14: see-through so the grid lines show */ g.fillStyle = '#2a2a2a'; g.fillRect(0, WARP_LANE, W, 1);  // Andy 06:12 Dec 15: like Live's warp strip (bar lines run through it, light hit ticks)
     { const bs = Math.max(gridNow(), S.span / W * 3); for (const b of S.plain ? [] : gridSteps(S.p0, S.p0 + S.span, bs)) { const x = Math.round(beatToX(b, W)) + .5; g.strokeStyle = onOne(b) ? 'rgba(0,0,0,.35)' : 'rgba(0,0,0,.15)'; g.beginPath(); g.moveTo(x, 0); g.lineTo(x, WARP_LANE); g.stroke(); } }

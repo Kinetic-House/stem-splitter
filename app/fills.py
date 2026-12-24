@@ -1,6 +1,7 @@
 """Fills by where they start in the bar (ADR 0076, Andy 2026-12-12 21:26-22:17).
 
-Every drum fill in the song is a candidate, not only the one before the Drop. A fill's type is the beat it starts on
+Only a fill INTO A NEW PART counts (Andy 23:45 UTC Dec 23): the busier last bar(s) before a part, from the 16th it
+starts on to the part's 1 (into_parts). Q's "every fill" list (one_per_kind=False) still sees them all. A fill's type is the beat it starts on
 (the 1, 2, 3 or 4) or "off" when it starts off the beat (an "and" or a 16th). A drum pickup into the Drop with more
 than one hit is also a fill, however short. At most one fill of each type per song: the cleanest one (the fewest
 other instruments playing under it) is kept. A clear fill is one more vote for where a 1 lands (the Drop).
@@ -53,10 +54,23 @@ def _clean(song: Path, t0: float, t1: float) -> float:
     return round(other / max(drm, 0.05), 4)
 
 
-# Andy 18:55: a fill lands at most this many bars before a part start (low, high), else it must stand out by
-# this many times the fill threshold (tools/fills_board.py compares variants on the scoreboard).
-# Dec 14: 2.0 -> 1.5 (frozen copy, 118 answered fills): 106 -> 107 right (Walk Away Renee back), nothing lost, no new extras.
-PART_GATE = (-0.1, 1.1, 1.5)
+def into_parts(cands: list, part_starts, downs, reach: float = 0.5) -> list:
+    """Only the fills that lead into a new part (Andy 23:45 UTC Dec 23): the busier last bar or two before a part,
+    from the 16th it starts on to that part's 1. A fill that lands within `reach` of a bar of the part's start is
+    moved to end exactly on it; any other fill is dropped. Of two fills into the same part the busier one stays."""
+    d = np.asarray(downs, float)
+    if not len(d) or not part_starts:
+        return []
+    bar = float(np.median(np.diff(d))) if len(d) > 1 else 2.0
+    best = {}
+    for p in sorted(float(x) for x in part_starts):
+        one = float(d[int(np.argmin(abs(d - p)))])  # the part's 1
+        for c in cands:
+            if abs(float(c["t"][1]) - one) <= reach * bar and float(c["t"][0]) < one:
+                c = dict(c, t=[c["t"][0], round(one, 3)])
+                if one not in best or c["dev"] > best[one]["dev"]:
+                    best[one] = c
+    return sorted(best.values(), key=lambda c: c["t"][0])
 
 
 def groove_repeats(fills: list, downs, run: int = 4) -> list:
@@ -131,12 +145,8 @@ def find(song: Path, beats, downs, drop_t, prm=None, part_starts=None, one_per_k
             dev, j = r
             t0 = float(d[k - 1] + (d[k] - d[k - 1]) * j / 16)
             cands.append({"t": [round(t0, 3), round(float(d[k]), 3)], "kind": kind_of(j), "dev": round(dev, 3)})
-    if part_starts:  # Andy 18:55: fills mainly in the 2 bars just before each new part; elsewhere only if it really stands out
-        ps = np.asarray(sorted(part_starts), float)
-        bar = float(np.median(np.diff(d))) if len(d) > 1 else 2.0
-        lo_b, hi_b, big = PART_GATE
-        cands = [c for c in cands if c["dev"] >= big * ratio
-                 or np.any((ps - float(c["t"][1]) >= lo_b * bar) & (ps - float(c["t"][1]) <= hi_b * bar))]
+    if part_starts:  # Andy 23:45 UTC Dec 23 (pipeline grill): ONLY fills into a new part
+        cands = into_parts(cands + [c for c in long_fills(R, ref, d, ratio, cands, most=2)], part_starts, d)
     if not one_per_kind:  # Andy 05:20 Dec 21: every fill the drums play (Q leaves them all unwarped)
         return groove_repeats(sorted(cands + long_fills(R, ref, d, ratio, cands), key=lambda c: c["t"][0]), d)
     for c in cands:

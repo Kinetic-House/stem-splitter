@@ -1,7 +1,7 @@
 import pytest
 """Andy's Scan rules (grill "Settle the rules for how Scan works", Dec 21 2026): Scan listens only, md_beat_this's
-tempo as heard, Bar 1 guess = md's first 1 where Drums or Tonal plays, hits = kick + snare (hats only with no kick or
-snare within a bar), drumless stretches use the Tonal instrument that repeats."""
+tempo as heard, Bar 1 guess = md's first 1 where Drums or Tonal plays, hits = kick + snare, hats and light percussion
+fill the empty beats, and with no drums a Tonal hit only on a clear attack (pipeline grill, Andy 22:41 Dec 23)."""
 import sys
 from pathlib import Path
 
@@ -12,20 +12,31 @@ import engine as E  # noqa: E402
 import hits as H  # noqa: E402
 
 
-def test_hats_count_only_with_no_kick_or_snare_within_a_bar():
+def test_with_no_beats_yet_hats_count_only_with_no_kick_or_snare_within_a_bar():
     kinds = {"kick": [10.0, 12.0], "snare": [11.0], "other": [0.5, 1.0, 10.5, 30.0]}
     got = H.drum_rule(kinds, bar=2.0)
     assert got == [0.5, 1.0, 10.0, 11.0, 12.0, 30.0]  # 10.5 sits among kicks and snares: gone
     assert H.drum_rule(None, 2.0) == []
 
 
-def test_repeat_score_finds_the_repeating_figure():
-    downs = [float(i * 2) for i in range(9)]
-    same = sorted(d + s for d in downs[:-1] for s in (0.0, 0.5, 1.0, 1.5))  # 4 attacks every bar, same slots
-    assert H.repeat_score(H._pattern(same, downs, 0, 16)) == 1.0
-    rng = np.random.default_rng(1)
-    loose = sorted(rng.uniform(0, 16, 20))
-    assert H.repeat_score(H._pattern(list(loose), downs, 0, 16)) < H.REPEAT_MIN
+def test_hats_only_fill_the_empty_beats():
+    kinds = {"kick": [0.0], "snare": [1.0], "other": [0.25, 0.5, 0.75, 1.5, 2.0, 2.25, 2.5]}
+    beats = [0.0, 0.5, 1.0, 1.5, 2.0, 2.5]
+    assert H.drum_rule(kinds, bar=2.0, beats=beats) == [0.0, 0.5, 1.0, 1.5, 2.0, 2.5]  # 16th hats between beats stay out
+
+
+def test_tonal_hits_only_on_a_clear_attack(tmp_path, monkeypatch):
+    import soundfile as sf
+    sr = 22050
+    x = np.zeros(sr * 4, np.float32)
+    tt = np.arange(int(0.4 * sr)) / sr
+    x[sr:sr + len(tt)] = 0.5 * np.sin(2 * np.pi * 220 * tt) * np.exp(-tt * 6)  # a plucked note at 1.0 s
+    sw = np.arange(sr * 1) / sr
+    x[2 * sr:3 * sr] += (0.3 * np.sin(2 * np.pi * 330 * sw) * np.minimum(1, sw / 0.8)).astype(np.float32)  # a slow pad swell at 2.0 s
+    f = tmp_path / "x (ton).flac"
+    sf.write(str(f), x, sr)
+    monkeypatch.setattr(E, "stem_path", lambda s, t: f if t == "ton" else None)
+    assert H.clear_attacks(Path("x"), hits=[1.0, 2.0, 2.5]) == [1.0]
 
 
 def test_drumless_spans():

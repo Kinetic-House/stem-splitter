@@ -630,9 +630,16 @@ function moreMenu(btn) {
     [`${tk('')}Settings…<span class="ky">⌘,</span>`, () => { if (!S.settingsOpen && typeof COG !== 'undefined') COG.onclick(); }],
     null,
     [`${tk('')}Refresh folders`, () => rescanDrive()],
-    [`${tk(S.panel === 'tests' ? 'check' : '')}Lab <span class="mut">tests and scores</span>`, () => setTab('tests')]];
+    [`${tk(S.panel === 'tests' ? 'check' : '')}Lab <span class="mut">tests and scores</span>`, () => setTab('tests')],
+    [`${tk('')}Check later…`, () => checkLaterMenu(btn)]];
   const r = btn.getBoundingClientRect(), m = $('#ctx'); showCtx(items, { clientX: r.left, clientY: r.bottom + 4 }); m.style.left = Math.max(4, r.right - m.offsetWidth) + 'px';  // opens under ⋯, right edges lined up
 }
+// Andy 23:46 Dec 23: songs he flagged "Check later" (highlight + right-click > Flag as…), newest first; a click opens one
+async function checkLaterMenu(btn) {
+  const r = await api('/api/check-later', undefined, true).catch(() => ({ songs: [] })), songs = r.songs || [];
+  const items = songs.length ? [['Check later', null], ...songs.slice(0, 30).map((x) => [esc(x.name) + (x.spots.length > 1 ? ` <span class="mut">${x.spots.length} spots</span>` : ''), () => openSong(x.rel)])]
+    : [['Nothing flagged Check later yet', null]];
+  const b = btn.getBoundingClientRect(), m = $('#ctx'); showCtx(items, { clientX: b.left, clientY: b.bottom + 4 }); m.style.left = Math.max(4, b.right - m.offsetWidth) + 'px'; }
 let moreWasOpen = false;  // a second click on ⋯ closes its menu (the pointerdown that closes menus runs first)
 document.addEventListener('pointerdown', (e) => { if (e.target.closest && e.target.closest('#rppref')) moreWasOpen = $('#ctx').style.display === 'block'; }, true);
 document.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('#rppref'); if (!b) return; if (moreWasOpen) { moreWasOpen = false; $('#ctx').style.display = 'none'; return; } moreMenu(b); });

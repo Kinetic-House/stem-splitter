@@ -630,7 +630,31 @@ def folder_bytes(rel: str):
 def tray():
     # Andy Dec 23 20:36: songs in "Music Stems (set aside)" are never listed, scanned or split, so the run list skips
     # them (the next write drops their rows)
-    return [x for x in _read(STATE / "tray.json", []) if not _set_aside_rel(x.get("rel"))]
+    return [_notes_apart(x) for x in _read(STATE / "tray.json", []) if not _set_aside_rel(x.get("rel"))]
+
+
+# Andy 23:24 UTC Dec 23 (pipeline grill): Problem marks only for must-fix (damaged, trimmed or missing stem, no beat,
+# key still unsure). Tempo changes, beats off the drums and a quiet stem are NOTES: shown as flags on the warp % line
+# under the waveform, never a Problem mark. Old rows are read the same way (nothing to rewrite).
+SCAN_NOTE = re.compile(r"^(tempo\b|beats off the drums|(drm|ton|vox) low\b)", re.I)
+
+
+def split_flags(flags) -> tuple:
+    """(must-fix flags, notes) from a list of Scan's flags."""
+    flags = list(flags or [])
+    return [f for f in flags if not SCAN_NOTE.match(f)], [f for f in flags if SCAN_NOTE.match(f)]
+
+
+def _notes_apart(x: dict) -> dict:
+    if not any(SCAN_NOTE.match(f) for f in x.get("flags") or [] if isinstance(f, str)):
+        return x
+    probs, notes = split_flags(x["flags"])
+    x = dict(x, flags=probs, notes=list(dict.fromkeys(list(x.get("notes") or []) + notes)))
+    if x.get("pile") == "hard":
+        x["pile_why"] = [w for w in x.get("pile_why") or [] if not SCAN_NOTE.match(w)]
+        if not probs:
+            x["pile"] = "easy"
+    return x
 
 
 def _set_aside_rel(rel) -> bool:
@@ -1652,7 +1676,19 @@ def song_info(rel: str, compute_beats: bool = True):
     for x in tray():
         if x["rel"] == rel:
             out["flags"] = x.get("flags", [])
+            out["notes"] = [note_at(n) for n in x.get("notes") or []]
+    out["andy_flags"] = list((out.get("mark") or mark_of(song)).get("andy_flags") or [])
     return out
+
+
+def note_at(n: str) -> dict:
+    """A Scan note for the warp % line: {"what": short words, "t": where in the song (s) or None for the whole song}."""
+    m = re.search(r"\bat (\d+(?:\.\d+)?) s\b", n)
+    low = n.lower()
+    what = ("Tempo change" if "jump" in low or "change" in low else "Tempo?" if low.startswith("tempo") else
+            "Beats off drums" + (" " + re.search(r"\d+ ms", n).group(0) if re.search(r"\d+ ms", n) else "") if low.startswith("beats off") else
+            {"drm": "Drums", "ton": "Tonal", "vox": "Vocals"}.get(low[:3], low[:3]) + " quiet" if low[4:7] == "low" else n)
+    return {"what": what, "t": float(m.group(1)) if m else None, "why": n}
 
 
 def set_lock(rel: str, on: bool, train: bool | None = None) -> dict:
@@ -4313,7 +4349,8 @@ def _after_clips(s, r, answers, pre, flags, b, note, t0, t1, took):
         tray_step(r, "clips", "ok")
         # Andy's grill Dec 21 02:05-02:08: no Easy/Check/Hard piles; every flag is a Problem mark with its reason
         # (kept as pile "hard" so old lists still sort it first), no flag = no mark
-        pile = {"pile": "hard" if flags else "easy", "pile_why": list(flags), "choices": []}
+        flags, notes = split_flags(flags)  # Andy 23:24 Dec 23: only must-fix flags are Problem marks
+        pile = {"pile": "hard" if flags else "easy", "pile_why": list(flags), "choices": [], "notes": notes}
         try:  # the app's own markers, so his Confirm can score them (earn it by score, Andy 18:14)
             import earn
             earn.keep_guess(s)
@@ -4562,7 +4599,12 @@ def _stem_flags(s, levels=None):
     flags = []
     if "vox" in silent_stems(s) and not mark_of(s).get("instrumental"):
         save_mark(s, instrumental=True)  # Andy 2026-12-12: a silent vox means an instrumental: tag it, no flag
-    # a silent Drums or Tonal stem is no Problem mark (Andy 23:24 Dec 23: marks only for must-fix); its header greys
+    # a silent Drums or Tonal stem is no Problem mark (Andy 23:24 Dec 23: marks only for must-fix); its header greys.
+    # A stem that is simply not there (never split, lost in a move) is one.
+    quiet, mk = set(silent_stems(s)), mark_of(s)
+    for typ in ("drm", "ton", "vox"):
+        if typ not in quiet and not stem_path(s, typ) and not (typ == "vox" and mk.get("instrumental")):
+            flags.append(f"{typ} stem missing")
     flags += gain_flags(s, levels)
     flags += stem_length_flags(s)
     return flags

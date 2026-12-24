@@ -100,6 +100,9 @@ class H(BaseHTTPRequestHandler):
                 self._json(downloads.view())
             elif u.path == "/api/songs-under":
                 self._json({"rels": E.songs_under(q.get("rel", ""))})
+            elif u.path == "/api/check-later":  # the songs he flagged "Check later"
+                import flags
+                self._json({"songs": flags.check_later()})
             elif u.path == "/api/tray":
                 v = E.tray_version()
                 if q.get("v") == str(v):  # the page already has this list (Dec 15: 3,001 rows, 2 MB, every 2 s)
@@ -467,6 +470,12 @@ class H(BaseHTTPRequestHandler):
                     kw["intro_note"] = (body.get("note") or "").strip()[:300] or None
                 E.save_mark(s_, **kw)
                 self._json({"ok": True, "kinds": E.INTRO_KINDS})
+            elif u.path == "/api/song/flag":  # highlight + right-click > Flag as… (Andy 23:46 Dec 23)
+                import flags
+                self._json({"andy_flags": flags.add(body["rel"], body["t0"], body["t1"], body["kind"])})
+            elif u.path == "/api/song/unflag":
+                import flags
+                self._json({"andy_flags": flags.remove(body["rel"], int(body["i"]))})
             elif u.path == "/api/song/key":
                 import keys
                 self._json(keys.pick(body["rel"], body["key"]))

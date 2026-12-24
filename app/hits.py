@@ -1,13 +1,12 @@
 """Hits: where a sound starts, for the grey triangles over the waveform, snapping, Q and Scan's Bar 1 guess.
 
-Andy's rules (grill "Settle the rules for how Scan works", Dec 21 02:12-02:26 UTC):
-- Drums: kick and snare are the hits. Hi-hats (and other cymbal / shaker hits) count only where no kick or snare
-  plays within a bar, so a hats-only intro still has hits.
-- No drums: the whole Tonal stem, but only the instrument that repeats in that stretch (a picked guitar figure, a
-  piano riff): the Tonal stem is heard in pitch ranges and the range whose attacks come back bar after bar wins.
-  Nothing repeats (a free-time intro) = no hits there.
-- What shows follows the stem he picked (one grey triangle): Full = the band's hits (drums, the repeating Tonal
-  instrument where no drums play), Drums = the drum hits, Tonal = the repeating instrument, Vocals = sung words.
+Andy's rules (grill "Settle the rules for how Scan works", Dec 21; REPLACED by the pipeline grill, Dec 23 22:41 UTC):
+- Drums: kick and snare are the hits. Hi-hats and light percussion (cymbals, shakers, sleigh bells) only fill the
+  beats that no kick or snare lands on, so a hats-only intro still gets a hit on each beat.
+- Neither (no drums playing): a Tonal hit, but only on a clear attack (a strum, a piano chord, a bass note that
+  jumps out of what was ringing before), never the soft swells of a held pad.
+- What shows follows the stem he picked (one grey triangle): Full = the band's hits (the drum hits, Tonal's clear
+  attacks where no drums play), Drums = the drum hits, Tonal = its clear attacks, Vocals = sung words.
   Snapping and Q always follow the band, never the singer.
 Every list is found once per song and saved with the stems' hit caches (engine.stem_hits)."""
 from __future__ import annotations
@@ -21,10 +20,9 @@ import numpy as np
 
 import engine as E
 
-VERSION = 5
-TONAL_RANGES = ((40, 150), (150, 400), (400, 1000), (1000, 2500), (2500, 6000))
-REPEAT_MIN = 0.35   # how alike neighbouring bars' attack patterns must be for an instrument to count as repeating
-WINDOW_BARS = 8     # the repeating instrument is picked per 8 bars, so it can change from verse to chorus
+VERSION = 6
+CLEAR_DB = 9.0     # a clear Tonal attack: this much louder just after the hit than just before it
+CLEAR_FLOOR = 30.0  # ... and no more than this far under the stem's loud level (not a quiet ghost note)
 DRUMLESS = (2.0, 3)  # drums are quiet where fewer than 3 drum hits fall within 2 s either side (warpmap.fill_quiet)
 
 
@@ -84,15 +82,18 @@ def drum_kinds(song: Path) -> dict | None:
 
 
 def drum_rule(kinds: dict | None, bar: float, beats=None, win: float = 0.06) -> list:
-    """Kick and snare, plus the other drum hits only where no kick or snare plays within a bar (Andy 02:26 Dec 21).
-    With beats: a beat that no kick or snare lands on (within `win` s) also takes the other drum hit nearest it, so
-    songs carried by sleigh bells, wood blocks or light percussion (God Only Knows, Dec 21) get a mark on every beat."""
+    """Kick and snare, plus hats and light percussion only on the beats that no kick or snare lands on (within `win`
+    s): each such beat takes the other drum hit nearest it (Andy 22:41 Dec 23; God Only Knows, Dec 21, gets a mark on
+    every beat from its sleigh bells). With no beats yet: the other hits where no kick or snare plays within a bar."""
     if not kinds:
         return []
     main = sorted(kinds.get("kick", []) + kinds.get("snare", []))
     oth = sorted(kinds.get("other", []))
-    keep = {t for t in oth if bisect.bisect_right(main, t + bar) - bisect.bisect_left(main, t - bar) == 0}
-    for b in beats or []:
+    if not beats:
+        keep = {t for t in oth if bisect.bisect_right(main, t + bar) - bisect.bisect_left(main, t - bar) == 0}
+        return sorted(main + list(keep))
+    keep = set()
+    for b in beats:
         if bisect.bisect_right(main, b + win) - bisect.bisect_left(main, b - win):
             continue
         lo, hi = bisect.bisect_left(oth, b - win), bisect.bisect_right(oth, b + win)
@@ -101,66 +102,35 @@ def drum_rule(kinds: dict | None, bar: float, beats=None, win: float = 0.06) -> 
     return sorted(main + list(keep))
 
 
-def _pattern(hits, downs, a: float, z: float, slots: int = 16):
-    """Each bar between a and z as the set of 16th slots its attacks land on."""
-    bars = []
-    for i in range(len(downs) - 1):
-        b0, b1 = downs[i], downs[i + 1]
-        if b1 <= a or b0 >= z:
-            continue
-        lo, hi = bisect.bisect_left(hits, b0 - 0.02), bisect.bisect_left(hits, b1 - 0.02)
-        bars.append({min(slots - 1, int(round((h - b0) / (b1 - b0) * slots))) for h in hits[lo:hi]})
-    return bars
-
-
-def repeat_score(bars) -> float:
-    """How alike neighbouring bars are (0-1): the mean overlap of their attack slots. Bars with under 2 attacks
-    count as 0 (a held chord isn't something to warp to)."""
-    if len(bars) < 2:
-        return 0.0
-    sc = []
-    for p, q in zip(bars[:-1], bars[1:]):
-        sc.append(len(p & q) / len(p | q) if len(p) >= 2 and len(q) >= 2 else 0.0)
-    return float(np.mean(sc))
-
-
-def _downs(beats, downs) -> list:
-    d = [float(x) for x in downs]
-    if len(d) < 3:  # no downbeats: every 4th beat
-        d = [float(x) for x in list(beats)[::4]]
-    return d
-
-
-def tonal_repeating(song: Path, beats, downs, spans) -> list:
-    """The Tonal stem's hits inside each span, from the pitch range whose attacks repeat bar after bar there
-    (picked per 8 bars). A span where nothing repeats gets none."""
-    if not E.stem_path(song, "ton") or not spans:
+def clear_attacks(song: Path, hits=None, rise: float = CLEAR_DB, floor: float = CLEAR_FLOOR) -> list:
+    """The Tonal stem's hits that are clear attacks: the 30 ms after the hit at least `rise` dB louder than the 50 ms
+    before it, and within `floor` dB of the stem's loud level (its 95th-percentile 10 ms window)."""
+    f = E.stem_path(song, "ton")
+    if not f or "Silent stems" in str(f.parent):
         return []
-    ranges = {}
-    for lo, hi in TONAL_RANGES:
-        try:
-            ranges[(lo, hi)] = sorted(E.stem_hits(song, "ton", band=(lo, hi, 6)) or [])
-        except Exception as e:  # noqa: BLE001
-            E._log(f"{song.name}: Tonal {lo}-{hi} Hz hits skipped ({e})")
-    if not ranges:
+    hits = sorted(E.stem_hits(song, "ton") or []) if hits is None else sorted(hits)
+    if not hits:
         return []
-    d = _downs(beats, downs)
-    bar = _bar_len(beats)
+    import soundfile as sf
+    x, sr = sf.read(str(f), dtype="float32", always_2d=True)
+    x = x.mean(1)
+    w = max(1, int(0.01 * sr))
+    n = len(x) // w
+    if n < 4:
+        return []
+    db = 10 * np.log10((x[:n * w].reshape(n, w) ** 2).mean(1) + 1e-12)
+    loud = float(np.percentile(db, 95))
     out = []
-    for a, z in spans:
-        w0 = a
-        while w0 < z - 0.5 * bar:
-            w1 = min(z, w0 + WINDOW_BARS * bar)
-            best, best_sc = None, REPEAT_MIN
-            for rg, h in ranges.items():
-                sc = repeat_score(_pattern(h, d, w0, w1))
-                if sc > best_sc:
-                    best, best_sc = rg, sc
-            if best:
-                h = ranges[best]
-                out += h[bisect.bisect_left(h, w0):bisect.bisect_left(h, w1)]
-            w0 = w1
-    return sorted(set(out))
+    for t in hits:
+        i = int(t * sr) // w
+        before, after = db[max(0, i - 6):max(0, i - 1)], db[i:i + 3]
+        if not len(after):
+            continue
+        a = float(after.max())
+        b = float(np.median(before)) if len(before) else -120.0
+        if a - b >= rise and a >= loud - floor:
+            out.append(float(t))
+    return out
 
 
 def drumless_spans(drums: list, dur: float, reach: float = DRUMLESS[0], few: int = DRUMLESS[1]):
@@ -184,8 +154,8 @@ def drumless_spans(drums: list, dur: float, reach: float = DRUMLESS[0], few: int
 
 
 def song_hits(song: Path, beats=None, downs=None) -> dict:
-    """{ful, drm, ton, vox}: the hits each stem shows. ful = drm's hits plus the repeating Tonal instrument where
-    the drums are quiet (snapping and Q use ful, or drm/ton when that stem is picked)."""
+    """{ful, drm, ton, vox}: the hits each stem shows. ful = drm's hits plus Tonal's clear attacks where the drums
+    are quiet (snapping and Q use ful, or drm/ton when that stem is picked)."""
     if beats is None:
         beats, downs, _ = E.beats_for(song)
     beats = [float(x) for x in beats]
@@ -196,7 +166,7 @@ def song_hits(song: Path, beats=None, downs=None) -> dict:
         dur = sf.info(str(song)).duration
         bar = _bar_len(beats)
         drm = drum_rule(drum_kinds(song), bar, beats)
-        ton_whole = tonal_repeating(song, beats, downs, [(0.0, dur)])
+        ton_whole = clear_attacks(song)
         quiet = drumless_spans(drm, dur) if drm else [(0.0, dur)]
         ton_quiet = [t for t in ton_whole if any(a <= t < z for a, z in quiet)]
         try:
