@@ -118,7 +118,8 @@ def apply(args):
             skipped += 1
             continue
         try:
-            cloud.put(s["ful"], "md_beats", r["md_beats"], s["ful_sig"])
+            if r.get("md_beats"):  # a parts-only catch-up (listen --parts-only) hears no beats
+                cloud.put(s["ful"], "md_beats", r["md_beats"], s["ful_sig"])
             if s["ton"] and r.get("lv_segs"):
                 cloud.put(s["ton"], "lv_segs", r["lv_segs"], s["ton_sig"])
             if s.get("drm") and r.get("drum_ears"):  # the drum listening model's ears
