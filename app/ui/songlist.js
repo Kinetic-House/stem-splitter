@@ -91,6 +91,10 @@ function keyFold(w) { const m = /^([a-g])([#b]?)(m?)$/i.exec(String(w || '')); i
 // escaped text with ♯ / ♭ music signs: "A#m" -> A♯m, "Bb" -> B♭, numbers "b6" -> ♭6
 function musicHtml(t) { return esc(String(t || '')).replace(/([A-G])#/g, '$1<span class="sg">\u266F</span>').replace(/([A-G])b(?![a-z])/g, '$1<span class="sg">\u266D</span>')
   .replace(/(^|[\s(-])b(?=\d)/g, '$1<span class="sg">\u266D</span>'); }
+// long progressions: first 6 chords then "…" (Andy Dec 24); hover keeps the whole list
+const SL_MAXCH = 6;
+function chordCap(t) { const s = String(t || ''), sp = /\s/.test(s) ? /\s+/ : /-/, j = /\s/.test(s) ? " " : "-", a = s.split(sp).filter(Boolean);
+  return a.length > SL_MAXCH ? a.slice(0, SL_MAXCH).join(j) + '\u2026' : s; }
 // ---------- tag boxes (DESIGN.md §1: --tag-*, --key-*, --genre-*, --part-*) ----------
 const SL_GENRE = [[/garage/, 'garage'], [/r&b|rnb|soul|motown|funk|gospel/, 'rnb'], [/hip ?hop|rap/, 'hiphop'], [/electronic|house|techno|dance|disco/, 'electronic'],
   [/rock|indie|punk|metal/, 'rock'], [/world|reggae|latin|afro|brazil/, 'world'], [/pop/, 'pop']];
@@ -103,8 +107,8 @@ function slTagsHtml(d, rel) { const x = typeof trayOf === 'function' && rel ? tr
   const more = d ? (d.keys || []).filter((k) => k && k !== d.key) : [];
   const key = d && d.key ? tagBox(musicHtml(d.key), /m$/.test(d.key) ? 'var(--key-minor)' : 'var(--key-major)', more.length ? `Changes key: ${[d.key].concat(more).join(' → ')}` : (/m$/.test(d.key) ? 'Minor key' : 'Major key')) : '';
   const parts = d && (d.cparts || []).length ? d.cparts : null;
-  const chords = parts ? parts.map((p) => tagBox(musicHtml(p.c), partTok(p.n), `${p.n ? p.n + ': ' : ''}${p.num || ''}`.replace(/b(?=\d)/g, '\u266D'))).join('')
-    : d && d.chords ? tagBox(musicHtml(d.chords), '', d.family || '') : '';
+  const chords = parts ? parts.map((p) => tagBox(musicHtml(chordCap(p.c)), partTok(p.n), `${p.n ? p.n + ': ' : ''}${p.num || ''}${p.num && p.c ? ' · ' : ''}${p.c || ''}`.replace(/b(?=\d)/g, '\u266D'))).join('')
+    : d && d.chords ? tagBox(musicHtml(chordCap(d.chords)), '', `${d.family ? d.family + ': ' : ''}${d.chords}`) : '';
   const time = (x && x.feel === 'nobeat' ? FEELS.nobeat : x && x.time) || '';
   return `<span class="c-bpm">${d && d.bpm ? tagBox(String(Math.round(+d.bpm))) : ''}</span><span class="c-key">${key}</span>`
     + `<span class="c-chords">${chords}</span><span class="c-genre">${g ? tagBox(esc(g), genreTok(g)) : ''}</span>`
