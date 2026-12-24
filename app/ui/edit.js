@@ -339,7 +339,10 @@ addEventListener('beforeunload', (e) => { if (S.dirty) { e.preventDefault(); e.r
   try { S.settings = await api('/api/settings'); renderSettings(); } catch (x) {}
   try { S.tune = await api('/api/tuning'); } catch (x) {}
   await refreshTray();
-  try { await loadTree(); } catch (x) { $('#crumbs').innerHTML = `<span class="empty">${esc(x.message)}</span>`; }
+  // Andy 14:21 Dec 24: a failed first read of the folders left the Library empty for good; now it says so and tries again
+  for (let t = 0; ; t++) { try { await loadTree(); break; } catch (x) { const wait = [1, 2, 4, 8, 15][Math.min(t, 4)];
+    $('#crumbs').innerHTML = `<span class="empty">${esc(x.message)}</span>`; S.libLoading = false; S.libErr = `Couldn't read the library (${x.message || 'no answer'}). Trying again in ${wait} s…`; S.trayKey = null; renderTray();
+    await new Promise((f) => setTimeout(f, wait * 1000)); S.libErr = null; S.libLoading = true; S.trayKey = null; renderTray(); } }
   $('#trhold').append(TR_B); $('#track').innerHTML = '<div class="empty">Click a song to see its waveform.</div>';
 })();
 addEventListener('resize', () => placeLoopsBtn());
