@@ -44,7 +44,7 @@ def pick(args) -> dict:
     import cloud
     out = Path(args.out)
     (out / "audio").mkdir(parents=True, exist_ok=True)
-    songs, missing = [], []
+    songs, missing, unreadable = [], [], []
     for r in rels:
         p = E.rel_to_path(r)
         if not p.exists():
@@ -64,16 +64,21 @@ def pick(args) -> dict:
         x.update(drm=str(drm) if drm else None, drm_sig=cloud.sig(drm) if drm else None,
                  downs=[float(t) for t in g[1]] if g is not None else None)
         if not args.full_size:
-            x["ful_up"] = shrink(p, out / "audio" / f"{sid}.ful.flac", "md")
-            x["ton_up"] = shrink(ton, out / "audio" / f"{sid}.ton.flac", "lv") if ton else None
-            x["sf_up"] = str(p) if args.sf_full else shrink(p, out / "audio" / f"{sid}.sf.flac", "sf")
+            try:  # Dec 24 catch-up: one FLAC the decoder couldn't read stopped a 3,961-song pick at 1,075
+                x["ful_up"] = shrink(p, out / "audio" / f"{sid}.ful.flac", "md")
+                x["ton_up"] = shrink(ton, out / "audio" / f"{sid}.ton.flac", "lv") if ton else None
+                x["sf_up"] = str(p) if args.sf_full else shrink(p, out / "audio" / f"{sid}.sf.flac", "sf")
+            except Exception as e:  # noqa: BLE001  left out and listed; the rest go up
+                unreadable.append({"rel": r, "error": f"{type(e).__name__}: {e}"})
+                print(f"UNREADABLE {p.name}: {e}", flush=True)
+                continue
         songs.append(x)
         print(f"{len(songs)}/{len(rels)} {p.name}", flush=True)
-    m = {"made": time.strftime("%Y-%m-%d %H:%M:%S"), "songs": songs, "missing": missing}
+    m = {"made": time.strftime("%Y-%m-%d %H:%M:%S"), "songs": songs, "missing": missing, "unreadable": unreadable}
     (out / "manifest.json").write_text(json.dumps(m, indent=1))
     mb = sum(Path(s.get("ful_up") or s["ful"]).stat().st_size + (Path(s.get("ton_up") or s["ton"]).stat().st_size if s["ton"] else 0)
              for s in songs) / 1e6
-    print(f"{len(songs)} songs ({mb:.0f} MB to send), {len(missing)} not found")
+    print(f"{len(songs)} songs ({mb:.0f} MB to send), {len(missing)} not found, {len(unreadable)} unreadable")
     return m
 
 
