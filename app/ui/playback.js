@@ -398,7 +398,7 @@ function startClicks(t0, c0, loop) {
   step(); clickTimer = setInterval(step, 50);
 }
 function stopClicks() { clearInterval(clickTimer); clickTimer = 0; clickNodes.forEach((o) => { try { o.stop(); } catch (x) {} }); clickNodes = []; }
-function toggleClick() { S.click = !S.click; localStorage.setItem('stemapp.click', S.click ? '1' : '0'); showClick(); }
+function toggleClick() { S.clickWas = false; S.click = !S.click; localStorage.setItem('stemapp.click', S.click ? '1' : '0'); showClick(); }
 /* Andy 08:17: a removed loop/fill must not keep playback looping over its old span */
 function unloopPlay() { if (S.playing && S.playL && S.playBeat != null) play(null, secAt(S.playBeat)); }
 showClick();
