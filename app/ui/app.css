@@ -6,9 +6,9 @@
 :root{--font:'DM Sans',-apple-system,BlinkMacSystemFont,system-ui,sans-serif;--font-mono:ui-monospace,SFMono-Regular,Menlo,monospace;
   /* grey ramp: Live 12 DEFAULT skin, measured from Andy's screenshot (Andy 2026-12-17, thread "Match the app to Live 12's default skin"): panels #434343, gaps #2e2e2e, words #d3d3d3 */
   --grey-950:#1e1e1e;--grey-900:#383838;--grey-850:#3e3e3e;--grey-800:#434343;--grey-750:#4b4b4b;--grey-700:#575757;
-  --grey-650:#5a5a5a;--grey-600:#666666;--grey-500:#7a7a7a;--grey-400:#a8a8a8;--grey-350:#9e9e9e;--grey-300:#b4b4b4;/* small labels: 4.5:1 or more on panels and rows (audit 15, Andy 2026-12-17) */--grey-200:#d3d3d3;--grey-150:#dcdcdc;--grey-0:#fff;
+  --grey-650:#5a5a5a;--grey-600:#666666;--grey-500:#7a7a7a;--grey-400:#b2b2b2;--grey-350:#b0b0b0;--grey-300:#b4b4b4;/* small labels: 4.5:1 or more on panels and rows (audit 15, Andy 2026-12-17) */--grey-200:#d3d3d3;--grey-150:#dcdcdc;--grey-0:#fff;
   --gap:#2e2e2e;/* page behind the floating panels */
-  --picked:#748890;--picked-ink:#111;--picked-quiet:#2a2f31;--picked-box:#8a9ea6;/* picked row: Live's blue-grey with dark words (Andy 2026-12-17) */
+  --picked:#748890;--picked-ink:#111;--picked-quiet:#1a1d1f;--picked-box:#8a9ea6;/* picked row: Live's blue-grey with dark words (Andy 2026-12-17) */
   --lane-a:#4d4d4d;--lane-b:#464646;
   --part-ink:#111;/* words on part blocks and on Scan's part guesses */--tool-strip:#363636;--tool-cell:#464646;--tool-cell-hover:#505050;--tool-gap:#3e3e3e;--play-on:#00cc82;/* song strip controls: Live's toolbar cells, play green measured from Andy's Live 13 recording (2026-12-17) *//* waveform bars, alternating per bar, as in Live's clip view (Andy 2026-12-17) */
   /* roles (DESIGN.md "Signals and greys") */
@@ -42,7 +42,7 @@
   /* names used in DESIGN.md */
   --accent:var(--needs);--danger:var(--bad);--row-hover:var(--grey-800);
   /* shape and type */
-  --radius:3px;--radius-panel:5px;--fs-label:10px;--fs-body:12px;--fs-title:14px;
+  --radius:3px;--radius-panel:5px;--fs-label:11px;--fs-body:12px;--fs-title:14px;
   /* spacing: 4 / 8 / 12, panels float 4 apart; song rows 30 (keep tray.js LIB_RH equal) */
   --sp-1:4px;--sp-2:8px;--sp-3:12px;--panel-gap:4px;--row-h:30px;
 }
@@ -1106,7 +1106,7 @@ body.shell #songbar{z-index:var(--z-bar)}  /* above the ruler + slide-outs so th
 #toast,.tq:hover::after,.tq:focus::after{z-index:var(--z-note)}  /* notes and hover tips */
 #overlay,#settings,#cdown,#leaveask,#rlpause{z-index:var(--z-window)}#tipbox{z-index:var(--z-window-tip)}  /* windows that grey the app out; Preferences' ⓘ tip sits on its window */
 /* Floating boxes (Andy 01:23 Dec 18): one soft shadow + one dark edge everywhere; one grey-out behind windows */
-#undolist,#problist,#chglist,.pop,#ctx,#stembox .sset.open,.lvpop,#cdmenu,#rkstem,#lvlist,#renbox,#namerow,#rlskipm,#chordbox,#tipbox,#leaveask .la-box,.waveask .la-box,#traycol,#wavewrap>#rlhint.bubble,#rlhint.bubble .bfix{border-color:var(--line-float);box-shadow:var(--shadow-pop)}
+#undolist,#problist,#chglist,.pop,#ctx,#stembox .sset.open,.lvpop,#cdmenu,#rkstem,#lvlist,#renbox,#namerow,#rlskipm,#chordbox,#tipbox,.chcard,#leaveask .la-box,.waveask .la-box,#traycol,#wavewrap>#rlhint.bubble,#rlhint.bubble .bfix{border-color:var(--line-float);box-shadow:var(--shadow-pop)}
 .tq:hover::after,.tq:focus::after{border:1px solid var(--line-float);box-shadow:var(--shadow-pop)}
 #rlbatch,#wavewrap>#pads,#wavewrap>#drumrows,#toast{box-shadow:var(--shadow-pop)}  /* the Check batch box keeps its orange edge */
 #settings{border-color:var(--line-float);box-shadow:0 0 0 100vmax var(--dim),var(--shadow-pop)}
@@ -1398,7 +1398,7 @@ body.shell #footbar #probbtn{color:var(--needs-soft)}body.shell #footbar #probbt
 .lrow .c-date,.lhead .c-date{justify-self:end;text-align:right}.lrow .c-date{font-size:11.5px;color:var(--text-quiet)}
 .lrow.cur .c-date,.lrow.lsel .c-date{color:var(--picked-quiet)}
 .lrow:not(.lhead) .c-feel{color:var(--tag-text)}.lrow.cur .c-feel,.lrow.lsel .c-feel{color:var(--picked-ink)}
-.lrow>.c-chords{display:flex;gap:var(--sp-1)}
+.lrow>.c-chords{display:flex;gap:var(--sp-1);overflow:auto hidden;scrollbar-width:none;overscroll-behavior-x:contain}.lrow>.c-chords::-webkit-scrollbar{display:none}  /* slides sideways over the mouse (songlist.js) */
 .tg{display:inline-block;background:var(--tag-bg);color:var(--tag-text);border-radius:var(--radius);padding:3px 6px;line-height:14px;font-size:12px;white-space:nowrap;font-variant-numeric:tabular-nums;vertical-align:middle}
 .tg.edge{box-shadow:inset 0 0 0 var(--tag-edge) var(--edge)}
 .lrow.cur .tg,.lrow.lsel .tg{background:var(--picked-box);color:var(--picked-ink)}
@@ -1453,17 +1453,27 @@ body.shell #footbar #probbtn{color:var(--needs-soft)}body.shell #footbar #probbt
 #hlbtn:hover,#hlbtn.on{background:var(--btn)}#hlbtn .hlpct{font-size:var(--fs-body);color:var(--ring-done)}
 #hlbtn .hldot{position:absolute;pointer-events:none;top:3px;right:1px;width:7px;height:7px;border-radius:50%;background:var(--needs)}
 #hlbtn .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
-#hlpanel{position:fixed;right:0;width:320px;max-height:calc(100vh - 80px);overflow:auto;box-sizing:border-box;padding:var(--sp-2) var(--sp-3) var(--sp-3);background:var(--grey-900);border:1px solid var(--line-box);box-shadow:var(--shadow-pop);z-index:var(--z-pop);font-size:var(--fs-body);color:var(--text)}
+#hlpanel{position:fixed;right:0;width:300px;max-height:calc(100vh - 80px);overflow:auto;box-sizing:border-box;padding:var(--sp-2) var(--sp-3) var(--sp-3);background:var(--grey-900);border:1px solid var(--line-box);box-shadow:var(--shadow-pop);z-index:var(--z-pop);font-size:var(--fs-body);color:var(--text)}
 #hlpanel[hidden]{display:none}
-#hlpanel .hlbig{font-size:var(--fs-title);color:var(--ring-done);margin-top:2px}#hlpanel .hlbig span{font-size:22px}
-#hlpanel .hls{margin:var(--sp-3) 0 var(--sp-1);font-size:var(--fs-label);letter-spacing:.06em;text-transform:uppercase;color:var(--text-quiet)}
-#hlpanel .hlrow{display:flex;width:100%;justify-content:space-between;gap:var(--sp-2);padding:3px var(--sp-1) 3px var(--sp-2);border:0;border-radius:var(--radius);background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+#hlpanel .hlbig{font-size:var(--fs-title);color:var(--ring-done);line-height:1.1}#hlpanel .hlbig span{font-size:34px;font-weight:300;letter-spacing:-.01em;margin-right:2px}
+#hlpanel .hls{margin:var(--sp-3) 0 2px;font-size:var(--fs-label);color:var(--text-faint)}
+#hlpanel .hlrow{display:flex;width:100%;justify-content:space-between;gap:var(--sp-2);padding:2px var(--sp-1) 2px var(--sp-2);border:0;border-radius:var(--radius);background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
 #hlpanel button.hlrow:hover{background:var(--grey-800)}#hlpanel .hlrow.fin{cursor:default}
 #hlpanel .hlrow b{font-weight:400;color:var(--grey-0,#fff)}#hlpanel .hlrow.prob,#hlpanel .hlrow.prob b{color:var(--needs)}
 #hlpanel .hlmut{color:var(--text-quiet)}#hlpanel .hlnone{padding:3px var(--sp-2);color:var(--text-faint)}
 #hlpanel .hljob{padding:6px var(--sp-2);background:var(--grey-800);border-radius:var(--radius)}#hlpanel .hljob b{font-weight:400;color:var(--grey-0,#fff)}
-#hlpanel .hlbar{height:3px;margin:6px 0 var(--sp-1);background:var(--grey-700);border-radius:2px}#hlpanel .hlbar i{display:block;height:3px;border-radius:2px;background:var(--ring-done)}
+#hlpanel .hlbar{height:3px;margin:var(--sp-1) 0 2px;background:var(--grey-700);border-radius:2px}#hlpanel .hlbar i{display:block;height:3px;border-radius:2px;background:var(--ring-done)}
 #hlpanel .hlbar.run i{background:var(--needs)}
 
 /* Andy's card Dec 24: the header's song name reads like a Library row (title white 500, artist grey); the artist cuts off first */
 #rksong .nm b,#songbar .nm b{font-weight:500;color:var(--grey-0)}#rksong .nm .sart,#songbar .nm .sart{color:var(--grey-350);font-weight:400}
+/* Andy 14:49 Dec 24: songs by step quieter (smaller grey words, two columns) so the panel is shorter */
+#hlpanel .hlsteps{display:grid;grid-template-columns:1fr 1fr;column-gap:var(--sp-3)}
+#hlpanel .hlsteps .hlrow{padding:1px var(--sp-1);font-size:var(--fs-label);color:var(--text-quiet)}#hlpanel .hlsteps .hlrow b{color:var(--text-quiet)}
+#hlpanel .hljob{padding:2px var(--sp-1) 2px var(--sp-2);background:none}
+#hlpanel .hljobt{display:flex;align-items:center;justify-content:space-between;gap:var(--sp-2)}
+#hlpanel .hlstop{display:flex;align-items:center;justify-content:center;flex:0 0 auto;width:18px;height:18px;padding:0;border:0;border-radius:var(--radius);background:transparent;color:var(--grey-500);cursor:pointer}
+#hlpanel .hlstop:hover{color:var(--grey-0);background:var(--grey-750)}#hlpanel .hlstop:focus-visible{outline:1px solid var(--grey-300)}
+
+.chcard{position:fixed;z-index:9000;pointer-events:none;background:var(--grey-950);border:1px solid var(--line-box);border-radius:var(--radius);padding:8px 10px;font:12px var(--font);color:var(--grey-200)}.chcard .cht{color:var(--text-quiet);margin-bottom:6px}.chcard .cht:empty{display:none}.chcard .chg{display:grid;grid-template-columns:repeat(4,minmax(92px,auto));gap:8px 6px}.chcard .chc{display:flex;flex-direction:column;align-items:center;gap:3px;text-align:center;font-variant-numeric:tabular-nums}.chcard .chc b{font-weight:400;color:var(--grey-0)}.chcard .chc i{font-style:normal;color:var(--text-quiet)}  /* chord hover card: 4 chords a row, number under each (songlist.js) */
+.chcard .chp rect{stroke:var(--grey-600);stroke-width:.5}.chcard .chp .wk{fill:var(--grey-150)}.chcard .chp .bk{fill:var(--grey-950);stroke:var(--grey-1000, #000)}.chcard .chp .on{fill:var(--key-major)}  /* lit keys: the soft blue (orange means 'needs you') */

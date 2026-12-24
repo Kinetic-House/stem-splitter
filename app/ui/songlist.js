@@ -17,7 +17,7 @@ const SL_SONG_MIN = 200; // Song · Artist never gets narrower than this
 const SL_LEFT = ['status', 'scan'];  // scan: Lab only (tests.js scanCellHtml)
 const SL_TAGS = ['bpm', 'key', 'chords', 'genre', 'drums', 'feel'];
 const SL_HEAD = { status: 'Status', scan: 'Scan', bpm: 'BPM', key: 'Key', feel: 'Time', chords: 'Chords', drums: 'Drums', genre: 'Genre', date: 'Date Modified' };
-const SL_TIP = { bpm: 'Live tag Tempo', key: 'Live tag Key · blue major, red minor', chords: 'Live tags Chords and Chord names · one box per part, in the part’s colour · hover: numbers, then the specific chords · right-click this heading to switch what the row shows',
+const SL_TIP = { bpm: 'Live tag Tempo', key: 'Live tag Key · blue major, red minor', chords: 'Live tags Chords and Chord names · one box per part, in the part’s colour · hover: numbers, then the specific chords · scroll sideways over the column to see more · right-click this heading to switch what the row shows',
   genre: 'Live tag Genre', drums: 'Live tag Groove', feel: 'Live tag Time', date: 'The song’s last change: downloaded, filed, scanned, set or exported (hover a date: which)' };
 // The status words of the Library and Exports lists, in one place (Dec 24 architecture review idea 2): libStatus
 // (tray.js), the Exports list (shell.js), the main button (maingo.js) and the status menu all use these.
@@ -61,6 +61,12 @@ let slStTimer = 0;
 document.addEventListener('mouseover', (e) => { const h = e.target.closest && e.target.closest('[data-rp="home"]'); if (!h || h.contains(e.relatedTarget)) return;
   clearTimeout(slStTimer); slStTimer = setTimeout(() => { if (!h.isConnected || !h.matches(':hover') || $('#ctx').style.display === 'block') return; const r = h.getBoundingClientRect(); slStMenu('home', { clientX: r.left, clientY: r.bottom + 2 }); }, 500); });
 document.addEventListener('mouseout', (e) => { const h = e.target.closest && e.target.closest('[data-rp="home"]'); if (h && !h.contains(e.relatedTarget)) clearTimeout(slStTimer); });
+// Chords column: swipe sideways (or Shift + wheel) with the mouse over it and every row's chords slide together; up/down still scrolls the list (Andy Dec 24)
+S.chScroll = 0;
+document.addEventListener('scroll', (e) => { const el = e.target; if (!el || !el.classList || !el.classList.contains('c-chords') || el.scrollLeft === S.chScroll) return;
+  S.chScroll = el.scrollLeft; slChSync(); }, true);
+function slChSync() { document.querySelectorAll('.lrow>.c-chords').forEach((c) => { if (c.scrollLeft !== S.chScroll) c.scrollLeft = S.chScroll; }); }
+new MutationObserver(() => { if (S.chScroll) slChSync(); }).observe(document.body, { childList: true, subtree: true });  // rows drawn while scrolling the list start at the same place
 // rank of a status in the list: the picked status first, then process order
 function slStRank(tab, st) { const o = slOrder(slTab(tab)), top = slStTop(tab), i = o.indexOf(st); return st === top ? -1 : i < 0 ? o.length : i; }
 // header cells: ar(k) = the sort arrow for column k; every column is drawn, a hidden one is hidden by the list's h-<key> class
@@ -110,21 +116,52 @@ const chordRow = (names, num) => S.chMode === 'numbers' && num ? num : S.chMode 
 function slChMenu(e) { showCtx([['Chords column shows', null], ...SL_CHMODES.map(([k, t]) => [(S.chMode === k ? '\u2713 ' : '&nbsp;&nbsp;&nbsp;') + esc(t), () => { S.chMode = k; localStorage.setItem('stemapp.chordMode', k);
   S.trayKey = null; if (typeof listChanged === 'function') listChanged(); renderTray(); if (typeof dlRender === 'function') dlRender(); if (typeof xvRender === 'function') xvRender(); }])], e); }
 document.addEventListener('contextmenu', (e) => { const h = e.target.closest && e.target.closest('[data-chhd]'); if (!h) return; e.preventDefault(); e.stopPropagation(); slChMenu(e); }, true);
+// hover a chord box: a small card, 4 chords to a row, each number exactly under its chord (Andy Dec 24)
+const SL_DEG = ['1', 'b2', '2', 'b3', '3', '4', 'b5', '5', 'b6', '6', 'b7', '7'];
+function chordNum(c, key) { const r = /^([A-G][#b]?)/.exec(c || ''), k = /^([A-G][#b]?)/.exec(key || ''); if (!r || !k || SL_PC[r[1]] == null || SL_PC[k[1]] == null) return '';
+  return SL_DEG[((SL_PC[r[1]] - SL_PC[k[1]]) % 12 + 12) % 12].replace(/^b/, '\u266D'); }
+// a little piano under each chord: its notes lit, root position, two octaves from C (bass of a slash chord lit too)
+const SL_IV = { '': [0, 4, 7], m: [0, 3, 7], dim: [0, 3, 6], aug: [0, 4, 8], sus2: [0, 2, 7], sus4: [0, 5, 7], sus: [0, 5, 7], 6: [0, 4, 7, 9], m6: [0, 3, 7, 9], 7: [0, 4, 7, 10], maj7: [0, 4, 7, 11], m7: [0, 3, 7, 10],
+  mmaj7: [0, 3, 7, 11], m7b5: [0, 3, 6, 10], dim7: [0, 3, 6, 9], '7sus4': [0, 5, 7, 10], 9: [0, 4, 7, 10, 14], maj9: [0, 4, 7, 11, 14], m9: [0, 3, 7, 10, 14], add9: [0, 4, 7, 14] };
+function chordKeys(c) { const m = /^([A-G][#b]?)([^/]*)(?:\/([A-G][#b]?))?$/.exec(c || ''), iv = m && SL_IV[m[2]]; if (!iv || SL_PC[m[1]] == null) return null;
+  const on = new Set(iv.map((i) => { let n = SL_PC[m[1]] + i; return n > 23 ? n - 12 : n; })); if (m[3] && SL_PC[m[3]] != null) on.add(SL_PC[m[3]]); return on; }
+function pianoSvg(on) { const W = [0, 2, 4, 5, 7, 9, 11], kw = 6, h = 26; let w = '', k = '';
+  for (let o = 0; o < 2; o++) { W.forEach((pc, i) => { w += `<rect class="${on.has(o * 12 + pc) ? 'on' : 'wk'}" x="${(o * 7 + i) * kw}" y="0" width="${kw}" height="${h}"/>`; });
+    [[1, 0], [3, 1], [6, 3], [8, 4], [10, 5]].forEach(([pc, wi]) => { k += `<rect class="${on.has(o * 12 + pc) ? 'on bk' : 'bk'}" x="${(o * 7 + wi) * kw + kw * .66}" y="0" width="${kw * .62}" height="${h * .6}"/>`; }); }
+  return `<svg class="chp" width="${14 * kw}" height="${h}" viewBox="0 0 ${14 * kw} ${h}">${w}${k}</svg>`; }
+// Roman numeral from the song key: lower case for minor and diminished chords (Andy Dec 24: "roman numeral on top")
+const SL_ROM = { 1: 'I', b2: '\u266DII', 2: 'II', b3: '\u266DIII', 3: 'III', 4: 'IV', b5: '\u266DV', 5: 'V', b6: '\u266DVI', 6: 'VI', b7: '\u266DVII', 7: 'VII' };
+function chordRoman(c, key) { const r = /^([A-G][#b]?)([^/]*)/.exec(c || ''), k = /^([A-G][#b]?)/.exec(key || ''); if (!r || !k || SL_PC[r[1]] == null || SL_PC[k[1]] == null) return '';
+  let n = SL_ROM[SL_DEG[((SL_PC[r[1]] - SL_PC[k[1]]) % 12 + 12) % 12]]; const q = r[2];
+  if (/^(m(?!aj)|dim)/.test(q)) n = n.replace(/[IV]+$/, (x) => x.toLowerCase());
+  return n + (/^dim/.test(q) ? '\u00B0' : /^m7b5/.test(q) ? '\u00F8' : /^aug/.test(q) ? '+' : ''); }
+function slCardHtml(c) { const cs = String(c.c || '').split(/\s+/).filter(Boolean);
+  return `<div class="cht">${c.n ? `<span${c.t ? ` style="color:${c.t}"` : ''}>${esc(c.n)}</span>` : ''}${c.n && c.k ? ' \u00B7 ' : ''}${c.k ? musicHtml(c.k) : ''}</div><div class="chg">${cs.map((x) => { const on = chordKeys(x);
+    return `<span class="chc"><i>${esc(chordRoman(x, c.k))}</i><b>${musicHtml(x)}</b>${on ? pianoSvg(on) : ''}</span>`; }).join('')}</div>`; }
+let slCard = null;
+function slCardHide() { if (slCard) { slCard.remove(); slCard = null; } }
+document.addEventListener('mouseover', (e) => { const b = e.target.closest && e.target.closest('.c-chords .tg[data-card]'); if (!b) return; if (b.contains(e.relatedTarget)) return; slCardHide();
+  let c; try { c = JSON.parse(b.dataset.card); } catch (_) { return; }
+  slCard = document.createElement('div'); slCard.className = 'chcard'; slCard.innerHTML = slCardHtml(c); document.body.appendChild(slCard);
+  const r = b.getBoundingClientRect(), w = slCard.offsetWidth, h = slCard.offsetHeight;
+  slCard.style.left = Math.max(4, Math.min(r.left, innerWidth - w - 4)) + 'px'; slCard.style.top = (r.bottom + 6 + h > innerHeight ? Math.max(4, r.top - h - 6) : r.bottom + 6) + 'px'; });
+document.addEventListener('mouseout', (e) => { const b = e.target.closest && e.target.closest('.c-chords .tg[data-card]'); if (b && !b.contains(e.relatedTarget)) slCardHide(); });
+document.addEventListener('scroll', slCardHide, true); document.addEventListener('contextmenu', slCardHide, true);
 // ---------- tag boxes (DESIGN.md §1: --tag-*, --key-*, --genre-*, --part-*) ----------
 const SL_GENRE = [[/garage/, 'garage'], [/r&b|rnb|soul|motown|funk|gospel/, 'rnb'], [/hip ?hop|rap/, 'hiphop'], [/electronic|house|techno|dance|disco/, 'electronic'],
   [/rock|indie|punk|metal/, 'rock'], [/world|reggae|latin|afro|brazil/, 'world'], [/pop/, 'pop']];
 function genreTok(g) { const f = fold(g); const hit = SL_GENRE.find(([rx]) => rx.test(f)); return hit ? `var(--genre-${hit[1]})` : ''; }
 function partTok(name) { const n = String(name || '').toLowerCase().replace(/[\s\d]+$/, ''); const k = /^pre/.test(n) ? 'pre' : /^post/.test(n) ? 'post' : /^inst/.test(n) ? 'instrumental' : n;
   return ['intro', 'verse', 'pre', 'chorus', 'post', 'bridge', 'instrumental', 'outro'].includes(k) ? `var(--part-${k})` : ''; }
-const tagBox = (html, edge, tip) => `<span class="tg${edge ? ' edge' : ''}"${edge ? ` style="--edge:${edge}"` : ''}${tip ? ` title="${esc(tip)}"` : ''}>${html}</span>`;
+const tagBox = (html, edge, tip, card) => `<span class="tg${edge ? ' edge' : ''}"${edge ? ` style="--edge:${edge}"` : ''}${tip ? ` title="${esc(tip)}"` : ''}${card ? ` data-card="${esc(JSON.stringify(card))}"` : ''}>${html}</span>`;
 // the six tag cells of a song; d = its Library row (null for a download that isn't in the Library yet)
 function slTagsHtml(d, rel) { const x = typeof trayOf === 'function' && rel ? trayOf(rel) : null, g = rel ? libGenre(rel) : '';
   const more = d ? (d.keys || []).filter((k) => k && k !== d.key) : [];
   const key = d && d.key ? tagBox(musicHtml(d.key), /m$/.test(d.key) ? 'var(--key-minor)' : 'var(--key-major)', more.length ? `Changes key: ${[d.key].concat(more).join(' → ')}` : (/m$/.test(d.key) ? 'Minor key' : 'Major key')) : '';
   const parts = d && (d.cparts || []).length ? d.cparts : null;
   const num = (t) => String(t || '').replace(/b(?=\d)/g, '\u266D');
-  const chords = parts ? parts.map((p) => tagBox(musicHtml(chordCap(chordRow(p.c, p.num))), partTok(p.n), `${p.n || ''}${p.n && p.num ? ' \u00B7 ' : ''}${num(p.num)}\n${p.c || ''}`.trim())).join('')
-    : d && d.chords ? tagBox(musicHtml(chordCap(chordRow(d.chords, ''))), '', `${d.family ? d.family + '\n' : ''}${d.chords}`) : '';
+  const chords = parts ? parts.map((p) => tagBox(musicHtml(chordCap(chordRow(p.c, p.num))), partTok(p.n), '', { n: p.n || '', c: p.c || '', k: d.key || '', t: partTok(p.n) })).join('')
+    : d && d.chords ? tagBox(musicHtml(chordCap(chordRow(d.chords, ''))), '', '', { n: d.family || '', c: d.chords, k: d.key || '' }) : '';
   const time = (x && x.feel === 'nobeat' ? FEELS.nobeat : x && x.time) || '';
   return `<span class="c-bpm">${d && d.bpm ? tagBox(String(Math.round(+d.bpm))) : ''}</span><span class="c-key">${key}</span>`
     + `<span class="c-chords">${chords}</span><span class="c-genre">${g ? tagBox(esc(g), genreTok(g)) : ''}</span>`

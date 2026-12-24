@@ -70,3 +70,25 @@ def test_a_split_is_named_split_and_scan():
     E.JOB.update(running=True, kind="batch", step="Split", song="waiting for stems from Modal")
     jobs._app_tick()
     assert jobs.view()["running"][0]["label"] == "Split and scan"
+
+
+def test_the_x_stops_a_tool_job(home, tmp_path):
+    import os
+    import time
+    code = ("import sys, time; sys.path.insert(0, %r); import jobs\n"
+            "with jobs.run('filing', 'Filing R&B'):\n    time.sleep(30)\n") % str(ROOT / "app")
+    p = subprocess.Popen([sys.executable, "-c", code], env={**os.environ, "STEMAPP_HOME": str(home)})
+    for _ in range(100):
+        run = jobs.view()["running"]
+        if run:
+            break
+        time.sleep(0.05)
+    assert jobs.stop(run[0]["id"])["ok"]
+    p.wait(timeout=10)
+    assert jobs.view()["finished"][0]["error"] == "Stopped by you"
+
+
+def test_the_x_on_the_apps_job_is_the_footers_stop(monkeypatch):
+    called = []
+    monkeypatch.setattr(E, "stop_job", lambda: called.append(1) or {"ok": True})
+    assert jobs.stop("app") == {"ok": True} and called

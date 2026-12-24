@@ -106,9 +106,26 @@ def run(kind: str, label: str, total: int = 0):
     try:
         yield jid
     except BaseException as e:  # noqa: BLE001
-        finish(jid, error=("Stopped" if isinstance(e, KeyboardInterrupt) else f"{type(e).__name__}: {e}")[:160])
+        finish(jid, error=("Stopped by you" if isinstance(e, KeyboardInterrupt) else f"{type(e).__name__}: {e}")[:160])
         raise
     finish(jid)
+
+
+def stop(jid: str) -> dict:
+    """The ✕ on a Running now line (Andy 14:57 Dec 24): the app's own job stops the way the footer's ✕ does; a tool
+    outside the app gets Ctrl-C (SIGINT), so its `with jobs.run(...)` writes "Stopped" and it ends tidily."""
+    import signal
+    if jid == "app":
+        import engine as E
+        return E.stop_job()
+    r = (_read().get("running") or {}).get(jid)
+    if not r:
+        return {"ok": False, "why": "that job already ended"}
+    try:
+        os.kill(int(r["pid"]), signal.SIGINT)
+    except (OSError, ValueError, TypeError) as e:
+        return {"ok": False, "why": f"couldn't stop it ({e})"}
+    return {"ok": True}
 
 
 def _alive(pid) -> bool:
@@ -184,6 +201,7 @@ def view() -> dict:
     j = E.job()
     if j.get("running"):
         running.insert(0, {"id": "app", "kind": j.get("kind") or "scan", "label": app_label(j), "start": _APP["start"] or None,
-                           "done": j.get("done") or 0, "total": j.get("total") or 0, "song": j.get("song") or "", "step": j.get("step") or ""})
+                           "done": j.get("done") or 0, "total": j.get("total") or 0, "song": j.get("song") or "", "step": j.get("step") or "",
+                           "stopping": j.get("step") == "Stopping"})
     fin = sorted(d.get("finished") or [], key=lambda r: r.get("end") or 0, reverse=True)[:SHOW]
     return {"running": running, "finished": fin}
