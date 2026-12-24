@@ -90,7 +90,7 @@ class H(BaseHTTPRequestHandler):
                 self.end_headers()
                 self.wfile.write(b)
             elif u.path == "/api/tree":
-                self._json(E.tree())
+                self._json(E.tree(fresh=q.get("fresh") == "1"))
             elif u.path == "/api/ls":
                 self._json(E.ls(q.get("rel", "")))
             elif u.path == "/api/library":
@@ -523,6 +523,10 @@ class H(BaseHTTPRequestHandler):
 if __name__ == "__main__":
     print(f"Stem app on http://localhost:{PORT}  (library: {E.ROOT})")
     srv = Server(("127.0.0.1", PORT), H)
+    try:  # settings are the same for every song now: the old folder presets are copied once to Stem App/Old presets
+        E.copy_old_presets()
+    except Exception as e:  # noqa: BLE001
+        E._log(f"Couldn't copy the old presets ({e})")
     E.recover()  # songs left mid-run go back to waiting; nothing restarts by itself
     import rack as _RK
     _RK.start_tag_loop()  # racks sent while Live was open get their tags once it's closed

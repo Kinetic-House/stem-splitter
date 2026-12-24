@@ -165,7 +165,17 @@ def prefs() -> dict:
     dd = dirs()
     return {"autoNew": auto_new_on(), "autoFile": auto_on(), "hasDiscogsKey": has_discogs_key(), "genres": genres(),
             "complete": str(dd["complete"]), "incomplete": str(dd["incomplete"]), "found": dd["complete"].is_dir(),
-            "root": str(E.ROOT)}
+            "soulseek": str(dd["complete"].parent), "root": str(E.ROOT)}
+
+
+def soulseek_parts(p: Path) -> dict:
+    """Andy's grill Dec 24: ONE Downloads folder (Soulseek's own); the app finds "downloading" and "completed" in it.
+    A folder with neither is taken as the finished-downloads folder itself."""
+    done = next((p / n for n in ("complete", "completed", "Complete", "Completed") if (p / n).is_dir()), None)
+    part = next((p / n for n in ("downloading", "incomplete", "Downloading", "Incomplete") if (p / n).is_dir()), None)
+    if done is None:
+        return {"downloads": str(p), "downloadsIncomplete": str(part) if part else ""}
+    return {"downloads": str(done), "downloadsIncomplete": str(part or (p / "downloading"))}
 
 
 def scan_on() -> bool:
@@ -248,7 +258,8 @@ def file_now(paths=None, genres: dict | None = None) -> dict:
         p = Path(p)
         if p.exists() and not os.environ.get("STEMAPP_NO_LOSSLESS") and E.settings().get("losslessCheck") != "Off":
             lc = lossless.check(p)
-            if not lc["ok"]:  # a FLAC made from an MP3: its top end cut off like a wall AND flickering under it
+            import stepset  # Settings › Lossless check › "Wall and flicker must agree" Off: a wall alone is enough
+            if not lc["ok"] or (not stepset.on("lossBoth") and lc.get("cutoff")):  # a FLAC made from an MP3: its top end cut off like a wall AND flickering under it
                 to_problems(p, "not lossless")
                 rows.append({"old": str(p), "new": None, "skipped": "not lossless", "step": "skipped", "cutoff": lc["cutoff"]})
                 continue
@@ -353,15 +364,15 @@ def pick_folder(which: str = "complete") -> dict:
     import sys
     if sys.platform != "darwin":
         raise RuntimeError("The folder picker only works on the Mac.")
-    which = "incomplete" if which == "incomplete" else "complete"
-    cur = dirs()[which]
-    what = "downloads still coming in" if which == "incomplete" else "finished downloads"
+    which = which if which in ("incomplete", "soulseek") else "complete"
+    cur = dirs()["complete"].parent if which == "soulseek" else dirs()[which]
+    what = "downloads in (the one holding downloading and completed)" if which == "soulseek" else "downloads still coming in" if which == "incomplete" else "finished downloads"
     script = f'POSIX path of (choose folder with prompt "Pick the folder Soulseek saves {what} in" default location POSIX file "{cur if cur.is_dir() else Path.home()}")'
     r = subprocess.run(["osascript", "-e", script], capture_output=True, text=True, timeout=600)
     if r.returncode != 0:
         return {"cancelled": True}
     p = Path(r.stdout.strip()).resolve()
-    E.save_settings({"downloads" if which == "complete" else "downloadsIncomplete": str(p)})
+    E.save_settings(soulseek_parts(p) if which == "soulseek" else {"downloads" if which == "complete" else "downloadsIncomplete": str(p)})
     _VIEW["at"] = 0.0
     threading.Thread(target=file_now, daemon=True).start()
     return {"folder": str(p)}

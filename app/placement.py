@@ -393,7 +393,8 @@ def for_download(p: Path, t: dict, genre: dict, online: bool, cache: dict, allow
     grill Dec 23). A genre Andy took off his list leaves "genre" empty (he picks one). Tempo and key come from the
     file info only (a download has no warp yet)."""
     f = facts(p, online, cache, folder={**genre, "decade": None}, prefer_tags=True)
-    rx = C.remix_of(f.get("title") or t.get("title") or "")
+    import stepset
+    rx = C.remix_of(f.get("title") or t.get("title") or "") if stepset.on("remixRule") else None  # Settings › Rename and file
     if rx:
         f["artist"], f["title"], f["album"] = rx[0], rx[1], "Singles"
         f["year"] = C.year_of_tag(t) or f["year"]

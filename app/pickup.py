@@ -28,8 +28,17 @@ LEAD_STEMS = ("drm", "ton", "vox")  # warping by hand: the hits of the first ste
 MIN_HITS = 3      # 1-2 stray drum hits (Heartbreaker 7.62 s) don't beat a sung pickup
 
 
+def bars() -> float:
+    """Settings › Parts › "Pickup up to" (default 2 bars)."""
+    try:
+        import stepset
+        return float(stepset.val("pickupBars", float(BARS)))
+    except Exception:  # noqa: BLE001
+        return float(BARS)
+
+
 def longest(bar: float = 4) -> float:
-    return BARS * float(bar) + SLACK
+    return bars() * float(bar) + SLACK
 
 
 def is_pickup(lead_beats: float, bar: float = 4) -> bool:
@@ -37,7 +46,7 @@ def is_pickup(lead_beats: float, bar: float = 4) -> bool:
 
 
 def for_page() -> dict:
-    return {"bars": BARS, "slack": SLACK, "stems": list(LEAD_STEMS), "minHits": MIN_HITS}
+    return {"bars": bars(), "slack": SLACK, "stems": list(LEAD_STEMS), "minHits": MIN_HITS}
 
 
 def lead_beats(first_t: float, bar1_t: float, beats, spb: float | None = None) -> float:

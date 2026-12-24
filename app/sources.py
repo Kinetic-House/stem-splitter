@@ -17,7 +17,10 @@ WORDS = {
     "drums": "Hits picked out by Scan's own hit sorter, then named by matching the Groove MIDI library "
              "(pro drummers' beats) and your set songs.",
     "chords": "Found by Scan's chord reader on the tonal stem (Chordino's method, built on Essentia).",
-    "vocals": "Pitch heard on the vocal stem by Essentia. Male, Female or Group by Scan's own rule (how high, how many voices).",
+    "drum model": "Named by the drum listening model: a music AI (MERT) hears the Drums stem, and a small learner "
+                  "trained on Google's Groove drum recordings and your named songs picks the groove.",
+    "vocals": "The lead singer (split from the backing voices on Modal) heard for pitch: Male, Female or Stacked, from "
+              "the main artist's sex on MusicBrainz and the pitch; + BGV where backing voices sing with it.",
 }
 
 # the default key for each kind of guess, for saves made before guesses carried "src"

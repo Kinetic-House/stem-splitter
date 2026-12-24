@@ -183,7 +183,7 @@ def test_letters_and_voice_kinds():
     assert [x["letter"] for x in bl] == ["A", "B", "A", "A"]
     assert lanes.voice_kind(np.array([150.0, 180, 200]), 0.1) == "Male"
     assert lanes.voice_kind(np.array([330.0, 400, 440]), 0.1) == "Female"
-    assert lanes.voice_kind(np.array([200.0]), 0.6) == "Group"
+    assert lanes.voice_kind(np.array([200.0]), 0.6) == "Stacked"
 
 
 # ---- Chordonomicon chart hint (Andy 00:13 UTC Dec 17) ------------------------------------------------------------

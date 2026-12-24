@@ -8,6 +8,7 @@ kept in the song's marks ("drum_fix", "vocal_fix", by the part's beat) and win f
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 
 import numpy as np
@@ -17,8 +18,15 @@ import grooves as G
 import starts
 
 GROOVES = G.NAMES  # the rhythm names (grooves.py, Andy 20:04-20:11 UTC Dec 17)
-VOCALS = ["Male", "Female", "Group"]
-VERSION = 3  # 2: vocal blocks keep their pitch + poly (for Learn); 3: drum blocks rank the Dec 17 rhythm names, keep hits
+# Andy's grill Q11 (23:39 UTC Dec 23): the lead's kind (Male / Female / Stacked: one singer stacked, or a choir) plus a
+# BGV tag where backing vocals (oohs, ahhs, answers) sing with it. "Group" was the old name for Stacked.
+VOICES = ["Male", "Female", "Stacked"]
+VOCALS = VOICES + [f"{v} + BGV" for v in VOICES]
+
+
+def voice_name(n: str) -> str:
+    return re.sub(r"^Group\b", "Stacked", str(n or ""))
+VERSION = 5  # 5: drum blocks keep their seconds (the drum model); 4: lead kind + BGV tag from the lead/backing split (Andy's grill Q11); 2: vocal blocks keep their pitch + poly (for Learn); 3: drum blocks rank the Dec 17 rhythm names, keep hits
 _CACHE: dict = {}
 FIX_KEY = {"ton": "chord_fix", "drm": "drum_fix", "vox": "vocal_fix"}
 STEM_OF = {"chords": "ton", "drums": "drm", "vocals": "vox"}
@@ -127,6 +135,8 @@ def fixes(m: dict, stem: str, drafts: bool = True) -> dict:
     f = Answers(m, stem).get("fix", drafts)
     if stem == "drm":  # old groove names read as the new ones (rhythm names, PR 221)
         f = {k: G.new_name(v) for k, v in f.items()}
+    if stem == "vox":
+        f = {k: voice_name(v) for k, v in f.items()}
     return f
 
 
@@ -174,6 +184,8 @@ def _clean_cuts(stem: str, cuts) -> list | None:
         n = str(c.get("n") or "").strip()
         if stem == "drm":
             n = G.new_name(n)
+        if stem == "vox":
+            n = voice_name(n)
         if stem == "drm" and n and n not in GROOVES:
             raise ValueError(f"unknown groove: {n}")
         if stem == "vox" and n and n not in VOCALS:
@@ -354,7 +366,7 @@ def _drums(s: Path, drm: Path, parts):
         if not h or (len(h["kick"]) + len(h["snare"])) / bars < 1.5:
             continue  # no drums here: no block
         K, S_, H = (_grid16(h[k], s0, s1, bar_s, start) for k in ("kick", "snare", "hat"))
-        out.append({"b0": b0, "b1": b1, "vec": np.r_[K, S_, H], "bpm": bpm, "swung": swung,
+        out.append({"b0": b0, "b1": b1, "s0": float(s0), "s1": float(s1), "vec": np.r_[K, S_, H], "bpm": bpm, "swung": swung,
                     "hits": {k: [round(float(t), 4) for t in h[k] if s0 - 0.03 <= t < s1] for k in ("kick", "snare", "hat")}})
     return out
 
@@ -394,9 +406,23 @@ def _app_drums(rel: str) -> list:
     Ranked here (not cached) so the parts Andy has set on learned songs count at once."""
     mine = drum_examples()
     out = []
+    import drum_model as DM
+    s, drm = E.rel_to_path(rel), None
+    try:
+        drm = E.stem_path(s, "drm") if DM.on() else None
+    except Exception:  # noqa: BLE001
+        pass
     for x in _cached(rel, "drums", _drums):
         y = dict(x)
         y["guesses"] = [n for n, _ in G.rank(x["vec"], x.get("bpm"), x.get("swung"), mine)]
+        if drm is not None:  # the drum listening model, once switched on (scored at ~50 of his named songs)
+            try:
+                g = DM.block_guesses(drm, x["s0"], x["s1"]) if "s0" in x else None
+                if g:
+                    y["guesses"] = g + [n for n in y["guesses"] if n not in g]
+                    y["src"] = "drum model"
+            except Exception as e:  # noqa: BLE001
+                E._log(f"drum model: {s.name}: {e}")
         y["name"] = y["guesses"][0]
         out.append(y)
     _letters(out)
@@ -415,14 +441,18 @@ def drum_lane(rel: str) -> dict:
         y["app_name"] = x["name"]
         mine = fix.get(_k(x["b0"]))
         y["by"] = "andy" if mine else "app"
-        y["src"] = "drums"  # what found it, for the hover (sources.py)
+        y["src"] = x.get("src", "drums")  # what found it, for the hover (sources.py)
         if mine:
             y["name"] = mine
         out.append(y)
     _letters(out)
+    import stepset
+    named = stepset.on("grooveOn")  # Settings › Drum groove names Off: Scan's blocks stay unnamed, his names stay
     for y in out:
+        if not named and y.get("by") != "andy":
+            y["name"] = "Drums"
         y["label"] = f"{y['name']} {y['letter']}"
-        for k in ("vec", "hits", "bpm", "swung"):
+        for k in ("vec", "hits", "bpm", "swung", "s0", "s1"):
             y.pop(k, None)
     return {"blocks": out, "names": GROOVES}
 
@@ -443,21 +473,61 @@ def set_drum(rel: str, b0: float, name: str | None, draft: bool = False) -> dict
 
 
 # ---------- vocals ----------
-HZ, POLY = 255.0, 0.45  # Female from this median pitch up; Group from this share of 2+ notes at once
+HZ, POLY = 255.0, 0.45  # Female from this median pitch up; Stacked from this share of 2+ notes at once
+BGV_SHARE = 0.25         # a part has BGV when the backing voices sing in a quarter of its sung frames
+SEX_FAR = {"male": 330.0, "female": 175.0}  # a lead this far off the artist's sex is someone else (a feature)
 
 
-def voice_kind(f0, poly: float, hz: float | None = None, poly_at: float | None = None) -> str:
-    """Male / Female / Group from a part's sung pitches (Hz, voiced frames, or their median) and how often 2+ notes
-    sound at once. The thresholds can be re-tuned by the Vocals Learn button."""
+def voice_kind(f0, poly: float, hz: float | None = None, poly_at: float | None = None, sex: str | None = None) -> str:
+    """Male / Female / Stacked from a part's sung pitches (Hz, voiced frames, or their median) and how often 2+ notes
+    sound at once. sex = the main artist's on MusicBrainz (singers.py): Andy's "strong opinion" (grill Q11), so it
+    decides unless the pitch is far off it (a male artist's song with a lead at 330 Hz+ is a featured woman)."""
     L = learned().get("vocals") or {}
     hz = float(hz if hz is not None else L.get("hz", HZ))
     poly_at = float(poly_at if poly_at is not None else L.get("poly", POLY))
     if poly >= poly_at:
-        return "Group"
-    return "Female" if float(np.median(f0)) >= hz else "Male"
+        return "Stacked"
+    f = float(np.median(f0))
+    if sex == "male" and f < SEX_FAR["male"]:
+        return "Male"
+    if sex == "female" and f > SEX_FAR["female"]:
+        return "Female"
+    return "Female" if f >= hz else "Male"
+
+
+def _vocals_split(s: Path, vox: Path, parts, v: dict):
+    """_vocals from the lead/backing split heard on Modal (cloud "voices"): per frame the lead's and the backing's
+    level, the lead's pitch and how many notes it holds at once. The lead alone decides the kind, so backing
+    voices no longer pull it toward Stacked; BGV = the backing sings in BGV_SHARE of the part's sung frames."""
+    hop = float(v["hop"])
+    ld, bd = np.asarray(v["lead_db"], float), np.asarray(v["back_db"], float)
+    F, P = np.asarray(v["f0"], float), np.asarray(v["poly"], float)
+    T = np.arange(len(ld)) * hop
+    ref = np.percentile(np.r_[ld, bd], 95)
+    out = []
+    for b0, b1, s0, s1, name in parts:
+        sel = (T >= s0) & (T < s1)
+        on = sel & (np.maximum(ld, bd) >= ref - 25)
+        if on.sum() < 0.15 * max(1, sel.sum()) or on.sum() < 6:
+            continue
+        lead = on & (ld >= ref - 25)
+        vo = lead & (F > 70)
+        back = on & (bd >= ref - 25) & (bd > ld - 12)
+        if vo.sum() < 4:
+            continue  # backing voices alone, no lead: no block
+        out.append({"b0": b0, "b1": b1, "f0": float(np.median(F[vo])), "poly": float(np.mean(P[lead] >= 2)),
+                    "bgv": bool(back.sum() >= BGV_SHARE * on.sum())})
+    return out
 
 
 def _vocals(s: Path, vox: Path, parts):
+    try:
+        import cloud
+        v = cloud.get(vox, "voices")
+    except Exception:  # noqa: BLE001
+        v = None
+    if v:
+        return _vocals_split(s, vox, parts, v)
     import essentia.standard as es
     sr = 22050
     y = es.MonoLoader(filename=str(vox), sampleRate=sr)()
@@ -503,10 +573,19 @@ def vocal_lane(rel: str) -> dict:
         E._log(f"vocal lane: {s.name}: {type(e).__name__}: {e}")
         raw = []
     fix = fixes(E.mark_of(s), "vox")
+    try:
+        import singers
+        import stepset
+        sex = singers.sex_of(singers.song_artist(s), ask=False) if stepset.on("vocalSex") else None  # looked up in Scan, never on open
+    except Exception:  # noqa: BLE001
+        sex = None
+    import stepset
+    kind_on = stepset.on("vocalKindOn")  # Settings › Vocal kind Off: blocks stay, Scan names no kind
     out = []
     for x in raw:
-        y = {k: v for k, v in x.items() if k not in ("f0", "poly")}
-        y["app"] = voice_kind([x["f0"]], x["poly"]) if "f0" in x else x.get("label", "Male")
+        y = {k: v for k, v in x.items() if k not in ("f0", "poly", "bgv")}
+        kind = voice_kind([x["f0"]], x["poly"], sex=sex) if "f0" in x else voice_name(x.get("label", "Male"))
+        y["app"] = (kind + (" + BGV" if x.get("bgv") else "")) if kind_on else "Vocals"
         y["label"] = y["app"]
         mine = fix.get(_k(x["b0"]))
         y["by"] = "andy" if mine else "app"
@@ -620,6 +699,9 @@ def chord_lane(rel: str) -> dict:
     bm = E._beat_map(s)
     if not ton or not bm:
         return {"blocks": []}
+    import stepset
+    if not stepset.on("chordsOn") and not fixes(E.mark_of(s), "ton"):  # Settings › Chords Off (his chords still show)
+        return {"blocks": [], "off": True}
     to_b, to_s = bm
     P = _chord_params()
     ch0, t = _frames(ton, P)

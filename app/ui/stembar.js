@@ -52,7 +52,7 @@ function sbRanked(k, b) { const all = sbNames(k, b), u = sbScanAt(k, b), g = ((u
 function sbDrumGroups(b) { const r = sbRanked('drm', b), ng = Math.min(3, ((sbScanAt('drm', b) || {}).guesses || []).length);
   const ess = r.slice(ng).filter((n) => SB_ESSENTIAL.includes(n));
   return [r.slice(0, ng).map((n) => ({ n, tag: 'Scan' })), ess.map((n) => ({ n }))].filter((g) => g.length); }
-function sbNames(k, b) { if (k === 'drm') return (SB.drm && SB.drm.names) || []; if (k === 'vox') return ['Male', 'Female', 'Group'];
+function sbNames(k, b) { if (k === 'drm') return (SB.drm && SB.drm.names) || []; if (k === 'vox') return (SB.vox && SB.vox.names) || ['Male', 'Female', 'Stacked', 'Male + BGV', 'Female + BGV', 'Stacked + BGV'];
   const at = b != null ? b : S.sbPick && S.sbPick.b, x = sbBlocks('ton').find((y) => at != null && Math.abs(y.b0 - at) < 1e-3); return (x && x.guesses) || []; }
 
 // ---- chords on the Tonal bar (Andy 23:25 UTC Dec 17: "give chord fixing a way back in, same as every other stem") ----

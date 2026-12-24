@@ -5,7 +5,7 @@ Usage, folder relative to /Volumes/Andy 4TB/Music Stems:
   python warpfirst.py plan-full  "<folder>"   # Beat This + song map for every full track -> _warp-plan.json
   (then)  WARP_MAPPED=1 python live16/run16.py "<folder>" 100     # Live warps + saves + verifies the full tracks
   python warpfirst.py mark-saved "<folder>"   # remember when each full track's warp was saved by the script
-  (then)  modal run modal_app.py --folder "<4TB>/<folder>" --warp-first        # untrimmed stems beside each full track
+  (then)  modal run modal_app.py::main --folder "<4TB>/<folder>" --warp-first        # untrimmed stems beside each full track
   python warpfirst.py plan-stems "<folder>"   # cut each stem, plan it from its full track's saved warp
   (then)  WARP_MAPPED=1 python live16/run16.py "<folder>" 100     # Live saves the stems' warps
   python warpfirst.py rename-plan "<folder>"  # _rename-plan.csv to Andy's standard names, for his OK
