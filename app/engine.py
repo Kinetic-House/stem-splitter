@@ -189,7 +189,8 @@ PRESET_KEYS = ("typeLearned", "answers", "markerEvery", "driftMs", "offDrumsMs",
 def settings(folder: Path | None = None):
     """App settings. With a folder: overlaid with that folder's preset (ADR 0072: a preset is the whole recipe,
     Beat finder numbers plus Grid, Stems and Clips settings; names stay app-wide)."""
-    s = dict(DEFAULT_SETTINGS)
+    import stepset  # every pipeline step's switch and dial, with the default the step itself uses (stepset.TABLE)
+    s = {**stepset.defaults(), **DEFAULT_SETTINGS}
     s.update(_read(STATE / "settings.json", {}))
     if folder is not None:
         try:
@@ -4746,9 +4747,15 @@ def _stem_flags(s, levels=None):
     # a silent Drums or Tonal stem is no Problem mark (Andy 23:24 Dec 23: marks only for must-fix); its header greys.
     # A stem that is simply not there (never split, lost in a move) is one.
     quiet, mk = set(silent_stems(s)), mark_of(s)
+    import stepset  # Settings › Problem marks › "Missing stem only if it had sound" Off: a silent stem is a mark too
+    loud_only = stepset.on("missingOnlyIfSound")
     for typ in ("drm", "ton", "vox"):
-        if typ not in quiet and not stem_path(s, typ) and not (typ == "vox" and mk.get("instrumental")):
+        if typ == "vox" and mk.get("instrumental"):
+            continue
+        if typ not in quiet and not stem_path(s, typ):
             flags.append(f"{typ} stem missing")
+        elif typ in quiet and not loud_only:
+            flags.append(f"{typ} stem silent")
     flags += gain_flags(s, levels)
     flags += stem_length_flags(s)
     return flags
