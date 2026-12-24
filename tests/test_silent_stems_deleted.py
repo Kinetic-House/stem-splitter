@@ -75,6 +75,7 @@ def test_a_new_split_brings_the_header_back(tmp_path, monkeypatch):
 def test_the_tool_deletes_old_set_aside_stems(tmp_path, monkeypatch):
     root, E, *_ = _world(tmp_path, monkeypatch)
     song = _song(root, E)
+    _quiet(monkeypatch, E, ["drm"])
     f = E.stem_path(song, "drm")
     dest = E.silent_dir(song.parent)
     dest.mkdir(parents=True)
@@ -82,10 +83,29 @@ def test_the_tool_deletes_old_set_aside_stems(tmp_path, monkeypatch):
     orphan = write(dest / "Gone - Song (vox).flac", song_audio(4))
     from tools import delete_silent_stems as T
     p = T.plan()
-    assert [(s, t) for s, t, _ in p["songs"]] == [(song, ["drm"])] and p["orphans"] == [orphan]
+    assert [(s, t) for s, t, _ in p["songs"]] == [(song, ["drm"])] and p["unsure"] == [orphan]
     assert (dest / f.name).exists()  # the plan deletes nothing
     log = T.write(p)
-    assert not (dest / f.name).exists() and not orphan.exists() and log.exists()
+    assert not (dest / f.name).exists() and orphan.exists() and log.exists()  # a stem with no sure song is kept
+    assert E.silent_stems(song) == ["drm"]
+
+
+def test_the_tool_finds_a_re_filed_song_and_keeps_a_stem_that_plays(tmp_path, monkeypatch):
+    """Dec 24 (Janet Jackson - Outro): the library was re-filed after the stems were set aside, so the old folder is
+    gone; the song is found by its name. A stem that plays at Scan's levels goes back beside its song."""
+    root, E, *_ = _world(tmp_path, monkeypatch)
+    song = _song(root, E)
+    for t in ("drm", "vox"):
+        E.stem_path(song, t).unlink()
+    old = E.app_home() / "Silent stems" / "Old Folder" / "A - Song"
+    silent = write(old / f"{E.base_name(song)} (drm).flac", song_audio(5))
+    plays = write(old / f"{E.base_name(song)} (vox).flac", song_audio(6))
+    _quiet(monkeypatch, E, ["drm"])
+    from tools import delete_silent_stems as T
+    p = T.plan()
+    assert [(s, t) for s, t, _ in p["songs"]] == [(song, ["drm"])] and [(s, t) for s, t, _ in p["back"]] == [(song, "vox")]
+    T.write(p)
+    assert not silent.exists() and not plays.exists() and E.stem_path(song, "vox").exists()
     assert E.silent_stems(song) == ["drm"]
 
 
