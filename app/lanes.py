@@ -26,7 +26,7 @@ VOCALS = VOICES + [f"{v} + BGV" for v in VOICES]
 
 def voice_name(n: str) -> str:
     return re.sub(r"^Group\b", "Stacked", str(n or ""))
-VERSION = 4  # 4: lead kind + BGV tag from the lead/backing split (Andy's grill Q11); 2: vocal blocks keep their pitch + poly (for Learn); 3: drum blocks rank the Dec 17 rhythm names, keep hits
+VERSION = 5  # 5: drum blocks keep their seconds (the drum model); 4: lead kind + BGV tag from the lead/backing split (Andy's grill Q11); 2: vocal blocks keep their pitch + poly (for Learn); 3: drum blocks rank the Dec 17 rhythm names, keep hits
 _CACHE: dict = {}
 FIX_KEY = {"ton": "chord_fix", "drm": "drum_fix", "vox": "vocal_fix"}
 STEM_OF = {"chords": "ton", "drums": "drm", "vocals": "vox"}
@@ -366,7 +366,7 @@ def _drums(s: Path, drm: Path, parts):
         if not h or (len(h["kick"]) + len(h["snare"])) / bars < 1.5:
             continue  # no drums here: no block
         K, S_, H = (_grid16(h[k], s0, s1, bar_s, start) for k in ("kick", "snare", "hat"))
-        out.append({"b0": b0, "b1": b1, "vec": np.r_[K, S_, H], "bpm": bpm, "swung": swung,
+        out.append({"b0": b0, "b1": b1, "s0": float(s0), "s1": float(s1), "vec": np.r_[K, S_, H], "bpm": bpm, "swung": swung,
                     "hits": {k: [round(float(t), 4) for t in h[k] if s0 - 0.03 <= t < s1] for k in ("kick", "snare", "hat")}})
     return out
 
@@ -406,9 +406,23 @@ def _app_drums(rel: str) -> list:
     Ranked here (not cached) so the parts Andy has set on learned songs count at once."""
     mine = drum_examples()
     out = []
+    import drum_model as DM
+    s, drm = E.rel_to_path(rel), None
+    try:
+        drm = E.stem_path(s, "drm") if DM.on() else None
+    except Exception:  # noqa: BLE001
+        pass
     for x in _cached(rel, "drums", _drums):
         y = dict(x)
         y["guesses"] = [n for n, _ in G.rank(x["vec"], x.get("bpm"), x.get("swung"), mine)]
+        if drm is not None:  # the drum listening model, once switched on (scored at ~50 of his named songs)
+            try:
+                g = DM.block_guesses(drm, x["s0"], x["s1"]) if "s0" in x else None
+                if g:
+                    y["guesses"] = g + [n for n in y["guesses"] if n not in g]
+                    y["src"] = "drum model"
+            except Exception as e:  # noqa: BLE001
+                E._log(f"drum model: {s.name}: {e}")
         y["name"] = y["guesses"][0]
         out.append(y)
     _letters(out)
@@ -427,14 +441,14 @@ def drum_lane(rel: str) -> dict:
         y["app_name"] = x["name"]
         mine = fix.get(_k(x["b0"]))
         y["by"] = "andy" if mine else "app"
-        y["src"] = "drums"  # what found it, for the hover (sources.py)
+        y["src"] = x.get("src", "drums")  # what found it, for the hover (sources.py)
         if mine:
             y["name"] = mine
         out.append(y)
     _letters(out)
     for y in out:
         y["label"] = f"{y['name']} {y['letter']}"
-        for k in ("vec", "hits", "bpm", "swung"):
+        for k in ("vec", "hits", "bpm", "swung", "s0", "s1"):
             y.pop(k, None)
     return {"blocks": out, "names": GROOVES}
 

@@ -15,7 +15,7 @@ import json
 import os
 from pathlib import Path
 
-KINDS = ("md_beats", "lv_segs", "voices")  # voices: the lead/backing split's frames (lanes._vocals_split)  # md_beats: {"beats", "downs", "model"}; lv_segs: {"segs": [[start, end, harte]]}
+KINDS = ("md_beats", "lv_segs", "voices", "drum_ears")  # voices: the lead/backing split's frames (lanes._vocals_split)  # md_beats: {"beats", "downs", "model"}; lv_segs: {"segs": [[start, end, harte]]}
 
 
 def _dir() -> Path:
@@ -106,6 +106,9 @@ def take_split(link) -> int:
                 put(song, "md_beats", row["md_beats"], row["sig"])
             if row.get("lv_segs") and ton:
                 put(ton, "lv_segs", row["lv_segs"], sig(ton))  # the stem was written from the same bytes it heard
+            drm = E.stem_path(song, "drm")
+            if row.get("drum_ears") and drm:
+                put(drm, "drum_ears", row["drum_ears"], sig(drm))
             vox = E.stem_path(song, "vox")
             if row.get("voices") and vox:
                 put(vox, "voices", row["voices"], sig(vox))

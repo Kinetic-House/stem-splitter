@@ -57,6 +57,15 @@ voices_image = (
     .pip_install("audio-separator[gpu]==0.49.2", "librosa==1.0.1")
     .add_local_file(str(REPO / "tools" / "cloud_scan" / "voices.py"), "/root/code/voices.py")
 )
+# The drum listening model's ears (build order step 6, Andy's grill Q10): MERT on the Drums stem, one embedding per
+# 2 bars from md_beat_this's downbeats; the head (tools/drum_model/head.py) names grooves and fills on the Mac.
+drums_image = (
+    modal.Image.debian_slim(python_version="3.12")
+    .apt_install("ffmpeg", "libsndfile1")
+    .pip_install("torch", "transformers==5.27.1", "librosa==1.0.1", "nnAudio")
+    .env({"HF_HOME": "/weights/hf", "HF_HUB_DISABLE_XET": "1"})
+    .add_local_file(str(REPO / "tools" / "drum_model" / "embed.py"), "/root/code/drum_embed.py")
+)
 # SongFormer's own pinned stack (torch 2.4), as songformer-batch/modal/sf_modal.py ran it on Dec 22: its code,
 # checkpoints and MuQ live on the "songformer" Volume that run made (run_sf.py, SongFormer/, hf/).
 sf_image = (
@@ -134,7 +143,7 @@ class Splitter:
             audio = (Path(INBOX_DIR) / key).read_bytes()
             result = process_track(self.separator, audio, threshold_db, fmt, suffix, recipes, fade_ms, True, trim=False)
             if listen:  # the Tonal stem for the Listener's chords, the Vocals stem for the lead/backing split: on
-                for lab, tag in (("tonal", "ton"), ("vocals", "vox")):  # the same Volume (no second upload)
+                for lab, tag in (("tonal", "ton"), ("vocals", "vox"), ("drums", "drm")):  # the same Volume (no 2nd upload)
                     if result.audio.get(lab) is not None:
                         (Path(INBOX_DIR) / stem_key(key, tag, result.ext)).write_bytes(result.audio[lab])
                 inbox.commit()
@@ -204,6 +213,40 @@ class Singers:
             return self.v.hear(str(Path(INBOX_DIR) / key))
         except Exception as e:  # noqa: BLE001
             return {"error": f"voices: {type(e).__name__}: {e}"[:300]}
+
+
+@app.cls(image=drums_image, gpu=GPU, volumes={WEIGHTS_DIR: weights_volume, INBOX_DIR: inbox}, timeout=15 * 60,
+         max_containers=MAX_GPUS, scaledown_window=60)
+class DrumEars:
+    @modal.enter()
+    def load(self):
+        import sys
+
+        sys.path.insert(0, "/root/code")
+        from drum_embed import Ears
+
+        self.e = Ears("cuda")
+        weights_volume.commit()
+
+    @modal.method()
+    def hear(self, key: str, downs: list) -> dict:
+        import librosa
+        import numpy as np
+        from drum_embed import SR
+
+        inbox.reload()
+        try:
+            d = np.asarray(downs, float)
+            if len(d) < 3:
+                return {"error": "drums: too few downbeats"}
+            bar = float(np.median(np.diff(d)))
+            y, _ = librosa.load(str(Path(INBOX_DIR) / key), sr=SR, mono=True)
+            starts = d[::2]
+            E = self.e.song(y, starts, bar)
+            return {"starts": np.round(starts[:len(E)], 3).tolist(), "bar_s": round(bar, 4),
+                    "emb": np.round(E, 4).tolist(), "model": "MERT-v1-95M"}
+        except Exception as e:  # noqa: BLE001
+            return {"error": f"drums: {type(e).__name__}: {e}"[:300]}
 
 
 @app.function(image=sf_image, gpu=GPU, volumes={"/vol": sf_volume, INBOX_DIR: inbox}, timeout=60 * 60, max_containers=MAX_GPUS)
@@ -416,8 +459,9 @@ class Trip:
         st = track.stat()
         ton = stem_key(key, "ton", result.ext) if "tonal" in result.audio else None
         vox = stem_key(key, "vox", result.ext) if "vocals" in result.audio else None
+        drm = stem_key(key, "drm", result.ext) if "drums" in result.audio else None
         self.songs[key] = {"full": str(track), "name": track.name, "sig": {"size": int(st.st_size), "mtime": int(st.st_mtime)},
-                           "ton": ton, "vox": vox, "t0": __import__("time").time()}
+                           "ton": ton, "vox": vox, "drm": drm, "t0": __import__("time").time()}
         self.ears[key] = Listener().hear.spawn(key, ton)
         self.voices[key] = Singers().hear.spawn(vox) if vox else None
         self.wait_sf.append(key)
@@ -440,6 +484,22 @@ class Trip:
             except Exception as e:  # noqa: BLE001
                 self.songs[key]["ears"] = {"error": f"{type(e).__name__}: {e}"[:300]}
             del self.ears[key]
+            x = self.songs[key]
+            downs = ((x["ears"] or {}).get("md_beats") or {}).get("downs")
+            x["drum_call"] = DrumEars().hear.spawn(x["drm"], downs) if x["drm"] and downs else None
+        for key, x in self.songs.items():  # the drums are heard once the downbeats are in
+            fc = x.get("drum_call")
+            if "drum_ears" in x or "drum_call" not in x:
+                continue
+            if fc is None:
+                x["drum_ears"] = None
+                continue
+            try:
+                x["drum_ears"] = fc.get(timeout=None if block else 0)
+            except TimeoutError:
+                continue
+            except Exception as e:  # noqa: BLE001
+                x["drum_ears"] = {"error": f"drums: {type(e).__name__}: {e}"[:300]}
         for key, fc in list(self.voices.items()):
             if fc is None:
                 self.songs[key]["voices"] = None
@@ -463,19 +523,22 @@ class Trip:
                 self.songs[k]["songformer"] = got.get(k, "SongFormer: no answer")
             self.sf.remove(item)
         for key, x in list(self.songs.items()):
-            if "ears" not in x or "songformer" not in x or "voices" not in x:
+            if "ears" not in x or "songformer" not in x or "voices" not in x or "drum_ears" not in x:
                 continue
+            de = x["drum_ears"] or {}
             e = x["ears"]
             sfr = x["songformer"]
             vo = x["voices"] or {}
             row = {"full": x["full"], "sig": x["sig"], "md_beats": e.get("md_beats"), "lv_segs": e.get("lv_segs"),
                    "songformer": sfr if isinstance(sfr, list) else None, "secs": e.get("secs"), "ears": e.get("ears"),
                    "voices": None if vo.get("error") or not vo else vo,
-                   "errors": [m for m in (e.get("error"), None if isinstance(sfr, list) else sfr, vo.get("error")) if m]}
+                   "drum_ears": None if de.get("error") or not de else de,
+                   "errors": [m for m in (e.get("error"), None if isinstance(sfr, list) else sfr, vo.get("error"),
+                                          de.get("error")) if m]}
             f = self.out / f"{x['name']}.json"
             f.with_suffix(".tmp").write_text(json.dumps(row))
             f.with_suffix(".tmp").replace(f)
-            for k in (key, x["ton"], x["vox"]):
+            for k in (key, x["ton"], x["vox"], x["drm"]):
                 if k:
                     try:
                         inbox.remove_file(k)
@@ -506,6 +569,7 @@ def listen(manifest: str, gpus: int = 0):
     print(f"listen: {len(todo)} of {len(m['songs'])} songs to hear")
     ears = Listener.with_options(max_containers=gpus)() if gpus else Listener()
     singers = Singers.with_options(max_containers=gpus)() if gpus else Singers()
+    drum_ears = DrumEars.with_options(max_containers=gpus)() if gpus else DrumEars()
     pending = []  # [(chunk, {id: listener call}, SongFormer call)]: chunks keep uploading while earlier ones are heard
 
     def collect(block: bool):
@@ -518,7 +582,11 @@ def listen(manifest: str, gpus: int = 0):
             except Exception as e:  # noqa: BLE001
                 got = {x["sf_up_key"]: f"SongFormer: {type(e).__name__}: {e}"[:300] for x in chunk}
             for x in chunk:
-                ec, vc = calls[x["id"]]
+                ec, vc, dc = calls[x["id"]]
+                try:
+                    de = dc.get() if dc else {}
+                except Exception as err:  # noqa: BLE001
+                    de = {"error": f"drums: {type(err).__name__}: {err}"[:300]}
                 try:
                     e = ec.get()
                 except Exception as err:  # noqa: BLE001
@@ -531,9 +599,11 @@ def listen(manifest: str, gpus: int = 0):
                 row = {"id": x["id"], "md_beats": e.get("md_beats"), "lv_segs": e.get("lv_segs"), "secs": e.get("secs"),
                        "songformer": sfr if isinstance(sfr, list) else None,
                        "voices": vo if vo and not vo.get("error") else None,
-                       "errors": [m_ for m_ in (e.get("error"), None if isinstance(sfr, list) else sfr, vo.get("error")) if m_]}
+                       "drum_ears": de if de and not de.get("error") else None,
+                       "errors": [m_ for m_ in (e.get("error"), None if isinstance(sfr, list) else sfr, vo.get("error"),
+                                                de.get("error")) if m_]}
                 (res / f"{x['id']}.json").write_text(json.dumps(row))
-                for part in ("ful_up_key", "ton_up_key", "sf_up_key", "vox_up_key"):
+                for part in ("ful_up_key", "ton_up_key", "sf_up_key", "vox_up_key", "drm_up_key"):
                     if x.get(part):
                         try:
                             inbox.remove_file(x[part])
@@ -546,8 +616,8 @@ def listen(manifest: str, gpus: int = 0):
         chunk = todo[i:i + Trip.BATCH]
         with inbox.batch_upload(force=True) as b:
             for x in chunk:
-                for part in ("ful_up", "ton_up", "sf_up", "vox_up"):
-                    f = x.get(part) or {"ton_up": x.get("ton"), "vox_up": x.get("vox")}.get(part, x["ful"])
+                for part in ("ful_up", "ton_up", "sf_up", "vox_up", "drm_up"):
+                    f = x.get(part) or {"ton_up": x.get("ton"), "vox_up": x.get("vox"), "drm_up": x.get("drm")}.get(part, x["ful"])
                     if not f:
                         continue
                     k = f"cu-{x['id']}.{part}{Path(f).suffix}"
@@ -555,7 +625,9 @@ def listen(manifest: str, gpus: int = 0):
                     if k not in have:
                         b.put_file(str(f), "/" + k)
         calls = {x["id"]: (ears.hear.spawn(x["ful_up_key"], x.get("ton_up_key")),
-                           singers.hear.spawn(x["vox_up_key"]) if x.get("vox_up_key") else None) for x in chunk}
+                           singers.hear.spawn(x["vox_up_key"]) if x.get("vox_up_key") else None,
+                           drum_ears.hear.spawn(x["drm_up_key"], x["downs"]) if x.get("drm_up_key") and x.get("downs") else None)
+                 for x in chunk}
         pending.append((chunk, calls, parts.spawn([x["sf_up_key"] for x in chunk])))
         print(f"  sent {min(i + Trip.BATCH, len(todo))}/{len(todo)}", flush=True)
         collect(False)

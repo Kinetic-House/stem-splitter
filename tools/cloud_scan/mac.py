@@ -58,6 +58,11 @@ def pick(args) -> dict:
         x = {"id": sid, "rel": r, "ful": str(p), "ful_sig": cloud.sig(p),
              "ton": str(ton) if ton else None, "ton_sig": cloud.sig(ton) if ton else None,
              "vox": str(vox) if vox else None, "vox_sig": cloud.sig(vox) if vox else None}  # sent as it is (44.1k stereo)
+        drm = E.stem_path(p, "drm")
+        drm = drm if drm and drm.exists() and "Silent stems" not in str(drm.parent) else None
+        g = E._cached_beats(p)  # the drum model's 2-bar windows start on the song's own downbeats
+        x.update(drm=str(drm) if drm else None, drm_sig=cloud.sig(drm) if drm else None,
+                 downs=[float(t) for t in g[1]] if g is not None else None)
         if not args.full_size:
             x["ful_up"] = shrink(p, out / "audio" / f"{sid}.ful.flac", "md")
             x["ton_up"] = shrink(ton, out / "audio" / f"{sid}.ton.flac", "lv") if ton else None
@@ -111,6 +116,8 @@ def apply(args):
             cloud.put(s["ful"], "md_beats", r["md_beats"], s["ful_sig"])
             if s["ton"] and r.get("lv_segs"):
                 cloud.put(s["ton"], "lv_segs", r["lv_segs"], s["ton_sig"])
+            if s.get("drm") and r.get("drum_ears"):  # the drum listening model's ears
+                cloud.put(s["drm"], "drum_ears", r["drum_ears"], s["drm_sig"])
             if s.get("vox") and r.get("voices"):  # the lead/backing split (vocal kind)
                 cloud.put(s["vox"], "voices", r["voices"], s["vox_sig"])
             if r.get("songformer"):  # the one-trip catch-up (modal_app.py::listen) also finds the parts
