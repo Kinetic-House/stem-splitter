@@ -547,7 +547,7 @@ function padSet(id) {
   if (!id || !S.warp) return; const lab = PADS.find((p) => p[0] === id)[1], bl = barLen(), sr = S.selRange && S.selRange[1] > S.selRange[0] ? S.selRange : null;
   const at = S.playing && S.playBeat != null ? S.playBeat : (S.cursor ?? S.p0 + S.span / 2);
   if (id === 'nextpart') { const b = Math.round(at / bl) * bl, ps = partsNow(); if (ps.some((p) => Math.abs(p.b - b) < 0.01)) return toast(`A part already starts at ${fmtBeat(b)}.`);
-    const prev = ps.filter((p) => p.b < b).pop(); setParts(ps.concat([{ b, name: (prev || {}).name || 'Verse', by: 'andy' }])); return toast(`New part starts at ${fmtBeat(b)}`, 3000, 'Right-click to name it'); }
+    const prev = ps.filter((p) => p.b < b).pop(); setParts(ps.concat([{ b, name: (prev || {}).name || 'Verse', by: 'andy' }])); return toast(`New part starts at ${fmtBeat(b)}`, 3000, 'Right-click: name it'); }
   if (['intro', 'drop', 'section'].includes(id)) {
     let b = Math.round(at); if (id === 'section') b = Math.round(b / bl) * bl;
     let k = S.warp.findIndex((m) => Math.abs(m[0] - b) < 0.05); if (k < 0) { addWarpAt(b); k = S.warp.findIndex((m) => Math.abs(m[0] - b) < 0.05); } if (k < 0) return;

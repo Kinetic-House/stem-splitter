@@ -208,7 +208,7 @@ function lvSet(k, v) {
 }
 function lvShow() { const tb = $('#topbar'); if (!tb) return;
   for (const inp of (S.lvEls ? S.lvEls.flatMap((x) => [...x.querySelectorAll('[data-shlv]')]) : document.querySelectorAll('[data-shlv]'))) { const v = S[inp.dataset.shlv]; if (+inp.value !== v) inp.value = v; inp.closest('.lvpop').querySelector('.lvv').textContent = v; }
-  const vb = S.lvEls ? S.lvEls[0].querySelector('#volbtn') : $('#volbtn'); if (vb) { const m = !S.pvVol; vb.innerHTML = m ? ICON.mute : ICON.vol; vb.classList.toggle('off', m); vb.title = m ? 'Muted (click: sound back on)' : `Volume ${S.pvVol} (click: mute)`; }
+  const vb = S.lvEls ? S.lvEls[0].querySelector('#volbtn') : $('#volbtn'); if (vb) { const m = !S.pvVol; vb.innerHTML = m ? ICON.mute : ICON.vol; vb.classList.toggle('off', m); vb.title = m ? 'Muted\nClick: sound back on' : `Volume ${S.pvVol}\nClick: mute`; }
   const mb = S.lvEls ? S.lvEls[1].querySelector('#metbtn') : $('#metbtn'); if (mb) { mb.classList.toggle('on', !!S.click); mb.setAttribute('aria-pressed', String(!!S.click)); mb.title = `Metronome ${S.click ? 'on' : 'off'} (K)\nLevel ${S.pvClick}`; } }
 
 // ---------- the path, from the watched folder down ----------
@@ -407,7 +407,7 @@ function xvHtml() {
   const rows = slSort('export', all.filter((r) => slMatch(...nm(r.rel), r.st, S.xnames[r.rel], r.rel, ...slWords(libItem(r.rel)))), S.xSort, val, (r) => r.st).map((r) => { const [t, a] = nm(r.rel);
     return slRowHtml({ cls: `song ${S.song === r.rel ? 'cur' : ''}`, attrs: `data-brel="${esc(r.rel)}"`, status: r.st, stCls: `st-${r.st.toLowerCase()}`,
       stTip: [r.st === ST.set ? 'Set, not sent to Live yet' : r.st === ST.exporting ? 'Going to Live now' : `Sent to Live · ${sentAgo(r.at)}`, S.xnames[r.rel] ? `Rack in Live: ${S.xnames[r.rel]}` : '', tags(r.x)].filter(Boolean).join('\n'),
-      rel: r.rel, play: true, title: t, artist: a, songTip: `${r.rel} · click: open it below`, d: libItem(r.rel), mtime: r.at,
+      rel: r.rel, play: true, title: t, artist: a, songTip: `${r.rel}\nClick: open it below`, d: libItem(r.rel), mtime: r.at,
       dateTip: r.at ? `${r.st} · ${fmtDate(r.at * 1000)}` : '' }); }).join('');
   // Andy's card 06:34 Dec 24: no bottom strip; the main button (top right) exports, the how-to shows only when the list is empty
   return `<div class="lbody slist h-scan" style="${slVars('export', c, SL_NOSCAN)}">${slHeadHtml('export', slArrow(S.xSort), SL_NOSCAN)}${rows || '<div class="hnote">No set songs yet. Set a song in the Library, then right-click it › Send to Export or drag it onto this tab.</div>'}</div>`;

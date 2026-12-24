@@ -76,7 +76,7 @@ function stageMark(d) { const k = stepKeyOf(d.rel), x = trayOf(d.rel);
     return ['lock', 'on', 'Set · Scan learns from it' + left]; }
   if (k === 'listen') return ['wait', 'off', 'Waiting for the scan'];
   if (typeof testDone === 'function' && testDone(d.rel)) return ['tick', 'on', 'Checked: Beats and Bar 1 · not set (Scan can still improve the rest)'];  // Andy 23:41 Dec 18: a yellow tick = checked, not set
-  return ['bulb', 'off', 'To check · click: Check just this song']; }
+  return ['bulb', 'off', 'To check\nClick: Check just this song']; }
 async function stageClick(rel) { const d = (S.lib || []).find((y) => y.rel === rel); if (!d) return; const [ic, st] = stageMark(d);
   if (st === 'off' && ic === 'bulb') { S.learnOnly = rel; return openInLearn(rel); }  // Andy 22:17: a grey bulb = Learn just this song
   if (d.locked) { setLibSel(rel); openSong(rel); } }  // a set song: just open it (no training switch since Andy 03:01 Dec 18)
