@@ -35,6 +35,15 @@ TYPES = ("drm", "ton", "vox", "fill")
 LOCK = threading.RLock()
 
 DEFAULT_ANSWERS = {"feel": "auto"}  # clip starts and the pickup went (every clip starts on Bar 1, Andy 06:26 Dec 18)
+
+
+def last_answers() -> dict:
+    """The last run's batch answers (what Rescan, new downloads and test runs start with). "from" (start from a
+    folder preset) is never asked any more: settings are the same for every song, so an old saved one is left out."""
+    a = {k: v for k, v in _read(STATE / "last-answers.json", {}).items() if k != "from"}
+    return {**DEFAULT_ANSWERS, **a}
+
+
 DEFAULT_SETTINGS = {
     "nOrder": "Artist - Song (tag)", "nKey": "A#m", "nBpm": "Whole (118)", "nOff": "On (+1)", "nClash": "V2",
     "nArt": "Plain (no apostrophes/accents)",
@@ -1955,7 +1964,7 @@ def song_use_version(rel: str, i: int) -> dict:
     m = mark_of(s)
     if m.get("drop") is not None and (before.get("drop") != m.get("drop") or (h[i + 1:] and any("grid_was" in e for e in h[i + 1:]))):
         try:
-            a = folder_answers(s.parent, _read(STATE / "last-answers.json", {}))
+            a = folder_answers(s.parent, last_answers())
             write_full_warp(s, float(m["drop"]), a.get("feel") == "half", why="an earlier version")
             clips(s, a)
         except Exception as e:  # noqa: BLE001
@@ -3548,7 +3557,7 @@ def watch_scan(sizes: dict):
         _log(f"Watch: {len(add)} new song{'s' if len(add) > 1 else ''} added to the tray")
         if settings().get("watchStart", "On") != "Off" and not JOB["running"]:
             try:
-                start_batch(_read(STATE / "last-answers.json", DEFAULT_ANSWERS), only=add)  # only the new songs, never old Waiting ones
+                start_batch(last_answers(), only=add)  # only the new songs, never old Waiting ones
                 _log(f"Watch: started extracting {len(add)} new songs")
             except RuntimeError as e:
                 _log(f"Watch: {e}")
@@ -3730,7 +3739,7 @@ def md_redo_start(answers: dict | None = None) -> dict:
     if not rels:
         return {"n": 0}
     stamp = rescan_start(rels, md_redo=True)
-    a = answers if answers is not None else {k: v for k, v in _read(STATE / "last-answers.json", {}).items() if k != "from"}
+    a = answers if answers is not None else last_answers()
     start_batch(a, rels)
     return {"n": len(rels), "undo": stamp}
 
@@ -3761,7 +3770,7 @@ def scan_songs(rels: list) -> dict:
     if not todo:
         return {"n": 0}
     stamp = rescan_start(redo, md_redo=True) if redo else None
-    a = {k: v for k, v in _read(STATE / "last-answers.json", {}).items() if k != "from"}
+    a = last_answers()
     start_batch(a, todo)
     return {"n": len(todo), "undo": stamp}
 

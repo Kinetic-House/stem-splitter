@@ -170,7 +170,7 @@ def undo(lid: int) -> dict:
             if c["marker"] == "one":
                 m = E.mark_of(s)
                 if m.get("drop") is not None:
-                    a = answers(s.parent, E._read(E.STATE / "last-answers.json", {}))
+                    a = answers(s.parent, E.last_answers())
                     E.write_full_warp(s, float(m["drop"]), a.get("feel") == "half")
                     E.clips(s, a)
             E.tray_update(c["rel"], relearned=None)

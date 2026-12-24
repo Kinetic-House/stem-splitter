@@ -95,3 +95,27 @@ def test_saving_one_setting_keeps_only_his_choices(tmp_path, monkeypatch):
     out = E.save_settings({"chordsOn": False})
     assert json.loads((tmp_path / "settings.json").read_text()) == {"chordsOn": False}
     assert out["chordsOn"] is False and out["partsOn"] is True and out["driftMs"] == 30
+
+
+def test_putting_a_reset_back_keeps_his_other_settings(tmp_path, monkeypatch):
+    """Undoing a finder reset puts the old lessons back through save_settings: his other choices stay, no defaults."""
+    import engine as E
+    import earn
+    monkeypatch.setattr(E, "STATE", tmp_path)
+    monkeypatch.setattr(earn, "UNDO_DIR", tmp_path / "undo")
+    monkeypatch.setattr(earn, "FILE", tmp_path / "earn.json")
+    (tmp_path / "settings.json").write_text(json.dumps({"chordsOn": False, "typeLearned": {"drop": {"Funk": 1}}}))
+    (tmp_path / "undo").mkdir()
+    (tmp_path / "undo" / "s1.json").write_text(json.dumps({"kind": "drop", "marker": "x", "learned": [["app", "drop", "Soul", 2]]}))
+    assert earn.reset_undo("s1") == {"ok": True}
+    assert json.loads((tmp_path / "settings.json").read_text()) == {"chordsOn": False, "typeLearned": {"drop": {"Funk": 1, "Soul": 2}}}
+
+
+def test_an_old_start_from_answer_is_left_out(tmp_path, monkeypatch):
+    """Rescan, new downloads and test runs start with the last answers, minus the old "start from a preset" one."""
+    import engine as E
+    monkeypatch.setattr(E, "STATE", tmp_path)
+    (tmp_path / "last-answers.json").write_text(json.dumps({"from": "all", "feel": "straight"}))
+    assert E.last_answers() == {"feel": "straight"}
+    (tmp_path / "last-answers.json").unlink()
+    assert E.last_answers() == E.DEFAULT_ANSWERS
