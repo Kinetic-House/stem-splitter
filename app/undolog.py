@@ -147,7 +147,83 @@ def _easy() -> list:
     return out
 
 
-SOURCES = (_removed, _rescans, _lessons, _sent, _exports, _resets, _easy)
+FILING_GAP = 15 * 60  # filings closer together than this (one evening of downloads coming in) are one History line
+
+
+def _filing_runs() -> list:
+    """Each filing of downloads (filing.py writes Logs/filed-<stamp>.json) with its diary steps, filings minutes apart
+    joined into one run: [{"stamps": [...], "ops": [step ids, oldest first], "filed": n, "aside": n}], oldest first."""
+    import placement as P
+    import moves as M
+    d = P.logs_dir()
+    logs = sorted(d.glob("filed-*.json")) if d.exists() else []
+    if not logs:
+        return []
+    rows = M.lines()
+    by_pair = {(r["a"], r["b"]): r for r in rows if r["kind"] in ("filed", "set aside")}
+    runs = []
+    for f in logs:
+        stamp = f.stem[len("filed-"):]
+        log = E._read(f, {}) or {}
+        pairs = [tuple(x) for x in log.get("moves") or []] + list(zip([a for a, _ in log.get("originals") or []], log.get("made") or []))
+        steps = [by_pair[pq] for pq in pairs if pq in by_pair]
+        if not steps:
+            continue
+        t = _stamp_t(stamp)
+        if runs and t - runs[-1]["last"] <= FILING_GAP:
+            run = runs[-1]
+        else:
+            run = {"stamps": [], "ops": [], "filed": 0, "aside": 0, "first": t}
+            runs.append(run)
+        run["stamps"].append(stamp)
+        run["last"] = t
+        for r in steps:
+            if r["op"] in run["ops"]:
+                continue
+            run["ops"].append(r["op"])
+            if r.get("song"):
+                run["filed" if r["kind"] == "filed" else "aside"] += 1
+    return runs
+
+
+def _filings() -> list:
+    """Walkthrough Dec 24 #2 (Andy "do History undo for filing"): songs filed from Downloads show in History > Whole
+    app, one line per run, with Undo."""
+    import moves as M
+    gone = M._undone(M.lines())
+    out = []
+    for run in _filing_runs():
+        what = f"Filed {_pl(run['filed'], 'download')}" if run["filed"] else "Downloads checked"
+        if run["aside"]:
+            what += f", set aside {run['aside']} spare cop{'y' if run['aside'] == 1 else 'ies'}"
+        out.append({"id": f"filed:{run['stamps'][0]}~{run['stamps'][-1]}", "kind": "filed", "at": run["last"], "what": what,
+                    "undone": all(op in gone for op in run["ops"]),
+                    "how": "They go back to the Soulseek folder as they were. A song already split or set stays in the library."})
+    return out
+
+
+def _undo_filing(ref: str) -> dict:
+    import moves as M
+    a, _, b = ref.partition("~")
+    run = next((r for r in _filing_runs() if r["stamps"][0] == a and r["stamps"][-1] == (b or a)), None)
+    if not run:
+        raise ValueError("That filing isn't in the log any more")
+    rows = M.lines()
+    gone = M._undone(rows)
+    back = kept = 0
+    for op in reversed(run["ops"]):  # newest first
+        if op in gone:
+            continue
+        try:
+            M.take_back(op)
+            back += 1
+        except (ValueError, OSError) as e:
+            kept += 1
+            E._log(f"Undo filing: {op} stays ({e})")
+    return {"back": back, "kept": kept}
+
+
+SOURCES = (_removed, _rescans, _lessons, _sent, _exports, _resets, _easy, _filings)
 
 
 def items() -> list:
@@ -196,6 +272,9 @@ def undo(item_id: str) -> dict:
         if r.get("error"):
             raise ValueError(r["error"])
         said = "Scan's numbers put back"
+    elif kind == "filed":
+        r = _undo_filing(ref)
+        said = f"Put back {_pl(r['back'], 'download')}" + (f"; {r['kept']} stayed (split or set already)" if r["kept"] else "")
     elif kind == "easy":
         r = E.easy_redo(undo=ref)
         said = f"Put {_pl(r.get('n', 0), 'song')} back as set"
