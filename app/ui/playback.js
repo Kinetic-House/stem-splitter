@@ -23,7 +23,10 @@ function play(tag, at, loopSecs, pre, mix) {  // pre: seconds of silence first (
   if (mix) tag = 'ful';
   if (S.pv) pvStop();
   stop(); if (!S.full) return; tag = tag || S.clip; // the stem selected on the right is the one that plays
-  if (S.full.fake) return outlinePlay(tag, at != null ? at : Math.max(0, secAt(selBeat())));  // still unpacking: the quick player plays, the waveform takes over
+  // Andy 19:55 Dec 24 ("a song stuck playing when I opened Check's next song"): while the next song loads, the last song's
+  // audio is still in memory. Play then waits for the new song (it starts once it's open) and never plays the old one.
+  if (S.song && S.infoRel !== S.song) { S.playAsk = S.song; return; }
+  if (S.full.fake) return outlinePlay(tag, at != null ? at : Math.max(0, secAt(selBeat())), loopSecs);  // still unpacking: the quick player plays, the waveform takes over
   const a = tag && tag !== 'ful' ? S.stemAudio[tag] : S.full; if (!a) return toast('That stem is still loading.');
   const t0 = Math.max(0, at != null ? at : secAt(selBeat())); const m = Object.assign({}, S.info.mark || {}, S.edit);
   // a Fill always loops; a highlighted stretch loops while it plays
@@ -134,13 +137,15 @@ function pvBeat(m, t) { if (m.length < 2) return null; let k = m.findIndex((x) =
 // No grid yet = from 0:00.
 const pvGrid = (I, tag) => { const m = (I.src[tag] || {}).m; return m && m.length >= 2 ? m : I.m; };  // that clip's own warp grid
 function pvStartSec(I, tag) { const t = pvSec(pvGrid(I, tag), 0); return Math.max(0, t || 0); }
+let pvTok = 0;  // a newer preview, or a stop, while this one still loads its details wins (no second player left sounding)
 async function pvPlay(rel, tag, at) {
   actx = actx || new AudioContext(); if (actx.state !== 'running') actx.resume();
-  if (S.playing) stop();
+  if (S.playing) stop(); const tk = ++pvTok;
   let I; try { I = await pvLoad(rel); } catch (x) { return toast('Can\'t preview: ' + (x.message || x)); }
+  if (tk !== pvTok) return;
   if (tag === 'fill' && !I.src.fill) { pvMark(); return toast('No fill marked on this song'); }
   if (!I.src[tag]) { const t2 = PV_TAGS.find((t) => I.src[t]); if (!t2) return toast('Nothing to preview yet'); tag = t2; }
-  const a = (S.pv && S.pv.a) || new Audio(); a.preload = 'auto'; a.onended = () => { pvClicks(false); pvMark(); };  // the pause sign turns back into ▶ at the end
+  const a = (S.pv && S.pv.a) || pvEl || (pvEl = new Audio());  // one quick player for the whole app, so none can be left playing a.preload = 'auto'; a.onended = () => { pvClicks(false); pvMark(); };  // the pause sign turns back into ▶ at the end
   const url = '/audio?rel=' + encodeURIComponent(I.src[tag].rel);
   let t = at != null ? at : pvStartSec(I, tag);
   // Fill (Andy 2026-12-12): the metronome starts on the 1 of the fill's bar, the fill comes in where it starts and
@@ -156,7 +161,8 @@ async function pvPlay(rel, tag, at) {
   if (a.readyState >= 1) go(); else a.addEventListener('loadedmetadata', go, { once: true });
   pvMark(); pvRow(rel);
 }
-function pvStop() { clearTimeout(pvFillT); if (S.pv) { S.pv.a.pause(); pvClicks(false); } S.pv = null; pvMark(); }
+let pvEl = null;
+function pvStop() { pvTok++; clearTimeout(pvFillT); if (S.pv) { S.pv.a.pause(); pvClicks(false); } if (pvEl) pvEl.pause(); S.pv = null; pvMark(); }
 // the song that's sounding: the quick player's, or the waveform's while it plays (one player for rows, waveform and Space)
 function pvNow() { return S.pv && !S.pv.a.ended ? S.pv.rel : S.playing && S.song ? S.song : null; }
 function pvMark() { document.querySelectorAll('.lrow.pvrow').forEach((r) => r.classList.remove('pvrow'));  // every song list (Downloads and Exports too: data-pvrow)
@@ -180,15 +186,16 @@ async function rowPlay(rel, tag = 'ful', plain) {
   handOver(P, rel, tag);
 }
 // Play while the open song still shows only its quick outline: the quick player plays from that spot, the waveform takes over
-async function outlinePlay(tag, at) { const rel = S.song; await pvPlay(rel, tag, at); const P = S.pv; if (!P || P.rel !== rel) return; P.hand = true; handOver(P, rel, tag); }
+async function outlinePlay(tag, at, loop) { const rel = S.song; await pvPlay(rel, tag, at); const P = S.pv; if (!P || P.rel !== rel) return; if (S.song !== rel) return pvStop(); /* moved on while it started */ P.hand = true; P.loop = loop || null; handOver(P, rel, tag); }  // loop: Check's question loop goes on looping (and is kept when the waveform takes over)
 // the waveform takes over from the quick player P on the same spot, once the song is open, unpacked and its warp copy can play
 function handOver(P, rel, tag) {
   const step = () => { if (S.pv !== P || P.a.ended || S.song !== rel) return;  // stopped, or moved on to another song (paused = not started yet)
+    if (P.loop && P.a.currentTime >= P.loop[1]) P.a.currentTime = P.loop[0];
     const a = tag !== 'ful' ? S.stemAudio[tag] : S.full; if (S.infoRel !== rel || !S.info || !hasSamples(a) || !hasSamples(S.full) || P.a.readyState < 2 || P.a.paused) return setTimeout(step, 60);
     const pts = S.warpOff || S.plain ? null : wpPts(), w = pts ? wpGet(a, pts) : null;
     if (w && !wpPlayable(w, P.a.currentTime + 0.1, null)) return setTimeout(step, 60);
     if (tag !== 'ful') { S.clip = tag; S.mix = 'solo'; } else S.clip = 'ful';
-    play(tag, P.a.currentTime); };  // same file seconds: the waveform carries on where the quick player is
+    play(tag, P.a.currentTime, P.loop || undefined); };  // same file seconds: the waveform carries on where the quick player is
   step();
 }
 // ↑ ↓ while a song plays: the next song opens and plays (Andy's card Dec 24); holding the key waits till it's let go
@@ -402,7 +409,7 @@ function toggleClick() { S.clickWas = false; S.click = !S.click; localStorage.se
 /* Andy 08:17: a removed loop/fill must not keep playback looping over its old span */
 function unloopPlay() { if (S.playing && S.playL && S.playBeat != null) play(null, secAt(S.playBeat)); }
 showClick();
-function stop() { S.playWait = null; if (S.playing && S.playBeat != null) S.lastPlayed = S.playBeat;  /* Andy 01:27 Dec 15: the bar readout stays where the song last played */ stopClicks(); if (src) { try { src.stop(); } catch (x) {} src = null; } mixSrcs.forEach((o) => { try { o.stop(); } catch (x) {} }); mixSrcs = []; S.rkNodes = null; S.playMix = null; S.playing = false; S.solo = null; cancelAnimationFrame(rafId); { const pb = document.getElementById('playbtn'); if (pb) pb.classList.remove('on'); } if (typeof pvMark === 'function' && document.querySelector('.lrow.pvrow')) pvMark(); }
+function stop() { S.playWait = null; S.playAsk = null; if (S.pv && S.pv.hand && S.pv.rel === S.song && typeof pvStop === 'function') pvStop();  /* Stop also stops the quick player standing in for the open song (Andy Dec 24: it kept playing) */ if (S.playing && S.playBeat != null) S.lastPlayed = S.playBeat;  /* Andy 01:27 Dec 15: the bar readout stays where the song last played */ stopClicks(); if (src) { try { src.stop(); } catch (x) {} src = null; } mixSrcs.forEach((o) => { try { o.stop(); } catch (x) {} }); mixSrcs = []; S.rkNodes = null; S.playMix = null; S.playing = false; S.solo = null; cancelAnimationFrame(rafId); { const pb = document.getElementById('playbtn'); if (pb) pb.classList.remove('on'); } if (typeof pvMark === 'function' && document.querySelector('.lrow.pvrow')) pvMark(); }
 const TR_B = $('#trB');
 $('#playbtn').onclick = () => play(); // Live: Play restarts from the play point; Stop stops
 $('#stopbtn').onclick = () => stop();

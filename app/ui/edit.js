@@ -330,6 +330,7 @@ addEventListener('keyup', undoEnd, true);
 addEventListener('keydown', (e) => {
   // audit 2026-12-13: Esc closes Settings and the Beat finder panel, like any other panel
   if (e.key === 'Escape' && $('#overlay').style.display !== 'flex') { if (S.settingsOpen) { e.preventDefault(); COG.click(); return; } }
+  if ($('#track').classList.contains('loading') && e.code === 'Space' && !e.target.matches('input,select,textarea')) { e.preventDefault(); if (S.playing || S.playAsk || S.pv) stop(); else play(); return; }  // Space still plays (once the song is open) or stops while it loads
   if ($('#track').classList.contains('loading') && !e.target.matches('input,select,textarea')) return;  // no edits to the old song while the next one loads
   if (e.target.matches('input,select,textarea') || $('#overlay').style.display === 'flex') { if (e.key === 'Escape') $('#overlay').style.display = 'none'; return; }
   if ((e.metaKey || e.ctrlKey) && ['3', '4'].includes(e.key) && S.info) { e.preventDefault(); if (e.key === '3') { S.triplet = !S.triplet; toast('Triplet grid ' + (S.triplet ? 'on' : 'off')); draw(); } else { S.snap = S.snap === false; toast('Snap ' + (S.snap ? 'on' : 'off')); draw(); } return; }
@@ -341,7 +342,7 @@ addEventListener('keydown', (e) => {
   if ((e.metaKey || e.ctrlKey) && (e.key === 'a' || e.key === 'A') && S.info && S.full) { e.preventDefault(); S.sel = 'cursor'; S.selRange = [beatAt(0), beatAt(S.full.dur)]; S.cursor = S.selRange[0]; draw(); updateHdr(); return; }
   if (!e.metaKey && !e.ctrlKey && (e.key === '=' || e.key === '+') && S.selRange) { S.zoomStack = (S.zoomStack || []).concat([[S.p0, S.span]]); zoomTo(S.selRange[0], S.selRange[1] - S.selRange[0]); return; }
   if (!e.metaKey && !e.ctrlKey && (e.key === '-' || e.key === '_') && (S.zoomStack || []).length) { const [p, sp] = S.zoomStack.pop(); zoomTo(p, sp); return; }
-  if (e.code === 'Space') { e.preventDefault(); S.playing ? stop() : play(); }
+  if (e.code === 'Space') { e.preventDefault(); if (S.playing || S.playAsk || (S.pv && S.pv.hand)) stop(); else play(); }  // a press while the song loads (or the quick player stands in for it) stops too
   else if (e.key === 'k' || e.key === 'K') toggleClick();
   else if ((e.key === 'Delete' || e.key === 'Backspace') && (S.sel === 'part' || S.sel === 'rg') && removePicked()) e.preventDefault();  // Andy 00:43: remove a part, loop or fill from the bands
   else if ((e.key === 'Delete' || e.key === 'Backspace') && S.sel === 'rg' && S.selRegion) { const g = [...((S.bandItems || {}).loops || []), ...((S.bandItems || {}).fills || [])].find((x) => x.id === S.selRegion); partUndo(); setRegion(S.selRegion, null); S.selRegion = null; S.selRange = null; S.sel = 'cursor'; unloopPlay(); draw(); updateHdr(); toast(`Removed ${g ? g.label : 'it'}`, 1200); }

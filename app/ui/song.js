@@ -191,7 +191,8 @@ async function openSong(rel, keepView, force, plain) {
     if (typeof handOpen === 'function') handOpen();
     S.sel = 'drop';
     if (!keepView) { S.p0 = -8; S.span = S.plain ? 4000 : 40; } S.lastPlayed = null;  // Andy Dec 24: a Downloads song opens with the whole song zoomed to fit (clampView shrinks the span to the song)
-    buildTrack(); draw(); showLock(); if (S.plain) { $('#title').textContent = info.name || 'Stem app'; Promise.allSettled(info.stems.map((st) => decode(st.rel, false).then((a) => { if (S.song === rel) { S.stemAudio[st.tag] = a; draw(); } }))); return; }
+    buildTrack(); draw(); showLock(); if (S.playAsk === rel) { S.playAsk = null; setTimeout(() => { if (S.song === rel && S.infoRel === rel && !S.playing && !S.pv) play(); }, 0); }  // Play pressed while it loaded
+    if (S.plain) { $('#title').textContent = info.name || 'Stem app'; Promise.allSettled(info.stems.map((st) => decode(st.rel, false).then((a) => { if (S.song === rel) { S.stemAudio[st.tag] = a; draw(); } }))); return; }
     loadQ(rel).then(() => reviewStart(rel, true));
     S.partsFor = null; if (S.warp) api('/api/song/parts', { rel }).then((r) => { if (S.song !== rel || S.info !== info || S.version) return; info.mark = Object.assign(info.mark || {}, { parts: r.parts }); S.partsFor = rel; draw(); if (typeof rlPartsArrived === 'function') rlPartsArrived(rel); }).catch(() => { S.partsFor = rel; });  // Andy 18:26: parts, names as a guess
     S.chords = null; if (S.warp) loadChords(rel);  // Andy 19:34 Dec 16: chords on each part
