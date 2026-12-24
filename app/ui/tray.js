@@ -65,12 +65,10 @@ function stepColCell(d) { const k = stepKeyOf(d.rel), x = trayOf(d.rel), r = (S.
   return `<span class="sc stepc ${k === 'problems' ? 'bad' : ''}">${PSTEP_NAME[k]}</span>`; }
 // Andy 2026-12-15 16:13 (thread "Grill the app's balance and layout"): the row's mini waveform and the Step words go;
 // each row has a play button (from The One) and four segments, Listen, Start, Parts, Export, with no words (hover says).
-const PV_PLAY_SVG = ic('play', 10);
 // ---------- the stage icon (Andy 22:08-22:17 Dec 16): one line icon per song, yellow = done, grey = not yet ----------
 // grey clock = waiting for the scan · grey bulb = to check (click: Check just this song) · yellow tick = Beats + Bar 1
 // checked, not set (Andy 23:41 Dec 18) · yellow set icon = set
 // (Andy 03:01 Dec 18: every set song teaches Scan, so no per-song bulb switch) · yellow arrow = exported.
-const STAGE_SVG = { wait: IC.clock, lock: IC.save, bulb: IC.bulb, tick: IC.check, out: IC.exp, bad: IC.alert };  // icons.js (Live style)
 function stageMark(d) { const k = stepKeyOf(d.rel), x = trayOf(d.rel);
   if (k === 'problems') return ['bad', 'bad', 'A problem: see Problems'];
   if (d.locked) { const left = (d.lanes_left || []).length ? ` · still to learn: ${(d.lanes_left || []).map((i) => ({ 1: 'Drums', 4: 'Chords', 5: 'Vocals' })[i]).join(', ')}` : '';
@@ -79,8 +77,6 @@ function stageMark(d) { const k = stepKeyOf(d.rel), x = trayOf(d.rel);
   if (k === 'listen') return ['wait', 'off', 'Waiting for the scan'];
   if (typeof testDone === 'function' && testDone(d.rel)) return ['tick', 'on', 'Checked: Beats and Bar 1 · not set (Scan can still improve the rest)'];  // Andy 23:41 Dec 18: a yellow tick = checked, not set
   return ['bulb', 'off', 'To check · click: Check just this song']; }
-function stageIcon(d) { const [ic, st, tip] = stageMark(d);
-  return `<button class="stg ${st} ${ic}" data-stage="${esc(d.rel)}" title="${esc(tip)}" aria-label="${esc(tip)}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" ${IC_ATTR} aria-hidden="true">${STAGE_SVG[ic]}</svg></button>`; }
 async function stageClick(rel) { const d = (S.lib || []).find((y) => y.rel === rel); if (!d) return; const [ic, st] = stageMark(d);
   if (st === 'off' && ic === 'bulb') { S.learnOnly = rel; return openInLearn(rel); }  // Andy 22:17: a grey bulb = Learn just this song
   if (d.locked) { setLibSel(rel); openSong(rel); } }  // a set song: just open it (no training switch since Andy 03:01 Dec 18)
@@ -265,8 +261,6 @@ function fitCols() {
   for (const k of LIB_COLS) body.classList.toggle('h-' + k, h.includes(k));
   body.style.setProperty('--cols', colsFor(c)); body.style.setProperty('--minw', colNeed(c, h) + 'px');
 }
-const PVC_W = 30;  // ▶ only: the step bar went (Andy 22:17 Dec 16, the top-right panel shows the song's steps)
-const STAGE_W = 28;  // the stage icon (Andy 22:08-22:17 Dec 16)
 function colsFor(c) { return slCols(S.tab, c, colHidden()); }  // songlist.js: own block | ▶ | Song | Era Genre Date  // spare width goes to the right end, so BPM and Key sit next to the name
 // Short wording for the one-line Reason column; the full text is on hover
 function shortFlags(f) { return (f || []).map((t) => oneTxt(t)
@@ -499,7 +493,6 @@ addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('#problist')) {
 // (deleted songs, rescans, Teach Scan lessons, racks sent to Live, export renames, Scan resets), newest first, kept
 // until undone. Nothing here vanishes after a few seconds; every Undo asks first in the dark box (askBox).
 const undoWhen = (t) => fmtDate(t);
-const verAt = (a) => new Date(String(a || '').replace(' ', 'T'));
 async function undoListOpen(forRel) {
   let el = $('#undolist'); if (!el) { el = document.createElement('div'); el.id = 'undolist'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'History'); document.body.appendChild(el); }
   const ft = $('#footbar') || $('#jobline'); el.style.bottom = (ft ? Math.max(8, innerHeight - ft.getBoundingClientRect().top + 4) : 34) + 'px';

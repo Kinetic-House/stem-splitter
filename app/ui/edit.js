@@ -152,7 +152,6 @@ addEventListener('click', (ev) => { if (ev.target.closest('#revertbtn')) revertS
 // maths is done for him: a slow 12/8 ballad Scan hears at 176 is "59 · 12/8" (the big beat, triplet grid), a waltz
 // keeps its real tempo as "176 · 3/4" (its loop resets every 12 beats, 3 Live bars). The Feel box is gone: a shuffle
 // is a Groove name now (Shuffle, Half-time shuffle, Swing), and the triplet is the 12/8 / 6/8 time.
-const TF_FEELS = ['straight', 'swung', 'slow128'];  // the old feels, still read from older songs
 const TIMES = ['4/4', '3/4', '6/8', '12/8'];
 const TRIPLE_TIMES = ['12/8', '6/8'];  // counted at the big beat, on the triplet grid
 const isTriple = (t) => TRIPLE_TIMES.includes(t);

@@ -91,7 +91,7 @@ main{flex:1 1 auto;display:flex;flex-direction:column;gap:0;padding:10px;min-hei
 .flag{color:var(--needs);font-size:10px}
 /* one song list (Andy 2026-12-12): Artist | Title | Key | BPM | Tags | 5 steps | Reason */
 .lrow{display:grid;grid-template-columns:var(--cols);align-items:center;width:100%;border:0;border-top:1px solid var(--line-row);background:transparent;color:var(--grey-150);text-align:left;padding:0 8px 0 5px;min-height:26px;font-size:12px;cursor:pointer;column-gap:6px;min-width:var(--minw,0)}
-.lrow:hover{background:var(--grey-800)}.lrow{position:relative}.lrow.lsel,.lrow.lsel>.pvc,.lrow.lsel:hover>.pvc{background:var(--grey-650)}.lrow:not(.lhead){min-height:var(--row-h)}.ldbtn{min-height:20px;padding:0 8px;font-size:12px;cursor:pointer;transition:background .08s}.ldbtn:hover{background:var(--btn-hover)}.ldbtn:active{transform:translateY(1px)}.lkcell{display:flex;gap:var(--sp-1);align-items:center}.lrow.cur{background:var(--grey-700)}.relrn{color:var(--grey-350)}#verbar{display:flex;gap:var(--sp-2);align-items:center;background:var(--needs-wash-hi);color:var(--needs-soft);padding:3px 10px;font-size:12px}
+.lrow:hover{background:var(--grey-800)}.lrow{position:relative}.lrow.lsel,.lrow.lsel>.pvc,.lrow.lsel:hover>.pvc{background:var(--grey-650)}.lrow:not(.lhead){min-height:var(--row-h)}.ldbtn{min-height:20px;padding:0 8px;font-size:12px;cursor:pointer;transition:background .08s}.ldbtn:hover{background:var(--btn-hover)}.ldbtn:active{transform:translateY(1px)}.lrow.cur{background:var(--grey-700)}.relrn{color:var(--grey-350)}#verbar{display:flex;gap:var(--sp-2);align-items:center;background:var(--needs-wash-hi);color:var(--needs-soft);padding:3px 10px;font-size:12px}
 .lrow>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .lhead{cursor:default;min-height:22px;font-size:12px;color:var(--grey-350);text-transform:uppercase;letter-spacing:.04em;border-top:0;position:sticky;top:0;background:var(--grey-850);z-index:3}.lhead:hover{background:var(--grey-850)}
 .lhead [data-sort]{cursor:pointer}.lhead [data-sort]:hover{color:var(--grey-200)}
@@ -115,8 +115,7 @@ main{flex:1 1 auto;display:flex;flex-direction:column;gap:0;padding:10px;min-hei
 .ltab:hover{background:var(--grey-750);color:var(--grey-150)}.ltab.on{background:var(--grey-650);color:var(--grey-0)}.ltab b{font-weight:400;color:var(--grey-200);margin-left:3px;font-variant-numeric:tabular-nums}.ltab.bad b{color:var(--bad)}.ltab.fill b{color:var(--grey-350)}
 .st{font-size:10px;color:var(--grey-500)}
 .st.ok{color:var(--grey-200)}.st.run{color:var(--grey-350)}.st.bad{color:var(--bad)}
-#footbar{flex:0 0 auto;margin-top:4px;position:relative;display:flex;align-items:center;padding-left:10px;height:26px;background:none;border:0;box-sizing:border-box;overflow:hidden}#jobline{align-self:stretch}#jobline{align-self:stretch;flex:1;min-width:0;padding:4px 10px;font-size:12px;color:var(--grey-350);display:flex;gap:var(--sp-2);align-items:center}
-#jobline .jtxt{flex:0 0 640px;max-width:60vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#jobline .bar{flex:0 0 120px;height:4px;background:var(--grey-700);border-radius:var(--radius)}
+#footbar{flex:0 0 auto;margin-top:4px;position:relative;display:flex;align-items:center;padding-left:10px;height:26px;background:none;border:0;box-sizing:border-box;overflow:hidden}#jobline{align-self:stretch}#jobline{align-self:stretch;flex:1;min-width:0;padding:4px 10px;font-size:12px;color:var(--grey-350);display:flex;gap:var(--sp-2);align-items:center}#jobline .bar{flex:0 0 120px;height:4px;background:var(--grey-700);border-radius:var(--radius)}
 #jobline .bar div{height:4px;background:var(--needs);border-radius:var(--radius)}
 #log{display:none;max-height:180px;overflow:auto;white-space:pre-wrap;font:12px/1.4 var(--font-mono);color:var(--grey-350);background:var(--grey-950);padding:6px 10px;margin:0}
 #track{flex:1 1 auto;display:flex;flex-direction:column;min-height:200px}
@@ -209,10 +208,6 @@ main{flex:1 1 auto;display:flex;flex-direction:column;gap:0;padding:10px;min-hei
 
 /* UI audit items 5-6: compact Analyze tray (fixed Dec 15 audit: this comment was left unclosed and hid the rules below, so the sureness rows lost their layout) */
 
-.turow{display:grid;grid-template-columns:12px minmax(0,1fr) 70px 64px;gap:var(--sp-2);align-items:center;padding:5px 0;border-top:1px solid var(--line-row);cursor:pointer}.turow:hover{background:var(--grey-800)}.tuarr{color:var(--grey-350)}.tulab{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--grey-200)}
-.tubar{display:block;height:6px;background:var(--grey-700);border-radius:var(--radius);overflow:hidden}.tubar>i{display:block;height:100%}
-.tust{font-size:12px;text-align:right}.tust.q{color:var(--grey-150)}.tust.a{color:var(--needs)}.tust.l{color:var(--grey-350)}
-.tukind{margin:0 0 6px 18px;padding:4px 0 6px;border-top:1px dashed var(--line-guess)}.tukl{display:grid;grid-template-columns:minmax(0,1fr) 60px 76px;gap:var(--sp-2);align-items:center;font-size:12px;color:var(--grey-350)}.tukl>span:first-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tukb{display:flex;gap:var(--sp-2);margin-top:4px}.tukb .tb{font-size:12px;padding:2px 8px}
 #traycol{min-width:0;max-width:340px}#fixtray{min-width:0}.tuning{min-width:0}
 /* UI audit item 8: Preferences window (centred, section tabs on the left, one section at a time, Esc closes) */
 #settings{position:fixed;left:50%;top:50%;right:auto;transform:translate(-50%,-50%);width:min(860px,94vw);height:min(620px,86vh);max-height:none;overflow:hidden;border:1px solid var(--line-panel);border-radius:var(--radius);box-shadow:0 0 0 100vmax rgba(0,0,0,.45),0 18px 48px rgba(0,0,0,.6);flex-direction:column}
@@ -232,7 +227,6 @@ main{flex:1 1 auto;display:flex;flex-direction:column;gap:0;padding:10px;min-hei
 #fixtray{max-height:inherit}.trtop .trtitle{text-transform:none;letter-spacing:0;font-size:12px;color:var(--grey-200);font-weight:400}
 .sc.ask{color:var(--grey-950);background:var(--needs);border-radius:50%;width:17px;height:17px;line-height:17px;font-weight:400;cursor:pointer;font-size:12px}.sc.ask:hover{box-shadow:0 0 0 2px var(--needs-soft)}.sc.fix{color:var(--grey-200);font-weight:400}
 .lsep{color:var(--grey-500);font-size:12px;margin:0 -1px}.ltab.done{color:var(--grey-350)}.ltab.done:not(.on){font-size:12px}
-.tukind.hl{outline:1px solid var(--needs);border-radius:var(--radius)}
 
 #tbar #lsearch{flex:0 1 150px;min-width:100px}#tbar .ltab{padding:3px 6px}#tbar .ltabs{gap:0}
 
@@ -248,7 +242,7 @@ main{flex:1 1 auto;display:flex;flex-direction:column;gap:0;padding:10px;min-hei
 #tbar.tight{gap:var(--sp-2)!important;padding-left:8px!important;padding-right:8px!important}#tbar.tight .ltab{padding:0 6px}#tbar.tight .ltab b{margin-left:4px}#tbar.tight #lsearch input{width:110px}
 #tbar.tighter .ltab .sn{display:none}#tbar.tighter .ltab{padding:0 5px;font-size:12px}#tbar.tighter .lsep{display:none}#tbar.tighter #lsearch input{width:84px}
 /* Train (4 Train tab, Andy 2026-12-14): full-height pipeline panel on the right, folders fold to a strip, drum rows under the waveform */
-.tph{display:flex;flex-direction:column;gap:2px}.tph b{color:var(--grey-150);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
 .thint{color:var(--grey-350);font-size:12px;line-height:1.35;margin-top:6px}
 
 .tstep{display:flex;align-items:center;gap:var(--sp-2);width:100%;border:0;background:transparent;color:var(--grey-200);text-align:left;padding:6px 8px;min-height:30px}
@@ -275,13 +269,9 @@ body.training .lhead .sh:nth-of-type(n){overflow:visible}body.training #qzone{di
 .dc.gs{outline:2px dashed var(--drm);outline-offset:-2px}.dc.hit.gs,.dc.acc.gs{outline-color:var(--drm-pale)}
 .dc.ds{box-shadow:inset 0 0 0 2px var(--grey-0)}
 
-
-
 .ptslot{margin:4px 0 8px 6px}.ptslot #trainpanel{display:flex;flex-direction:column;gap:var(--sp-2)}
 .pdock #traycol.docked{position:static!important;display:none;width:auto!important;max-width:none!important;max-height:none!important;box-shadow:none;border:1px solid var(--line-box);border-radius:var(--radius);margin:10px 0 0;flex:none}
 .pdock #traycol.docked.open{display:flex}.pdock #fixtray{max-height:none}
-.psure{display:flex;align-items:center;gap:var(--sp-2);cursor:pointer}.psure .tubar{flex:1}
-.psrows{padding:0 8px 6px 20px}
 .stepc{justify-self:start!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--grey-350);font-size:12px}.stepc.tr{color:var(--needs)}.stepc.bad{color:var(--bad)}
 /* Andy 03:43: Loops and Fills bars under the waveform */
 #wavewrap>#ruler{order:-2}/* top to bottom: bar.beat ruler, parts bar, warp strip (Andy 2026-12-17) */#wavewrap>#partsband{order:1}#wavewrap>#cv{order:3}#wavewrap>#loopband{order:5;border-top:1px solid var(--line-panel)}#wavewrap>#fillband{order:6}
@@ -295,7 +285,6 @@ body.training .lhead .sh:nth-of-type(n){overflow:visible}body.training #qzone{di
 .sgear{border:0;background:transparent;color:var(--grey-350);width:24px;height:22px;border-radius:var(--radius);display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer}.sgear:hover{color:var(--grey-150);background:var(--grey-700)}.sgear.on{color:var(--grey-0);background:var(--grey-650)}
 #stembox .sset{display:none}#stembox .sset.open{display:block;position:fixed;width:230px;background:var(--grey-800);border:1px solid var(--line-box);border-radius:var(--radius);box-shadow:var(--shadow-pop);padding:8px 10px}
 #stembox .sset .ssh{font:400 12px/1.4 var(--font);text-transform:uppercase;letter-spacing:.06em;margin-bottom:4px}#stembox .sset .lr{margin-top:3px}
-
 
 #tbar #libsize{position:absolute;left:50%;transform:translateX(-50%);color:var(--grey-350);white-space:nowrap;pointer-events:none;font-size:12px}
 
@@ -418,11 +407,8 @@ body.training .lhead .sh:nth-of-type(n){overflow:visible}body.training #qzone{di
 /* one look for every left panel (Andy 2026-12-15 09:27-09:52): coloured ring + key, list, one orange button pinned at the bottom */
 #proc>*{flex:0 0 auto}#proc .pbody{flex:1 0 auto;display:flex;flex-direction:column}
 
-.rcap{font:400 10px/1.4 var(--font);letter-spacing:.08em;text-transform:uppercase;color:var(--grey-350);margin:10px 2px 4px}
-
 .tlink.amber{color:var(--needs)}
-.rhd{display:flex;align-items:center;gap:var(--sp-3);margin:0 2px 6px;color:var(--grey-150);font-size:12px}.rhd2{display:flex;align-items:center;justify-content:space-between}.rhd2 .rcap{margin-left:2px}
-.rsc{display:flex;align-items:center;gap:var(--sp-2)}.rsc .tulab{flex:0 0 78px}.rsc .rpct{margin-left:auto;font-size:12px;color:var(--grey-200);width:38px;text-align:right}.rsc .rof{font-size:12px;color:var(--grey-350);width:52px;text-align:right}
+.rsc{display:flex;align-items:center;gap:var(--sp-2)}
 .pfoot{position:sticky;bottom:-10px;margin-top:auto;padding:10px 0 10px;background:var(--grey-850);z-index:2}.pfoot .tb.go{width:100%;min-height:32px;justify-content:center;font-size:12px}.pfoot .tb.go:disabled{opacity:.45}
 .ptslot{flex:0 0 auto}#trainpanel .trings{padding-top:2px}
 .tring.lock{cursor:not-allowed}.tring.lock .trn{color:var(--grey-350)}.tring.later .trn{color:var(--grey-350)}.tring.done .trn{color:var(--grey-200)}.tring.cur .trn{color:var(--grey-0)}
@@ -548,8 +534,7 @@ body.shell #songbar #nextbtn{display:none}
 body.shell #songbar .sbside.left{order:0}body.shell #songbar #sbmid{order:1}body.shell #songbar #qzone{order:2}body.shell #songbar .sbside.right{order:3}body.shell #songbar #tstat{order:4}
 body.shell #songbar #qzone:has(#qstrip:empty),body.shell #songbar #qzone:not(:has(.q)){display:none}
 /* panels */
-.cols1{flex:1 1 auto;display:grid;gap:1px;background:var(--grey-950);min-height:0}
-.cols1{grid-template-columns:1fr}
+
 #bbody .col{background:var(--grey-800);padding:12px;overflow:auto;min-height:0}
 #bbody .ch{display:flex;justify-content:space-between;align-items:center;font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:var(--grey-400);margin:4px 0 8px;font-weight:400}
 #bbody .ch.bad{color:var(--bad)}
@@ -564,7 +549,6 @@ body.shell #songbar #qzone:has(#qstrip:empty),body.shell #songbar #qzone:not(:ha
 .xbrow .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .xbrow .ok{color:var(--ring-done)}.xbrow .need{color:var(--needs)}
 .xbrow .fn{font-family:var(--font-mono);font-size:12px;color:var(--grey-200);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.xbx{background:transparent;border:0;color:var(--grey-400);cursor:pointer}.xbx:hover{color:var(--grey-0)}
 #xbatch{margin:10px 0;border:1px dashed var(--line-guess);border-radius:var(--radius-panel);color:var(--grey-400);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--sp-1);text-align:center}
 #xbatch.more{height:44px}#xbatch.empty{height:120px}#xbatch.empty b{color:var(--grey-200)}
 #xbatch.ready{border-color:var(--grey-200)}#xbatch.over{border-color:var(--needs);background:var(--needs-wash);color:var(--grey-150)}
@@ -646,8 +630,6 @@ body.shell #tleft #crumbs{border:0;background:none;box-shadow:none;padding:0 4px
 .xsbtns{display:flex;gap:var(--sp-2);padding:4px 12px}
 .rpset{padding:8px 12px;display:flex;flex-direction:column;gap:var(--sp-2)}
 .rsgo{display:flex;align-items:center;gap:var(--sp-2);padding:8px 0 0 94px}
-.xgo{height:28px;display:inline-flex;align-items:center;gap:var(--sp-2);padding:0 12px;border:0;border-radius:var(--radius);background:var(--needs);color:var(--grey-950);font-size:var(--fs-body);cursor:pointer}
-.xgo:hover:not(:disabled){filter:brightness(1.1)}.xgo:disabled{background:var(--btn);color:var(--grey-500);cursor:default}
 .rsr{display:grid;grid-template-columns:86px 1fr;align-items:center;gap:var(--sp-2);font-size:12px;color:var(--grey-350)}
 .rsr input[data-xs]{height:24px;box-sizing:border-box;background:var(--grey-900);border:1px solid var(--line-box);border-radius:var(--radius);color:var(--grey-100);padding:0 7px;font:12px var(--font-mono);min-width:0}
 .rsx{padding-left:94px;font:12px var(--font-mono);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -772,8 +754,6 @@ body.rails #songbar #sbmid > #lvvol,body.rails #songbar #sbmid > #lvmet,body.rai
 /* ---------- Tests tab (Andy 2026-12-16 16:30-17:00): the test run, its live score, earlier runs ---------- */
 #rpgo[hidden]{display:none}
 #rpgo.xp{width:auto;padding:0 10px;gap:var(--sp-2);font-weight:400;font-size:var(--fs-body)}
-.trun{padding:4px 12px 10px;border-bottom:1px solid var(--line-row);display:flex;flex-direction:column;gap:var(--sp-2);min-height:0}
-.trun.cur{flex:1 1 auto}
 .trh{display:flex;align-items:baseline;gap:var(--sp-2)}.trh b{font-size:var(--fs-title);color:var(--grey-0);flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.trh .mut{font-size:var(--fs-body);font-variant-numeric:tabular-nums}
 .tbar{height:4px;background:var(--grey-700);border-radius:var(--radius);overflow:hidden}.tbar i{display:block;height:100%;background:var(--ring-done)}
 .tscore{display:flex;gap:var(--sp-3);flex-wrap:wrap;font-size:var(--fs-body);color:var(--text-quiet)}
@@ -784,12 +764,8 @@ body.rails #songbar #sbmid > #lvvol,body.rails #songbar #sbmid > #lvmet,body.rai
 .tscore.big .tsc{flex-direction:column;align-items:flex-start;gap:0;background:var(--grey-850);border-radius:var(--radius);padding:5px 8px;color:var(--grey-400);font-size:var(--fs-label);text-transform:uppercase;letter-spacing:.04em}
 .tscore.big .tsc b{font-size:14px;text-transform:none;letter-spacing:0}
 .tfoot{display:flex;justify-content:flex-end}
-.tpast{padding:8px 12px}.tph{font-size:var(--fs-label);text-transform:uppercase;letter-spacing:.06em;color:var(--grey-500);margin-bottom:4px}
-.trow{display:grid;grid-template-columns:1fr auto;gap:2px 8px;padding:4px 0;border-bottom:1px solid var(--line-row);font-size:var(--fs-body)}
-.trow .nm{color:var(--grey-200)}.trow .mut{font-variant-numeric:tabular-nums}.trow .tscore{grid-column:1/-1;gap:var(--sp-3)}
 /* Andy 01:28 Dec 17: the learner's overall score (songs set, Start, Parts, Scores ▸) moved here from the song bar */
 .tall{display:flex;align-items:center;gap:var(--sp-3);padding:6px 12px;border-top:1px solid var(--line-row);font-size:var(--fs-body);color:var(--text-quiet);white-space:nowrap}
-.tall .tph{margin:0;flex:1}
 .tall b{color:var(--grey-150);font-variant-numeric:tabular-nums}.tall b.ok{color:var(--ring-done)}.tall b.need{color:var(--needs)}
 
 /* Andy 20:09 Dec 16: Home's set-folder icon (grey, beside where the lightbulb sits) and the one-icon Set song */
@@ -839,17 +815,12 @@ body.rails .settag.lk.off{cursor:default}
 .scrow .scn{flex:0 0 22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:400;background:#3a3a3a;color:#999}
 .scrow.ok .scn{background:var(--ring-done);color:#111}.scrow.cur .scn{background:#ffa529;color:#111}
 .scrow .scl{flex:0 0 58px;font-size:12px;color:#bbb}.scrow.off .scl,.scrow.off .scn{opacity:.45}
-.scrow .scbx{flex:1;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:var(--sp-1)}
-.scb{display:inline-block;width:11px;height:11px;border-radius:var(--radius);background:#3d3d3d}
-.scb.ok{background:var(--ring-done)}.scb.fix{background:var(--grey-150)}.scb.todo{background:#3d3d3d}
-.scsong .sckey{display:flex;align-items:center;gap:var(--sp-1);margin-top:8px;font-size:12px;color:#9a9a9a}.scsong .sckey .scb{margin-left:6px}
 
 /* Library song list (thread "Make the library song list easier to read", Dec 16): stage headings, one Song column */
 .lrow.lgh{display:flex;align-items:center;gap:var(--sp-2);min-height:30px!important;padding:0 10px;background:var(--grey-850);border-top:1px solid var(--line-panel);color:var(--grey-150);font-weight:400;cursor:pointer;position:sticky;top:22px;z-index:2}
 .lrow.lgh:hover{background:var(--grey-800)}.lgh .car{width:10px;color:var(--grey-400);font-size:10px}.lgh .ghc{color:var(--grey-350);font-weight:400}
 .lrow.lgh.need .ghn,.lrow.lgh.need .ghc{color:var(--needs)}
-.lrow .c-song b{font-weight:400;color:var(--grey-150)}.lrow .sart{color:var(--grey-350)}.lrow.cur .sart,.lrow.lsel .sart{color:var(--grey-200)}
-.lrow .kto{color:var(--grey-350);font-size:12px}.lrow .c-inst{font-size:12px;color:var(--grey-350)}.lrow .c-chords,.lrow .c-bpm{font-variant-numeric:tabular-nums}
+.lrow .c-song b{font-weight:400;color:var(--grey-150)}.lrow .sart{color:var(--grey-350)}.lrow.cur .sart,.lrow.lsel .sart{color:var(--grey-200)}.lrow .c-inst{font-size:12px;color:var(--grey-350)}.lrow .c-chords,.lrow .c-bpm{font-variant-numeric:tabular-nums}
 .lhead .sh2{cursor:pointer}.lhead .sh2:hover{color:var(--grey-200)}
 /* Floating panels, like Live 12 (Andy 2026-12-17, thread "Build a design system for the app"): each area is its own
    rounded panel on a darker page, --panel-gap apart. Inside a panel the line kinds of DESIGN.md section 8 still apply. */
@@ -990,11 +961,11 @@ body.shell #songbar{background:var(--tool-strip)}
 #stemcol:not(:hover):not(:focus-within):not(:has(.sset.open)) #stembox .stem.on{box-shadow:none}
 @media (prefers-reduced-motion:reduce){#stemcol{transition:none}}
 /* Andy 15:28 Dec 17 (audit 15): faint small labels one grey step brighter, same size, still quieter than song names */
-.lhead,.cap,.tph,.scsong .schd,.sc:not(.ok):not(.bad){color:var(--grey-300)}
+.lhead,.cap,.scsong .schd,.sc:not(.ok):not(.bad){color:var(--grey-300)}
 /* Andy 15:27 Dec 17 (audit 14): in a smaller window the left side (folders + Song rack) shrinks first, down to 300px, so the song list and waveform keep their room. rkFit()/rkLowH() in rack.js size the pads from this width. */
 #rpanel{flex:0 0 auto;width:clamp(300px,30vw,420px)}
 /* Andy 15:24 Dec 17 (audit 11): the rack name is the stems' Names rule, shown as an example name */
-.rsname{font-size:12px;color:var(--grey-200);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+
 /* Thread "Tidy the app's lines, edges and order" (Andy 2026-12-17 16:21-16:23), DESIGN.md section 17 */
 #rpbot{background:var(--panel)}  /* every panel the same grey */
 #rpbot .rkhd{height:32px;box-sizing:border-box;padding:0 12px;background:var(--tool-strip);border-bottom:1px solid var(--line-panel)}  /* same strip as the song bar beside it */
@@ -1002,7 +973,7 @@ body.shell #songbar{background:var(--tool-strip)}
 #tleft #lsearch{border-color:transparent}#tleft #lsearch:focus-within{border-color:var(--grey-200)}  /* search: no outline at rest, like Live */
 .rpbody .rptr{border-top:1px solid var(--line-row)}  /* folders get the same faint row line as songs */
 .lrow:not(:hover):not(.cur):not(.pvrow) .pvplay{visibility:hidden}  /* play button only on the row under the mouse, the picked row, or the one playing */
-.trh b,.trh .n,.trun b{font-weight:400}  /* one weight (DESIGN s13): Test run title and counts were 700 */
+.trh b,.trh .n{font-weight:400}  /* one weight (DESIGN s13): Test run title and counts were 700 */
 /* Andy 16:33 Dec 17: the Song rack and the waveform are ONE panel with ONE header bar. The rack runs on over the gap
    to the waveform (square inner corners); the rack's "Song rack" strip and the song bar read as one 32px strip; a thin
    panel line under the strip divides the pads from the waveform. */
@@ -1013,7 +984,6 @@ body.shell #songbar{background:var(--tool-strip)}
 #rksong{display:flex;align-items:center;gap:var(--sp-2);min-width:0;flex:1 1 auto}
 #rksong #lockbtn{height:20px}
 #rksong .nm{font-size:var(--fs-body);font-weight:400;color:var(--grey-150);line-height:20px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
-.rkprefs{display:flex;flex-direction:column;align-items:flex-start;gap:var(--sp-2);margin:var(--sp-2) 0}
 
 /* Andy 16:46 Dec 17 (bar grill Q1): the bar counter is the bar's centre point (sbCentre in shell.js), so it keeps a
    fixed-width cell even when blank and the transport never shifts as the numbers change */
@@ -1032,7 +1002,7 @@ body.shell #songbar{background:var(--tool-strip)}
 #resview .c i.ok{box-shadow:inset 2px 0 var(--ring-done)}#resview .c i.fix{box-shadow:inset 2px 0 var(--needs)}#resview .c i.todo{color:var(--grey-350)}
 #resview .wvk{margin-top:var(--sp-2);display:flex;gap:var(--sp-3);color:var(--grey-350)}#resview .wvk i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:var(--sp-1);vertical-align:-1px;background:var(--grey-500)}#resview .wvk i.ok{background:var(--ring-done)}#resview .wvk i.fix{background:var(--needs)}
 /* Tests panel: the test results sit at the panel's bottom (Andy 16:59 Dec 17) */
-#rptop .rpbody.tbot{display:flex;flex-direction:column}#rptop .rpbody.tbot>.tall{margin-top:auto}  /* Andy 01:52 Dec 18: test box on top, All songs pinned to the bottom */#rptop .rpbody.tbot>.trun.cur{flex:0 0 auto}
+
 /* Results: pads marked against Scan's guess (Andy 17:22 Dec 17) */
 #rpbot .rkpad.scfix{box-shadow:inset 0 0 0 2px var(--needs)}#rpbot .rkpad.scok{box-shadow:inset 0 0 0 2px var(--ring-done)}
 #rpbot .rkpad{position:relative}#rpbot .rkpad .rkscan{position:absolute;left:8px;right:6px;top:7px;font-size:var(--fs-label);line-height:1.2;color:var(--part-ink);opacity:.75;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -1109,8 +1079,8 @@ body.shell #jobline{padding:0;flex:1 1 auto;font-size:13px}body.shell #jobline:e
 @media (prefers-reduced-motion:reduce){#statusmsg.fresh{animation:none}}
 /* Footer, one look (Andy 00:09 Dec 18 "unify these"): every word in one grey, only a problem in amber; every button the same
    plain text button on the right, Log always last; the bar is the only colour while a job runs. */
-body.shell #jobline{color:var(--grey-150)}body.shell #jobline .jtxt{color:var(--grey-150);flex:0 1 auto;max-width:none}body.shell #jobline .jwarn{color:var(--needs-soft)}
-body.shell #jobline>.jtxt,body.shell #jobline>span:first-child{order:1}body.shell #jobline>.bar{order:2}body.shell #jobline>div[style*="flex:1"]{order:3}body.shell #jobline>.tb,body.shell #jobline>.mut{order:4}body.shell #jobline>#logbtn{order:9}
+body.shell #jobline{color:var(--grey-150)}body.shell #jobline .jwarn{color:var(--needs-soft)}
+body.shell #jobline>span:first-child{order:1}body.shell #jobline>.bar{order:2}body.shell #jobline>div[style*="flex:1"]{order:3}body.shell #jobline>.tb,body.shell #jobline>.mut{order:4}body.shell #jobline>#logbtn{order:9}
 body.shell #footbar .tb{background:transparent;border:0;color:var(--grey-300);min-height:20px;height:20px;padding:0 8px;font-size:12px;border-radius:var(--radius)}
 body.shell #footbar .tb:hover{background:var(--grey-750);color:var(--grey-0)}
 body.shell #statusmsg:not(:empty)+#jobline:not(:empty){border-left:1px solid var(--grey-750);padding-left:var(--sp-3)}
@@ -1133,8 +1103,6 @@ body.shell #songbar{z-index:var(--z-bar)}  /* above the ruler + slide-outs so th
 
 /* 22. One Preferences menu (Andy 01:19-01:21 Dec 18): App-wide pages first, the folder's preset row only on its pages */
 #settings .phead{display:flex;align-items:center;gap:var(--sp-2)}#settings .phead b{font-size:14px;font-weight:400;color:var(--grey-0)}
-#settings .prow{display:flex;align-items:center;gap:var(--sp-2);white-space:nowrap;max-width:560px;padding:0 0 12px;margin:0 0 12px;border-bottom:1px solid var(--line-panel);font-size:12px}
-#settings .prow .sel{width:auto;max-width:200px}
 #settings .pwatch{display:flex;align-items:center;justify-content:flex-end;gap:var(--sp-2);min-width:0}#settings .pwatch .mut{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px}
 #settings .card label:has(.pwatch){grid-template-columns:minmax(0,1fr) auto}
 #settings .card>.mut{margin-top:var(--sp-1)}
@@ -1145,7 +1113,7 @@ body.shell #songbar{z-index:var(--z-bar)}  /* above the ruler + slide-outs so th
 #settings .pnb{color:var(--grey-200);min-height:var(--row-h);padding:0 14px}#settings .pnb:hover{background:var(--grey-750);color:var(--grey-0)}
 #settings .pnb.on{background:var(--picked);color:var(--picked-ink)}
 #settings .pscope{color:var(--grey-400)}
-#settings .pbody>.card,#settings .prow{max-width:460px}
+#settings .pbody>.card{max-width:460px}
 #settings .card label{min-height:var(--row-h);border-bottom:1px solid var(--line-row)}
 #settings .card h4{margin-top:16px;padding-top:0;border-top:0}
 #settings .card h3{margin-bottom:var(--sp-2)}
@@ -1166,7 +1134,6 @@ body.shell #songbar{z-index:var(--z-bar)}  /* above the ruler + slide-outs so th
 /* Tests redesign (Andy 02:29-03:05 Dec 18, DESIGN §20): concise and large. Name (opens the Scan page), big "2 of 36
    songs done", one score as 4 bars, Check under it */
 #rptop .rpbody.tnew{display:flex;flex-direction:column;gap:var(--sp-2);padding:12px 16px 14px}
-.tfor{color:var(--grey-350);font-size:12px;line-height:1.4;margin:2px 0 var(--sp-2)}  /* Andy 04:30 Dec 18: what the test is for */
 .tbig{display:flex;align-items:baseline;gap:var(--sp-2);margin-top:2px}
 .tbig b{font-weight:400;font-size:56px;line-height:1;color:var(--grey-150);font-variant-numeric:tabular-nums}
 .tbig .of{font-size:20px;color:var(--grey-400)}.tbig .lb{margin-left:auto;font-size:14px;color:var(--grey-350)}
@@ -1207,7 +1174,6 @@ body[data-tab=learn] #rptop{overflow-y:auto}  /* the question box can push the t
 body[data-tab=learn] #rptop>*,#rptop .rpbody>*{flex-shrink:0}
 .tnew.tsmall .tcheck.lit{background:var(--btn);color:var(--grey-150);box-shadow:none}.tnew.tsmall .tcheck.lit svg{color:var(--needs)}
 .tnew.tsmall .tcheck.lit:hover{background:var(--btn-hover);filter:none}
-.tnew.tsmall .tfor{display:none}
 #rptop:has(#rlbatch.inpanel[style*="flex"]) #rlhint.inpanel{opacity:.4;pointer-events:none}
 
 #ruler .bar1.guess{background:transparent;box-shadow:inset 0 0 0 1px var(--block-line);pointer-events:none;cursor:default}#ruler .bar1.guess b{color:var(--guess-text)}  /* Scan's Bar 1 guess = Bar 1's box, outline only (Andy 16:52 Dec 18) */
@@ -1326,22 +1292,6 @@ body.padsfold #songbar .sbside.left #padsfold{margin-left:4px}
 #dlview{display:none}
 body[data-tab=downloads] #tray,body[data-tab=downloads] #traycol{display:none!important}
 body[data-tab=downloads] #dlview{display:flex;flex-direction:column;flex:1 1 auto;min-width:0;overflow:hidden;font-size:var(--fs-body)}
-.dlrow{display:grid;grid-template-columns:minmax(0,1fr) 280px;align-items:center;min-height:var(--row-h);border-top:1px solid var(--line-row);color:var(--grey-150);padding-right:var(--sp-3)}
-.dlrow>span:first-child{padding-left:calc(12px + var(--d,0) * 18px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.dlrow>span:last-child{display:flex;align-items:center}
-.dlrow i{display:inline-block;width:16px;color:var(--grey-400);font-style:normal;vertical-align:-1px}
-.dlrow .q{color:var(--grey-350)}
-.dlhead{min-height:26px;border-top:0;color:var(--grey-350);font-size:var(--fs-label);text-transform:uppercase;letter-spacing:.06em;position:sticky;top:0;background:var(--grey-800);z-index:1}
-.dlrow.dlfold{cursor:pointer;color:var(--grey-150)}.dlrow.dlfold:hover,.dlrow.song:hover{background:var(--grey-750)}
-.dlrow.song{cursor:pointer}
-.dlrow.song.cur,.dlrow.song.cur:hover{background:var(--picked);color:var(--picked-ink)}.dlrow.song.cur .q,.dlrow.song.cur .dlw{color:var(--picked-quiet)}
-.dlrow.needs{color:var(--needs-soft)}
-.dldots{display:inline-flex;gap:5px;align-items:center;flex:none}
-.dldots i{width:8px;height:8px;border-radius:50%;background:var(--grey-650)}
-.dldots i.d{background:var(--grey-300)}.dldots i.n{background:var(--needs)}.dldots i.s{background:var(--lock)}
-.dlw{margin-left:10px;color:var(--grey-300);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.dlw.bad{color:var(--bad)}
-.dlside .rptr i{width:auto}.dlside .rptr{grid-template-columns:62px 1fr auto 8px}
-.dlside .rptr i .dldots{gap:3px}.dlside .rptr i .dldots i{width:6px;height:6px}
 .dlwhere{padding:10px 12px;color:var(--grey-350);font-size:var(--fs-body);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.dlwhere.bad{color:var(--needs-soft)}
 
 /* Andy's grill Dec 23 05:06-05:44: Downloads, Library and Exports are each ONE wide list (columns + a Status column);
@@ -1351,29 +1301,15 @@ body.wide:not(.xsetopen) #lib{margin-left:calc(-1 * (var(--rpw, 420px) + var(--p
 #xview{display:none}
 body[data-tab=export] #tray,body[data-tab=export] #traycol{display:none!important}
 body[data-tab=export] #xview{display:flex;flex-direction:column;flex:1 1 auto;min-width:0;overflow:hidden;font-size:var(--fs-body)}
-.xvrow,.dlrow.dlcols{display:grid;grid-template-columns:minmax(160px,2fr) minmax(120px,1.2fr) minmax(140px,1.2fr) 120px minmax(0,1.4fr);align-items:center;gap:var(--sp-3);min-height:var(--row-h);border-top:1px solid var(--line-row);color:var(--grey-150);padding:0 var(--sp-3) 0 12px}
-.xvrow>span,.dlrow.dlcols>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-left:0}
-.xvrow .ar,.xvrow .wh,.dlrow.dlcols .ar,.dlrow.dlcols .wh{color:var(--grey-300)}
-.xvrow:not(.xvhead){cursor:pointer}.xvrow:not(.xvhead):hover{background:var(--grey-750)}
-.xvrow.cur,.xvrow.cur:hover{background:var(--picked);color:var(--picked-ink)}.xvrow.cur>span{color:var(--picked-ink)}
-.xvhead,.dlrow.dlcols.dlhead{min-height:26px;border-top:0;color:var(--grey-350);font-size:var(--fs-label);text-transform:uppercase;letter-spacing:.06em;position:sticky;top:0;background:var(--grey-800);z-index:1}
 .xvfoot{display:flex;align-items:center;justify-content:space-between;gap:var(--sp-3);padding:10px 12px;border-top:1px solid var(--line-row)}
 /* status words: the same everywhere (Downloading, Processing, Completed, Ready, Set, Exported, Problem) */
 .st-downloading,.st-processing{color:var(--grey-300)}.st-completed,.st-ready{color:var(--grey-150)}
-.st-set,.xvrow .st.set{color:var(--lock)}.st-exported,.xvrow .st.out{color:var(--lock)}.st-problem{color:var(--bad)}
-.xvrow .st.q{color:var(--grey-300)}
-.dlrow.dlcols .why{color:var(--grey-350);margin-left:6px}
-.dlrow.dlcols.needs .st-problem{color:var(--needs)}
+.st-set{color:var(--lock)}.st-exported{color:var(--lock)}.st-problem{color:var(--bad)}
 #rphd [data-rp="export"].over{outline:1px dashed var(--needs);outline-offset:-2px;color:var(--grey-0)}
-.dltop{position:sticky;top:0;z-index:2;background:var(--grey-800)}.dltop .dlhead{position:static}
-.dlbar{display:flex;align-items:center;gap:var(--sp-2);padding:6px 12px;border-bottom:1px solid var(--line-row)}
-.dlchip{border:0;background:transparent;color:var(--grey-300);padding:3px 10px;border-radius:var(--radius);font:inherit;cursor:pointer}
-.dlchip:hover{color:var(--grey-0);background:var(--grey-750)}.dlchip.on{background:var(--grey-200);color:var(--grey-950)}.dlchip.on .q{color:var(--grey-700)}
-.dlbar .dlwhere{margin-left:auto;padding:0}
 #xview .hnote,#dlview .hnote{padding:10px 12px}
 /* One Settings window (Andy's grill Dec 23, DESIGN.md section 25): App (General), then Process (Downloads, Library,
    Scan, Exports); every page the same width; On/Off as Live-style two-button switches; renaming as blocks */
-#settings .pbody>.card,#settings .prow{max-width:760px}
+#settings .pbody>.card{max-width:760px}
 #settings .card .plab{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:var(--sp-3);font-size:12px;color:var(--grey-200);line-height:1.3;min-height:var(--row-h);border-bottom:1px solid var(--line-row)}
 #settings .card label:has(.prk){grid-template-columns:minmax(0,1fr) 200px}
 #settings .card .prk,#settings .card .pkey{width:100%;box-sizing:border-box}
@@ -1405,13 +1341,11 @@ body[data-tab=export] #xview{display:flex;flex-direction:column;flex:1 1 auto;mi
 #settings .pex>span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #settings .pex .ico{color:var(--grey-300)}
 #settings .pexl{font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--grey-400)}
-#settings .pnote{margin:0 0 var(--sp-1)}
 #settings .pwarn{color:var(--needs);font-size:12px;padding:var(--sp-1) 0}
 #settings .psect{display:flex;align-items:center;gap:var(--sp-2);flex-wrap:wrap;margin:0 0 var(--sp-2)}
 #settings .psect .pst{font-size:var(--fs-title);color:var(--grey-0)}
 #settings .psect .psf{font-size:12px;color:var(--grey-400)}
 #settings .psect .sel{width:auto;max-width:180px}
-#settings .pdiv{margin:32px 0 var(--sp-2);padding-top:18px;border-top:1px solid var(--grey-500)}
 #topbar #rppref{position:absolute;right:var(--sp-2);top:50%;transform:translateY(-50%)}  /* Andy 19:38 Dec 23: settings gear at the very right of the top bar */
 
 .slist{flex:1 1 auto;overflow:auto;min-height:0}

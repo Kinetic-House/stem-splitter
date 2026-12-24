@@ -15,7 +15,6 @@ import engine as E  # noqa: E402
 DIR = E.STATE / "scoreboard"
 
 
-GHOSTS: dict = {}  # str(old song path) -> {"grid": (beats, downs, note), "marks": {...}, "stems": {type: old stem path}}
 
 
 # ---------- reading the board ----------

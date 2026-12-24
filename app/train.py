@@ -35,7 +35,6 @@ DRUM_ROWS = ("kick", "snare", "clap", "hat", "other")
 OTHER_NAMES = ("Tambourine", "Rimshot", "Snap", "Shaker", "Cowbell", "Congas/bongos", "Toms", "Other")
 KITS = ("Live", "Programmed", "Tight", "Roomy", "Brushes")
 FEELS = ("Straight", "Swung", "Shuffle", "Half-time", "Triplet feel", "Four on the floor", "Breakbeat", "Latin")
-STEPS = ("start", "drums", "parts", "loops")
 _LOCK = threading.Lock()
 
 
@@ -518,24 +517,6 @@ def mark_checked(rel: str, steps) -> None:
         x["checked"] = sorted(ck | steps)
         x["at"] = time.time()
         _write(d)
-
-
-def hold_teach(names, on: bool = True) -> list:
-    """Andy 02:20 Dec 20: hold checked songs back from Teach Scan ("no_teach"), by any part of their path. They stay
-    checked (so Teach Scan never redoes them). Returns the songs changed."""
-    got = []
-    with _LOCK:
-        d = _read()
-        for rel, x in (d.get("songs") or {}).items():
-            if isinstance(x, dict) and x.get("checked") and any(n.lower() in rel.lower() for n in names):
-                if on:
-                    x["no_teach"] = True
-                else:
-                    x.pop("no_teach", None)
-                got.append(rel)
-        if got:
-            _write(d)
-    return got
 
 
 def checked_steps() -> dict:
