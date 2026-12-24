@@ -215,8 +215,7 @@ def file_songs(paths, online: bool = True, settings: dict | None = None, genres:
     st = E.settings()  # Settings > Downloads (Andy's grill Dec 23): genres, lookups, renaming
     allowed = genre_list(st)
     custom = {x.lower(): x for x in allowed if x not in C.GENRES}
-    C.LOOKUP_OFF.clear()
-    C.LOOKUP_OFF.update(k for k, sk in (("discogs", "lookDiscogs"), ("deezer", "lookDeezer")) if st.get(sk) == "Off")
+    sources = P.year_sources(st)  # the year lookups in Andy's order, minus those switched off (idea 6)
     naming = naming_of(st)
     dupes = []
     ready = []  # the slow part (online lookups, FLAC copies) runs without the app's lock, so the app stays quick
@@ -246,7 +245,7 @@ def file_songs(paths, online: bool = True, settings: dict | None = None, genres:
             row["keeper"] = there["keeper"]
             dupes.append((p, row))  # Andy Dec 23 (card): the Soulseek copy is set aside, so complete empties
             continue
-        f = P.for_download(p, t, g, online, cache, allowed)
+        f = P.for_download(p, t, g, online, cache, allowed, sources)
         if f.get("remix"):
             row["remix"] = f.pop("remix")
         if not f["genre"]:

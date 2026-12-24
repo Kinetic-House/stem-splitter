@@ -177,8 +177,9 @@ def test_settings_renaming_genres_and_lookups(tmp_path, monkeypatch):
         "1972 - Al Green - Love and Happiness (ful).flac"
     assert Path(by["b.flac"]["new"]).relative_to(root).parts[:2] == ("Mbalax", "90's")
     assert by["c.flac"]["skipped"] == "no genre"
-    assert "deezer" in C.LOOKUP_OFF and "discogs" not in C.LOOKUP_OFF
-    assert C.deezer_lookup("Al Green", "Love and Happiness") is None
+    import placement as P
+    names = [n for n, _, _ in P.year_sources(E.settings())]  # Deezer switched off: it's off the year list
+    assert names == ["saved answers", "AcoustID", "Discogs", "MusicBrainz"] and not C.LOOKUP_OFF
     # a second copy gets "Alt 2"
     a2 = dl / "a2.flac"
     _song(a2, artist="Al Green", title="Love and Happiness", album="I'm Still in Love with You", date="1972", genre="Soul")
@@ -325,3 +326,24 @@ def test_album_folder_only_for_four_or_more_of_its_songs(tmp_path, monkeypatch):
     _song(late, artist="Al Green", title="Have You Been Making Out OK", album="Call Me", date="1973", genre="Soul")
     r = F.file_songs([late], online=False, settings=s)
     assert Path(r["songs"][0]["new"]).relative_to(root).parts[3] == "Call Me (1973)"
+
+
+def test_year_sources_are_one_list_walked_in_order(tmp_path):
+    """Architecture review idea 6 (Andy "build 6"): the online year lookups are one ordered list; a test (or a new
+    source) passes its own. The first real answer stops the ones after it."""
+    import placement as P
+    p = tmp_path / "Somebody - Thing.flac"
+    _song(p, artist="Somebody", title="Thing")
+    seen = []
+
+    def first(c):
+        seen.append("first")
+        c["mb"], c["years"]["Fake"] = {"year": 1971, "album": "Fake LP"}, 1971
+
+    def second(c):
+        seen.append("second" if not c["mb"] else "second skipped")
+    f = P.facts(p, True, {}, folder={"genre": "R&B", "styles": [], "decade": None}, prefer_tags=True,
+                sources=[("fake", None, first), ("fake2", None, second)])
+    assert f["year"] == 1971 and f["year_from"] == "Fake" and f["album"] == "Fake LP"
+    assert seen == ["first", "second skipped"]
+    assert [n for n, _, _ in P.year_sources({"lookDiscogs": "Off"})] == ["saved answers", "AcoustID", "Deezer", "MusicBrainz"]
