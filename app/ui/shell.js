@@ -400,15 +400,15 @@ function xvHtml() {
   const tags = (x) => !x ? '' : !V.tags ? 'Live tags off' : x.tagged ? 'Live tags on' : V.live_open ? 'Live tags wait: Live is open' : 'Live tags go on next';
   // Andy's grill Dec 24 (01:57): Exports is the Library's set songs (Set > Exporting > Exported), same columns; a set
   // song gets here by right-click > Send to Export or by dragging it onto the Exports tab
-  const all = (V.queue || []).map((r) => ({ rel: r, st: 'Exporting', at: Date.now() / 1000 }))
-    .concat((V.sent || []).map((x) => ({ rel: x.rel, st: 'Exported', at: x.at, x })), un.map((r) => ({ rel: r, st: 'Set', at: (libItem(r) || {}).mtime })));
+  const all = (V.queue || []).map((r) => ({ rel: r, st: ST.exporting, at: Date.now() / 1000 }))
+    .concat((V.sent || []).map((x) => ({ rel: x.rel, st: ST.exported, at: x.at, x })), un.map((r) => ({ rel: r, st: ST.set, at: (libItem(r) || {}).mtime })));
   S.xCount = all.length; xvNames(all.map((r) => r.rel));
   const val = (r, k) => { const [t, a] = nm(r.rel); return k === 'title' ? fold(t) : k === 'artist' ? fold(a) || '~' : k === 'date' ? -(r.at || 0) : slTagVal(libItem(r.rel), r.rel, k); };
   const rows = slSort('export', all.filter((r) => slMatch(...nm(r.rel), r.st, S.xnames[r.rel], r.rel, ...slWords(libItem(r.rel)))), S.xSort, val, (r) => r.st).map((r) => { const [t, a] = nm(r.rel);
     return slRowHtml({ cls: `song ${S.song === r.rel ? 'cur' : ''}`, attrs: `data-brel="${esc(r.rel)}"`, status: r.st, stCls: `st-${r.st.toLowerCase()}`,
-      stTip: [r.st === 'Set' ? 'Set, not sent to Live yet' : r.st === 'Exporting' ? 'Going to Live now' : `Sent to Live · ${sentAgo(r.at)}`, S.xnames[r.rel] ? `Rack in Live: ${S.xnames[r.rel]}` : '', tags(r.x)].filter(Boolean).join('\n'),
+      stTip: [r.st === ST.set ? 'Set, not sent to Live yet' : r.st === ST.exporting ? 'Going to Live now' : `Sent to Live · ${sentAgo(r.at)}`, S.xnames[r.rel] ? `Rack in Live: ${S.xnames[r.rel]}` : '', tags(r.x)].filter(Boolean).join('\n'),
       rel: r.rel, play: true, title: t, artist: a, songTip: `${r.rel} · click: open it below`, d: libItem(r.rel), mtime: r.at,
-      dateTip: r.at ? `${r.st === 'Set' ? 'Set' : r.st === 'Exporting' ? 'Exporting' : 'Exported'} · ${fmtDate(r.at * 1000)}` : '' }); }).join('');
+      dateTip: r.at ? `${r.st} · ${fmtDate(r.at * 1000)}` : '' }); }).join('');
   // Andy's card 06:34 Dec 24: no bottom strip; the main button (top right) exports, the how-to shows only when the list is empty
   return `<div class="lbody slist h-scan" style="${slVars('export', c, SL_NOSCAN)}">${slHeadHtml('export', slArrow(S.xSort), SL_NOSCAN)}${rows || '<div class="hnote">No set songs yet. Set a song in the Library, then right-click it › Send to Export or drag it onto this tab.</div>'}</div>`;
 }
