@@ -57,6 +57,17 @@ const URL = process.argv[2] || 'http://localhost:8771/', SHOTS = process.argv[3]
     const h = await p.$$eval(`${v} .lhead>span`, (xs) => xs.filter((x) => getComputedStyle(x).display !== 'none').map((x) => x.textContent.trim()).filter(Boolean).join('|'));
     ok(`T10 ${tab}: the same columns`, h === t.head.join('|'), h);
   }
+  // T12 the Chords column slides sideways under the mouse, all rows together; up/down still scrolls the list
+  await p.click('[data-rp="home"]'); await p.waitForTimeout(500);
+  await p.evaluate(() => { S.lib.slice(0, 3).forEach((l) => { l.cparts = ['Intro', 'Verse', 'Chorus', 'Bridge', 'Outro'].map((n) => ({ n, c: 'Am Dm G C', num: '1-4-5-1' })); }); S.trayKey = null; renderTray(); });
+  await p.waitForTimeout(400);
+  const cb = await p.evaluate(() => { const r = document.querySelector('#tray .lrow[data-rel] .c-chords').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+  await p.mouse.move(cb.x, cb.y); await p.mouse.wheel(120, 0); await p.waitForTimeout(400);
+  const sc = await p.evaluate(() => [...document.querySelectorAll('#tray .lrow[data-rel] .c-chords')].slice(0, 3).map((c) => [Math.round(c.scrollLeft), c.scrollWidth > c.clientWidth]));
+  ok('T12 sideways swipe over Chords slides every row together', sc.every((x) => x[0] > 0 && x[0] === sc[0][0] && x[1]), sc);
+  const lb0 = await p.evaluate(() => document.querySelector('#tray .lbody').scrollTop); await p.mouse.wheel(0, 300); await p.waitForTimeout(400);
+  const lb1 = await p.evaluate(() => document.querySelector('#tray .lbody').scrollTop);
+  ok('T12b up/down over Chords still scrolls the list', lb1 >= lb0 && (lb1 > lb0 || await p.evaluate(() => { const b = document.querySelector('#tray .lbody'); return b.scrollHeight <= b.clientHeight; })), [lb0, lb1]);
   ok('T11 no page errors', !errs.length, errs);
   console.log(`${pass} passed, ${fail} failed`); await b.close(); process.exit(fail ? 1 : 0);
 })();
