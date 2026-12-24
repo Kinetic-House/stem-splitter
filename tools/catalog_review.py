@@ -69,17 +69,19 @@ def library_reasons(rows: list) -> dict:
     """Doubts only the whole list shows: one artist's songs split across genres (the folder Andy put each song in
     wins, so these are just to look at), and the same song in two places."""
     from collections import defaultdict
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "app"))
+    import samesong as S  # the one "same song" rule (plan, Downloads, this list)
     by_artist, by_song = defaultdict(set), defaultdict(list)
     for r in rows:
         a = (r.get("artist") or "").lower().strip()
         by_artist[a].add(r.get("genre"))
-        by_song[(a, re.sub(r"\W+", " ", (r.get("title") or "").lower()).strip())].append(r)
+        by_song[S.who(r.get("artist") or "", r.get("title") or "") + (S.version(r.get("title") or ""),)].append(r)
     out = defaultdict(list)
     for r in rows:
         a = (r.get("artist") or "").lower().strip()
         if len(by_artist[a]) > 1:
             out[r["song"]].append("artist split across genres: " + ", ".join(sorted(g for g in by_artist[a] if g)))
-        same = by_song[(a, re.sub(r"\W+", " ", (r.get("title") or "").lower()).strip())]
+        same = by_song[S.who(r.get("artist") or "", r.get("title") or "") + (S.version(r.get("title") or ""),)]
         if len(same) > 1:
             out[r["song"]].append(f"duplicate: {len(same)} copies of this song")
     return out

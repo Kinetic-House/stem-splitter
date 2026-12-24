@@ -2,18 +2,13 @@
 info" rule): a song the app has a key and a tempo for is named "Artist - Song [Key BPM] (stem)", for example
 "Al Green - Love and Happiness [G#m 98] (drm).flac", the full song "(ful)". A song without both keeps
 "Artist - Song (stem)". Andy's card 23:05: new downloads get it too, right after their Scan finishes."""
-import re
 from pathlib import Path
 
 import engine as E
+import songname
 
-TAG = re.compile(r"\s+\[[A-G][#b]?m? \d{2,3}\]$")  # " [G#m 98]" at the end of a base name
-OLD_NAME = re.compile(r"^(?:[A-G][#b]?m? - \d+(?:\.\d+)? - |\d+(?:\.\d+)?_[A-G][#b]?m? )")  # MIK-prefixed old names
-
-
-def plain_base(base: str) -> str:
-    """The base name without its [Key BPM] tag."""
-    return TAG.sub("", base)
+from songname import OLD_NAME, TAG  # noqa: F401  (the one song-name reader/writer)
+from songname import plain as plain_base  # noqa: E402
 
 
 def tempo_used(song: Path) -> int | None:
@@ -43,7 +38,7 @@ def tagged_base(song: Path, key: str | None = None, bpm: int | None = None) -> s
     base = plain_base(E.base_name(song))
     key = E.key_used(song) if key is None else key
     bpm = tempo_used(song) if bpm is None else bpm
-    return f"{base} [{key} {bpm}]" if key and bpm else base
+    return songname.tagged(base, key, bpm)
 
 
 def plan(song: Path) -> list:

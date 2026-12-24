@@ -467,26 +467,9 @@ _LIB_BPM = {}
 
 
 def parse_song_name(stem: str):
-    """Artist, title and key from the file names the library uses: 'Artist - Title - Key (ful)' (Motown),
-    'Key - BPM - Artist - Song' (Mixed In Key) and '118_A#m Artist - Song (ful)' (exports)."""
-    s = re.sub(r"\s*\((ful|drm|vox|ton|loop1|loop2|tonA|tonB|fill)\)$", "", stem).strip()
-    m = re.match(r"^(.+?) - (.+) \[([A-G][#b]?m?) (\d{2,3})\]$", s)  # Andy Dec 23 23:04: "Artist - Song [Key BPM]"
-    if m:
-        return {"artist": m[1], "title": m[2], "key": m[3], "bpm_name": float(m[4])}
-    m = re.match(r"^([A-G][#b]?m?) - (\d+(?:\.\d+)?) - (.+?) - (.+)$", s)
-    if m:
-        return {"artist": m[3], "title": m[4], "key": m[1], "bpm_name": float(m[2])}
-    m = re.match(r"^(\d+(?:\.\d+)?)_([A-G][#b]?m?|x) (.+?) - (.+)$", s)
-    if m:
-        return {"artist": m[3], "title": m[4], "key": "" if m[2] == "x" else m[2], "bpm_name": float(m[1])}
-    m = re.match(r"^x_x (.+?) - (.+)$", s)
-    if m:
-        return {"artist": m[1], "title": m[2], "key": ""}
-    m = re.match(r"^(.+?) - (.+) - ([A-G][#b]?m?)$", s)
-    if m:
-        return {"artist": m[1], "title": m[2], "key": m[3]}
-    a, _, t = s.partition(" - ")
-    return {"artist": a if t else "", "title": t or s, "key": key_of(stem)}
+    """Artist, title and key from a file name, in every style the library has used (app/songname.py)."""
+    import songname
+    return songname.parse(stem)
 
 
 def from_groove(beats, downs=None, drop=None, keep: int = 8):
@@ -2182,9 +2165,8 @@ def grids_ahead(rels, first: bool = False):
 
 
 def key_of(stem: str):
-    m = re.match(r"^([A-G][#b]?m?) - ", stem) or re.search(r" - ([A-G][#b]?m?)$", stem) or \
-        re.search(r" \[([A-G][#b]?m?) \d{2,3}\](?: \(ful\))?$", stem) or re.match(r"^\d+(?:\.\d+)?_([A-G][#b]?m?) ", stem)
-    return m[1] if m else ""
+    import songname
+    return songname.key_in(stem)
 
 
 def song_key(song: Path) -> str:

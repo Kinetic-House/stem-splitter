@@ -283,7 +283,9 @@ def file_now(paths=None, genres: dict | None = None) -> dict:
                 if _wants_scan(row):
                     d["pending"] = sorted(set(d["pending"]) | {rel})
                 filed.append(rel)
-            elif row.get("moved_to"):  # already in the library: filing moved it to Removed songs/Duplicates/Soulseek
+                for was in row.get("replaced") or []:  # a better copy of a library song nobody had worked on
+                    E._log(f"Downloads: {Path(row['new']).name} is a better copy of {was}; that copy is set aside")
+            elif row.get("moved_to"):  # already in the library: filing set it aside (Music Stems (set aside))
                 d["skipped"].pop(row["old"], None)
                 E._log(f"Downloads: {Path(row['old']).name} is already in the library -> {row['moved_to']}")
             elif row["skipped"] in STAY:
@@ -401,26 +403,19 @@ def step_of(rel: str, x: dict | None, m: dict) -> tuple[int, str]:
 STATUS = ["Downloading", "Processing", "Completed", "Problem"]
 
 
-_KEY = r"[A-G][#b]?m?"
 
 
 def _split_name(name: str, folder: str = "") -> tuple[str, str]:
-    """("Artist", "Title") from a file name like "03 - Steely Dan - Peg.flac", "Steely Dan - Peg (ful).flac" or the
-    library's older styles ("Am - 98 - Artist - Song", "118_A#m Artist - Song", "Artist - Song - Am"). With no artist
-    in the name, an album folder named "Artist - Album" gives it."""
+    """("Artist", "Title") from a file name in any style the library or Soulseek uses (app/songname.py). With no
+    artist in the name, an album folder named "Artist - Album" gives it."""
     import re
-    n = re.sub(r"^INCOMPLETE\d*\s*", "", Path(name).stem, flags=re.I)
-    n = re.sub(r"\s*\((?:ful|drm|ton|vox)\)$", "", n)
-    n = re.sub(rf"^\d{{2,3}}_{_KEY}\s+", "", n)
-    n = re.sub(rf"^{_KEY}\s*-\s*\d{{2,3}}(?:\.\d+)?\s*-\s*", "", n)
-    n = re.sub(rf"\s+-\s+{_KEY}$", "", n)
-    n = re.sub(r"^\d{1,3}\s*[-.]?\s+", "", n).strip()
-    if " - " in n:
-        a, t = n.split(" - ", 1)
-        return a.strip(), t.strip()
+    import songname
+    n = songname.parse(Path(name).stem)
+    if n["artist"]:
+        return n["artist"], n["title"]
     if " - " in folder:
-        return re.sub(r"^\d{4}\s*-\s*", "", folder.split(" - ", 1)[0]).strip(), n
-    return "", n
+        return re.sub(r"^\d{4}\s*-\s*", "", folder.split(" - ", 1)[0]).strip(), n["title"]
+    return "", n["title"]
 
 
 _QUAL: dict = {}  # path -> (mtime, "FLAC 24 · 96k"): the header read is quick, but ~2,200 rows on his 4TB add up

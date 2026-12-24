@@ -206,3 +206,84 @@ def test_a_remix_is_filed_under_the_remixer_in_its_own_year(tmp_path, monkeypatc
     r = F.file_songs([rx], online=False, settings=s)
     new = Path(r["songs"][0]["new"])
     assert new == root / "2010's" / "Electronic" / "Kaytranada" / "Singles" / "Latch" / "Kaytranada - Latch (ful).flac", new
+
+
+def _hi(p: Path, seconds=1, **tags):
+    """A 24-bit FLAC (a better copy than _song's 16-bit one)."""
+    import filing
+    filing._KEPT.clear()
+    p.parent.mkdir(parents=True, exist_ok=True)
+    sf.write(str(p), np.zeros((44100 * seconds, 2), "float32"), 44100, format="FLAC", subtype="PCM_24")
+    from mutagen.flac import FLAC
+    f = FLAC(str(p))
+    for k, v in tags.items():
+        f[k] = v
+    f.save()
+    old = time.time() - 120
+    os.utime(p, (old, old))
+    return p
+
+
+def _lib(tmp_path, monkeypatch):
+    import engine as E
+    root = tmp_path / "Music Stems"
+    monkeypatch.setattr(E, "ROOT", root)
+    monkeypatch.setattr(E, "app_home", lambda: tmp_path / "Stem App")
+    monkeypatch.setattr(E, "STATE", tmp_path / "state")
+    return root, {"downloads": str(tmp_path / "dl")}
+
+
+def test_instrumental_set_aside_when_full_version_is_there(tmp_path, monkeypatch):
+    """Andy Dec 24 04:58 UTC: an Instrumental isn't needed when the full version is in the library."""
+    import filing as F
+    root, st = _lib(tmp_path, monkeypatch)
+    _song(root / "Motown" / "Al Green - Belle (ful).flac", artist="Al Green")
+    a = tmp_path / "dl" / "Belle (Instrumental).flac"
+    _song(a, artist="Al Green", title="Belle (Instrumental)", genre="Soul", date="1977")
+    row = F.file_songs([a], online=False, settings=st)["songs"][0]
+    assert row["skipped"] == "already in the library" and not a.exists()
+
+
+def test_remix_download_is_its_own_song(tmp_path, monkeypatch):
+    """Andy Dec 24 04:58 UTC: remixes are their own song, even with the original in the library."""
+    import filing as F
+    root, st = _lib(tmp_path, monkeypatch)
+    _song(root / "Motown" / "Al Green - Belle (ful).flac", artist="Al Green")
+    a = tmp_path / "dl" / "Belle (Remix).flac"
+    _song(a, artist="Al Green", title="Belle (Remix)", genre="Soul", date="1977")
+    row = F.file_songs([a], online=False, settings=st)["songs"][0]
+    assert row["step"] == "filed", row
+
+
+def test_better_download_replaces_a_bare_library_copy(tmp_path, monkeypatch):
+    """The overnight job's rule: the better copy stays. A library copy nobody has worked on (no stems, no Scan) is
+    set aside for a better download; undo puts both back."""
+    import filing as F
+    root, st = _lib(tmp_path, monkeypatch)
+    old = root / "Motown" / "Al Green - Belle (ful).flac"
+    _song(old, artist="Al Green")
+    a = _hi(tmp_path / "dl" / "Belle.flac", artist="Al Green", title="Belle", genre="Soul", date="1977")
+    r = F.file_songs([a], online=False, settings=st)
+    row = r["songs"][0]
+    assert row["step"] == "filed" and row["replaced"] == ["Motown/Al Green - Belle (ful).flac"]
+    import engine as E
+    assert not old.exists() and (E.set_aside_dir() / "Motown" / old.name).exists()
+    F.undo(r["undo"])
+    assert old.exists() and a.exists()
+
+
+def test_library_copy_with_stems_always_stays(tmp_path, monkeypatch):
+    import filing as F
+    root, st = _lib(tmp_path, monkeypatch)
+    old = root / "Motown" / "Al Green - Belle (ful).flac"
+    _song(old, artist="Al Green")
+    _song(root / "Motown" / "Al Green - Belle (drm).flac")
+    a = _hi(tmp_path / "dl" / "Belle.flac", artist="Al Green", title="Belle", genre="Soul", date="1977")
+    row = F.file_songs([a], online=False, settings=st)["songs"][0]
+    assert row["skipped"] == "already in the library" and old.exists()
+
+
+def test_filing_has_no_copy_of_the_rules():
+    """Downloads filing asks app/placement.py and app/samesong.py, and no longer reaches into the overnight tool."""
+    src = (Path(__file__).resolve().parent.parent / "app" / "filing.py").read_text()
+    assert "catalog_move" not in src and "M._" not in src
