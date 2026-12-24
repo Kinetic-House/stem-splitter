@@ -58,14 +58,14 @@ const URL = process.argv[2] || 'http://localhost:8771/', SHOTS = process.argv[3]
   const st = await p.$$eval('#tray .lrow[data-rel] .c-status', (xs) => xs.map((x) => x.textContent));
   const ns = await p.$$eval('#tray .lrow[data-rel]', (rs) => rs.filter((r) => /When I Think Of You/.test(r.dataset.rel)).map((r) => r.querySelector('.c-status').textContent));
   ok('W13 Library status words are Ready / Not scanned / Set / Exporting / Exported / Problem; a song only the old Beat This heard says Not scanned', st.length && st.every((x) => ['Ready', 'Not scanned', 'Set', 'Exporting', 'Exported', 'Problem'].includes(x)) && ns[0] === 'Not scanned', { st, ns });
-  // Q4: drop a song on the Exports tab = send to Live now; an unset song says "Set it first"
+  // Andy's card Dec 24 17:15: dropping a song on the Exports tab sends nothing (the orange Export button is the one way)
   const drop = await p.evaluate(async () => { const rel = S.lib[0].rel, dt = new DataTransfer(); dt.setData('text/plain', JSON.stringify({ batch: [rel] }));
     let sent = null; const was = window.fetch; window.fetch = async (u, o) => { if (String(u).includes('/api/rack/send')) { sent = JSON.parse(o.body); return new Response(JSON.stringify({ queued: sent.rels.length })); } return was(u, o); };
     const tab = document.querySelector('#rphd [data-rp="export"]'); S.lib[0].locked = false; tab.dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true })); await new Promise((r) => setTimeout(r, 100));
     const unset = { sent, msg: (document.querySelector('#footbar') || document.body).textContent };
     S.lib[0].locked = true; dt.setData('text/plain', JSON.stringify({ batch: [rel] })); tab.dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true })); await new Promise((r) => setTimeout(r, 100));
     S.lib[0].locked = false; window.fetch = was; return { unset, sent, rel }; });
-  ok('W14 dropping on the Exports tab sends a set song to Live; an unset one says "Set it first"', !drop.unset.sent && /Set it first/.test(drop.unset.msg) && drop.sent && drop.sent.rels[0] === drop.rel, drop);
+  ok('W14 dropping a set song on the Exports tab sends nothing to Live', !drop.unset.sent && !drop.sent, drop);
   await p.click('#rppref'); await p.waitForTimeout(300); await p.click('#ctx button:has-text("Lab")'); await p.waitForTimeout(1500);
   const lab = await p.evaluate(() => ({ panel: S.panel, tabs: [...document.querySelectorAll('#rphd [data-rp]')].map((x) => x.getAttribute('aria-label')).join('|') }));
   ok('W10 Lab opens from the ⋯ menu and shows as a fourth tab while open', lab.panel === 'tests' && lab.tabs === 'Downloads|Library|Exports|Lab', lab);
