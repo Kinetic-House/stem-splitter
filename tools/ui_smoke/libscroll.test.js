@@ -7,7 +7,7 @@ const URL = process.argv[2] || 'http://localhost:8771/';
 (async () => { const b = await chromium.launch(), p = await (await b.newContext({ viewport: { width: +(process.env.VW || 1440), height: +(process.env.VH || 780) } })).newPage(); const errs = []; p.on('pageerror', (e) => errs.push(e.message));
   await p.goto(URL); await p.waitForTimeout(3500);
   let pass = 0, fail = 0; const ok = (n, c, x) => { if (c) pass++; else fail++; console.log((c ? 'ok   ' : 'FAIL ') + n + (c ? '' : '  ' + JSON.stringify(x))); };
-  await p.evaluate(() => { if (S.song) closeSong(); const base = S.lib[0], out = []; for (let i = 0; i < 5000; i++) out.push(Object.assign({}, base, { rel: `Big/Artist ${i}/Song ${i}/Artist ${i} - Song ${i} (ful).flac`, title: 'Song ' + i, artist: 'Artist ' + i, name: 'Song ' + i, mtime: 1.7e9 + i * 977, unscanned: i % 3 === 0 }));
+  await p.evaluate(() => { if (S.song) closeSong(); const base = S.lib[0], out = []; for (let i = 0; i < 5000; i++) out.push(Object.assign({}, base, { rel: `Big/Artist ${i}/Song ${i}/Artist ${i} - Song ${i} (ful).flac`, title: 'Song ' + i, artist: 'Artist ' + i, name: 'Song ' + i, mtime: 1.7e9 + i * 977, unscanned: i % 3 === 0, key: 'Am', bpm: 96, cparts: [{ n: 'Verse', c: 'Am7 D9 Gmaj7 Cmaj7 Am7 D9 Gmaj7 Cmaj7', num: '' }, { n: 'Chorus', c: 'F G C Am F G C Am', num: '' }, { n: 'Bridge', c: 'Dm G C Am Dm G C', num: '' }] }));  // real rows carry chords (the Chords column)
     S.lib = out; S.lsort = null; S.trayKey = null; renderTray(); });
   await p.waitForTimeout(400);
   const r = await p.evaluate(async () => { const body = document.querySelector('#tray .lbody'), raf = () => new Promise((f) => requestAnimationFrame(f));
@@ -32,5 +32,17 @@ const URL = process.argv[2] || 'http://localhost:8771/';
   ok('L5 each swap builds only the rows scrolling in (not the whole ~90-row window)', r.shifts && r.built / r.shifts < 45, { built: r.built, shifts: r.shifts });
   ok('L6 the last song sits at the bottom of the list', r.lastRel === r.wantLast && Math.abs(r.gap) <= 1, r);
   ok('L7 drawn rows are 30 px and each in its place', r.rowsAt30 && !r.misplaced, r);
+  // Andy Dec 24 (screen recording): a fast flick showed grey. Each row's Chords cell was its own sideways scroller, so the
+  // browser made ~90 layers and rebuilt them on every jump. Now only the row under the mouse scrolls sideways.
+  const c = await p.evaluate(async () => { const body = document.querySelector('#tray .lbody'); body.scrollTop = 30000; await new Promise((f) => requestAnimationFrame(f));
+    const cells = [...body.querySelectorAll('.lvrows .lrow[data-rel]>.c-chords')]; return { n: cells.length, scrollers: cells.filter((x) => getComputedStyle(x).overflowX !== 'hidden').length }; });
+  const cdp = await p.context().newCDPSession(p); await cdp.send('LayerTree.enable'); let layers = null; cdp.on('LayerTree.layerTreeDidChange', (e) => { if (e.layers) layers = e.layers.length; });
+  await p.evaluate(() => { document.querySelector('#tray .lbody').scrollTop += 9000; }); await p.waitForTimeout(600);
+  ok('L9 only the row under the mouse is a sideways scroller (no layer per row)', c.n > 20 && c.scrollers <= 1, c);
+  ok('L10 a fast jump keeps the page to a few layers', layers != null && layers < 30, layers);
+  const cell = await p.evaluate(() => { const br = document.querySelector('#tray .lbody').getBoundingClientRect(), r = [...document.querySelectorAll('#tray .lvrows .lrow[data-rel]')].find((x) => x.getBoundingClientRect().top > br.top + br.height / 2).querySelector('.c-chords'), b = r.getBoundingClientRect(); return { x: b.left + 20, y: b.top + b.height / 2 }; });
+  await p.mouse.move(cell.x, cell.y); await p.waitForTimeout(100); await p.mouse.wheel(120, 0); await p.waitForTimeout(300);
+  const sw = await p.evaluate((pt) => { const h = document.querySelector('#tray .lrow:hover>.c-chords'); const cs = [...document.querySelectorAll('#tray .lvrows .lrow[data-rel]>.c-chords')]; return { hov: !!h, ch: S.chScroll, same: cs.filter((x) => x.scrollWidth > x.clientWidth).every((x) => x.scrollLeft === S.chScroll) }; });
+  ok('L11 swiping the Chords column under the mouse still slides every row together', sw.ch > 0 && sw.same, sw);
   ok('L8 no page errors', !errs.length, errs);
   console.log(`${pass}/${pass + fail} Library scroll checks passed (worst swap ${r.worst.toFixed(1)} ms)`); await b.close(); process.exit(fail ? 1 : 0); })();
