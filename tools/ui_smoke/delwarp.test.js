@@ -17,7 +17,7 @@ const URL = process.argv[2] || 'http://localhost:8771/';
   ok('D2 the marker menu offers Delete all warp markers', await item.count() === 1);
   await item.click(); await p.waitForTimeout(300);
   const n1 = await p.evaluate(() => ({ n: S.warp.length, b1: S.warp.some((m) => m[0] === 0), mine: handMine(S.warp).length }));
-  ok('D3 only Bar 1 and the last two remain', n1.n <= 3 + 0 && n1.b1 && n1.n < n0, { n0, n1 });
+  ok('D3 only Bar 1 remains', n1.mine === 1 && n1.b1 && n1.n < n0, { n0, n1 });
   await p.keyboard.press('Meta+z'); await p.waitForTimeout(300);
   ok('D4 ⌘Z brings them all back', await p.evaluate(() => S.warp.length) === n0);
   console.log(`${pass} ok, ${fail} failed`); await b.close(); process.exit(fail ? 1 : 0); })();
