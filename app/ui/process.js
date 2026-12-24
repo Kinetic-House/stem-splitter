@@ -118,8 +118,8 @@ function procExport() {
     <div class="xrow"><span title="Cuts checked fills and part loops before renaming">Cut fills</span>${seg('settings.export.cut', [['yes', 'On'], ['no', 'Off']], ans.cut)}</div>
     `)}
     ${fold('names', 'Names', sumNames, `<div class="xsub">Names${rels.length && (S.xpPrev || []).length ? ` <span class="xsame">first ${Math.min(3, S.xpPrev.length)} files</span>` : ''}</div>${names}
-    <button class="xlink" data-xpnames title="Same naming for every folder">Naming rule (every folder) in ${ic('gear', 12)} › Names</button>
-    <div class="trsub">${ic('gear', 12)} Settings keep Scan’s settings: they change the markers, not the files.</div>`)}</div>`
+    <button class="xlink" data-xpnames title="Same naming for every folder">Naming rule (every folder) in ${ic('more', 12)} › Names</button>
+    <div class="trsub">${ic('more', 12)} Settings keep Scan’s settings: they change the markers, not the files.</div>`)}</div>`
     + pfoot(`<button class="tb go" id="xpexport" ${run || !rels.length ? 'disabled' : ''}>Export ${rels.length} song${rels.length === 1 ? '' : 's'}</button>`);
 }
 async function xpExport() {

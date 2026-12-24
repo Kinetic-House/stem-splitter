@@ -382,7 +382,7 @@ Andy (thread "Tidy the app's lines, edges and order"), one card each:
 
 ## 20. Sleeker edges (2026-12-17)
 Andy (thread "Make the app's panel edges sleeker"), one card each:
-- **Small buttons and fields have no outline:** the gear, folder and Export corner buttons, Preferences dropdowns and fields, the option buttons and help circles are filled cells (`--tool-cell`, hover `--tool-cell-hover`) like the song bar's Live toolbar cells. A field shows a white edge only while you type in it. Menus and pop-ups keep their box edge and shadow (section 8).
+- **Small buttons and fields have no outline:** the ⋯ menu, folder and Export corner buttons, Preferences dropdowns and fields, the option buttons and help circles are filled cells (`--tool-cell`, hover `--tool-cell-hover`) like the song bar's Live toolbar cells. A field shows a white edge only while you type in it. Menus and pop-ups keep their box edge and shadow (section 8).
 - **Folder rows line up with song rows:** a line under the Home / Tests / Export tabs, then a 22px FOLDER · SONGS heading like the song list's, so the first folder row and first song row start at the same height and every row line runs straight across. Folder rows are 30px (`--row-h`).
 - **Empty spots are plain darker boxes** (`--grey-850`, no edge): empty Song rack pads and Export's "Drop songs here" box. The dashed edge shows only while something is dragged over them.
 - The page behind every panel is one grey, `--gap` (the song-list column was darker).
@@ -550,6 +550,7 @@ Andy's grill (thread "Unify the app's settings into one menu"). Replaces section
 ## 34. One song list look: Downloads, Library, Exports (Andy's grill, Dec 23 2026)
 
 - Every tab's list: [the tab's own block] | ▶ | Song · Artist | Era | Genre | Date Modified (app/ui/songlist.js).
+- **The search box sits dead centre of the window** (Andy, Dec 24), 380px wide, above the transport (`shell.js alignSearch`).
 - The own block is at the far left, Status first, and adds up to the same width on every tab (`SL_BLOCK_W`), so the song
   name never moves when you switch tabs. It is shaded `--grey-750` on the list's `--grey-800`, with no line or heading.
   Library: Status, BPM, Key, Time, Chords, Drums, Vocals (Instruments on hover of the song). Downloads: Status, Progress,
