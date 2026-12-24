@@ -149,7 +149,7 @@ document.addEventListener('click', (e) => {
 // parts, key or tempo, and nothing is saved.
 async function openSong(rel, keepView, force, plain) {
   if (!force && hasMoves() && rel !== S.song && S.info) return leaveAsk(rel);
-  stop(); if (S.pv) pvStop();  // a library preview never keeps playing under the opened song
+  stop(); if (S.pv && !(S.pv.hand && S.pv.rel === rel)) pvStop();  // a library preview never keeps playing under the opened song (a row's ▶ hands over to the waveform: rowPlay)
   S.plain = !!plain; document.body.classList.toggle('plainsong', S.plain);
   S.version = null;  // ADR 0089: an earlier version is only ever shown until the song is opened again
   clearTimeout(S.tfT); S.tf = null; S.tfOrig = null; S.tfTrip = null; S.tfMeter = null; S.song = rel; S.keyOpen = false; S.keyShut = false; S.selRange = null; S.edit = {}; S.wmulti = []; S.dispPts = null; S.clip = 'ful'; S.dirty = false; S.undo = []; S.redo = []; renderFiles(); renderTray();

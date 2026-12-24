@@ -462,8 +462,8 @@ async function panelClick(e) {
 document.addEventListener('click', (e) => { const b = e.target.closest('.tall [data-sh], #rlhint [data-sh], #ldone [data-sh]'); if (b) { e.stopPropagation(); shAct(b.dataset.sh); } }, true);
 async function shAct(k) {
   const run = S.job && S.job.running;
-  if (k === 'play') { const rel = (S.pv && S.pv.rel) || S.ubarRel; if (rel) return pvPlay(rel, 'ful'); return; }
-  if (k === 'stop') { pvStop(); return shellRender(true); }
+  if (k === 'play') { const rel = (S.pv && S.pv.rel) || S.ubarRel; if (rel) return rowPlay(rel, 'ful'); return; }
+  if (k === 'stop') { pvStop(); stop(); return shellRender(true); }
   if (k === 'scan') { if (A.inTray) { A.inTray = false; return setDrop(null); } S.startList = startRels(); S.drop = null; return ask('start'); }
   if (k === 'pause') { try { const r = await api('/api/job/stop', {}); if (!r.ok) status(r.why || 'Nothing to stop', 4000); } catch (x) { status(x.message, 4000); } return refreshTray(); }
   if (k === 'learn') return S.panel === 'tests' && typeof testsLearn === 'function' ? testsLearn() : setTab('learn');

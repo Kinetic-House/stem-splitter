@@ -120,7 +120,7 @@ function libRowHtml(d, tick) { if (d.head) return libHeadHtml(d); const byArtist
   const a = esc(d.artist || ''), t = esc(d.title || d.name), rl = d.relearned ? ` <span class="relrn" title="Redone when Scan learned (#${d.relearned})'s markers (see History)">${ic('redo', 11)}</span>` : '';
   const name = byArtist ? `<b>${a}</b>${t ? `<span class="sart"> · ${t}</span>` : ''}` : `<b>${t}</b>${a ? `<span class="sart"> · ${a}</span>` : ''}`;
   const st = libStatus(d);
-  return `<div class="lrow ${S.song === d.rel ? 'cur' : ''} ${S.libRel === d.rel ? 'lsel' : ''} ${S.pv && S.pv.rel === d.rel && !S.pv.a.ended ? 'pvrow' : ''} ${tick.has(d.rel) ? 'picked' : ''}" role="option" aria-selected="${S.libRel === d.rel}" data-rel="${esc(d.rel)}"><span class="pkmark" aria-hidden="true"></span>`
+  return `<div class="lrow ${S.song === d.rel ? 'cur' : ''} ${S.libRel === d.rel ? 'lsel' : ''} ${typeof pvNow === 'function' && pvNow() === d.rel ? 'pvrow' : ''} ${tick.has(d.rel) ? 'picked' : ''}" role="option" aria-selected="${S.libRel === d.rel}" data-rel="${esc(d.rel)}"><span class="pkmark" aria-hidden="true"></span>`
     + `<span class="c-status st-${st.toLowerCase().replace(/ /g, '-')}"${st === 'Not scanned' ? ' title="Scan hasn’t listened to this song yet: no tempo, key or Bar 1 guess"' : ''}>${st}</span>`
     + `<span class="c-scan">${typeof scanCellHtml === 'function' ? scanCellHtml(d.rel) : ''}</span>`
     + `<span class="pvc">${slPlayHtml(d.rel, d.title)}</span>`
@@ -310,7 +310,7 @@ tray.addEventListener('change', (e) => {
 tray.addEventListener('click', async (e) => {
   if (e.target.closest('input')) return;
   const b = e.target.closest('button'), id = b && b.id;
-  if (b && b.dataset.pv) { const row = b.closest('.lrow[data-rel]'); if (S.pv && S.pv.rel === row.dataset.rel && S.pv.tag === b.dataset.pv && !S.pv.a.paused) return pvStop(); return pvPlay(row.dataset.rel, b.dataset.pv); }
+  if (b && b.dataset.pv) { const row = b.closest('.lrow[data-rel]'); if (pvNow() === row.dataset.rel && (S.pv ? S.pv.tag : S.playTag || 'ful') === b.dataset.pv && (S.playing || !S.pv.a.paused)) { pvStop(); stop(); return; } return rowPlay(row.dataset.rel, b.dataset.pv); }
   if (b && b.dataset.f) { S.lfilter = b.dataset.f; listChanged(); return renderTray(); }
   if (e.target.closest('.colgrip') || Date.now() - (S.gripUp || 0) < 300) return;
   { const gh = e.target.closest('.lgh[data-head]'); if (gh) { const f = libFolded(), k = gh.dataset.head; f.has(k) ? f.delete(k) : f.add(k); localStorage.setItem('stemapp.lfold', JSON.stringify([...f])); listChanged(); S.trayKey = null; return renderTray(); } }
