@@ -50,7 +50,8 @@ def test_file_and_undo(tmp_path, monkeypatch):
     assert by["Song.flac"]["skipped"] == "still downloading"
     assert by["cover.jpg"]["skipped"] == "not audio"
     new = Path(by["01 - Love and Happiness.flac"]["new"])
-    assert new == root / "70's" / "R&B" / "Al Green" / "I'm Still in Love with You (1972)" / "Love and Happiness" / \
+    # one song of its album: Singles (Andy Dec 23 23:04, an album folder only for 4+ of its songs)
+    assert new == root / "70's" / "R&B" / "Al Green" / "Singles" / "Love and Happiness" / \
         "Al Green - Love and Happiness (ful).flac"
     assert new.exists() and not good.exists()
     from mutagen.flac import FLAC
@@ -287,3 +288,40 @@ def test_filing_has_no_copy_of_the_rules():
     """Downloads filing asks app/placement.py and app/samesong.py, and no longer reaches into the overnight tool."""
     src = (Path(__file__).resolve().parent.parent / "app" / "filing.py").read_text()
     assert "catalog_move" not in src and "M._" not in src
+
+
+def test_album_folder_only_for_four_or_more_of_its_songs(tmp_path, monkeypatch):
+    """Andy Dec 23 23:04: "Album (year)" only when more than 3 of the album's songs are in the library, else Singles.
+    A whole album downloaded at once gets its folder from the first song; a 4th song joins an album of 3."""
+    import engine as E
+    import filing as F
+    import placement as P
+    root, home = tmp_path / "Music Stems", tmp_path / "Stem App"
+    root.mkdir()
+    monkeypatch.setattr(E, "ROOT", root)
+    monkeypatch.setattr(E, "app_home", lambda: home)
+    monkeypatch.setattr(E, "STATE", tmp_path / "state")
+    P.KNOWN.clear()
+    dl = tmp_path / "dl" / "complete"
+    s = {"downloads": str(dl)}
+    alb = dict(artist="Bilal", album="Love for Sale", date="2006", genre="Soul")
+    four = [dl / "Love for Sale" / f"0{i} - Song {i}.flac" for i in range(1, 5)]
+    for i, q in enumerate(four, 1):
+        _song(q, title=f"Song {i}", **alb)
+    two = [dl / "Other" / f"0{i} - Tune {i}.flac" for i in range(1, 3)]
+    for i, q in enumerate(two, 1):
+        _song(q, artist="Bilal", title=f"Tune {i}", album="1st Born Second", date="2001", genre="Soul")
+    r = F.file_songs(four + two, online=False, settings=s)
+    parts = {Path(x["old"]).name: Path(x["new"]).relative_to(root).parts for x in r["songs"]}
+    assert all(parts[q.name][3] == "Love for Sale (2006)" for q in four), parts
+    assert all(parts[q.name][3] == "Singles" for q in two), parts
+    # 3 songs of an album already in its folder: a 4th downloaded later joins it
+    for i in range(1, 4):
+        d = root / "70's" / "R&B" / "Al Green" / "Call Me (1973)" / f"Song {i}"
+        d.mkdir(parents=True)
+        (d / f"Al Green - Song {i} (ful).flac").write_bytes(b"x")
+    P.KNOWN.clear()
+    late = dl / "late" / "04 - Have You Been Making Out OK.flac"
+    _song(late, artist="Al Green", title="Have You Been Making Out OK", album="Call Me", date="1973", genre="Soul")
+    r = F.file_songs([late], online=False, settings=s)
+    assert Path(r["songs"][0]["new"]).relative_to(root).parts[3] == "Call Me (1973)"

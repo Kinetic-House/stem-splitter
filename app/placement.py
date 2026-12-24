@@ -394,5 +394,33 @@ def for_download(p: Path, t: dict, genre: dict, online: bool, cache: dict, allow
     if f["genre"] and allowed is not None and f["genre"] not in allowed:
         f["genre"] = None
     no_year_rule(f, f["genre"] == NO_YEAR_ELECTRONIC)
+    if f.get("album") and f["album"] != "Singles" and album_count(p, f) < ALBUM_MIN:
+        f["album"], f["album_year"] = "Singles", None  # Andy Dec 23 23:04: an album folder only for 4+ of its songs
     f["bpm"], f["key"] = t.get("bpm") or t.get("tbpm"), t.get("initialkey") or t.get("key")
     return f
+
+
+ALBUM_MIN = 4  # Andy Dec 23 23:04: "Album (year)" folder only if MORE than 3 songs of that album are in the library
+_SONG_EXT = {".flac", ".wav", ".mp3", ".m4a", ".aif", ".aiff", ".ogg", ".opus", ".wma", ".alac"}
+
+
+def album_count(p: Path, f: dict) -> int:
+    """How many songs of f's album the library will hold once this download is filed: the songs already in its
+    "Artist/Album (year)" folder, plus the downloads waiting beside this one with the same album in their file info
+    (this one included), so a whole album downloaded at once gets its folder from the first song on."""
+    want = C.clean(f["album"]).lower()
+    n = 0
+    home = album_home({**f, "artist": C.main_artist(f["artist"], known_artists())})
+    if home is not None:
+        try:
+            n += sum(1 for d in home.iterdir() if d.is_dir() and not d.name.startswith("."))
+        except OSError:
+            pass
+    try:
+        for q in p.parent.iterdir():
+            if q.suffix.lower() in _SONG_EXT and not q.name.startswith(".") and not q.name.upper().startswith("INCOMPLETE"):
+                a = q == p or C.clean((C.tags(q) or {}).get("album") or "").lower() == want
+                n += bool(a)
+    except OSError:
+        n += 1
+    return n
