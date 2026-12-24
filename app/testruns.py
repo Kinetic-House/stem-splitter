@@ -130,7 +130,7 @@ def _ahead(out: dict):
 
 
 def _view() -> dict:
-    tray = E.tray()
+    tray = E.tray_view()  # the rows as the page sees them (fills_open, set): done here = done on the page (status.py)
     with _LOCK:
         d = _read()
         if _seed(d, tray):

@@ -148,12 +148,9 @@ def start_export(answers: dict, rels: list | None = None):
     """The guard (ee13067, Andy 2026-12-13): only the songs handed in are ever renamed, never "every finished song"."""
     if not rels:
         raise ValueError(NO_SONGS)
-    with E.LOCK:
-        if E.JOB["running"]:
-            raise RuntimeError("a run is already going")
-        if answers.get("live") == "yes" and live_running():
-            raise RuntimeError("Close Ableton Live first: tags can only be written with Live closed")
-        E.JOB.update(running=True, log=[], step="Rename", song="", done=0, total=len(rels), error=None, kind="export")
+    if answers.get("live") == "yes" and live_running():
+        raise RuntimeError("Close Ableton Live first: tags can only be written with Live closed")
+    E.claim_job("export", len(rels), step="Rename")
     threading.Thread(target=_run_export, args=(rels, answers), daemon=True).start()
 
 
@@ -179,7 +176,7 @@ def _run_export(rels, answers):
             except Exception as e:  # noqa: BLE001
                 E._log(f"{s.name}: clip settings not refreshed ({e})")
             if answers.get("cut") == "yes":
-                x = E.tray_row(r, {})
+                x = E.tray_view_row(r)  # the page's row: fills_open is worked out there, not stored
                 m = E.mark_of(s)
                 if not x.get("fills_open") and (m.get("fills") or m.get("loops")):
                     E.JOB.update(step="Cutting fills and loops")

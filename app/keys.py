@@ -291,7 +291,6 @@ def pick(rel: str, key: str):
 
 def run_folder(rels):
     """Background job: key-check songs already done (e.g. the Motown run)."""
-    E.JOB.update(running=True, log=[], step="Key check", song="", done=0, total=len(rels), error=None, kind="keys", stop=False)
     n_flag = 0
     try:
         for r in rels:
@@ -319,8 +318,7 @@ def run_folder(rels):
 
 
 def start(rels=None):
-    if E.JOB["running"]:
-        raise RuntimeError("a run is already going")
     rels = rels or [x["rel"] for x in E.tray() if x["st"] == "done"]
+    E.claim_job("keys", len(rels), step="Key check")  # claimed before the thread starts: two presses can't start two
     threading.Thread(target=run_folder, args=(rels,), daemon=True).start()
     return {"songs": len(rels)}
