@@ -205,7 +205,11 @@ def file_songs(paths, online: bool = True, settings: dict | None = None, genres:
     Andy (right-click "Needs a genre"), which wins over every guess."""
     dirs = C.downloads_dirs(settings if settings is not None else E._read(E.STATE / "settings.json", {}))
     stamp = time.strftime("%Y%m%d-%H%M%S")
-    undo_file = P.logs_dir() / f"filed-{stamp}.json"
+    undo_file, n = P.logs_dir() / f"filed-{stamp}.json", 1
+    while undo_file.exists():  # two filings in one second must not overwrite each other's undo log
+        n += 1
+        stamp = f"{stamp[:15]}-{n}"
+        undo_file = P.logs_dir() / f"filed-{stamp}.json"
     log = {"stamp": stamp, "kind": "downloads", "moves": [], "made": [], "originals": []}
     out, taken = [], set()
     picked = {str(Path(k)): v for k, v in (genres or {}).items()}
