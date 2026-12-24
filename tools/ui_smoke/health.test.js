@@ -12,8 +12,8 @@ const py = (code, pid) => execFileSync('python3', ['-c', `import sys; sys.path.i
 (async () => { const b = await chromium.launch(), p = await (await b.newContext({ viewport: { width: +(process.env.VW || 1440), height: +(process.env.VH || 780) }, deviceScaleFactor: SHOTS ? 2 : 1 })).newPage(); const errs = []; p.on('pageerror', (e) => errs.push(e.message));
   let pass = 0, fail = 0; const ok = (n, c, x) => { if (c) pass++; else fail++; console.log((c ? 'ok   ' : 'FAIL ') + n + (c ? '' : '  ' + JSON.stringify(x))); };
   await p.goto(URL); await p.evaluate(() => localStorage.clear()); await p.reload(); await p.waitForTimeout(3500);
-  const pos = await p.evaluate(() => { const h = $('#hlbtn').getBoundingClientRect(), g = $('#rpgo').getBoundingClientRect(); return { gap: g.left - h.right, mid: Math.abs((h.top + h.bottom) / 2 - (g.top + g.bottom) / 2), t: $('#hlbtn .hlpct').textContent }; });
-  ok('H1 a percent sits just left of the orange main button, level with it', /^\d+%$/.test(pos.t) && pos.gap >= 0 && pos.gap < 12 && pos.mid < 2, pos);
+  const pos = await p.evaluate(() => { const h = $('#hlbtn').getBoundingClientRect(), g = $('#rpgo').getBoundingClientRect(); return { gap: g.left - h.right, mid: Math.abs((h.top + h.bottom) / 2 - (g.top + g.bottom) / 2), t: $('#hlbtn .hlpct').textContent, tip: $('#hlbtn').getAttribute('title') }; });
+  ok('H1 a percent sits left of the orange main button with a little room, level with it, no black tip (Andy Dec 24)', /^\d+%$/.test(pos.t) && pos.gap >= 8 && pos.gap < 16 && !pos.tip && pos.mid < 2, pos);
   const h = await p.evaluate(() => S.health);
   ok('H2 percent = songs scanned with no problems, of every song', h && h.pct === Math.floor(100 * h.healthy / h.total) && pos.t === h.pct + '%', h);
   ok('H3 no orange dot the first time', !(await p.$('#hlbtn .hldot')));
@@ -61,6 +61,24 @@ const py = (code, pid) => execFileSync('python3', ['-c', `import sys; sys.path.i
   await p.click('#hlpanel [data-hlst="Old scan"]'); await p.waitForTimeout(1500);  // the old-tracker song says Old scan (PR 546)
   const lib = await p.evaluate(() => ({ panel: S.panel, top: slStTop('home') }));
   ok('H14 clicking Old scan opens the Library with Old scan on top', lib.panel === 'home' && lib.top === 'Old scan', lib);
+  // the Lab inside the pop-up (Andy 14:36-14:38 Chicago Dec 24): a Lab button, the same pop-up shows the Lab, Back leaves it
+  await p.mouse.move(400, 500); await p.waitForTimeout(400);
+  await p.evaluate(() => { const tr = $('#tray'); if (tr) tr.scrollTop = 0; });
+  await p.hover('#hlbtn'); await p.waitForTimeout(600);
+  ok('L1 the health pop-up has a Lab button', !!(await p.$('#hlpanel [data-hllab]')) && !!(await p.$('#hlpanel .hlbig')));
+  ok('L2 the ⋯ menu has no Lab any more', await p.evaluate(() => { moreMenu($('#rppref')); const t = $('#ctx').innerText; $('#ctx').style.display = 'none'; return !/Lab/.test(t); }));
+  await p.hover('#hlbtn'); await p.waitForTimeout(400);
+  await p.click('#hlpanel [data-hllab]'); await p.waitForTimeout(1500);
+  const lb = await p.evaluate(() => ({ panel: S.panel, open: !$('#hlpanel').hidden, rows: document.querySelectorAll('#hlpanel .tsrow').length, big: !!document.querySelector('#hlpanel .tbig'), health: !!document.querySelector('#hlpanel .hlbig'),
+    left: !!document.querySelector('#rptop .tnew'), go: $('#rpgo').textContent }));
+  ok('L3 the Lab button turns the same pop-up into the Lab (songs to check + 5 scores) and lists the test songs', lb.panel === 'tests' && lb.open && lb.rows === 5 && lb.big && !lb.health && !lb.left && lb.go === 'Check next test song', lb);
+  await p.click('#hlpanel [data-hlstep=parts]'); await p.waitForTimeout(400);
+  ok('L4 a score opens how Scan finds it, in the pop-up', await p.evaluate(() => !!document.querySelector('#hlpanel .tstep .stp') && !!document.querySelector('#hlpanel [data-hlback=lab]')));
+  if (SHOTS) await p.screenshot({ path: SHOTS + '/health-lab-step.png' });
+  await p.click('#hlpanel [data-hlback=lab]'); await p.waitForTimeout(300);
+  await p.click('#hlpanel [data-hlback=health]'); await p.waitForTimeout(1500);
+  const bk = await p.evaluate(() => ({ panel: S.panel, health: !!document.querySelector('#hlpanel .hlbig') }));
+  ok('L5 Back leaves the Lab: the list goes back to where it was (the Library), the pop-up shows health', bk.panel === 'home' && bk.health, bk);
   ok('H15 no page errors', !errs.length, errs);
   await b.close(); console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
 })();

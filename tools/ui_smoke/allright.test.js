@@ -7,7 +7,7 @@ const URL = process.argv[2] || 'http://localhost:8771/';
   const saves = []; await p.route('**/api/song/save', (r) => { try { saves.push(JSON.parse(r.request().postData() || '{}')); } catch (x) { saves.push({}); } r.fulfill({ json: { ok: true } }); });
   await p.goto(URL); await p.evaluate(() => localStorage.clear()); await p.reload(); await p.waitForTimeout(3500);
   let pass = 0, fail = 0; const ok = (n, c, x) => { if (c) pass++; else fail++; console.log((c ? 'ok   ' : 'FAIL ') + n + (c ? '' : '  ' + JSON.stringify(x))); };
-  await p.click('#rppref'); await p.click('#ctx button:has-text("Lab")').catch(() => {}); await p.waitForTimeout(1500);
+  await p.hover('#hlbtn'); await p.waitForTimeout(400); await p.click('#hlpanel [data-hllab]').catch(() => {}); await p.evaluate(() => hlHide(true));  // Lab opens from the health pop-up (Andy Dec 24) await p.waitForTimeout(1500);
   if (await p.evaluate(() => S.panel === 'tests')) { await p.click('#rpgo'); await p.waitForTimeout(5000); }
   const a = await p.evaluate(() => ({ song: S.song, on: railsOn(), wo: tWarpOnly(), q: (rlQ() || {}).k, tip: ($('#rlhint [data-rl=yes]') || {}).title || '' }));
   ok('A1 a test song is open in Check, on its first step', a.song && a.on && a.wo && !!a.q, a);

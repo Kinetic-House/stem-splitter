@@ -66,7 +66,7 @@ const URL = process.argv[2] || 'http://localhost:8771/', SHOTS = process.argv[3]
     S.lib[0].locked = true; dt.setData('text/plain', JSON.stringify({ batch: [rel] })); tab.dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true })); await new Promise((r) => setTimeout(r, 100));
     S.lib[0].locked = false; window.fetch = was; return { unset, sent, rel }; });
   ok('W14 dropping a set song on the Exports tab sends nothing to Live', !drop.unset.sent && !drop.sent, drop);
-  await p.click('#rppref'); await p.waitForTimeout(300); await p.click('#ctx button:has-text("Lab")'); await p.waitForTimeout(1500);
+  await p.hover('#hlbtn'); await p.waitForTimeout(400); await p.click('#hlpanel [data-hllab]').catch(() => {}); await p.evaluate(() => hlHide(true));  // Lab opens from the health pop-up (Andy Dec 24) await p.waitForTimeout(1500);
   const lab = await p.evaluate(() => ({ panel: S.panel, tabs: [...document.querySelectorAll('#rphd [data-rp]')].map((x) => x.getAttribute('aria-label')).join('|') }));
   ok('W10 Lab opens from the ⋯ menu and shows as a fourth tab while open', lab.panel === 'tests' && lab.tabs === 'Downloads|Library|Exports|Lab', lab);
   // Andy 04:24 Dec 23: with filing off, a file Soulseek finished stays put and shows as Processing ("filing is off")

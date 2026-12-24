@@ -1468,6 +1468,15 @@ body.shell #footbar #probbtn{color:var(--needs-soft)}body.shell #footbar #probbt
 /* Andy's card Dec 24: the header's song name reads like a Library row (title white 500, artist grey); the artist cuts off first */
 #rksong .nm b,#songbar .nm b{font-weight:500;color:var(--grey-0)}#rksong .nm .sart,#songbar .nm .sart{color:var(--grey-350);font-weight:400}
 /* Andy 14:49 Dec 24: songs by step quieter (smaller grey words, two columns) so the panel is shorter */
+/* the Lab inside the health pop-up (Andy Dec 24): a Lab button, then the same pop-up shows the Lab, Back on top */
+#hlpanel.lab{width:340px}
+#hlpanel .hllab{margin-top:var(--sp-3);padding:4px var(--sp-1) 4px var(--sp-2);background:var(--grey-800)}#hlpanel .hllab:hover{background:var(--grey-750)}
+#hlpanel .hllab .hlmut{display:inline-flex;align-items:center;gap:6px}
+#hlpanel .hlback{display:inline-flex;align-items:center;gap:var(--sp-1);margin:0 0 var(--sp-1) -2px;padding:2px;border:0;background:none;color:var(--grey-300);font:inherit;cursor:pointer}#hlpanel .hlback:hover{color:var(--grey-0)}
+#hlpanel .hllabin .rpbody.tnew{display:flex;flex-direction:column;gap:var(--sp-1);padding:0}
+#hlpanel .hllabin .tbig b{font-size:34px;font-weight:300}#hlpanel .hllabin .tbig .of{font-size:var(--fs-title)}
+#hlpanel .hllabin .tsrow{font-size:var(--fs-body);min-height:22px;padding:1px 4px;grid-template-columns:56px 1fr 40px}
+#hlpanel .hllabin .tstitle{display:flex;align-items:baseline;gap:var(--sp-2);flex-wrap:wrap}
 #hlpanel .hlsteps{display:grid;grid-template-columns:1fr 1fr;column-gap:var(--sp-3)}
 #hlpanel .hlsteps .hlrow{padding:1px var(--sp-1);font-size:var(--fs-label);color:var(--text-quiet)}#hlpanel .hlsteps .hlrow b{color:var(--text-quiet)}
 #hlpanel .hljob{padding:2px var(--sp-1) 2px var(--sp-2);background:none}
