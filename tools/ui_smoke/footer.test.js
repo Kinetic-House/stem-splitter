@@ -1,5 +1,6 @@
 // The footer (Andy's grill Dec 23, thread "Make the footer easier to read", DESIGN.md §34): notes + busy sign left,
-// Scan / Check progress centred with a thin ✕, ⚠ N (problems list) and History (undo + what the app did) right.
+// Scan / Check progress centred with a thin ✕, History (undo + what the app did) right. No ⚠ N button since Andy's card
+// 20:29 Dec 24: the health slide-out's Needs you is the one problems list.
 // Usage: node tools/ui_smoke/footer.test.js http://localhost:8771/ [shots dir]
 const { chromium } = require('playwright');
 const URL = process.argv[2] || 'http://localhost:8771/', SHOTS = process.argv[3] || '';
@@ -14,19 +15,12 @@ const URL = process.argv[2] || 'http://localhost:8771/', SHOTS = process.argv[3]
   // a finished run: the plain words, the ⚠ count, no lingering line
   await setLog(LOG);
   const jl = await p.$eval('#jobline', (e) => e.innerText);
-  ok('F1 no old line stays in the footer; only ⚠ 2 and History', /⚠ 2/.test(jl) && /History/.test(jl) && !/failed|beat grid/.test(jl) && !(await p.$('#logbtn')), jl);
+  ok('F1 no old line stays in the footer; only History (no ⚠ problems button)', !/⚠/.test(jl) && /History/.test(jl) && !/failed|beat grid/.test(jl) && !(await p.$('#logbtn')) && !(await p.$('#probbtn')), jl);
   ok('F2 Andy\'s line reads "Here Today · no beat grid"', await p.evaluate((l) => plainLog(l), LOG[1]) === 'Here Today · no beat grid');
   // a new "Scan finished" line shows once as a note
   await setLog(LOG.concat([`${hh(1)} Scan finished: 4 done, 2 failed (they are in the Problems tab).`]));
   ok('F3 "6 songs scanned" shows as a note when the run ends', /^6 songs scanned$/.test(await p.$eval('#statusmsg', (e) => e.textContent)));
-  await p.click('#probbtn'); await p.waitForTimeout(300);
-  const pl = await p.$eval('#problist', (e) => e.innerText).catch(() => '');
-  ok('F4 ⚠ opens a small list: song and a plain reason', /Here Today/.test(pl) && /no beat grid/.test(pl) && /Escapade/.test(pl) && /damaged file/.test(pl) && !/Electric Khalid/.test(pl), pl);
-  if (SHOTS) await p.screenshot({ path: SHOTS + '/footer-problems.png', clip: { x: 760, y: 560, width: 680, height: 220 } });
-  await p.click('#probclear'); await p.waitForTimeout(300);
-  ok('F5 Clear empties the list and the ⚠ goes', !(await p.$('#problist')) && !(await p.$('#probbtn')));
   await p.reload(); await p.waitForTimeout(2500); await setLog(LOG);
-  ok('F6 cleared problems stay cleared after a reload', !(await p.$('#probbtn')));
   await p.click('#undolistbtn'); await p.waitForTimeout(800);
   const hl = await p.$eval('#undolist', (e) => e.innerText).catch(() => '');
   ok('F7 History lists undo rows and what the app did, newest first', /Deleted 2 songs/.test(hl) && /Scan started · R&B, 6 songs/.test(hl) && /Here Today · no beat grid/.test(hl) && hl.indexOf('Deleted 2') < hl.indexOf('Scan started'), hl);

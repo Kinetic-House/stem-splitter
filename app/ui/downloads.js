@@ -25,10 +25,9 @@ const dlGenre = (r) => (r.rel && libGenre(r.rel)) || '';
 function dlWord(r) { const w = r.why || '';
   if (r.status === 'Downloading') return 'Downloading';
   if (r.status === 'Problem') return r.quality === 'Not lossless' || w === 'not lossless' ? 'Not lossless' : r.needs ? 'Needs a genre' : w === 'damaged' ? 'Damaged' : 'Couldn’t file';
-  if (r.status === 'Processing') return w === 'filing next' ? 'Waiting in line' : w === 'filing is off' ? 'Filing is off' : w === 'splitting' ? 'Splitting'
-    : w.startsWith('filed') ? (dlGenre(r) ? `Filed in ${dlGenre(r)}` : 'Filed') : w.startsWith('waiting for') ? 'Waiting for “scan”' : 'Working on it';
-  return w === 'scanning' ? 'Scanning' : w.startsWith('waiting for') ? 'Split · waiting for “scan”' : 'Split · scanning next'; }
-const dlNeeds = (r) => r.status === 'Problem' && (r.needs || dlWord(r) === 'Not lossless');
+  // Processing (downloads.py view sends only these whys; a split song moves to the Library, where Scan runs, so the old
+  // Scanning / Working on it / Waiting for "scan" words are gone: Andy 20:08 Dec 24)
+  return w === 'filing next' ? 'Waiting in line' : w === 'filing is off' ? 'Filing is off' : w === 'splitting' ? 'Splitting' : dlGenre(r) ? `Filed in ${dlGenre(r)}` : 'Filed'; }
 const dlVal = (r, k) => k === 'title' ? fold(r.title || '') : k === 'artist' ? fold(r.artist || '') || '~' : k === 'status' ? DL_ORDER[r.status] : k === 'date' ? -(r.mtime || 0) : slTagVal(libItem(r.rel), r.rel, k);
 const dlOpens = (r) => !!r.rel && r.status === 'Processing';  // Andy 20:02 Dec 23: these open below for plain playback
 function dlTreeHtml() {
@@ -36,10 +35,12 @@ function dlTreeHtml() {
   const where = d.complete.split('/').filter(Boolean).slice(-2).join(' › '), c = colW();
   const rows = slSort('downloads', (d.rows || []).filter((r) => slMatch(r.title, r.artist, r.status, dlWord(r), r.why, r.quality, r.from, r.rel, ...slWords(libItem(r.rel)))).map((r) => Object.assign(r, { mtime: r.mtime > 1e12 ? r.mtime / 1e9 : r.mtime })), S.dlSort, dlVal, (r) => r.status);
   const out = rows.slice(0, 3000).map((r) => {
-    const word = dlWord(r), tip = [r.why && !word.toLowerCase().includes(r.why) ? r.why : '', r.quality ? `Quality: ${r.quality}` : '', r.from ? `Soulseek folder: ${r.from}` : '', r.where ? `Where: ${r.where}` : '', r.needs ? 'Right-click: pick a genre' : ''].filter(Boolean).join('\n');
+    const word = dlWord(r), tip = [word === 'Couldn’t file' && r.why ? `Why: ${r.why}` : '', r.where ? `Where: ${r.where}` : '', r.quality ? `Quality: ${r.quality}` : '',
+      r.from ? `From Soulseek › ${r.from}` : '', r.mtime ? `${r.status === 'Downloading' ? 'Started' : r.rel ? 'Filed' : 'Downloaded'} ${fmtDate((r.mtime > 1e12 ? r.mtime / 1e9 : r.mtime) * 1000)}` : '',
+      r.needs ? 'Right-click: pick a genre' : dlOpens(r) ? 'Click: play it below' : ''];
     return slRowHtml({ cls: `${dlOpens(r) ? 'song' : 'nosong'} ${r.needs ? 'needs' : ''} ${r.rel && S.song === r.rel ? 'cur' : ''}`,
       attrs: `${dlOpens(r) ? `data-dlrel="${esc(r.rel)}"` : ''} ${r.needs ? `data-dlneeds="${esc(r.path)}"` : ''}`,
-      status: word, stCls: `st-${r.status.toLowerCase()} ${dlNeeds(r) ? 'st-needs' : ''}`, stTip: tip, rel: r.rel, play: dlOpens(r), title: r.title, artist: r.artist,
+      tab: 'downloads', status: word, stCls: `st-${r.status.toLowerCase()}`, stTip: tip, rel: r.rel, play: dlOpens(r), title: r.title, artist: r.artist,
       songTip: dlOpens(r) ? `${r.rel}\nClick: play it below` : (r.path || r.rel || ''), d: libItem(r.rel), mtime: r.mtime,
       dateTip: r.mtime ? `${r.status === 'Downloading' ? 'Downloading' : r.rel ? 'Filed' : 'Downloaded'} · ${fmtDate(r.mtime * 1000)}` : '' }); });
   if (!out.length) out.push('<div class="hnote">Nothing on its way. New Soulseek downloads show up here.</div>');
