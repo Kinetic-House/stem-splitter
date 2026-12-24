@@ -38,6 +38,7 @@ node "$HERE/busy.test.js" "http://localhost:$PORT/" "${SHOTS:-$SB/shots}" || rc=
 node "$HERE/moving.test.js" "http://localhost:$PORT/" || rc=1  # quick moves: kept folder list, arrows, hover-ready rows (Andy 2026-12-22)
 node "$HERE/playrow.test.js" "http://localhost:$PORT/" || rc=1  # one player: a row plays at once, the waveform takes over (Andy 2026-12-24)
 node "$HERE/outline.test.js" "http://localhost:$PORT/" "${SHOTS:-$SB/shots}" || rc=1  # the whole outline at once while a song unpacks (Andy 2026-12-24)
+node "$HERE/stuck.test.js" "http://localhost:$PORT/" || rc=1  # the last song never plays on into the next one (Andy 2026-12-24)
 node "$HERE/popups.test.js" "http://localhost:$PORT/" || rc=1  # every question in the dark box, no old words (Andy 2026-12-20)
 node "$HERE/tips.test.js" "http://localhost:$PORT/" || rc=1  # one black hover box, name then actions (Andy 2026-12-24)
 node "$HERE/libscroll.test.js" "http://localhost:$PORT/" || rc=1  # the Library scrolls smoothly to the bottom (Andy 2026-12-24)
