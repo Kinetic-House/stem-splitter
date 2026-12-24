@@ -1499,3 +1499,6 @@ body.shell #footbar #probbtn{color:var(--needs-soft)}body.shell #footbar #probbt
 #rlhint.bubble .bfix{background:var(--tip-bg);color:var(--tip-text);border:0}
 #toast{background:var(--tip-bg);color:var(--tip-text)}#toast .tip{color:var(--tip-quiet)}
 .chcard{background:var(--tip-bg);color:var(--tip-text);border:0;border-radius:var(--radius-panel);box-shadow:0 6px 18px rgba(0,0,0,.55)}
+/* walkthrough Dec 24 #6: key pop-up when Keysh hasn't read the song: all 24 keys, major row over minor row */
+.waveask .la-b.keyall{display:grid;grid-template-columns:repeat(12,auto);gap:var(--sp-1);margin-bottom:var(--sp-2)}
+.waveask .la-b.keyall .la-card{width:auto;min-width:40px;padding:6px 8px;align-items:center}
