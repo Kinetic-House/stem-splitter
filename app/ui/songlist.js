@@ -46,15 +46,17 @@ function slStPick(tab, st) { S.stTop[slTab(tab)] = st; localStorage.setItem('ste
   if (tab === 'downloads') { S.dlSort = null; return dlRender(); }
   if (tab === 'export') { S.xSort = null; return xvRender(); }
   S.lsort = null; S.trayKey = null; listChanged(); renderTray(); }
-function slStMenu(h, e) { const tab = h.closest('#dlview') ? 'downloads' : h.closest('#xview') ? 'export' : 'home';
-  const o = SL_ORDER[tab], top = slStTop(tab), mark = (on) => on ? '✓ ' : '&nbsp;&nbsp;&nbsp;';
-  showCtx([['Statuses · pick one to show first', null], ...o.map((s) => [mark(s === top || (!top && s === o[0])) + esc(s), () => slStPick(tab, s === o[0] ? '' : s)])], e); }
-document.addEventListener('contextmenu', (e) => { const h = e.target.closest && e.target.closest('[data-sthd]'); if (!h) return; e.preventDefault(); e.stopPropagation(); slStMenu(h, e); }, true);
-// hover the Status heading for a beat (0.5 s) and the same menu opens; passing over it quickly does nothing (Andy Dec 24)
+function slStMenu(tab, e) { const o = SL_ORDER[tab], top = slStTop(tab), mark = (on) => on ? '✓ ' : '&nbsp;&nbsp;&nbsp;';
+  showCtx([['Statuses · pick one to show first', null], ...o.map((s) => [mark(s === top || (!top && s === o[0])) + esc(s), () => {
+    const t = $('[data-rp="home"]'); if (tab === 'home' && t && !t.classList.contains('on') && S.panel !== 'home') t.click();  // open the Library, then show that status first
+    slStPick(tab, s === o[0] ? '' : s); }])], e); }
+const slTabOf = (h) => h.closest('#dlview') ? 'downloads' : h.closest('#xview') ? 'export' : 'home';
+document.addEventListener('contextmenu', (e) => { const h = e.target.closest && e.target.closest('[data-sthd]'); if (!h) return; e.preventDefault(); e.stopPropagation(); slStMenu(slTabOf(h), e); }, true);
+// rest the mouse on the Library tab for a beat (0.5 s) and the status menu opens; passing over it quickly does nothing (Andy Dec 24)
 let slStTimer = 0;
-document.addEventListener('mouseover', (e) => { const h = e.target.closest && e.target.closest('[data-sthd]'); if (!h || h.contains(e.relatedTarget)) return;
-  clearTimeout(slStTimer); slStTimer = setTimeout(() => { if (!h.isConnected || !h.matches(':hover') || $('#ctx').style.display === 'block') return; const r = h.getBoundingClientRect(); slStMenu(h, { clientX: r.left, clientY: r.bottom + 2 }); }, 500); });
-document.addEventListener('mouseout', (e) => { const h = e.target.closest && e.target.closest('[data-sthd]'); if (h && !h.contains(e.relatedTarget)) clearTimeout(slStTimer); });
+document.addEventListener('mouseover', (e) => { const h = e.target.closest && e.target.closest('[data-rp="home"]'); if (!h || h.contains(e.relatedTarget)) return;
+  clearTimeout(slStTimer); slStTimer = setTimeout(() => { if (!h.isConnected || !h.matches(':hover') || $('#ctx').style.display === 'block') return; const r = h.getBoundingClientRect(); slStMenu('home', { clientX: r.left, clientY: r.bottom + 2 }); }, 500); });
+document.addEventListener('mouseout', (e) => { const h = e.target.closest && e.target.closest('[data-rp="home"]'); if (h && !h.contains(e.relatedTarget)) clearTimeout(slStTimer); });
 // rank of a status in the list: the picked status first, then process order
 function slStRank(tab, st) { const o = SL_ORDER[slTab(tab)], top = slStTop(tab), i = o.indexOf(st); return st === top ? -1 : i < 0 ? o.length : i; }
 // header cells: ar(k) = the sort arrow for column k; every column is drawn, a hidden one is hidden by the list's h-<key> class
