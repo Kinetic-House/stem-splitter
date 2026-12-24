@@ -181,7 +181,7 @@ def _lv_models():
         torch.load = real
     # Andy 09:39 Dec 22 ("do 1 and 2"): on the Mac's GPU (MPS). The package only knows CUDA, so it ran on the CPU;
     # on 3 R&B songs the MPS segments were identical to the stock call's, ~3x faster.
-    dev = "mps" if torch.backends.mps.is_available() else "cpu"
+    dev = "cuda" if torch.cuda.is_available() else "mps" if torch.backends.mps.is_available() else "cpu"  # cuda: the cloud listener
     for n in nets:
         n.to(dev).eval()
         # its LSTM start state is made on the CPU (or CUDA); make it on the models' device
@@ -190,9 +190,19 @@ def _lv_models():
     return _LV
 
 
+try:  # fn(path) -> the segments lv-chordia heard on a cloud GPU (app/cloud.py), or None; the cloud listener sets None
+    from cloud import segs as CLOUD_SEGS
+except ImportError:
+    CLOUD_SEGS = None
+
+
 def lv_segments(path) -> list:
     """[(start, end, Harte label)] from lv-chordia: the same steps as lv_chordia.chord_recognition (CQT, the 5
-    models averaged, the HMM decoder), with the models kept loaded between songs."""
+    models averaged, the HMM decoder), with the models kept loaded between songs. A reading the cloud listener made
+    from this same file is used instead of running the models here (Andy Dec 23, Lightning AI)."""
+    got = CLOUD_SEGS(path) if CLOUD_SEGS is not None else None
+    if got is not None:
+        return got
     L = _lv_models()
     R = L["R"]
     entry = R.DataEntry()

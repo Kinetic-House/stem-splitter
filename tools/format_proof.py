@@ -452,6 +452,7 @@ def fit_tempo(beats, y=None, sr=None, snap=0.02):
 _BT = None
 
 
+_BT_NAME = None  # the tracker loaded in this process
 BEAT_MODEL = None  # which tracker _beat_this loaded: "md_beat_this run1" or "beat_this final0"
 
 
@@ -463,13 +464,15 @@ def _beat_this():
     if md_beat_this isn't installed. STEMAPP_BEATS=beat_this forces the old one. Default = ONE model of the run1 ensemble:
     on Andy's 51 checked songs (Dec 21) it scored as well as all 3 (tempo 43 vs 41, Bar 1 24 vs 28, Beats row 39 vs 38,
     18 vs 19 ms from his markers) at 12 s a song instead of 31 (old Beat This: 1 s). STEMAPP_MD_MODELS=3 uses all 3."""
-    global _BT, BEAT_MODEL
+    global _BT, BEAT_MODEL, _BT_NAME
     if _BT is None:
         import os
         dev = "mps"
         try:
             import torch
-            if not torch.backends.mps.is_available():
+            if torch.cuda.is_available():  # the cloud listener (tools/cloud_scan) on a Lightning GPU
+                dev = "cuda"
+            elif not torch.backends.mps.is_available():
                 dev = "cpu"
         except Exception:  # noqa: BLE001
             pass
@@ -478,16 +481,17 @@ def _beat_this():
                 from md_beat_this.inference import File2Beats as MD
                 n = int(os.environ.get("STEMAPP_MD_MODELS") or 1)
                 _BT = MD(checkpoint_path="run1", device=dev, steps=8, snippets=True, num_models=n)
-                BEAT_MODEL = "md_beat_this run1"
+                BEAT_MODEL = _BT_NAME = "md_beat_this run1"
                 return _BT
             except ImportError:
                 pass
         from beat_this.inference import File2Beats
         _BT = File2Beats(checkpoint_path="final0", device=dev, dbn=False)
-        BEAT_MODEL = "beat_this final0"
+        BEAT_MODEL = _BT_NAME = "beat_this final0"
     return _BT
 
 
+CLOUD_BEATS = None  # app hook: fn(path) -> (beats, downs, model name) the cloud's beat model heard (app/cloud.py), or None
 TAPPED = None  # app hook: fn(path) -> the BPM Andy set by hand, or None
 FEEL = None  # app hook: fn(path, beats, downs, name_bpm) -> (beats, downs, note) or None
 
@@ -497,7 +501,13 @@ def song_beats(full_path):
     MIK's BPM in the name only picks the octave, because Beat This sometimes tracks 8th notes (Otis "Shake" 163 vs
     81, Sam Cooke 179 vs 88). Anything else off by more than 2% goes on the listen list.
     Returns (beats, downs, note)."""
-    beats, downs = _beat_this()(str(full_path))
+    global BEAT_MODEL
+    got = CLOUD_BEATS(full_path) if CLOUD_BEATS is not None else None
+    if got is not None:  # the same model's raw output, heard on a cloud GPU; every rule below still runs here
+        beats, downs, BEAT_MODEL = got
+    else:
+        beats, downs = _beat_this()(str(full_path))
+        BEAT_MODEL = _BT_NAME
     beats, downs = np.asarray(beats, float), np.asarray(downs, float)
     bpm = name_bpm(full_path)
     if FEEL is not None:  # the app's feel detection settles octave and 3:2 (ADR 0071); the name's BPM is only a hint

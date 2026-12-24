@@ -90,7 +90,7 @@ class H(BaseHTTPRequestHandler):
                 self.end_headers()
                 self.wfile.write(b)
             elif u.path == "/api/tree":
-                self._json(E.tree())
+                self._json(E.tree(fresh=q.get("fresh") == "1"))
             elif u.path == "/api/ls":
                 self._json(E.ls(q.get("rel", "")))
             elif u.path == "/api/library":

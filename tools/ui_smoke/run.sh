@@ -8,12 +8,12 @@ PORT=8771
 node "$HERE/status.test.js" >/dev/null || { echo "FAIL  song status rules (node tools/ui_smoke/status.test.js)"; exit 1; }
 if [ "${1:-}" = "--rebuild" ] || [ ! -f "$BASE" ]; then rm -rf "$SB"; mkdir -p "$SB"; python3 "$HERE/make_sandbox.py" >/dev/null || exit 1; tar czf "$BASE" -C "$(dirname "$SB")" "$(basename "$SB")"; fi
 pkill -f sandbox_server.py 2>/dev/null; sleep 0.5; rm -rf "$SB"; tar xzf "$BASE" -C "$(dirname "$SB")"
-( export STEMAPP_ROOT="$SB/Music Stems" STEMAPP_STATE="$SB/state" STEMAPP_HOME="$SB/Stem App" STEMAPP_NOTEBOOKS="$SB/nb" STEMAPP_PORT=$PORT
+( export STEMAPP_ROOT="$SB/Music Stems" STEMAPP_STATE="$SB/state" STEMAPP_HOME="$SB/Stem App" STEMAPP_NOTEBOOKS="$SB/nb" STEMAPP_SINGERS=off STEMAPP_PORT=$PORT
   cd "$HERE/../../app" && exec python3 "$HERE/sandbox_server.py" > "$SB/server.log" 2>&1 ) &
 for i in $(seq 40); do curl -s -o /dev/null "localhost:$PORT/" && break; sleep 0.5; done
 node "$HERE/smoke.js" "http://localhost:$PORT/" "${SHOTS:-$SB/shots}"; rc=$?
 pkill -f sandbox_server.py; sleep 0.5; rm -rf "$SB"; tar xzf "$BASE" -C "$(dirname "$SB")"  # a fresh library for the bar editor checks
-( export STEMAPP_ROOT="$SB/Music Stems" STEMAPP_STATE="$SB/state" STEMAPP_HOME="$SB/Stem App" STEMAPP_NOTEBOOKS="$SB/nb" STEMAPP_PORT=$PORT
+( export STEMAPP_ROOT="$SB/Music Stems" STEMAPP_STATE="$SB/state" STEMAPP_HOME="$SB/Stem App" STEMAPP_NOTEBOOKS="$SB/nb" STEMAPP_SINGERS=off STEMAPP_PORT=$PORT
   cd "$HERE/../../app" && exec python3 "$HERE/sandbox_server.py" > "$SB/server.log" 2>&1 ) &
 for i in $(seq 40); do curl -s -o /dev/null "localhost:$PORT/" && break; sleep 0.5; done
 node "$HERE/bars.test.js" "http://localhost:$PORT/" || rc=1
@@ -23,7 +23,7 @@ node "$HERE/rescan.test.js" "http://localhost:$PORT/" || rc=1  # one smart Resca
 node "$HERE/teach.test.js" "http://localhost:$PORT/" || rc=1  # one way Scan learns (Andy 2026-12-20)
 node "$HERE/bar1one.test.js" "http://localhost:$PORT/" || rc=1  # a new 1 always redraws the grid (Andy 2026-12-20)
 pkill -f sandbox_server.py; sleep 0.5; rm -rf "$SB"; tar xzf "$BASE" -C "$(dirname "$SB")"  # Check by hand needs songs nobody checked yet
-( export STEMAPP_ROOT="$SB/Music Stems" STEMAPP_STATE="$SB/state" STEMAPP_HOME="$SB/Stem App" STEMAPP_NOTEBOOKS="$SB/nb" STEMAPP_PORT=$PORT
+( export STEMAPP_ROOT="$SB/Music Stems" STEMAPP_STATE="$SB/state" STEMAPP_HOME="$SB/Stem App" STEMAPP_NOTEBOOKS="$SB/nb" STEMAPP_SINGERS=off STEMAPP_PORT=$PORT
   cd "$HERE/../../app" && exec python3 "$HERE/sandbox_server.py" > "$SB/server.log" 2>&1 ) &
 for i in $(seq 40); do curl -s -o /dev/null "localhost:$PORT/" && break; sleep 0.5; done
 node "$HERE/scandone.test.js" "http://localhost:$PORT/" "${SHOTS:-$SB/shots}" || rc=1  # test songs open with Scan's work done (Andy 2026-12-21)
@@ -38,18 +38,18 @@ node "$HERE/search.test.js" "http://localhost:$PORT/" "${SHOTS:-$SB/shots}" || r
 node "$HERE/fold.test.js" "http://localhost:$PORT/" "${SHOTS:-$SB/shots}" || rc=1  # fold the pads, waveform full width (Andy 2026-12-21)
 node "$HERE/monitor.test.js" "http://localhost:$PORT/" "${SHOTS:-$SB/shots}" || rc=1  # the one big-monitor shot (Andy 2026-12-18)
 pkill -f sandbox_server.py; sleep 0.5; rm -rf "$SB"; tar xzf "$BASE" -C "$(dirname "$SB")"  # a Parts test on SongFormer's parts (Andy 2026-12-22)
-( export STEMAPP_ROOT="$SB/Music Stems" STEMAPP_STATE="$SB/state" STEMAPP_HOME="$SB/Stem App" STEMAPP_NOTEBOOKS="$SB/nb" STEMAPP_PORT=$PORT
+( export STEMAPP_ROOT="$SB/Music Stems" STEMAPP_STATE="$SB/state" STEMAPP_HOME="$SB/Stem App" STEMAPP_NOTEBOOKS="$SB/nb" STEMAPP_SINGERS=off STEMAPP_PORT=$PORT
   cd "$HERE/../../app" && exec python3 "$HERE/sandbox_server.py" > "$SB/server.log" 2>&1 ) &
 for i in $(seq 40); do curl -s -o /dev/null "localhost:$PORT/" && break; sleep 0.5; done
 ( export STEMAPP_STATE="$SB/state" STEMAPP_PORT=$PORT; python3 "$HERE/seed_parts.py" >/dev/null ) && node "$HERE/parts.test.js" "http://localhost:$PORT/" "${SHOTS:-$SB/shots}" || rc=1
 pkill -f sandbox_server.py; sleep 0.5; rm -rf "$SB"; tar xzf "$BASE" -C "$(dirname "$SB")"  # songs Scan only listened to: no warp yet (Dec 21)
-( export SANDBOX_NO_ASD=1 STEMAPP_ROOT="$SB/Music Stems" STEMAPP_STATE="$SB/state" STEMAPP_HOME="$SB/Stem App" STEMAPP_NOTEBOOKS="$SB/nb" STEMAPP_PORT=$PORT
+( export SANDBOX_NO_ASD=1 STEMAPP_ROOT="$SB/Music Stems" STEMAPP_STATE="$SB/state" STEMAPP_HOME="$SB/Stem App" STEMAPP_NOTEBOOKS="$SB/nb" STEMAPP_SINGERS=off STEMAPP_PORT=$PORT
   cd "$HERE/../../app" && exec python3 "$HERE/sandbox_server.py" > "$SB/server.log" 2>&1 ) &
 for i in $(seq 40); do curl -s -o /dev/null "localhost:$PORT/" && break; sleep 0.5; done
 node "$HERE/scandone.test.js" "http://localhost:$PORT/" || rc=1  # a song with no warp still gets its 1 and Q's warp
 pkill -f sandbox_server.py; sleep 0.5; rm -rf "$SB"; tar xzf "$BASE" -C "$(dirname "$SB")"  # Downloads | Library | Exports (Andy Dec 23)
 python3 "$HERE/seed_downloads.py" "$SB" || rc=1
-( export STEMAPP_ROOT="$SB/Music Stems" STEMAPP_STATE="$SB/state" STEMAPP_HOME="$SB/Stem App" STEMAPP_NOTEBOOKS="$SB/nb" STEMAPP_PORT=$PORT STEMAPP_FILING_OFFLINE=1 STEMAPP_NO_AUTOSCAN=1
+( export STEMAPP_ROOT="$SB/Music Stems" STEMAPP_STATE="$SB/state" STEMAPP_HOME="$SB/Stem App" STEMAPP_NOTEBOOKS="$SB/nb" STEMAPP_SINGERS=off STEMAPP_PORT=$PORT STEMAPP_FILING_OFFLINE=1 STEMAPP_NO_AUTOSCAN=1
   cd "$HERE/../../app" && exec python3 "$HERE/sandbox_server.py" > "$SB/server.log" 2>&1 ) &
 for i in $(seq 40); do curl -s -o /dev/null "localhost:$PORT/" && break; sleep 0.5; done; sleep 3
 node "$HERE/downloads.test.js" "http://localhost:$PORT/" "${SHOTS:-$SB/shots}" || rc=1

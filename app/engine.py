@@ -94,6 +94,9 @@ def _fp():
         import feel
         format_proof.FEEL = lambda p, b, d, bpm: feel.decide(p, b, d, bpm, stem_path(Path(p), "drm"))
         format_proof.TAPPED = lambda p: andy_tempo((_nb().grid(Path(p)) or (0, 0, ""))[2])  # his tempo outranks the name's
+    if format_proof.CLOUD_BEATS is None:  # Andy Dec 23: beats heard on a Lightning GPU stand in for the Mac's (app/cloud.py)
+        import cloud
+        format_proof.CLOUD_BEATS = cloud.beats
     return format_proof
 
 
@@ -329,7 +332,9 @@ def set_rels() -> set:
     return _SET_RELS["rels"]
 
 
-def tree(max_depth: int = 3):
+def tree(max_depth: int = 3, fresh: bool = False):
+    if fresh:
+        forget_folders()
     out = []
     # Andy 02:55 Dec 23: the Library's folder counts are the songs it lists (heard by md_beat_this, or set by him);
     # the rest are on their way, in the Downloads tab
@@ -337,46 +342,31 @@ def tree(max_depth: int = 3):
     lib = {r for r, x in tm.items() if x.get("st") == "done" and str(x.get("beats_by") or "").startswith("md")}
     sets = set_rels()
 
-    def is_full_song(p: Path) -> bool:  # noqa: F811 (counts only Library songs)
-        if not _is_full_song(p):
-            return False
-        try:
-            r = path_to_rel(p)
-            return r in lib or r in sets
-        except Exception:  # noqa: BLE001
-            return False
+    shown = lib | sets
 
-    def walk(d: Path, depth: int):
-        try:
-            kids = sorted([k for k in d.iterdir() if k.is_dir() and not skip_dir(k.name)],
-                          key=lambda k: k.name.lower())
-        except OSError:
-            return
-        for k in kids:
-            # n = songs right in this folder (the Folders panel adds up the subfolders: Andy 2026-12-15 09:52)
-            try:
-                if depth + 1 < max_depth:
-                    n = sum(1 for p in k.iterdir() if p.is_file() and is_full_song(p))
-                else:  # the deepest folder listed counts everything under it (catalog: Era/Genre/Artist/Album/Song)
-                    n = sum(1 for dp, dns, fns in os.walk(k) for f in fns
-                            if not dp.endswith("/Stems") and is_full_song(Path(dp) / f))
-            except OSError:
-                n = 0
-            out.append({"rel": path_to_rel(k), "name": k.name, "depth": depth, "n": n})
+    def count(rels) -> int:
+        return sum(1 for r in rels if r in shown)
+
+    def walk(d: str, r: str, depth: int):  # the folder walk remembers each folder until it changes (_listing)
+        for name in sorted(_listing(d)[1], key=str.lower):
+            k, kr = os.path.join(d, name), f"{r}/{name}" if r else name
+            songs, _ = _listing(k)
+            if depth + 1 < max_depth:  # n = songs right in this folder (the Folders panel adds up the subfolders)
+                n = count(f"{kr}/{x}" for x in songs)
+            else:  # the deepest folder listed counts everything under it (catalog: Era/Genre/Artist/Album/Song)
+                n = count(songs_under(kr))
+            out.append({"rel": kr, "name": name, "depth": depth, "n": n})
             if depth + 1 < max_depth:
-                walk(k, depth + 1)
+                walk(k, kr, depth + 1)
 
     if ROOT.is_dir():
-        try:
-            n0 = sum(1 for p in ROOT.iterdir() if p.is_file() and is_full_song(p))
-        except OSError:
-            n0 = 0
+        n0 = count(_listing(str(ROOT))[0])
         out.insert(0, {"rel": "", "name": ROOT.name, "depth": 0, "n": n0})
-        walk(ROOT, 1)
+        walk(str(ROOT), "", 1)
     for pre, base in extra_roots().items():  # Stem App/Reference songs, listed after the library
         if pre == REF and base.is_dir():
-            out.append({"rel": pre, "name": base.name, "depth": 0, "n": sum(1 for p in base.iterdir() if p.is_file() and is_full_song(p))})
-            walk(base, 1)
+            out.append({"rel": pre, "name": base.name, "depth": 0, "n": count(f"{pre}/{x}" for x in _listing(str(base))[0])})
+            walk(str(base), pre, 1)
     return {"root": str(ROOT), "folders": out, "online": ROOT.is_dir()}
 
 
@@ -396,15 +386,58 @@ def ls(rel: str):
     return {"rel": rel, "name": d.name, "files": files}
 
 
+_DIRS: dict = {}  # folder -> (its mtime_ns, [song file names], [sub folders], read at): the library walk's memory
+DIRS_FRESH_S = 1800  # a folder is read again after this anyway (a drive whose folder times don't move); Refresh folders now
+
+
+def _listing(d: str):
+    """A folder's songs and sub folders, read again only when the folder changed (its mtime moves whenever a file
+    or folder in it is added, removed or renamed). Andy 03:41 UTC Dec 24, "why is library just stuck loading?":
+    the walk of 7,015 folders took 7-11 s on every Library load, even when nothing had changed."""
+    try:
+        mt = os.stat(d).st_mtime_ns
+    except OSError:
+        _DIRS.pop(d, None)
+        return [], []
+    h = _DIRS.get(d)
+    if h and h[0] == mt and time.time() - h[3] < DIRS_FRESH_S:
+        return h[1], h[2]
+    songs, subs = [], []
+    try:
+        with os.scandir(d) as it:
+            for e in it:
+                try:
+                    if e.is_dir(follow_symlinks=False):
+                        if not skip_dir(e.name):
+                            subs.append(e.name)
+                    elif is_full_song(Path(e.name)):
+                        songs.append(e.name)
+                except OSError:
+                    continue
+    except OSError:
+        return [], []
+    songs.sort()
+    subs.sort()
+    _DIRS[d] = (mt, songs, subs, time.time())
+    return songs, subs
+
+
+def forget_folders():
+    """Refresh folders: the next walk reads every folder again."""
+    _DIRS.clear()
+
+
 def songs_under(rel: str):
     d = rel_to_path(rel)
+    base = path_to_rel(d) if rel else ""
     out = []
-    for dp, dns, fns in os.walk(d):
-        dns[:] = sorted(n for n in dns if not skip_dir(n))
-        for n in sorted(fns):
-            p = Path(dp) / n
-            if is_full_song(p):
-                out.append(path_to_rel(p))
+
+    def walk(dp: str, r: str):
+        songs, subs = _listing(dp)
+        out.extend(f"{r}/{n}" if r else n for n in songs)
+        for n in subs:
+            walk(os.path.join(dp, n), f"{r}/{n}" if r else n)
+    walk(str(d), base)
     return out
 
 
@@ -1139,7 +1172,41 @@ def _analyze_song_(sp: str, keys_too: bool = True) -> dict:
     except Exception as e:  # noqa: BLE001
         out["pre_err"] = str(e)
     tick("checks")
+    try:  # the pipeline map's suggestion 1 (build order step 3, Andy 23:47 UTC Dec 23): the workers finish their own songs
+        _finish_heard(s, out)
+    except Exception as e:  # noqa: BLE001  the parent hears what's missing itself, as before
+        out["finish_err"] = str(e)[:200]
+    tick("finish")
     return out
+
+
+def _finish_heard(s: Path, out: dict):
+    """The listening that used to run one song at a time in the parent ("warp+flags", ~14 s a song on Dec 23, the
+    bottleneck once 4 workers listen), heard here in the worker instead. Writes nothing the parent writes: the
+    half-speed fill comes back in out["filled"], each stem's first sound in out["firsts"], and the hits go into
+    their own per-song cache file (hits.song_hits), where the parent finds them."""
+    import numpy as np
+    b, d, note = np.asarray(out["b"], float), np.asarray(out["d"], float), out["note"]
+    if out.get("new_beats"):
+        b, d, note = fill_half(s, b, d, note)
+        out["filled"] = {"b": np.asarray(b, float).tolist(), "d": np.asarray(d, float).tolist(), "note": note}
+    aps = _aps()
+    import tuning
+    tp = tuning.current(s)
+    sdb = dict(aps.START_DB)
+    sdb.update({k: float(tp["start"][k]) for k in ("drm", "ton", "vox")})
+    firsts = {}
+    for typ in ("drm", "ton", "vox"):
+        f = stem_path(s, typ)
+        if f:
+            st = f.stat()
+            t0 = aps.stem_first_sound(f, s, float(sdb[typ]))
+            firsts[typ] = {"stem": str(f), "size": int(st.st_size), "mtime": int(st.st_mtime), "db": float(sdb[typ]),
+                           "t": None if t0 is None else float(t0)}
+    out["firsts"] = firsts
+    if all(v["t"] is not None for v in firsts.values()):  # a silent stem is deleted first, which changes the hits
+        import hits as H
+        H.band_hits(s, b, d)
 
 
 def ratio_beats(beats, r: float, bar1=None):
@@ -4066,7 +4133,9 @@ def _drop_and_clips(s, r, marks, answers, pre=None, writer=None):
         return None
     JOB.update(step="Listening", song=s.name)
     if pre.get("new_beats"):
-        b, d, note = fill_half(s, np.asarray(pre["b"], float), np.asarray(pre["d"], float), pre["note"])
+        fl = pre.get("filled")  # heard in the worker (_finish_heard)
+        b, d, note = ((np.asarray(fl["b"], float), np.asarray(fl["d"], float), fl["note"]) if fl
+                      else fill_half(s, np.asarray(pre["b"], float), np.asarray(pre["d"], float), pre["note"]))
         store_beats(s, b, d, note, model=pre.get("beat_model"))
         meter_guess(s, b, d)
     b, d, note = beats_for(s)
@@ -4081,7 +4150,7 @@ def _drop_and_clips(s, r, marks, answers, pre=None, writer=None):
         _log(f"{s.name}: no beat found; set aside as No beat")
         return None
     tray_step(r, "grid", "ok")
-    firsts = set_aside_silent(s)
+    firsts = set_aside_silent(s, pre.get("firsts"))
     flags = []
     try:
         import hits as H
@@ -4108,7 +4177,7 @@ BAR1_GUESS_HOW = "md_beat_this's first 1 with music"
 BAR1_GUESS_V = 3  # 3: Bar 1 where the steady beat starts, pickups skipped (Andy 09:3x Dec 21). 2: a song that starts without drums: the first note (Andy's card 04:21 UTC Dec 21)  # how Scan's Bar 1 guess is saved (drop_how) since Dec 21
 
 
-def set_aside_silent(song: Path) -> dict:
+def set_aside_silent(song: Path, heard: dict | None = None) -> dict:
     """Each stem's first sound over its level (drums -20 dB, Tonal/Vocals -40 dB); a stem with nothing but bleed is
     DELETED for good (Andy 23:21 UTC Dec 23: no Trash, no Silent stems folder) and its tag saved in the song's
     "silent_stems" mark, so the stem column greys that header. Kept in the folder's warp-stems log (song_info reads
@@ -4120,11 +4189,18 @@ def set_aside_silent(song: Path) -> dict:
     sdb.update({k: float(tp["start"][k]) for k in ("drm", "ton", "vox")})
     out, log = {}, []
     gone = set(silent_stems(song))
+    heard = heard or {}
     for typ in ("drm", "ton", "vox"):
         f = stem_path(song, typ)
         if not f:
             continue
-        t0 = aps.stem_first_sound(f, song, float(sdb[typ]))
+        h = heard.get(typ) or {}
+        try:  # heard in a worker (_finish_heard): used only for the very same file at the same level
+            same = h.get("stem") == str(f) and h.get("db") == float(sdb[typ]) and \
+                (h.get("size"), h.get("mtime")) == (int(f.stat().st_size), int(f.stat().st_mtime))
+        except OSError:
+            same = False
+        t0 = h["t"] if same else aps.stem_first_sound(f, song, float(sdb[typ]))
         if t0 is not None and "Silent stems" in str(f.parent):  # set aside by the splitter (one -20 dB line) or an old Scan, but it plays
             home = stems_dir(song)
             home.mkdir(parents=True, exist_ok=True)
@@ -4146,7 +4222,7 @@ def set_aside_silent(song: Path) -> dict:
         tmp = lf.with_name(lf.name + f".{threading.get_ident()}.tmp")
         tmp.write_text(json.dumps(list(old.values()), indent=1))
         os.replace(tmp, lf)
-    if gone != set(silent_stems(song)):
+    if gone != set(mark_of(song).get("silent_stems") or []):
         save_mark(song, silent_stems=sorted(gone))
     return out
 
@@ -4155,12 +4231,15 @@ def silent_stems(song: Path) -> list:
     """The song's stems that had no sound: deleted by Scan (the "silent_stems" mark), or an old one still waiting in
     Stem App/Silent stems."""
     tags = set(mark_of(song).get("silent_stems") or [])
-    for typ in ("drm", "ton", "vox"):
-        f = stem_path(song, typ)
+    have = {typ: stem_path(song, typ) for typ in ("drm", "ton", "vox")}
+    split = any(f and "Silent stems" not in str(f.parent) for f in have.values())
+    for typ, f in have.items():
         if f and "Silent stems" in str(f.parent):
             tags.add(typ)
         elif f:
             tags.discard(typ)  # a new split brought it back
+        elif split:  # the splitter writes only the stems over its level (Dec 24 split: "2 stems (no vocals above
+            tags.add(typ)  # threshold)"), so a song with stems and none of this kind has a silent one
     return sorted(tags)
 
 
@@ -4362,6 +4441,11 @@ def _after_clips(s, r, answers, pre, flags, b, note, t0, t1, took):
             sig = None
         tray_update(r, st="done", flags=flags, reviewed=False, done_at=time.time(), scan_v=SCAN_VERSION, scan_sig=sig, saved_off=0.0, **pile)
         JOB["done"] += 1
+        try:  # Andy's grill Q11: the main artist's sex backs the vocal kind; looked up once per artist (singers.py)
+            import singers
+            singers.sex_of(singers.song_artist(s))
+        except Exception as e:  # noqa: BLE001
+            _log(f"{s.name}: singer lookup skipped ({e})")
         try:  # Andy Dec 23 23:04-23:05: a scanned song is named "Artist - Song [Key BPM] (stem)"
             import keyname
             keyname.after_scan(s)
@@ -4692,7 +4776,7 @@ def _split(folder: Path, songs: list[Path], tries: int = 3):
         link.mkdir(parents=True)
         for s in todo:
             (link / (base_name(s) + s.suffix)).symlink_to(s)
-        cmd = [MODAL, "run", str(REPO / "modal_app.py"), "--folder", str(link), "--warp-first", "--fmt", "flac", "--cap", "100000"]
+        cmd = [MODAL, "run", str(REPO / "modal_app.py") + "::main", "--folder", str(link), "--warp-first", "--fmt", "flac", "--cap", "100000"] + (["--listen"] if one_trip() else [])
         _log(f"split ({len(todo)} songs{', try ' + str(attempt) if attempt > 1 else ''}): " + " ".join(cmd[1:]))
         env = dict(os.environ, PYTHONUNBUFFERED="1")
         p = subprocess.Popen(cmd, cwd=str(REPO), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=env)
@@ -4723,6 +4807,7 @@ def _split(folder: Path, songs: list[Path], tries: int = 3):
                 break
         seen = _move_stems(link, dest, dests)
         _log(f"split: {seen} stem files moved to {dest}")
+        _take_heard(link)
         if p.returncode not in (0, None) and not hung:
             _log(f"split: modal exited with {p.returncode}")
         if not hung:
@@ -4745,8 +4830,8 @@ def _split_stream(folder: Path, feed, split_done: set):
     if link.exists():
         shutil.rmtree(link)
     link.mkdir(parents=True)
-    cmd = [MODAL, "run", str(REPO / "modal_app.py"), "--folder", str(link), "--warp-first", "--fmt", "flac",
-           "--cap", "100000", "--stream", "--checked"]
+    cmd = [MODAL, "run", str(REPO / "modal_app.py") + "::main", "--folder", str(link), "--warp-first", "--fmt", "flac",
+           "--cap", "100000", "--stream", "--checked"] + (["--listen"] if one_trip() else [])
     _log("split (streaming): " + " ".join(cmd[1:]))
     p = subprocess.Popen(cmd, cwd=str(REPO), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
                          env=dict(os.environ, PYTHONUNBUFFERED="1"))
@@ -4782,6 +4867,7 @@ def _split_stream(folder: Path, feed, split_done: set):
             dest = stems_dir(songs[0])
         if dest is not None and _move_stems(link, dest):
             last["t"] = time.time()
+        _take_heard(link)
         for s in songs:
             if str(s) not in split_done and song_status(s):
                 split_done.add(str(s))
@@ -4810,6 +4896,22 @@ def _split_stream(folder: Path, feed, split_done: set):
         if str(s) not in split_done:
             split_done.add(str(s))
             tray_step(path_to_rel(s), "split", "ok" if song_status(s) else "failed")
+
+
+def one_trip() -> bool:
+    """The one Modal trip (Andy 23:29 UTC Dec 23): a split also hears beats, chords and parts on the same upload.
+    Setting "oneTrip", off until the 24-song check on Lab run 6 matches the Mac (tools/cloud_scan/mac.py compare)."""
+    return bool(settings().get("oneTrip"))
+
+
+def _take_heard(link: Path):
+    try:
+        import cloud
+        n = cloud.take_split(link)
+        if n:
+            _log(f"split: kept beats, chords and parts heard on Modal for {n} song(s)")
+    except Exception as e:  # noqa: BLE001  without them Scan hears the song on the Mac, as before
+        _log(f"split: cloud results not kept ({e})")
 
 
 def _split_state(link: Path) -> dict:

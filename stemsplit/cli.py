@@ -12,7 +12,7 @@ move or rename is logged so it can be undone. Nothing is ever deleted.
   stemsplit rename-apply <folder> [--plan CSV]     rename, logged to rename-log.jsonl
   stemsplit rename-undo  <folder>
   stemsplit cost         <folder>               4. estimate and this month's Modal spend
-  modal run modal_app.py --folder <folder>         split stems on Modal (trims as it goes)
+  modal run modal_app.py::main --folder <folder>         split stems on Modal (trims as it goes)
   stemsplit stems <folder> [--limit N]             local test run on the Mac (slow)
   stemsplit trim-preview <folder>               5. for stems made elsewhere: what a trim would do
   stemsplit trim-apply   <folder>                  trim, move silent stems to the review folder

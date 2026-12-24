@@ -86,14 +86,14 @@ stemsplit rename-undo "$F"      # reverses it
 ### 4. Split stems on Modal
 
 ```bash
-modal run modal_app.py --folder "$F" --dry-run
+modal run modal_app.py::main --folder "$F" --dry-run
 ```
 Prints the cost check: songs, estimate (about 1.6 cents a song), this month's Modal spend and
 how many fit under the $30 cap.
 
 ✋ **Checkpoint.** If the numbers look right:
 ```bash
-caffeinate -dimsu modal run modal_app.py --folder "$F" 2>&1 | tee "$F/stem-run.log"
+caffeinate -dimsu modal run modal_app.py::main --folder "$F" 2>&1 | tee "$F/stem-run.log"
 ```
 - Stems land in `<folder>/Stems`, named like `tonal [Am - 113] Sade - Mr. Wrong.mp3`, already
   trimmed.

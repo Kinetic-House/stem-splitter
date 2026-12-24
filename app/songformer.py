@@ -33,7 +33,7 @@ import engine as E
 DIR = E.STATE / "songformer"
 LABELS = {"intro": "Intro", "verse": "Verse", "pre-chorus": "Pre", "prechorus": "Pre", "pre_chorus": "Pre", "pre": "Pre",
           "chorus": "Chorus", "bridge": "Bridge", "inst": "Instrumental", "instrumental": "Instrumental",
-          "outro": "Outro", "silence": None, "end": None}
+          "outro": "Outro", "silence": None, "end": None, "start": None}  # "start": All-In-One's silence before the music
 LATE_SLACK = 1.0     # beats: an Intro's first sound up to a beat after a bar line still starts on that line
 UNSURE_BEATS = 1.0   # beats: a start moved further than this to reach a 1 is drawn orange
 
@@ -121,11 +121,12 @@ def to_parts(segments, beat_of, bar: int = 4, lead_of=None) -> list:
             for r in out]
 
 
-def parts_for(song: Path, rel: str | None = None) -> list | None:
-    """Scan's parts for a song from SongFormer's file, on its warp; None when there is no file or no warp yet."""
+def parts_for(song: Path, rel: str | None = None, segs=None) -> list | None:
+    """Scan's parts for a song from SongFormer's file (or segs, another model's segments: the All-In-One test), on its
+    warp; None when there is no file or no warp yet."""
     from warpmap import WarpMap
     rel = rel or E.path_to_rel(song)
-    segs = load(rel)
+    segs = load(rel) if segs is None else segs
     if segs is None:
         return None
     wm = WarpMap.of(song)

@@ -2,9 +2,9 @@
 // ---------- library ----------
 // Andy 22:33 Dec 22 (speed): walking the whole 4TB for the folder list took 0.4-5 s on every reload. The last list is kept
 // in the browser and shown at once; the fresh walk runs at the same time and quietly replaces it when a folder changed.
-async function loadTree() {
+async function loadTree(reread) {
   let kept = null; try { kept = JSON.parse(localStorage.getItem('stemapp.tree') || 'null'); } catch (x) { kept = null; }
-  const fresh = api('/api/tree', undefined, !!kept);
+  const fresh = api('/api/tree' + (reread ? '?fresh=1' : ''), undefined, !!kept);
   if (kept && kept.online && (kept.folders || []).length) {
     treeTake(kept); renderTree(); const open = openFolder(S.folder);
     fresh.then((t) => { const was = JSON.stringify(kept.folders); localStorage.setItem('stemapp.tree', JSON.stringify(t));
@@ -26,7 +26,7 @@ function renderTree() {
     + (on ? '<span class="cwatch" title="Watching this folder: new songs dropped in start by themselves (⋯ menu to stop)">' + ic('eye', 12) + '</span>' : '');
 }
 // Rescan + Watch folder moved from the top bar into the library's ⋯ menu (Andy 04:07)
-async function rescanDrive() { status('Refreshing folders…', 2000); const keep = S.folder; localStorage.removeItem('stemapp.tree'); await loadTree(); status(keep && keep !== S.folder ? 'Folders refreshed · the open folder moved' : 'Folders refreshed'); }
+async function rescanDrive() { status('Refreshing folders…', 2000); const keep = S.folder; localStorage.removeItem('stemapp.tree'); await loadTree(true); status(keep && keep !== S.folder ? 'Folders refreshed · the open folder moved' : 'Folders refreshed'); }
 // Andy 15:42 Dec 18: in Check only the test's songs are read; leaving Check reads the whole folder (setTab)
 // Andy 17:54 Dec 20 ("make switching library lists feel faster"): every list read is kept (LIB_KEPT). Going back to a
 // list shows the kept one at once (shown(), before the server answers) and the fresh one replaces it when it comes;

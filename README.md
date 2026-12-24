@@ -31,8 +31,8 @@ stemsplit dupes-apply  "/path/to/music"     # move extras to Duplicates (dupes-u
 stemsplit rename-plan  "/path/to/music"     # writes rename-plan.csv, changes nothing
 stemsplit rename-apply "/path/to/music"     # after reviewing/editing the CSV (rename-undo reverses)
 
-modal run modal_app.py --folder "/path/to/music" --dry-run   # cost check only
-modal run modal_app.py --folder "/path/to/music"             # cloud GPUs
+modal run modal_app.py::main --folder "/path/to/music" --dry-run   # cost check only
+modal run modal_app.py::main --folder "/path/to/music"             # cloud GPUs
 stemsplit stems "/path/to/music" --limit 1                   # local test on the Mac (MPS/CPU, slow)
 
 stemsplit trim-preview "/path/to/stems"     # for stems made elsewhere
