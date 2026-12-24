@@ -1464,3 +1464,6 @@ body.shell #footbar #probbtn{color:var(--needs-soft)}body.shell #footbar #probbt
 #hlpanel .hljob{padding:6px var(--sp-2);background:var(--grey-800);border-radius:var(--radius)}#hlpanel .hljob b{font-weight:400;color:var(--grey-0,#fff)}
 #hlpanel .hlbar{height:3px;margin:6px 0 var(--sp-1);background:var(--grey-700);border-radius:2px}#hlpanel .hlbar i{display:block;height:3px;border-radius:2px;background:var(--ring-done)}
 #hlpanel .hlbar.run i{background:var(--needs)}
+
+/* Andy's card Dec 24: the header's song name reads like a Library row (title white 500, artist grey); the artist cuts off first */
+#rksong .nm b,#songbar .nm b{font-weight:500;color:var(--grey-0)}#rksong .nm .sart,#songbar .nm .sart{color:var(--grey-350);font-weight:400}
