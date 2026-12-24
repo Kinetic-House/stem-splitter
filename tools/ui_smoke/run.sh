@@ -30,6 +30,7 @@ pkill -f sandbox_server.py; sleep 0.5; rm -rf "$SB"; tar xzf "$BASE" -C "$(dirna
 for i in $(seq 40); do curl -s -o /dev/null "localhost:$PORT/" && break; sleep 0.5; done
 node "$HERE/scandone.test.js" "http://localhost:$PORT/" "${SHOTS:-$SB/shots}" || rc=1  # test songs open with Scan's work done (Andy 2026-12-21)
 node "$HERE/hand.test.js" "http://localhost:$PORT/" || rc=1  # warp a song by hand, tempo from his markers (Andy 2026-12-20)
+node "$HERE/allright.test.js" "http://localhost:$PORT/" || rc=1  # Cmd+Enter = Scan right on the rest of a test song (Andy Dec 24)
 node "$HERE/undo.test.js" "http://localhost:$PORT/" || rc=1  # one Undo list in the footer (Andy 2026-12-20)
 node "$HERE/footer.test.js" "http://localhost:$PORT/" "${SHOTS:-$SB/shots}" || rc=1  # the footer: notes left, progress centre, ⚠ N + History right (Andy 2026-12-23)
 node "$HERE/busy.test.js" "http://localhost:$PORT/" "${SHOTS:-$SB/shots}" || rc=1  # one busy sign while the app loads or works (Andy 2026-12-20)
