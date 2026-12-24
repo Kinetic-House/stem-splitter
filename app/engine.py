@@ -3691,6 +3691,26 @@ def md_redo_start(answers: dict | None = None) -> dict:
     return {"n": len(rels), "undo": stamp}
 
 
+def scan_songs(rels: list) -> dict:
+    """The main button's "Split and scan N songs" (Downloads) and "Scan N songs" (Library), Andy's grill Dec 24 2026:
+    one press, no questions. Songs never scanned are split (if they have no stems) and scanned; songs the old Beat This
+    heard are redone with md_beat_this like the overnight redo (his work is never touched; undo in History)."""
+    if JOB["running"]:
+        raise RuntimeError("a run is already going")
+    want = [r for r in dict.fromkeys(rels or []) if isinstance(r, str) and r and rel_to_path(r).is_file()]
+    tr = {x["rel"]: x for x in tray()}
+    redo_ok = set(md_redo_rels())
+    redo = [r for r in want if r in redo_ok]
+    fresh = [r for r in want if r not in redo_ok and (r not in tr or tr[r].get("st") in ("waiting", "queued", "failed"))]
+    todo = fresh + redo
+    if not todo:
+        return {"n": 0}
+    stamp = rescan_start(redo, md_redo=True) if redo else None
+    a = {k: v for k, v in _read(STATE / "last-answers.json", {}).items() if k != "from"}
+    start_batch(a, todo)
+    return {"n": len(todo), "undo": stamp}
+
+
 def _scan_made(song: Path, asd: Path) -> bool:
     """An .asd the app wrote and nobody re-saved in Live (its hash is still in the app's ledger)."""
     try:

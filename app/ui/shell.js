@@ -48,8 +48,9 @@ function shellInit() {
   const frame = document.createElement('div'); frame.id = 'frame'; const lcol = document.createElement('div'); lcol.id = 'lcol';
   main.parentElement.insertBefore(frame, main); lcol.append(tb, main);
   const rp = document.createElement('aside'); rp.id = 'rpanel'; rp.setAttribute('aria-label', 'Home, Lab, Export and the song rack');
-  rp.innerHTML = `<div id="rphd"><span class="rptabs" role="tablist"></span><span style="flex:1"></span><button id="rpgo" class="go"></button></div><div id="rptop"></div><div id="rpbot"></div>`;
+  rp.innerHTML = `<div id="rphd"><span class="rptabs" role="tablist"></span><span style="flex:1"></span></div><div id="rptop"></div><div id="rpbot"></div>`;
   // Andy 19:38 Dec 23: the settings button sits at the very right of the top bar, as a gear (was ⋯ beside the tabs)
+  tb.insertAdjacentHTML('beforeend', '<button id="rpgo" class="go xp" hidden></button>');  // Andy's grill Dec 24: the main button, top right left of ⋯ (maingo.js)
   tb.insertAdjacentHTML('beforeend', `<button id="rppref" class="rpico" title="Settings (⌘,), Refresh folders, Lab" aria-label="More: Settings, Refresh folders, Lab" aria-haspopup="menu" aria-expanded="false">${ic('more', 16)}</button>`);
   frame.append(rp, lcol); document.body.classList.toggle('padsfold', S.padsFold); requestAnimationFrame(padsFoldWidth);
   const fb = $('#footbar'); if (fb) { frame.after(fb); const sp = document.createElement('div'); sp.id = 'rpstrip'; sp.hidden = true; fb.prepend(sp); }  /* Andy 20:18 Dec 18: the Checking / Scan strip lives at the far left of the footer */  // Andy 23:44 Dec 17: app-wide notes + scan progress in a thin footer the full width of the window, like Live's status bar
@@ -77,7 +78,7 @@ function shellInit() {
   setTab(S.tab, true);
   RES.init();
   if (typeof testsInit === 'function') testsInit();
-  if (typeof dlInit === 'function') dlInit();
+  if (typeof dlInit === 'function') dlInit(); if (typeof mgInit === 'function') mgInit();
 }
 function rpFit() { const lib = $('#lib'), tb = $('#topbar'), hd = $('#rphd'), top = $('#rptop'); if (!lib || !tb || !hd || !top) return;
   const tall = !S.padsFold && S.stepOpen && S.panel === 'tests' && S.tab !== 'learn' && innerHeight >= 1000 ? Math.round(0.6 * innerHeight - $('#rphd').offsetHeight) : 0;  // Andy 20:28 Dec 18: a score bar's page gets a taller panel on a big monitor (the pads shrink)
@@ -290,16 +291,7 @@ function rpRender(force) {
   const tabs = rp.querySelector('.rptabs'), th = rpTabsHtml(); if (tabs && tabs.dataset.h !== th) { tabs.dataset.h = th; tabs.innerHTML = th; }
   for (const b of rp.querySelectorAll('[data-rp]')) { const on = b.dataset.rp === S.panel; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); }
   document.body.classList.toggle('xsetopen', !!S.rpSetOpen && S.panel === 'export');  // Export settings use the left panel
-  const go = $('#rpgo');
-  // Andy 16:59 Dec 16: the corner button follows the tab: the lightbulb on Tests (lit while learning), Export on
-  // Export, none on Home
-  const xp = !learn && S.panel === 'export', bulb = learn && S.panel !== 'tests';  // Andy 01:47 Dec 18: on Tests, Check is in the test box (tests.js checkBtnHtml); the corner bulb is only the stop button while checking elsewhere
-  go.hidden = !xp && !bulb; go.classList.toggle('lit', learn);  // on Export, 'lit' = settings open (set below)
-  // Andy 20:09 Dec 16: on Export the button is an export icon, the same place and style as the lightbulb
-  if (xp) { go.innerHTML = ICON.exp; go.dataset.sh = 'xset'; go.disabled = false;  /* Andy 02:56 Dec 18: Export settings */ go.classList.toggle('lit', !!S.rpSetOpen);
-    go.setAttribute('aria-pressed', String(!!S.rpSetOpen)); go.title = S.rpSetOpen ? 'Back to the songs sent to Live' : 'Export: check the rack settings, then send'; go.setAttribute('aria-label', 'Export'); }
-  else { go.innerHTML = ICON.bulb; go.dataset.sh = learn ? 'learnoff' : 'learn'; go.disabled = false; go.setAttribute('aria-pressed', String(learn));
-    go.title = learn ? 'Checking: click to stop (Esc)' : testRun() ? `Check: start ${testRun().name} (its songs first, one question at a time)` : S.panel === 'tests' && S.tests ? 'Check: make the next test run and start it' : 'Check: go through the songs Scan isn\'t sure of, one question at a time'; go.setAttribute('aria-label', learn ? 'Stop checking' : 'Check'); }
+  if (typeof mgRender === 'function') mgRender();  // the main button (maingo.js, Andy's grill Dec 24) replaces the corner bulb and Export arrow
   // Andy 16:59 Dec 17: on Tests the song's steps moved to the Results view over the waveform (results.js); the panel
   // keeps the test results, pinned to its bottom. While checking, the steps list stays on top as before.
   const top = $('#rptop'), body = learn ? (S.panel === 'tests' ? testsHtml() + songScoreHtml() : songScoreHtml()) :  // Andy 16:46 Dec 18: the whole test on top, this song (steps + question) at the bottom
@@ -417,8 +409,8 @@ function xvHtml() {
       stTip: [r.st === 'Set' ? 'Set, not sent to Live yet' : r.st === 'Exporting' ? 'Going to Live now' : `Sent to Live ${sentAgo(r.at)}`, S.xnames[r.rel] ? `Rack in Live: ${S.xnames[r.rel]}` : '', tags(r.x)].filter(Boolean).join('\n'),
       rel: r.rel, play: true, title: t, artist: a, songTip: `${r.rel} · click: open it below`, d: libItem(r.rel), mtime: r.at,
       dateTip: r.at ? `${r.st === 'Set' ? 'Set' : r.st === 'Exporting' ? 'Exporting' : 'Exported'} · ${new Date(r.at * 1000).toLocaleString()}` : '' }); }).join('');
-  const foot = `<div class="xvfoot"><span class="mut">Songs go to Live only from here. Right-click a set song in the Library › Send to Export, or drag it onto the Exports tab.</span>${un.length ? `<button class="tb" data-sh="sendold" title="Write the racks of these set songs into Live\'s folder">Send ${un.length} set song${un.length === 1 ? '' : 's'}</button>` : ''}</div>`;
-  return `<div class="lbody slist h-scan" style="${slVars('export', c, SL_NOSCAN)}">${slHeadHtml('export', slArrow(S.xSort), SL_NOSCAN)}${rows || '<div class="hnote">No set songs yet. Set a song in the Library and it shows up here.</div>'}</div>${foot}`;
+  // Andy's card 06:34 Dec 24: no bottom strip; the main button (top right) exports, the how-to shows only when the list is empty
+  return `<div class="lbody slist h-scan" style="${slVars('export', c, SL_NOSCAN)}">${slHeadHtml('export', slArrow(S.xSort), SL_NOSCAN)}${rows || '<div class="hnote">No set songs yet. Set a song in the Library, then right-click it › Send to Export or drag it onto this tab.</div>'}</div>`;
 }
 function xvRender() {
   const panes = $('#panes'); if (!panes) return; let v = $('#xview');
@@ -468,7 +460,7 @@ async function shAct(k) {
   if (k === 'pause') { try { const r = await api('/api/job/stop', {}); if (!r.ok) status(r.why || 'Nothing to stop', 4000); } catch (x) { status(x.message, 4000); } return refreshTray(); }
   if (k === 'learn') return S.panel === 'tests' && typeof testsLearn === 'function' ? testsLearn() : setTab('learn');
   if (k === 'mine') { if (S.panel !== 'tests') setTab('tests'); return checkMine(); }  // Andy 23:32 Dec 18: one Check; his own songs come after the test, on the Lab tab
-  if (k === 'learnoff') { S.checkMine = false; localStorage.removeItem('stemapp.checkMine'); if (typeof railsLeave === 'function' && typeof railsOn === 'function' && railsOn()) railsLeave(); return setTab(S.panel); }
+  if (k === 'learnoff') { S.checkList = null; S.checkMine = false; localStorage.removeItem('stemapp.checkMine'); if (typeof railsLeave === 'function' && typeof railsOn === 'function' && railsOn()) railsLeave(); return setTab(S.panel); }
   if (k === 'probs') { S.showProb = !S.showProb; return shellRender(true); }
   if (k === 'xset') { S.rpSetOpen = !S.rpSetOpen; return shellRender(true); }
   if (k === 'sendold') { const rels = unsentRels(); if (!rels.length) return; S.rpSetOpen = false; shellRender(true); try { const r = await api('/api/rack/send', { rels }); status(`Sending ${r.queued} song${r.queued === 1 ? '' : 's'} to Live…`, 3000); } catch (x) { status(x.message, 6000); } return sentLoad(true); }

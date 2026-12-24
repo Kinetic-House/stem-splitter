@@ -8,7 +8,7 @@ const URL = process.argv[2] || 'http://localhost:8771/', SHOTS = process.argv[3]
   await p.goto(URL); await p.evaluate(() => localStorage.clear()); await p.reload(); await p.waitForTimeout(3500);
   let pass = 0, fail = 0; const ok = (n, c, x) => { if (c) pass++; else fail++; console.log((c ? 'ok   ' : 'FAIL ') + n + (c ? '' : '  ' + JSON.stringify(x))); };
   await p.click('#rppref'); await p.click('#ctx button:has-text("Lab")').catch(() => {});  // Lab lives in the ⋯ menu (Andy Dec 23) await p.waitForTimeout(1500);
-  const cb = await p.$('.tcheck'); if (cb) { await cb.click(); await p.waitForTimeout(5000); }
+  if (await p.evaluate(() => S.panel === 'tests')) { await p.click('#rpgo'); await p.waitForTimeout(5000); }
   await p.waitForFunction(() => S.hand && S.hand.scan, null, { timeout: 15000 }).catch(() => {});
   const s = await p.evaluate(() => { const sg = S.info && S.info.suggested; const b1 = (S.warp.find((m) => m[0] === 0) || [])[1];
     return { test: inTestRun(S.song), on: handOn(), bpm: S.hand && S.hand.bpm, guess: S.hand && S.hand.guess, warpOff: S.warpOff, mine: handMine(S.warp).length, b1, sg: sg && sg.t, q: (rlQ() || {}).k, dirty: S.dirty }; });
