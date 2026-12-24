@@ -126,16 +126,10 @@ function libRowHtml(d, tick) { if (d.head) return libHeadHtml(d); const byArtist
     + `<span class="pvc">${slPlayHtml(d.rel, d.title)}</span>`
     + `<span class="c-song" title="${esc([d.name, (d.inst_all || d.inst || []).length ? 'Instruments: ' + (d.inst_all || d.inst).join(', ') : '', d.vocals ? 'Vocals: ' + d.vocals : ''].filter(Boolean).join('\n'))}">${name}${rl}</span>`  /* Instruments and Vocals on hover of the song */
     + slTagsHtml(d, d.rel)  /* songlist.js: BPM Key Chords Genre Drums Time, as Live tags (Andy's grill Dec 24) */
-    + `<span class="c-spare"></span><span class="c-date" title="${d.mtime ? esc([d.mwhy, new Date(d.mtime * 1000).toLocaleString()].filter(Boolean).join(' · ')) : ''}">${esc(finderDate(d.mtime))}</span></div>`; }
-// Andy 16:16 Dec 18: "Date Modified" like Finder's: Today / Yesterday with the time, otherwise the date and time.
+    + `<span class="c-spare"></span><span class="c-date" title="${d.mtime ? esc([d.mwhy, fmtDate(d.mtime * 1000)].filter(Boolean).join(' · ')) : ''}">${esc(finderDate(d.mtime))}</span></div>`; }
+// Andy Dec 24: every date uses fmtDate (core.js), "Dec 23, 2026 at 8:05 PM", no Today/Yesterday.
 // Andy 21:35 Dec 19: the date is the song's last scan, Set or change (engine.last_change); hover says what changed
-function finderDate(s, now = new Date()) { if (!s) return ''; const t = new Date(s * 1000), day = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
-  const dd = Math.round((day(now) - day(t)) / 864e5), hm = FD_TIME.format(t);
-  if (dd === 0) return `Today at ${hm}`; if (dd === 1) return `Yesterday at ${hm}`;
-  return `${FD_DAY.format(t)} at ${hm}`; }
-// one date formatter each, made once: toLocale…String with options builds a new one per call (0.13 ms a row, half of
-// drawing a Library row; Dec 24 "make sure the library can be scrolled through to the bottom smoothly")
-const FD_TIME = new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit' }), FD_DAY = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+function finderDate(s) { return s ? fmtDate(s * 1000) : ''; }
 function libWindow(n) { const b = tray.querySelector('.lbody'), top = b ? b.scrollTop : (S.vTop || 0), h = b ? b.clientHeight : 800;
   const s0 = Math.max(0, Math.floor(top / LIB_RH) - LIB_BUF); return [s0, Math.min(n, s0 + Math.ceil(h / LIB_RH) + 2 * LIB_BUF)]; }
 function libRowsHtml(rows, tick) { S.rowRels = rows.filter((d) => !d.head).map((d) => d.rel); S.rowData = rows; S.rowTick = tick;
@@ -504,8 +498,7 @@ addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('#problist')) {
 // with Go back, its name opens that version locked to listen). Below: everything app-wide that can be taken back
 // (deleted songs, rescans, Teach Scan lessons, racks sent to Live, export renames, Scan resets), newest first, kept
 // until undone. Nothing here vanishes after a few seconds; every Undo asks first in the dark box (askBox).
-const undoWhen = (t) => { const d = new Date(t), now = new Date(); if (isNaN(d)) return '';
-  return d.toDateString() === now.toDateString() ? d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : d.toLocaleDateString([], { month: 'short', day: 'numeric' }); };
+const undoWhen = (t) => fmtDate(t);
 const verAt = (a) => new Date(String(a || '').replace(' ', 'T'));
 async function undoListOpen(forRel) {
   let el = $('#undolist'); if (!el) { el = document.createElement('div'); el.id = 'undolist'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'History'); document.body.appendChild(el); }

@@ -91,10 +91,12 @@ function keyFold(w) { const m = /^([a-g])([#b]?)(m?)$/i.exec(String(w || '')); i
 // escaped text with ♯ / ♭ music signs: "A#m" -> A♯m, "Bb" -> B♭, numbers "b6" -> ♭6
 function musicHtml(t) { return esc(String(t || '')).replace(/([A-G])#/g, '$1<span class="sg">\u266F</span>').replace(/([A-G])b(?![a-z])/g, '$1<span class="sg">\u266D</span>')
   .replace(/(^|[\s(-])b(?=\d)/g, '$1<span class="sg">\u266D</span>'); }
-// long progressions: first 6 chords then "…" (Andy Dec 24); hover keeps the whole list
-const SL_MAXCH = 6;
-function chordCap(t) { const s = String(t || ''), sp = /\s/.test(s) ? /\s+/ : /-/, j = /\s/.test(s) ? " " : "-", a = s.split(sp).filter(Boolean);
-  return a.length > SL_MAXCH ? a.slice(0, SL_MAXCH).join(j) + '\u2026' : s; }
+// a part with more than 4 chords folds to its first progression (the loop before it repeats, else the first 4) + "…"; hover keeps the whole list (Andy Dec 24)
+const SL_FOLD = 4;
+function chordCap(t) { const s = String(t || ''), j = /\s/.test(s) ? ' ' : '-', a = s.split(/\s+|-/).filter(Boolean);
+  if (a.length <= SL_FOLD) return s;
+  let n = SL_FOLD; for (let p = 2; p * 2 <= a.length && p <= 8; p++) if (a.slice(0, p).every((c, i) => c === a[p + i])) { n = p; break; }
+  return a.slice(0, n).join(j) + '\u2026'; }
 // ---------- tag boxes (DESIGN.md §1: --tag-*, --key-*, --genre-*, --part-*) ----------
 const SL_GENRE = [[/garage/, 'garage'], [/r&b|rnb|soul|motown|funk|gospel/, 'rnb'], [/hip ?hop|rap/, 'hiphop'], [/electronic|house|techno|dance|disco/, 'electronic'],
   [/rock|indie|punk|metal/, 'rock'], [/world|reggae|latin|afro|brazil/, 'world'], [/pop/, 'pop']];
