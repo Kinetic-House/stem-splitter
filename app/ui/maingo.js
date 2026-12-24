@@ -17,7 +17,7 @@ function mgSnap() {
   const lib = S.lib || [], by = (w) => lib.filter((d) => libStatus(d) === w).map((d) => d.rel), r = typeof testRun === 'function' ? testRun() : null;
   return { panel: S.panel, tab: S.tab, busy: !!(S.job && S.job.running), job: S.job || {}, ticked: S.ticked, rowRels: S.rowRels || [],
     checkList: S.checkList, song: S.song, checkMine: !!S.checkMine, testRun: r ? { done: r.done.length, n: r.rels.length } : null,
-    notScanned: by(ST.notScanned), ready: by(ST.ready), dlSplit: mgDlRels(), unsent: typeof unsentRels === 'function' ? unsentRels() : [],
+    notScanned: by(ST.notScanned), oldScan: by(ST.oldScan), ready: by(ST.ready), dlSplit: mgDlRels(), unsent: typeof unsentRels === 'function' ? unsentRels() : [],
     exporting: ((S.sentV || {}).queue || []).length };
 }
 const mgN = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
@@ -50,11 +50,15 @@ function mgState(x = mgSnap()) {
     return { label: `Export ${mgN(rels.length, p ? 'picked song' : 'song')}`, go: () => mgAskExport(rels), tip: 'Write these songs’ racks into Live’s folder' };
   }
   // Library: Scan first while any song waits for it, then Check
-  const nsAll = x.notScanned, rdAll = x.ready, pk = pick(nsAll.concat(rdAll));
+  // Andy's card 17:15 Dec 24 (unify idea 2): Rescan lives here now: songs with an out-of-date scan (Old scan) are
+  // scanned again with the new ones; the old scan is backed up first (undo in History)
+  const old = new Set(x.oldScan || []), nsAll = x.notScanned.concat(x.oldScan || []), rdAll = x.ready, pk = pick(nsAll.concat(rdAll));
   const ns = pk ? nsAll.filter((r) => pk.includes(r)) : nsAll, rd = pk ? rdAll.filter((r) => pk.includes(r)) : rdAll, w = (n) => mgN(n, pk ? 'picked song' : 'song');
   if (ns.length) {
     if (x.busy) return { label: mgJobWords(x.job), go: null, tip: 'Scanning: progress in the footer' };
-    return { label: `Scan ${w(ns.length)}`, go: () => mgStart(ns), tip: 'Scan guesses tempo, Bar 1, parts, drums, chords and key' };
+    const nOld = ns.filter((r) => old.has(r)).length, nNew = ns.length - nOld;
+    const label = !nOld ? `Scan ${w(ns.length)}` : !nNew ? `Rescan ${w(nOld)}` : `Scan ${w(ns.length)} · ${nOld} old`;
+    return { label, go: () => mgStart(ns), tip: 'Scan guesses tempo, Bar 1, parts, drums, chords and key' + (nOld ? `\n${nOld} with an old scan: done again, the old scan backed up (undo in History)` : '') };
   }
   if (rd.length) return { label: `Check ${w(rd.length)}`, go: () => mgCheck(mgOrder(rd, x.rowRels)), tip: 'Go through these songs one by one, top of the list down' };
   return { label: 'Nothing to check', go: null, tip: 'Scanned songs show up here as Ready' };

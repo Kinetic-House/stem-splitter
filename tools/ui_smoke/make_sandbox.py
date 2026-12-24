@@ -40,5 +40,5 @@ for r in rels:
         E.save_mark(E.rel_to_path(r), drop=8*beat, intro="none", fills=[], meter="Straight 4",
              parts=[{"b":-8,"name":"Intro"},{"b":0,"name":"Pre"},{"b":16,"name":"Chorus"},{"b":48,"name":"Verse"}])
     except Exception as e: print("save", r, e)
-    E.tray_update(r, st="done", beats_by="md_beat_this")  # heard by md_beat_this (Check uses only those, Andy Dec 21)
+    E.tray_update(r, st="done", beats_by="md_beat_this", scan_v=E.SCAN_VERSION, scan_sig=E.scan_sig(E.rel_to_path(r)))  # heard by md_beat_this (Check uses only those, Andy Dec 21), by today's Scan (else it says Old scan)
 print(rels)

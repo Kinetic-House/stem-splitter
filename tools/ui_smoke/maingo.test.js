@@ -24,9 +24,9 @@ const URL = process.argv[2] || 'http://localhost:8771/', SHOTS = process.argv[3]
   s = await btn(); ok('M4 busy: grey "Scanning 2 of 3…"', s.t === 'Scanning 2 of 3…' && s.off, s);
   await p.evaluate(() => { S.job = { running: false, log: [] }; mgRender(); });
   await tab('home'); s = await btn();
-  const nNot = await p.evaluate(() => mgLibRels('Not scanned').length), nRd = await p.evaluate(() => mgLibRels('Ready').length);
-  ok('M5 Library: "Scan N songs" while songs wait for Scan', nNot ? s.t === `Scan ${nNot} song${nNot === 1 ? '' : 's'}` : /^Check/.test(s.t), [s, nNot]);
-  await p.evaluate(() => { for (const d of S.lib) d.unscanned = false; mgRender(); });
+  const nNot = await p.evaluate(() => mgLibRels('Not scanned').length + mgLibRels('Old scan').length), nRd = await p.evaluate(() => mgLibRels('Ready').length);
+  ok('M5 Library: "Scan N songs" (or Rescan for old scans) while songs wait for Scan', nNot ? new RegExp(`^(Scan|Rescan) ${nNot} song${nNot === 1 ? '' : 's'}`).test(s.t) : /^Check/.test(s.t), [s, nNot]);
+  await p.evaluate(() => { for (const d of S.lib) { d.unscanned = false; d.oldscan = false; } mgRender(); });
   s = await btn(); ok('M6 then "Check N songs"', s.t === `Check ${nRd + nNot} songs` || /^Check \d+ songs$/.test(s.t), s);
   if (SHOTS) await p.screenshot({ path: SHOTS + '/maingo-library.png', clip: { x: 0, y: 0, width: 1440, height: 300 } });
   const two = await p.evaluate(() => { const r = mgLibRels('Ready'); S.ticked = new Set([r[1], r[3]]); mgRender(); return [r[1], r[3]]; });

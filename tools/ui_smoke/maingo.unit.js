@@ -1,7 +1,7 @@
 // The main button's rules and Check's next-song order, in node with no browser (Dec 24 architecture review ideas 4-5).
 // Usage: node tools/ui_smoke/maingo.unit.js
 const fs = require('fs'), path = require('path'), vm = require('vm');
-const ctx = { S: {}, ST: { ready: 'Ready', notScanned: 'Not scanned' }, document: { addEventListener() {} }, console };
+const ctx = { S: {}, ST: { ready: 'Ready', notScanned: 'Not scanned', oldScan: 'Old scan' }, document: { addEventListener() {} }, console };
 vm.createContext(ctx);
 vm.runInContext(fs.readFileSync(path.join(__dirname, '../../app/ui/maingo.js'), 'utf8'), ctx);
 let pass = 0, fail = 0; const ok = (n, c, x) => { if (c) pass++; else fail++; console.log((c ? 'ok   ' : 'FAIL ') + n + (c ? '' : '  ' + JSON.stringify(x))); };
@@ -9,6 +9,9 @@ const snap = (o) => Object.assign({ panel: 'home', tab: 'home', busy: false, job
   testRun: null, notScanned: [], ready: [], dlSplit: [], unsent: [], exporting: 0 }, o);
 const st = (o) => ctx.mgState(snap(o));
 ok('U1 Library: Scan while songs wait for it', st({ notScanned: ['a', 'b'], ready: ['c'] }).label === 'Scan 2 songs');
+ok('U1b new + old scans: Scan 3 songs · 1 old (Andy\'s card Dec 24 17:15)', st({ notScanned: ['a', 'b'], oldScan: ['o'], ready: ['c'] }).label === 'Scan 3 songs · 1 old');
+ok('U1c only old scans: Rescan 2 songs', st({ oldScan: ['o', 'p'], ready: ['c'] }).label === 'Rescan 2 songs');
+ok('U1d picked Ready songs still Check while old scans wait', st({ oldScan: ['o'], ready: ['c'], ticked: new Set(['c']) }).label === 'Check 1 picked song');
 ok('U2 then Check', st({ ready: ['c'] }).label === 'Check 1 song');
 ok('U3 busy Scan is grey with progress', (() => { const s = st({ notScanned: ['a'], busy: true, job: { total: 3, done: 1 } }); return s.label === 'Scanning 2 of 3…' && !s.go; })());
 ok('U4 picked songs only', st({ ready: ['a', 'b', 'c'], ticked: new Set(['b']) }).label === 'Check 1 picked song');
