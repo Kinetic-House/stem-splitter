@@ -59,6 +59,14 @@ sf_image = (
     .pip_install_from_requirements(str(REPO / "tools" / "cloud_scan" / "songformer-requirements.txt"))
 )
 sf_volume = modal.Volume.from_name("songformer", create_if_missing=True)
+# All-In-One (Kim & Nam 2023, the maintained all-in-one-infer: pure-PyTorch attention, no NATTEN build), for the
+# parts bake-off against SongFormer (Andy's grill Q9, tools/parts_bakeoff.py). It separates the song itself (HTDemucs).
+a1_image = (
+    modal.Image.debian_slim(python_version="3.12")
+    .apt_install("ffmpeg", "libsndfile1")
+    .pip_install("torch", "torchaudio", "all-in-one-infer==3.1.0")
+    .env({"TORCH_HOME": "/weights/torch", "HF_HOME": "/weights/hf", "HF_HUB_DISABLE_XET": "1"})
+)
 
 weights_volume = modal.Volume.from_name("stem-splitter-weights", create_if_missing=True)
 WEIGHTS_DIR = "/weights"
@@ -300,6 +308,60 @@ def main(
         print("  unreadable:", t.name)
     for t in missing:
         print("  missing (re-run to retry):", t.name)
+
+
+@app.function(image=a1_image, gpu=GPU, volumes={WEIGHTS_DIR: weights_volume, INBOX_DIR: inbox}, timeout=60 * 60)
+def allin1(keys: list) -> dict:
+    """All-In-One's parts for full songs on the inbox Volume: {key: [[start, end, label], ...]} or {key: "error"}."""
+    import tempfile
+
+    from allin1_infer import analyze
+
+    inbox.reload()
+    tmp = Path(tempfile.mkdtemp())
+    out = {}
+    for k in keys:
+        try:
+            r = analyze(str(Path(INBOX_DIR) / k), device="cuda", multiprocess=False, demix_dir=str(tmp / "demix"),
+                        spec_dir=str(tmp / "spec"))
+            r = r[0] if isinstance(r, list) else r
+            out[k] = [[round(float(x.start), 3), round(float(x.end), 3), str(x.label)] for x in r.segments]
+        except Exception as e:  # noqa: BLE001
+            out[k] = f"All-In-One: {type(e).__name__}: {e}"[:300]
+    weights_volume.commit()
+    return out
+
+
+@app.local_entrypoint()
+def structure(songs: str):
+    """The parts bake-off (tools/parts_bakeoff.py list makes songs.json): SongFormer and All-In-One on the same full
+    songs. Writes songformer.json and allin1.json ({rel: segments}) beside songs.json."""
+    import json
+
+    m = json.loads(Path(songs).read_text())
+    keys = {}
+    with inbox.batch_upload(force=True) as b:
+        for x in m:
+            f = Path(x["path"])
+            k = f"bake-{abs(hash(x['rel'])) % 10 ** 12}{f.suffix}"
+            keys[k] = x["rel"]
+            b.put_file(str(f), "/" + k)
+    print(f"structure: {len(keys)} songs up; SongFormer and All-In-One running")
+    ks = list(keys)
+    sf_call = parts.spawn(ks)
+    a1_calls = [allin1.spawn(ks[i:i + 6]) for i in range(0, len(ks), 6)]
+    a1 = {}
+    for c in a1_calls:
+        a1.update(c.get())
+    sf = sf_call.get()
+    for name, got in (("songformer", sf), ("allin1", a1)):
+        (Path(songs).parent / f"{name}.json").write_text(json.dumps({keys[k]: v for k, v in got.items()}, indent=1))
+        print(f"  {name}: {sum(isinstance(v, list) for v in got.values())} of {len(keys)} songs")
+    for k in ks:
+        try:
+            inbox.remove_file(k)
+        except Exception:  # noqa: BLE001
+            pass
 
 
 class Trip:
