@@ -123,9 +123,7 @@ const STEP_INFO = {
 // each with Undo. Undo = the lesson's numbers go back and the songs it moved go back (unless he changed them since).
 const VERDICT = { helping: ['Helps', 'var(--done)'], neutral: ['Kept old', 'var(--grey-400)'], worse: ['Making it worse', 'var(--bad-hi)'] };
 const LESSON_WHAT = { one: 'Bar 1', next: 'parts', fills: 'fills' };
-function lessonWhen(at) { const d = (at || '').slice(0, 10), t = (at || '').slice(11, 16); if (!d) return '';
-  const now = new Date(), day = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-  return d === day ? `today ${t}` : `${new Date(d + 'T12:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} ${t}`; }
+function lessonWhen(at) { return at ? fmtDate(String(at).replace(' ', 'T')) : ''; }
 function lessonMoved(ls) { const n = {}; for (const c of ls.changes || []) n[c.marker] = (n[c.marker] || 0) + 1;
   return Object.entries(n).map(([k, v]) => `moved ${LESSON_WHAT[k] || k} on ${plN(v, 'song')}`).join(', '); }
 const lessonUndoable = (ls) => !!ls.applied && !ls.undone && (ls.changed > 0 || (ls.use || []).length > 0);
