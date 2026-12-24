@@ -58,7 +58,7 @@ function mgState(x = mgSnap()) {
     if (x.busy) return { label: mgJobWords(x.job), go: null, tip: 'Scanning: progress in the footer' };
     const nOld = ns.filter((r) => old.has(r)).length, nNew = ns.length - nOld;
     const label = !nOld ? `Scan ${w(ns.length)}` : !nNew ? `Rescan ${w(nOld)}` : `Scan ${w(ns.length)} · ${nOld} old`;
-    return { label, go: () => mgStart(ns), tip: 'Scan guesses tempo, Bar 1, parts, drums, chords and key' + (nOld ? `\n${nOld} with an old scan: done again, the old scan backed up (undo in History)` : '') };
+    return { label, go: () => mgRescanAsk(nOld, ns), tip: 'Scan guesses tempo, Bar 1, parts, drums, chords and key' + (nOld ? `\n${nOld} with an old scan: done again, the old scan backed up (undo in History)` : '') };
   }
   if (rd.length) return { label: `Check ${w(rd.length)}`, go: () => mgCheck(mgOrder(rd, x.rowRels)), tip: 'Go through these songs one by one, top of the list down' };
   return { label: 'Nothing to check', go: null, tip: 'Scanned songs show up here as Ready' };
@@ -76,6 +76,12 @@ async function mgStart(rels) { if (MG_GOING) return; MG_GOING = true;
   catch (x) { status(x.message, 6000); }
   MG_GOING = false; if (typeof refreshTray === 'function') refreshTray(); mgRender(); }
 let MG_GOING = false;
+// Bug scan Dec 24 evening #6: one Scan setting change can make thousands of songs Old scan; a big rescan asks first
+// (the old folder Rescan did). Up to MG_ASK_OVER old songs go at once, like before.
+const MG_ASK_OVER = 20;
+async function mgRescanAsk(nOld, rels) { if (nOld <= MG_ASK_OVER) return mgStart(rels);
+  if (!(await askBox(`Rescan ${mgN(nOld, 'song')} with an old scan?`, 'Rescan', 'Enter', `Their grid, warp and Scan's guesses are done again${rels.length > nOld ? `, along with ${mgN(rels.length - nOld, 'new song')}` : ''}. Your set and checked songs are never touched.\n\nThe old scans are backed up first: undo in History.`))) return;
+  return mgStart(rels); }
 function mgCheck(rels) { if (!rels.length) return; S.checkList = rels.slice(); openInLearn(rels[0]); setTimeout(mgRender, 0); }
 function mgStop() { return shAct('learnoff'); }  // learnoff ends the list (checkListEnd)
 // Dec 24 architecture review idea 4: the ONE order for Check's next song, used by both Check paths (rails.js rlNext,

@@ -31,6 +31,7 @@ for i in $(seq 40); do curl -s -o /dev/null "localhost:$PORT/" && break; sleep 0
 node "$HERE/scandone.test.js" "http://localhost:$PORT/" "${SHOTS:-$SB/shots}" || rc=1  # test songs open with Scan's work done (Andy 2026-12-21)
 node "$HERE/hand.test.js" "http://localhost:$PORT/" || rc=1  # warp a song by hand, tempo from his markers (Andy 2026-12-20)
 node "$HERE/nudge.test.js" "http://localhost:$PORT/" "${SHOTS:-$SB/shots}" || rc=1  # drag the tempo box 1 BPM at a time, Bar 1 held (Andy 2026-12-24)
+node "$HERE/allright.test.js" "http://localhost:$PORT/" || rc=1  # Cmd+Enter = Scan right on the rest of a test song (Andy Dec 24)
 node "$HERE/undo.test.js" "http://localhost:$PORT/" || rc=1  # one Undo list in the footer (Andy 2026-12-20)
 node "$HERE/footer.test.js" "http://localhost:$PORT/" "${SHOTS:-$SB/shots}" || rc=1  # the footer: notes left, progress centre, ⚠ N + History right (Andy 2026-12-23)
 node "$HERE/busy.test.js" "http://localhost:$PORT/" "${SHOTS:-$SB/shots}" || rc=1  # one busy sign while the app loads or works (Andy 2026-12-20)
@@ -66,4 +67,5 @@ for i in $(seq 40); do curl -s -o /dev/null "localhost:$PORT/" && break; sleep 0
 node "$HERE/health.test.js" "http://localhost:$PORT/" "${SHOTS:-$SB/shots}" || rc=1  # first, while a Downloads song still needs a genre: the library health button (Andy 2026-12-24)
 node "$HERE/downloads.test.js" "http://localhost:$PORT/" "${SHOTS:-$SB/shots}" || rc=1
 node "$HERE/maingo.test.js" "http://localhost:$PORT/" "${SHOTS:-$SB/shots}" || rc=1  # the main button, top right on every tab (Andy 2026-12-24)
+node "$HERE/bugscan.test.js" "http://localhost:$PORT/" "${SHOTS:-$SB/shots}" || rc=1  # bug scan Dec 24 evening: name click, hints, a big Rescan asks first
 pkill -f sandbox_server.py; exit $rc
