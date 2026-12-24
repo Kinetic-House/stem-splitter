@@ -193,7 +193,7 @@ Andy, 2026-12-16 (thread "Unify the app's edge and line styles"). Every edge in 
 
 Andy, 2026-12-17 (thread "Build a design system for the app"). Pictures: `design-img/live12-before-after.png`.
 
-- **Greys are Live 12's**, a step lighter than before. The ramp in `app.css` is now `--grey-950` #1e1e1e, `--grey-900` #2a2a2a, `--grey-850` #323232, `--grey-800` #363636, `--grey-750` #3e3e3e, `--grey-700` #474747, `--grey-650` #4e4e4e, `--grey-600` #5a5a5a, `--grey-500` #7a7a7a, `--grey-400` #a8a8a8, `--grey-350` #9e9e9e, `--grey-200` #cfcfcf, `--grey-150` #dcdcdc. Every role token (window, panel, button, text) sits on this ramp, so the hex values in section 1's greys row are now these.
+- **Greys are Live 12's**, a step lighter than before. The ramp in `app.css` is now `--grey-950` #1e1e1e, `--grey-900` #2a2a2a, `--grey-850` #323232, `--grey-800` #363636, `--grey-750` #3e3e3e, `--grey-700` #474747, `--grey-650` #4e4e4e, `--grey-600` #5a5a5a, `--grey-500` #7a7a7a, `--grey-400` #b2b2b2, `--grey-350` #b0b0b0, `--grey-200` #cfcfcf, `--grey-150` #dcdcdc. Every role token (window, panel, button, text) sits on this ramp, so the hex values in section 1's greys row are now these.
 - **Floating panels.** The library, song view, Home/Tests/Export panel and Song rack are separate rounded panels (`--radius-panel` 5px) on a darker page (`--gap` #141414), `--panel-gap` 4px apart. Inside a panel the line kinds of section 8 still apply.
 - **Top bars join their panel** (Andy 2026-12-17): no gap under a top bar. The search bar is the top of the library panel (search, then the column headers), and the Home | Tests | Export tabs are the top of the panel under them. Only the outer corners are rounded.
 - **Song rows are 30px** (`--row-h`, was 38). `LIB_RH` in `app/ui/tray.js` must equal it, because the long-list scroller counts rows by that height. The row preview waveform is 24px tall.
@@ -354,6 +354,7 @@ Andy (thread "Audit every panel of the app's UI"), one card each:
 - **Part blocks show only their name.** The chords show when the block is hovered.
 - **Smaller windows shrink the left side first:** the Home/Tests/Export + Song rack column is `clamp(300px, 30vw, 420px)`; the pads size from it.
 - **Small labels are `--grey-300`** (#b4b4b4, at least 4.5:1 on panels and rows): list headings, "Song rack", the Check panel's small headings, empty score boxes. Still quieter than song names.
+- **Readable floor (Impeccable check, Andy Dec 24 2026):** every word reaches 4.5:1 on the panel `#434343` it sits on, and no working label is under 11px. So `--grey-350` is #b0b0b0 (was #9e9e9e, 3.7:1), `--grey-400` #b2b2b2 (was #a8a8a8, 4.2:1), `--picked-quiet` #1a1d1f on the picked row (was #2a2f31, 3.7:1), and `--fs-label` (column heads, small caps labels) is 11px (was 10px).
 - **The Export corner arrow is grey while the tray is empty** (section "States": grey until ready).
 - **Song rack ⋯ menu in plain words:** "Use this pad layout for all songs" / "Go back to the shared layout".
 
