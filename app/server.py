@@ -40,6 +40,7 @@ def warm_up():
     t0 = time.time()
     steps = [("tree", E.tree), ("tray", E.tray_view),
              ("the Library list", lambda: E.library("")),  # the Library tab is the whole library (Andy 17:40 Dec 24)
+             ("health", lambda: __import__("health").view()),  # the health button's % (took ~7 min after a restart)
              ("tests", testruns.view), ("train", lambda: train.view(""))]
     try:  # then every top folder's song list (the rows are shared with the Library's, so these are quick)
         tops = [f["rel"] for f in E.tree()["folders"] if f.get("depth") == 1]

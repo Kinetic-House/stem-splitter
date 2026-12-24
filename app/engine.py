@@ -576,14 +576,18 @@ def _row_sig(p: Path, extra) -> tuple:
     return (sid, _mtime(nb._doc_file(sid)) if sid else None, _mtime(p), extra)
 
 
-_LIB_LOCK = threading.Lock()
+_LIB_LOCKS: dict = {}
+_LIB_LOCKS_GUARD = threading.Lock()
 
 
 def library(rel: str, run: int | None = None):
     """One song list (_library). Andy 17:40 Dec 24 ("its still taking long"): the server's start-up warm-up and a
     reloaded page asked for the same whole-library list at once and both built it from scratch; now the second one
-    waits for the first and gets the kept answer."""
-    with _LIB_LOCK:
+    waits for the first and gets the kept answer. Only the SAME list waits: one lock for all lists (PR 550) made a
+    reloaded page's Library list wait 3 minutes behind the warm-up building every era's list."""
+    with _LIB_LOCKS_GUARD:
+        lk = _LIB_LOCKS.setdefault((rel, run), threading.Lock())
+    with lk:
         return _library(rel, run)
 
 

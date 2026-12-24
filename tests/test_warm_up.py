@@ -22,10 +22,12 @@ def test_warm_up_reads_every_list_and_survives_a_failure(monkeypatch):
     monkeypatch.setattr(testruns, "view", boom)
     monkeypatch.setattr(train, "view", lambda prefix="": seen.append(("train", prefix)))
     monkeypatch.setattr(E, "library", lambda rel, run=None: seen.append(("library", rel)))
+    import health
+    monkeypatch.setattr(health, "view", lambda: seen.append("health"))
     logs = []
     monkeypatch.setattr(E, "_log", logs.append)
     server.warm_up()
-    assert seen[seen.index("tray") - 1:seen.index("tray") + 4] == ["tree", "tray", ("library", ""), "tests", ("train", "")]
+    assert seen[seen.index("tray") - 1:seen.index("tray") + 4] == ["tree", "tray", ("library", ""), "health", "tests"]
     assert [x for x in seen if isinstance(x, tuple) and x[0] == "library"] == [("library", ""), ("library", "1960's"), ("library", "1970's")]
     assert any("tests failed" in m for m in logs)
 
@@ -56,3 +58,25 @@ def test_two_callers_build_one_song_list_at_a_time(monkeypatch):
     [t.start() for t in ts]
     [t.join() for t in ts]
     assert most[0] == 1 and len(calls) == 3
+
+
+def test_other_song_lists_do_not_wait(monkeypatch):
+    """The warm-up building an era's list never holds up the page's whole-Library list (PR 550 made it wait 3 minutes)."""
+    import threading
+    import time
+    E = server.E
+    started = threading.Event()
+
+    def slow(rel, run=None):
+        if rel == "1960's":
+            started.set()
+            time.sleep(1.0)
+        return {"rel": rel}
+    monkeypatch.setattr(E, "_library", slow)
+    t = threading.Thread(target=E.library, args=("1960's",))
+    t.start()
+    started.wait(1)
+    t0 = time.time()
+    assert E.library("") == {"rel": ""}
+    assert time.time() - t0 < 0.5
+    t.join()
