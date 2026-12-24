@@ -850,6 +850,17 @@ svg.ic{flex:none;display:inline-block;vertical-align:-2px}
    line: they sit in their panel's own colour, and the library's column names have no line under them */
 .rptabs button{display:inline-flex;align-items:center;justify-content:center;padding:0 9px}
 .rptabs button.on::after{left:7px;right:7px}
+/* Andy 2026-12-24 (thread "Make the song panel header stand out first"): the Downloads | Library | Exports tabs are the
+   first thing he sees: title size (14px), brighter words, and the open tab is a light block with dark words
+   (it survives a blurred glance; a thin line under it did not) */
+.rptabs{align-self:center;gap:var(--sp-1)}
+.rptabs button{font-size:var(--fs-title);color:var(--grey-200);height:28px;padding:0 14px;border-radius:var(--radius)}
+.rptabs button:hover{color:var(--grey-0);background:var(--grey-750)}
+.rptabs button.on,.rptabs button.on:hover{color:var(--grey-950);background:var(--grey-150)}
+.rptabs button.on::after{display:none}
+/* Andy 14:41 Dec 24: icons only, on the same size block as the word tabs (lots of room round the icon); the word shows on hover */
+.rptabs button{width:80px;padding:0}
+.rptabs button svg{width:16px;height:16px}
 #topbar,#rphd{background:var(--grey-800);border-bottom:0}
 #topbar{border-bottom:1px solid var(--line-panel)}/* Andy 02:18: the line under search comes back */
 .lhead,.lhead:hover{background:var(--grey-800)}.lhead+.lrow,.lhead+*>.lrow:first-child{border-top-color:transparent}

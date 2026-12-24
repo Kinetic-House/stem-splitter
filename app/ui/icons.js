@@ -15,6 +15,8 @@ const IC = {
   padsout: '<path d="M3 4h18v16H3zM9 4v16" /><path d="m13 9 3 3-3 3" />',  // bring the pads back
   home: '<path d="M4 20V10l8-6 8 6v10z" /><path d="M10 20v-6h4v6" />',
   tests: '<path d="M9 3v6l-5 11h16l-5-11V3" /><path d="M8 3h8M6.5 15h11" />',  // squared flask (Andy: not a tick box, ticks mean Check)
+  dl: '<path d="M12 3v12" /><path d="m7 10 5 5 5-5" /><path d="M4 15v5h16v-5" />',  // Downloads tab: arrow into a tray, the mirror of Exports (Andy Dec 24)
+  lib: '<path d="M4 4v16M8.5 4v16M13 4v16" /><path d="m16.5 5 4 15" />',  // Library tab: records on a shelf, one leaning (Andy Dec 24)
   exp: '<path d="M12 3v12" /><path d="m7 8 5-5 5 5" /><path d="M4 15v5h16v-5" />',  // square up-arrow (Andy 05:55)
   eye: '<path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12z" /><circle cx="12" cy="12" r="2.5" />',
   clock: '<circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" />',
