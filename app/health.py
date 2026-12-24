@@ -72,7 +72,7 @@ def view() -> dict:
     except Exception:  # noqa: BLE001
         pass
     total = len(lib)
-    healthy = steps["Ready"] + steps["Set"] + steps["Exporting"] + steps["Exported"]
+    healthy = steps["Old scan"] + steps["Ready"] + steps["Set"] + steps["Exporting"] + steps["Exported"]  # Old scan songs are scanned, just by an older Scan (bug scan Dec 24 evening #7)
     step_rows = [{"label": "Downloading", "n": dl["Downloading"], "tab": "downloads", "status": "Downloading"},
                  {"label": "Processing", "n": dl["Processing"], "tab": "downloads", "status": "Processing"},
                  {"label": "Not scanned", "n": steps["Not scanned"], "tab": "home", "status": "Not scanned"},

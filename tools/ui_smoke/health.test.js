@@ -58,9 +58,9 @@ const py = (code, pid) => execFileSync('python3', ['-c', `import sys; sys.path.i
   const go = await p.evaluate(() => ({ panel: S.panel, top: slStTop('downloads'), open: !$('#hlpanel').hidden }));
   ok('H13 clicking Needs a genre opens Downloads with Problem on top', go.panel === 'downloads' && go.top === 'Problem' && !go.open, go);
   await p.hover('#hlbtn'); await p.waitForTimeout(500);
-  await p.click('#hlpanel [data-hlst="Not scanned"]'); await p.waitForTimeout(1500);
+  await p.click('#hlpanel [data-hlst="Old scan"]'); await p.waitForTimeout(1500);  // the old-tracker song says Old scan (PR 546)
   const lib = await p.evaluate(() => ({ panel: S.panel, top: slStTop('home') }));
-  ok('H14 clicking Not scanned opens the Library with Not scanned on top', lib.panel === 'home' && lib.top === 'Not scanned', lib);
+  ok('H14 clicking Old scan opens the Library with Old scan on top', lib.panel === 'home' && lib.top === 'Old scan', lib);
   ok('H15 no page errors', !errs.length, errs);
   await b.close(); console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
 })();

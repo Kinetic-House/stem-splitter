@@ -129,3 +129,30 @@ def test_old_scan_rows(tmp_path, monkeypatch):
     monkeypatch.setattr(E, "_checked", lambda: {})
     takes, old = E.scan_takes(list(tr), with_redo=True)
     assert old == {"B - Two.flac"} and takes == {"B - Two.flac"}
+
+
+def test_list_follows_a_scan_setting_change(drive, monkeypatch):
+    """Bug scan Dec 24 evening #1: the kept list watched the songs but not settings.json, so a Preferences > Scan change
+    (or putting it back) left every song on its old status: "Old scan" stuck, or Ready when it should say Old scan."""
+    root, nb = drive
+    monkeypatch.setattr(E, "_nb", lambda: nb)
+    monkeypatch.setattr(E, "ROOT", root)
+    monkeypatch.setattr(E, "_LIB_ROWS", {})
+    monkeypatch.setattr(E, "_LIB_ALL", {})
+    monkeypatch.setattr(E, "_FOLDER_BYTES", {"": (9e18, 1)})
+    a = write(root / "Soul" / "A - One.flac", song_audio(0))
+    nb.update(a, by="app", vocals="Male")
+    E.STATE.mkdir(parents=True, exist_ok=True)
+    (E.STATE / "settings.json").write_text("{}")
+    sig = E.scan_sig(a)
+    row = {"rel": "Soul/A - One.flac", "st": "done", "beats_by": "md_beat_this", "scan_v": E.SCAN_VERSION, "scan_sig": sig}
+    monkeypatch.setattr(E, "tray_map", lambda: {row["rel"]: row})
+    monkeypatch.setattr(E, "tray", lambda: [row])
+    assert [s["oldscan"] for s in E.library("")["songs"]] == [False]
+    import time
+    time.sleep(0.01)
+    (E.STATE / "settings.json").write_text('{"driftMs": 45}')  # a Scan setting changes: the song is out of date
+    assert [s["oldscan"] for s in E.library("")["songs"]] == [True]
+    time.sleep(0.01)
+    (E.STATE / "settings.json").write_text('{"driftMs": 30}')  # put back: up to date again
+    assert [s["oldscan"] for s in E.library("")["songs"]] == [False]
