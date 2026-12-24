@@ -122,10 +122,11 @@ function wrapHooks() {
     e.dataTransfer.setData('text/plain', JSON.stringify({ batch: rels })); e.dataTransfer.effectAllowed = 'copy';
     const z = $('#xbatch'); if (z) z.classList.add('ready'); });
   tray.addEventListener('dragend', () => { const z = $('#xbatch'); if (z) z.classList.remove('ready', 'over'); const t = $('[data-rp="export"]'); if (t) t.classList.remove('over'); });
-  // Andy's grill Dec 23 (Q4): drop a Library song on the Exports tab = send it to Live now (set songs only)
-  const rp = $('#rpanel'); rp.addEventListener('dragover', (e) => { const t = e.target.closest && e.target.closest('[data-rp="export"]'); if (!t) return; e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; t.classList.add('over'); });
-  rp.addEventListener('dragleave', (e) => { const t = e.target.closest && e.target.closest('[data-rp="export"]'); if (t) t.classList.remove('over'); });
-  rp.addEventListener('drop', (e) => { const t = e.target.closest && e.target.closest('[data-rp="export"]'); if (!t) return; e.preventDefault(); e.stopPropagation(); t.classList.remove('over');
+  // Andy's grill Dec 23 (Q4): drop a Library song on the Exports tab = send it to Live now (set songs only); the orange
+  // Export button too (Andy 01:57 Dec 24)
+  const rp = $('#rpanel'); rp.addEventListener('dragover', (e) => { const t = e.target.closest && e.target.closest('[data-rp="export"], #rpgo:not([hidden])'); if (!t) return; e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; t.classList.add('over'); });
+  rp.addEventListener('dragleave', (e) => { const t = e.target.closest && e.target.closest('[data-rp="export"], #rpgo:not([hidden])'); if (t) t.classList.remove('over'); });
+  rp.addEventListener('drop', (e) => { const t = e.target.closest && e.target.closest('[data-rp="export"], #rpgo:not([hidden])'); if (!t) return; e.preventDefault(); e.stopPropagation(); t.classList.remove('over');
     let d; try { d = JSON.parse(e.dataTransfer.getData('text/plain') || '{}'); } catch (x) { return; } const rels = d.batch || d.rels || []; if (rels.length) sendToLive(rels); });
 }
 // the volume and metronome buttons sit in the song bar, just left of play/stop (Andy v21)
@@ -370,7 +371,7 @@ function rkExpLoad() { if (S.rkExp) return; S.rkExp = {}; api('/api/rack', {}).t
 // Andy 02:56 Dec 18 (thread "Merge the app's steps into fewer"): Set sends the song to Live. No tray and no Export
 // press: this tab lists the racks that went (newest first), with Undo, and sends set songs from before this change.
 function sentLoad(force) { const now = Date.now(); if (!force && S.sentAt && now - S.sentAt < 4000) return; S.sentAt = now;
-  api('/api/rack/sent', { prefix: S.folder || '' }).then((r) => { const k = JSON.stringify(r); if (k !== S.sentKey) { S.sentKey = k; S.sentV = r; if (S.panel === 'export') shellRender(true); } }).catch(() => {}); }
+  api('/api/rack/sent', { prefix: S.folder || '' }).then((r) => { const k = JSON.stringify(r); if (k !== S.sentKey) { S.sentKey = k; const q0 = JSON.stringify((S.sentV || {}).queue || []); S.sentV = r; if (S.panel === 'export') shellRender(true); else if (q0 !== JSON.stringify(r.queue || []) && typeof renderTray === 'function') renderTray(); } }).catch(() => {}); }  // renderTray: the Library's Exporting status
 function sentAgo(t) { const d = new Date(t * 1000), m = Math.round((Date.now() - d) / 60000); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : d.toDateString() === new Date().toDateString() ? d.toTimeString().slice(0, 5) : d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }); }
 function unsentRels() { const V = S.sentV || {}, done = new Set([...(V.sent || []).map((x) => x.rel), ...(V.queue || [])]); return (S.lib || []).filter((d) => d.locked && !done.has(d.rel)).map((d) => d.rel); }
 function exportHtml() {
@@ -403,22 +404,21 @@ function xvNames(rels) {  // the rack names, 60 at a time (the server's cap), fo
     api('/api/rack/names', { rels: part }).then((r) => { Object.assign(S.xnames, r.names || {}); xvRender(); }).catch(() => {}); } }
 function xvHtml() {
   rkExpLoad(); sentLoad(); const V = S.sentV || { sent: [], queue: [] }, un = unsentRels(), c = colW();
-  const lib = S.libMap || (S.libMap = {}); if (S.libMapOf !== S.lib) { S.libMapOf = S.lib; S.libMap = Object.fromEntries((S.lib || []).map((d) => [d.rel, d])); }
-  const nm = (rel) => { const d = S.libMap[rel]; return d ? [d.title || d.name, d.artist || ''] : [shortName(rel), '']; };
-  const tags = (x) => !x ? '—' : !V.tags ? 'off' : x.tagged ? 'on' : V.live_open ? 'wait: Live open' : 'next';
-  const all = (V.queue || []).map((r) => ({ rel: r, st: 'Sending', at: Date.now() / 1000 }))
-    .concat((V.sent || []).map((x) => ({ rel: x.rel, st: 'Exported', at: x.at, x })), un.map((r) => ({ rel: r, st: 'Set', at: (S.libMap[r] || {}).mtime })));
+  const nm = (rel) => { const d = libItem(rel); return d ? [d.title || d.name, d.artist || ''] : [shortName(rel), '']; };
+  const tags = (x) => !x ? '' : !V.tags ? 'Live tags off' : x.tagged ? 'Live tags on' : V.live_open ? 'Live tags wait: Live is open' : 'Live tags go on next';
+  // Andy's grill Dec 24 (01:57): Exports is the Library's set songs (Set > Exporting > Exported), same columns; a set
+  // song gets here by right-click > Send to Export or by dragging it onto the Exports tab
+  const all = (V.queue || []).map((r) => ({ rel: r, st: 'Exporting', at: Date.now() / 1000 }))
+    .concat((V.sent || []).map((x) => ({ rel: x.rel, st: 'Exported', at: x.at, x })), un.map((r) => ({ rel: r, st: 'Set', at: (libItem(r) || {}).mtime })));
   S.xCount = all.length; xvNames(all.map((r) => r.rel));
-  const val = (r, k) => { const [t, a] = nm(r.rel); return k === 'title' ? fold(t) : k === 'artist' ? fold(a) || '~' : k === 'rack' ? S.xnames[r.rel] || '~' : k === 'tags' ? tags(r.x)
-    : k === 'era' ? libEra(r.rel) || '~' : k === 'genre' ? libGenre(r.rel) || '~' : k === 'date' ? -(r.at || 0) : ''; };
-  const rows = slSort('export', all.filter((r) => slMatch(...nm(r.rel), r.st, S.xnames[r.rel], r.rel)), S.xSort, val, (r) => r.st).map((r) => { const [t, a] = nm(r.rel), tg = tags(r.x);
-    return `<div class="lrow song ${S.song === r.rel ? 'cur' : ''}" data-brel="${esc(r.rel)}"><span class="pkmark" aria-hidden="true"></span>`
-      + `<span class="c-status st-${r.st === 'Sending' ? 'processing' : r.st.toLowerCase()}">${r.st === 'Set' ? 'Set · not sent' : esc(r.st)}</span>`
-      + `<span class="c-rack" title="${esc(S.xnames[r.rel] || '')}">${esc(S.xnames[r.rel] || '')}</span><span class="c-tags ${tg === 'on' ? '' : 'mut'}">${esc(tg)}</span>`
-      + `<span class="pvc"><button class="pvplay" data-xplay="${esc(r.rel)}" aria-label="Play ${esc(t)}" title="Play from Bar 1 · Space or Esc stops">${PV_PLAY_SVG}</button></span>`
-      + `${slSongHtml(t, a, `${r.rel} · click: open it below`)}${slTailHtml(r.rel, r.at, r.st === 'Exported' ? `Sent to Live ${sentAgo(r.at)}` : '')}</div>`; }).join('');
-  const foot = `<div class="xvfoot"><span class="mut">Songs go to Live only from here. Drag a set song from the Library onto the Exports tab to send it.</span>${un.length ? `<button class="tb" data-sh="sendold" title="Write the racks of these set songs into Live\'s folder">Send ${un.length} set song${un.length === 1 ? '' : 's'}</button>` : ''}</div>`;
-  return `<div class="lbody slist" style="${slVars('export', c)}">${slHeadHtml('export', slArrow(S.xSort))}${rows || '<div class="hnote">Nothing sent yet.</div>'}</div>${foot}`;
+  const val = (r, k) => { const [t, a] = nm(r.rel); return k === 'title' ? fold(t) : k === 'artist' ? fold(a) || '~' : k === 'date' ? -(r.at || 0) : slTagVal(libItem(r.rel), r.rel, k); };
+  const rows = slSort('export', all.filter((r) => slMatch(...nm(r.rel), r.st, S.xnames[r.rel], r.rel, ...slWords(libItem(r.rel)))), S.xSort, val, (r) => r.st).map((r) => { const [t, a] = nm(r.rel);
+    return slRowHtml({ cls: `song ${S.song === r.rel ? 'cur' : ''}`, attrs: `data-brel="${esc(r.rel)}"`, status: r.st, stCls: `st-${r.st.toLowerCase()}`,
+      stTip: [r.st === 'Set' ? 'Set, not sent to Live yet' : r.st === 'Exporting' ? 'Going to Live now' : `Sent to Live ${sentAgo(r.at)}`, S.xnames[r.rel] ? `Rack in Live: ${S.xnames[r.rel]}` : '', tags(r.x)].filter(Boolean).join('\n'),
+      rel: r.rel, play: true, title: t, artist: a, songTip: `${r.rel} · click: open it below`, d: libItem(r.rel), mtime: r.at,
+      dateTip: r.at ? `${r.st === 'Set' ? 'Set' : r.st === 'Exporting' ? 'Exporting' : 'Exported'} · ${new Date(r.at * 1000).toLocaleString()}` : '' }); }).join('');
+  const foot = `<div class="xvfoot"><span class="mut">Songs go to Live only from here. Right-click a set song in the Library › Send to Export, or drag it onto the Exports tab.</span>${un.length ? `<button class="tb" data-sh="sendold" title="Write the racks of these set songs into Live\'s folder">Send ${un.length} set song${un.length === 1 ? '' : 's'}</button>` : ''}</div>`;
+  return `<div class="lbody slist h-scan" style="${slVars('export', c, SL_NOSCAN)}">${slHeadHtml('export', slArrow(S.xSort), SL_NOSCAN)}${rows || '<div class="hnote">No set songs yet. Set a song in the Library and it shows up here.</div>'}</div>${foot}`;
 }
 function xvRender() {
   const panes = $('#panes'); if (!panes) return; let v = $('#xview');
@@ -427,7 +427,6 @@ function xvRender() {
     v.addEventListener('click', (e) => { if (S.gripUp && Date.now() - S.gripUp < 300) return;
       if (e.target.closest('[data-sthd]')) { slStCycle('export'); S.xSort = null; return xvRender(); }
       const so = e.target.closest('.lhead [data-sort]'); if (so) { S.xSort = slSortNext(S.xSort, so.dataset.sort); return xvRender(); }
-      const pl = e.target.closest('[data-xplay]'); if (pl && typeof pvPlay === 'function') { e.stopPropagation(); const rel = pl.dataset.xplay; if (S.pv && S.pv.rel === rel && !S.pv.a.paused) return pvStop(); return pvPlay(rel, 'ful'); }
       const r = e.target.closest('[data-brel]'); if (r) { openSong(r.dataset.brel); setTimeout(xvRender, 0); return; } const b = e.target.closest('[data-sh]'); if (b) shAct(b.dataset.sh); }); }
   if (S.panel !== 'export') return;
   const h = xvHtml(); if (v.dataset.h !== h) { const sc = v.querySelector('.lbody'), st = sc ? sc.scrollTop : 0, sl = sc ? sc.scrollLeft : 0; v.dataset.h = h; v.innerHTML = h; const nb = v.querySelector('.lbody'); if (nb) { nb.scrollTop = st; nb.scrollLeft = sl; } }

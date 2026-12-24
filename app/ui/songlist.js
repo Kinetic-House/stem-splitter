@@ -1,60 +1,55 @@
-// ---------- One song list look for Downloads, Library and Exports ----------
-// Andy's grill Dec 23 19:26-20:03 UTC (thread "Unify the Downloads, Library and Exports song lists"):
-// - Every tab: [the tab's own block] | ▶ | Song · Artist | Era | Genre | Date Modified.
-// - The own block sits at the far left, Status first, and is the SAME WIDTH on every tab, so the song name never jumps
-//   sideways when he switches tabs. The block has its own shade, no line or heading (Andy's pick: the shade his
-//   mock showed, grey-750 on the list's grey-800, like Live's track headers).
-//   Library: Status, BPM, Key, Time, Chords, Drums, Vocals (Instruments on hover of the song).
-//   Downloads: Status, Progress, Quality, Soulseek folder. Exports: Status, Rack name in Live, Live tags.
-// - No status buttons row. The list is in process order (earliest step on top, Problem last); each click on the Status
-//   heading brings the next status to the top ("Status: Processing"), the rest stay in process order below.
-// - Every heading sorts on click and resizes by dragging its edge, on every tab (one saved set of widths).
-const SL_BLOCK_W = 540;  // the own block, gaps included (px)
+// ---------- One song list for Downloads, Library and Exports ----------
+// Andy's grill Dec 24 00:56-02:16 UTC (thread "Design a look for Ableton tag values"), replacing the Dec 23 own blocks:
+// - ONE set of columns on every tab; the tabs only filter the songs:
+//   Status | ▶ | Song · Artist | BPM  Key  Chords  Genre  Drums  Time | Date Modified
+// - Status is pinned left, Song · Artist hugs it, the tag block (everything that ends up a Live tag) sits in the
+//   middle of the list, Date Modified is pinned right. No shaded block, no Era / Vocals / Progress / Quality /
+//   Soulseek folder / Rack name columns (Era stays a Live tag; the rest is in the Status words or on hover).
+// - Tags look like Live tags: small grey boxes. Key, each part's chords and Genre get a coloured edge (DESIGN.md §1):
+//   major keys blue, minor keys red; chords one box per part in that part's colour (names, numbers on hover);
+//   Genre in its soft colour. BPM and Drums plain boxes, Time plain words.
+// - Sharps and flats are drawn with real music signs (Bravura Text); what's stored, named or tagged keeps # and b.
+// - The Status heading still brings one status to the top per click (Dec 23); every heading sorts and resizes.
 const SL_GAP = 6;        // .lrow column-gap
-const SL_OWN = {
-  home: ['status', 'scan', 'bpm', 'key', 'feel', 'chords', 'drums', 'vocals'],
-  downloads: ['status', 'prog', 'qual', 'from'],
-  export: ['status', 'rack', 'tags'],
-};
-const SL_SHARED = ['era', 'genre', 'date'];
-const SL_HEAD = { status: 'Status', scan: 'Scan', bpm: 'BPM', key: 'Key', feel: 'Time', chords: 'Chords', drums: 'Drums', vocals: 'Vocals',
-  prog: 'Progress', qual: 'Quality', from: 'Soulseek folder', rack: 'Rack name in Live', tags: 'Live tags', era: 'Era', genre: 'Genre', date: 'Date Modified' };
-const SL_TIP = { prog: 'What happens to it next', qual: 'Bit depth and sample rate. Orange: not really lossless', from: 'The folder Soulseek put it in',
-  rack: 'What the rack is called in Live', tags: 'Live tags on the rack: on, or waiting (Live has to be closed)' };
+const SL_PICK = 6;       // the picked mark at the row's left
+const SL_PLAY_W = 24;    // the ▶ column
+const SL_SONG_MIN = 200; // Song · Artist never gets narrower than this
+const SL_LEFT = ['status', 'scan'];  // scan: Lab only (tests.js scanCellHtml)
+const SL_TAGS = ['bpm', 'key', 'chords', 'genre', 'drums', 'feel'];
+const SL_HEAD = { status: 'Status', scan: 'Scan', bpm: 'BPM', key: 'Key', feel: 'Time', chords: 'Chords', drums: 'Drums', genre: 'Genre', date: 'Date Modified' };
+const SL_TIP = { bpm: 'Live tag Tempo', key: 'Live tag Key · blue major, red minor', chords: 'Live tags Chords and Chord names · one box per part, in the part’s colour · hover: the numbers',
+  genre: 'Live tag Genre', drums: 'Live tag Groove', feel: 'Live tag Time', date: 'The song’s last change: downloaded, filed, scanned, set or exported (hover a date: which)' };
 // process order per tab (Problem last)
-const SL_ORDER = { home: ['Ready', 'Set', 'Exported', 'Problem'], downloads: ['Downloading', 'Processing', 'Completed', 'Problem'], export: ['Set', 'Sending', 'Exported'] };
+const SL_ORDER = { home: ['Ready', 'Set', 'Exporting', 'Exported', 'Problem'], downloads: ['Downloading', 'Processing', 'Completed', 'Problem'], export: ['Set', 'Exporting', 'Exported'] };
 const slTab = (t) => (t === 'downloads' || t === 'export' ? t : 'home');
-// the own block's widths: each column keeps its saved width, the last one takes what is left so the block adds up
-function slBlock(tab, c, hidden = []) {
-  const ks = SL_OWN[slTab(tab)].filter((k) => !hidden.includes(k)); if (!ks.length) return [];
-  const fixed = ks.slice(0, -1).map((k) => [k, c[k]]), used = fixed.reduce((n, [, w]) => n + w + SL_GAP, 0);
-  return fixed.concat([[ks[ks.length - 1], Math.max(40, SL_BLOCK_W - used)]]);
-}
-function slBlockW(tab, c, hidden) { const b = slBlock(tab, c, hidden); return b.reduce((n, [, w]) => n + w, 0) + SL_GAP * Math.max(0, b.length - 1); }
-const SL_PLAY_W = 30;
-// grid columns: pick mark | block | ▶ | Song · Artist | Era | Genre | Date | spare
+const slShown = (ks, hidden) => ks.filter((k) => !hidden.includes(k));
+// the tag block's width, gaps included
+function slTagsW(c, hidden = []) { const ks = slShown(SL_TAGS, hidden); return ks.reduce((n, k) => n + c[k], 0) + SL_GAP * Math.max(0, ks.length - 1); }
+// everything left of Song · Artist (pick mark, Status, Scan, ▶), with the gap after each
+function slLeftW(c, hidden = []) { return SL_PICK + SL_GAP + slShown(SL_LEFT, hidden).reduce((n, k) => n + c[k] + SL_GAP, 0) + SL_PLAY_W + SL_GAP; }
+// grid columns: pick | Status [Scan] | ▶ | Song (wide enough that the tag block's middle is the list's middle) | tags | spare | Date
 function slCols(tab, c, hidden = []) {
-  return ['6px'].concat(slBlock(tab, c, hidden).map(([, w]) => w + 'px'), [SL_PLAY_W + 'px', `minmax(${Math.min(200, c.song)}px,${c.song}px)`],
-    SL_SHARED.filter((k) => !hidden.includes(k)).map((k) => c[k] + 'px'), ['minmax(0,1fr)']).join(' ');
+  const song = `max(${SL_SONG_MIN}px,calc(50% - ${Math.round(slLeftW(c, hidden) + SL_GAP + slTagsW(c, hidden) / 2)}px))`;
+  return [SL_PICK + 'px'].concat(slShown(SL_LEFT, hidden).map((k) => c[k] + 'px'), [SL_PLAY_W + 'px', song], slShown(SL_TAGS, hidden).map((k) => c[k] + 'px'),
+    ['minmax(0,1fr)'], hidden.includes('date') ? [] : [c.date + 'px']).join(' ');
 }
-// where the shade ends: row padding (5) + pick mark (6) + gap + block + half a gap
-function slShadeX(tab, c, hidden) { return 5 + 6 + SL_GAP + slBlockW(tab, c, hidden) + SL_GAP / 2; }
-function slMinW(tab, c, hidden = []) { return 26 + slShadeX(tab, c, hidden) + SL_PLAY_W + Math.min(200, c.song) + SL_SHARED.filter((k) => !hidden.includes(k)).reduce((n, k) => n + c[k] + SL_GAP, 0) + 16; }
-function slVars(tab, c, hidden) { return `--cols:${slCols(tab, c, hidden)};--minw:${slMinW(tab, c, hidden)}px;--shadex:${slShadeX(tab, c, hidden)}px`; }
-// Status heading: "Status" in process order, or "Status: Processing" while that status is on top
+function slMinW(tab, c, hidden = []) { return 13 + slLeftW(c, hidden) + SL_SONG_MIN + SL_GAP + slTagsW(c, hidden) + SL_GAP * 2 + (hidden.includes('date') ? 0 : c.date); }
+const SL_NOSCAN = ['scan'];  // Downloads and Exports have no Scan column
+function slVars(tab, c, hidden) { return `--cols:${slCols(tab, c, hidden)};--minw:${slMinW(tab, c, hidden)}px`; }
+// Status heading: "Status" in process order, or "Status: Set" while that status is on top
 S.stTop = JSON.parse(localStorage.getItem('stemapp.stTop') || '{}');
 function slStTop(tab) { const t = S.stTop[slTab(tab)]; return SL_ORDER[slTab(tab)].includes(t) ? t : ''; }
 function slStCycle(tab) { const o = SL_ORDER[slTab(tab)].slice(1), i = o.indexOf(slStTop(tab)); S.stTop[slTab(tab)] = i + 1 < o.length ? o[i + 1] : '';  // the first step is on top already
   localStorage.setItem('stemapp.stTop', JSON.stringify(S.stTop)); }
 // rank of a status in the list: the picked status first, then process order
 function slStRank(tab, st) { const o = SL_ORDER[slTab(tab)], top = slStTop(tab), i = o.indexOf(st); return st === top ? -1 : i < 0 ? o.length : i; }
-// header cells: ar(k) = the sort arrow for column k; last block column has no grip (it takes what is left)
+// header cells: ar(k) = the sort arrow for column k; every column is drawn, a hidden one is hidden by the list's h-<key> class
 function slHeadHtml(tab, ar, hidden = []) {
-  const blk = slBlock(tab, colW(), hidden).map(([k]) => k), last = blk[blk.length - 1], top = slStTop(tab);
+  const top = slStTop(tab), grip = (k) => `<i class="colgrip" data-col="${k}" title="Drag to resize"></i>`;
   const hd = (k) => k === 'status'
-    ? `<span class="c-status sthd" data-sthd="1" style="position:relative" title="${top ? `Status: ${esc(top)} on top. ` : ''}Click: bring the next status to the top (the rest stay in process order)">${top ? `<b>${esc(top)}</b> ${ic('up', 10)}` : 'Status'}${k === last ? '' : '<i class="colgrip" data-col="status" title="Drag to resize"></i>'}</span>`
-    : `<span class="c-${k}" data-sort="${k}" style="position:relative" title="${esc(SL_TIP[k] || '')}">${SL_HEAD[k]}${ar(k)}${k === last ? '' : `<i class="colgrip" data-col="${k}" title="Drag to resize"></i>`}</span>`;
-  return `<div class="lrow lhead"><span></span>${SL_OWN[slTab(tab)].map(hd).join('')}<span class="pvh" title="Play"></span><span class="c-song" style="position:relative"><span data-sort="title" class="sh2">Song${ar('title')}</span> · <span data-sort="artist" class="sh2">Artist${ar('artist')}</span><i class="colgrip" data-col="song" title="Drag to resize"></i></span>${SL_SHARED.map(hd).join('')}</div>`;
+    ? `<span class="c-status sthd" data-sthd="1" style="position:relative" title="${top ? `Status: ${esc(top)} on top. ` : ''}Click: bring the next status to the top (the rest stay in process order)">${top ? `<b>${esc(top)}</b> ${ic('up', 10)}` : 'Status'}${grip('status')}</span>`
+    : `<span class="c-${k}" data-sort="${k}" style="position:relative" title="${esc(SL_TIP[k] || '')}">${SL_HEAD[k]}${ar(k)}${grip(k)}</span>`;
+  return `<div class="lrow lhead"><span></span>${SL_LEFT.map(hd).join('')}<span class="pvh" title="Play"></span><span class="c-song"><span data-sort="title" class="sh2">Song${ar('title')}</span> · <span data-sort="artist" class="sh2">Artist${ar('artist')}</span></span>${SL_TAGS.map(hd).join('')}<span class="c-spare"></span><span class="c-date" data-sort="date" style="position:relative" title="${esc(SL_TIP.date)}">${SL_HEAD.date}${ar('date')}</span></div>`;
 }
 // a sort arrow like the Library's (Date: first click = newest first)
 function slArrow(sort) { return (k) => sort && sort[0] === k ? ((sort[1] > 0) !== (k === 'date') ? ' ' + ic('up', 10) : ' ' + ic('down', 10)) : ''; }
@@ -67,19 +62,64 @@ function slSort(tab, rows, sort, val, status) {
   else ix.sort((a, b) => slStRank(tab, status(a[0])) - slStRank(tab, status(b[0])) || a[1] - b[1]);
   return ix.map((p) => p[0]);
 }
-// the search box searches the tab you're on (fill-in told Andy 20:03 Dec 23): every word must be in one of the texts
-function slMatch(...texts) { const q = fold(S.lq || '').trim(); if (!q) return true; const t = fold(texts.filter(Boolean).join(' ')); return q.split(/\s+/).every((w) => t.includes(w)); }
-function slCount() { return S.panel === 'downloads' ? ((S.dl || {}).rows || []).length || null : S.panel === 'export' ? S.xCount ?? null : null; }
+// a tag column's sort value from a Library song (d) or just its place in Music Stems (rel)
+function slTagVal(d, rel, k) { const x = typeof trayOf === 'function' ? trayOf(rel) : null;
+  return k === 'bpm' ? (d && d.bpm ? +d.bpm : 1e9) : k === 'key' ? (d && d.key) || '~' : k === 'chords' ? (d && (d.chords || '')) || '~' : k === 'drums' ? (d && d.drums) || '~'
+    : k === 'feel' ? (x && x.time) || '~' : k === 'genre' ? libGenre(rel || '') || '~' : ''; }
+// ---------- keys and chords: one spelling for search, real music signs on screen ----------
+// Andy 01:10 Dec 24: typing b or # still finds the song in the app (Bbm finds A#m) and in Live (tags keep # and b)
+const SL_PC = { C: 0, 'C#': 1, Db: 1, D: 2, 'D#': 3, Eb: 3, E: 4, Fb: 4, 'E#': 5, F: 5, 'F#': 6, Gb: 6, G: 7, 'G#': 8, Ab: 8, A: 9, 'A#': 10, Bb: 10, B: 11, Cb: 11, 'B#': 0 };
+// "bbm" / "a#m" / "Bb" -> one spelling ("a#m", "a#"); anything else unchanged
+function keyFold(w) { const m = /^([a-g])([#b]?)(m?)$/i.exec(String(w || '')); if (!m) return String(w || '').toLowerCase();
+  const pc = SL_PC[m[1].toUpperCase() + m[2]]; return pc == null ? String(w).toLowerCase() : ['c', 'c#', 'd', 'd#', 'e', 'f', 'f#', 'g', 'g#', 'a', 'a#', 'b'][pc] + m[3].toLowerCase(); }
+// escaped text with ♯ / ♭ music signs: "A#m" -> A♯m, "Bb" -> B♭, numbers "b6" -> ♭6
+function musicHtml(t) { return esc(String(t || '')).replace(/([A-G])#/g, '$1<span class="sg">\u266F</span>').replace(/([A-G])b(?![a-z])/g, '$1<span class="sg">\u266D</span>')
+  .replace(/(^|[\s(-])b(?=\d)/g, '$1<span class="sg">\u266D</span>'); }
+// ---------- tag boxes (DESIGN.md §1: --tag-*, --key-*, --genre-*, --part-*) ----------
+const SL_GENRE = [[/garage/, 'garage'], [/r&b|rnb|soul|motown|funk|gospel/, 'rnb'], [/hip ?hop|rap/, 'hiphop'], [/electronic|house|techno|dance|disco/, 'electronic'],
+  [/rock|indie|punk|metal/, 'rock'], [/world|reggae|latin|afro|brazil/, 'world'], [/pop/, 'pop']];
+function genreTok(g) { const f = fold(g); const hit = SL_GENRE.find(([rx]) => rx.test(f)); return hit ? `var(--genre-${hit[1]})` : ''; }
+function partTok(name) { const n = String(name || '').toLowerCase().replace(/[\s\d]+$/, ''); const k = /^pre/.test(n) ? 'pre' : /^post/.test(n) ? 'post' : /^inst/.test(n) ? 'instrumental' : n;
+  return ['intro', 'verse', 'pre', 'chorus', 'post', 'bridge', 'instrumental', 'outro'].includes(k) ? `var(--part-${k})` : ''; }
+const tagBox = (html, edge, tip) => `<span class="tg${edge ? ' edge' : ''}"${edge ? ` style="--edge:${edge}"` : ''}${tip ? ` title="${esc(tip)}"` : ''}>${html}</span>`;
+// the six tag cells of a song; d = its Library row (null for a download that isn't in the Library yet)
+function slTagsHtml(d, rel) { const x = typeof trayOf === 'function' && rel ? trayOf(rel) : null, g = rel ? libGenre(rel) : '';
+  const more = d ? (d.keys || []).filter((k) => k && k !== d.key) : [];
+  const key = d && d.key ? tagBox(musicHtml(d.key), /m$/.test(d.key) ? 'var(--key-minor)' : 'var(--key-major)', more.length ? `Changes key: ${[d.key].concat(more).join(' → ')}` : (/m$/.test(d.key) ? 'Minor key' : 'Major key')) : '';
+  const parts = d && (d.cparts || []).length ? d.cparts : null;
+  const chords = parts ? parts.map((p) => tagBox(musicHtml(p.c), partTok(p.n), `${p.n ? p.n + ': ' : ''}${p.num || ''}`.replace(/b(?=\d)/g, '\u266D'))).join('')
+    : d && d.chords ? tagBox(musicHtml(d.chords), '', d.family || '') : '';
+  const time = (x && x.feel === 'nobeat' ? FEELS.nobeat : x && x.time) || '';
+  return `<span class="c-bpm">${d && d.bpm ? tagBox(String(Math.round(+d.bpm))) : ''}</span><span class="c-key">${key}</span>`
+    + `<span class="c-chords">${chords}</span><span class="c-genre">${g ? tagBox(esc(g), genreTok(g)) : ''}</span>`
+    + `<span class="c-drums">${d && d.drums ? tagBox(esc(d.drums)) : ''}</span><span class="c-feel" title="Time signature">${esc(time)}</span>`; }
+// the ▶ button: always there; lit on the row under the mouse; a pause sign on the song that's playing (Andy 02:16 Dec 24)
+const slPlayHtml = (rel, title) => rel ? `<button class="pvplay" data-pvplay="${esc(rel)}" aria-label="Play ${esc(title || '')}" title="Play from Bar 1 · again to stop · Space or Esc stops">${ic('play', 10)}${ic('pause', 10)}</button>` : '';
 const slSongHtml = (title, artist, tip) => `<span class="c-song"${tip ? ` title="${esc(tip)}"` : ''}><b>${esc(title || '')}</b>${artist ? `<span class="sart"> · ${esc(artist)}</span>` : ''}</span>`;
-// the shared right side of a row
-function slTailHtml(rel, mtime, tip) { return `<span class="c-era">${esc(rel ? libEra(rel) : '')}</span><span class="c-genre">${esc(rel ? libGenre(rel) : '')}</span><span class="c-date mut" title="${esc(tip || (mtime ? new Date(mtime * 1000).toLocaleString() : ''))}">${esc(finderDate(mtime))}</span>`; }
+// one whole row for Downloads and Exports (the Library builds its own in tray.js libRowHtml, same cells)
+function slRowHtml(o) {
+  return `<div class="lrow ${o.cls || ''} ${o.rel && S.pv && S.pv.rel === o.rel && !S.pv.a.ended ? 'pvrow' : ''}" ${o.attrs || ''}${o.rel ? ` data-pvrow="${esc(o.rel)}"` : ''}><span class="pkmark" aria-hidden="true"></span>`
+    + `<span class="c-status ${o.stCls || ''}"${o.stTip ? ` title="${esc(o.stTip)}"` : ''}>${esc(o.status)}</span>`
+    + `<span class="pvc">${o.play ? slPlayHtml(o.rel, o.title) : ''}</span>${slSongHtml(o.title, o.artist, o.songTip)}${slTagsHtml(o.d, o.rel)}`
+    + `<span class="c-spare"></span><span class="c-date"${o.dateTip ? ` title="${esc(o.dateTip)}"` : ''}>${esc(finderDate(o.mtime))}</span></div>`; }
+// the search box searches the tab you're on (Dec 23): every word must be in one of the texts (keys any spelling)
+function slMatch(...texts) { const q = fold(S.lq || '').trim(); if (!q) return true; const hay = texts.filter(Boolean).join(' '), t = fold(hay), toks = t.split(/[^a-z0-9#&-]+/).map(keyFold);
+  return q.split(/\s+/).every((w) => t.includes(w) || toks.includes(keyFold(w))); }
+function slCount() { return S.panel === 'downloads' ? ((S.dl || {}).rows || []).length || null : S.panel === 'export' ? S.xCount ?? null : null; }
+// the Library row of a song (Downloads and Exports read their tags from it)
+function libItem(rel) { if (S.libMapOf !== S.lib) { S.libMapOf = S.lib; S.libMap = Object.fromEntries((S.lib || []).map((d) => [d.rel, d])); } return rel ? (S.libMap || {})[rel] || null : null; }
+// a Library song's searchable words (tags included), for Downloads and Exports
+const slWords = (d) => d ? [d.key, (d.keys || []).join(' '), d.chords, d.family, d.drums, (d.cparts || []).map((p) => p.c).join(' ')] : [];
 // Downloads and Exports: drag a heading edge to resize (the Library has its own in tray.js), click to sort
 function slViewInit(el, tab, rerender) {
   el.addEventListener('pointerdown', (e) => {
     const g = e.target.closest('.colgrip'); if (!g) return; e.preventDefault(); e.stopPropagation();
     const k = g.dataset.col, x0 = e.clientX, w0 = colW()[k], body = el.querySelector('.lbody');
-    const mv = (m) => { S.colW[k] = Math.max(30, Math.min(800, w0 + m.clientX - x0)); if (body) body.style.cssText = slVars(tab, colW()); };
-    const up = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); localStorage.setItem('colW', JSON.stringify(S.colW)); S.gripUp = Date.now(); rerender(); };
+    const mv = (m) => { S.colW[k] = Math.max(30, Math.min(800, w0 + m.clientX - x0)); if (body) body.style.cssText = slVars(tab, colW(), SL_NOSCAN); };
+    const up = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); localStorage.setItem('colW2', JSON.stringify(S.colW)); S.gripUp = Date.now(); rerender(); };
     addEventListener('pointermove', mv); addEventListener('pointerup', up);
   });
+  // the ▶ on Downloads and Exports rows (the Library's is in playback.js)
+  el.addEventListener('click', (e) => { const b = e.target.closest('.pvplay[data-pvplay]'); if (!b || typeof pvPlay !== 'function') return; e.stopImmediatePropagation(); const rel = b.dataset.pvplay;
+    if (S.pv && S.pv.rel === rel && !S.pv.a.paused) return pvStop(); pvPlay(rel, 'ful'); }, true);
 }

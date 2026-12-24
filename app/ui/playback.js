@@ -136,7 +136,7 @@ async function pvPlay(rel, tag, at) {
   let I; try { I = await pvLoad(rel); } catch (x) { return toast('Can\'t preview: ' + (x.message || x)); }
   if (tag === 'fill' && !I.src.fill) { pvMark(); return toast('No fill marked on this song'); }
   if (!I.src[tag]) { const t2 = PV_TAGS.find((t) => I.src[t]); if (!t2) return toast('Nothing to preview yet'); tag = t2; }
-  const a = (S.pv && S.pv.a) || new Audio(); a.preload = 'auto'; a.onended = () => pvClicks(false);
+  const a = (S.pv && S.pv.a) || new Audio(); a.preload = 'auto'; a.onended = () => { pvClicks(false); pvMark(); };  // the pause sign turns back into ▶ at the end
   const url = '/audio?rel=' + encodeURIComponent(I.src[tag].rel);
   let t = at != null ? at : pvStartSec(I, tag);
   // Fill (Andy 2026-12-12): the metronome starts on the 1 of the fill's bar, the fill comes in where it starts and
@@ -153,10 +153,11 @@ async function pvPlay(rel, tag, at) {
   pvMark(); pvRow(rel);
 }
 function pvStop() { clearTimeout(pvFillT); if (S.pv) { S.pv.a.pause(); pvClicks(false); } S.pv = null; pvMark(); }
-function pvMark() { tray.querySelectorAll('.lrow.pvrow').forEach((r) => r.classList.remove('pvrow'));
-  if (!S.pv) return; const row = tray.querySelector(`.lrow[data-rel="${CSS.escape(S.pv.rel)}"]`); if (!row) return; row.classList.add('pvrow');
-  const c = row.querySelector(`[data-pv="${S.pv.tag}"]`); if (c) c.classList.add('on');
-  row.querySelectorAll('[data-pv]').forEach((c) => c.classList.toggle('none', !S.pv.I.src[c.dataset.pv])); }
+function pvMark() { document.querySelectorAll('.lrow.pvrow').forEach((r) => r.classList.remove('pvrow'));  // every song list (Downloads and Exports too: data-pvrow)
+  if (!S.pv || S.pv.a.ended) return; const q = CSS.escape(S.pv.rel);
+  document.querySelectorAll(`#tray .lrow[data-rel="${q}"], .lrow[data-pvrow="${q}"]`).forEach((row) => { row.classList.add('pvrow');
+    const c = row.querySelector(`[data-pv="${S.pv.tag}"]`); if (c) c.classList.add('on');
+    row.querySelectorAll('[data-pv]').forEach((c) => c.classList.toggle('none', !S.pv.I.src[c.dataset.pv])); }); }
 function pvRow(rel) { const row = rowEl(rel); if (row) row.scrollIntoView({ block: 'nearest' }); }
 let pvT = 0, pvDone = 0, pvFillT = 0, pvLastB = -1e9;
 function pvClicks(on) { clearInterval(pvT); clickNodes.forEach((o) => { try { o.stop(); } catch (x) {} }); clickNodes = []; if (!on || !S.pv) return;

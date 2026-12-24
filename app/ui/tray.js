@@ -15,10 +15,10 @@ const SEARCH = (() => { const w = document.createElement('span'); w.id = 'lsearc
     else if (e.key === 'Enter') e.preventDefault(); });
   x.style.visibility = 'hidden'; return w; })();
 addEventListener('keydown', (e) => { if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && (e.key === 'f' || e.key === 'F')) { const q = SEARCH.querySelector('input'); if (!q.isConnected) return; e.preventDefault(); e.stopImmediatePropagation(); q.focus(); q.select(); } }, true);
-function libMatch(d, words) { // every word must match somewhere; a key-shaped word (Am, C#m, Bb) matches the Key exactly or a whole word
-  const keys = [d.key].concat(d.keys || []).filter(Boolean).map(fold), x = trayOf(d.rel);
-  const hay = fold([d.artist, d.title, (d.tags || []).join(' '), d.chords, d.family, d.drums, d.vocals, d.era, FEELS[x && x.feel], x && x.time, (d.inst || []).join(' '), (d.inst_all || []).join(' ')].filter(Boolean).join(' ')), toks = hay.split(/[^a-z0-9#-]+/);
-  return words.every((w) => /^[a-g][#b]?m?$/.test(w) ? keys.includes(w) || toks.includes(w) : hay.includes(w) || keys.includes(w)); }  // Dec 16: chords, drums, instruments, vocals, era and every key a song uses
+function libMatch(d, words) { // every word must match somewhere; a key-shaped word (Am, C#m, Bbm) matches the Key exactly or a whole word, any spelling (Andy 01:10 Dec 24: Bbm finds A#m)
+  const keys = [d.key].concat(d.keys || []).filter(Boolean).map((k) => keyFold(fold(k))), x = trayOf(d.rel);
+  const hay = fold([d.artist, d.title, (d.tags || []).join(' '), d.chords, d.family, (d.cparts || []).map((p) => p.c).join(' '), d.drums, d.vocals, d.era, FEELS[x && x.feel], x && x.time, (d.inst || []).join(' '), (d.inst_all || []).join(' ')].filter(Boolean).join(' ')), toks = hay.split(/[^a-z0-9#-]+/).map(keyFold);
+  return words.every((w) => /^[a-g][#b]?m?$/.test(w) ? keys.includes(keyFold(w)) || toks.includes(keyFold(w)) : hay.includes(w) || keys.includes(w)); }  // Dec 16: chords, drums, instruments, vocals, era and every key a song uses
 const exportOnly = () => S.panel === 'export' && S.tab !== 'learn';  // Andy 06:18 Dec 17: "when export tab open the library shows the songs that are set"
 const plainLib = () => (typeof testsOnly === 'function' && testsOnly()) || exportOnly();  // one plain list, no To check / Ready to export headings
 function libShown() { const words = fold(S.lq).split(/\s+/).filter(Boolean); let lib = S.lib || [];
@@ -112,28 +112,21 @@ function libGroupOf(rel) { const k = stepKeyOf(rel), x = trayOf(rel); return k =
 function libFolded() { return S.lfold || (S.lfold = new Set(JSON.parse(localStorage.getItem('stemapp.lfold') || '["done","problems"]'))); }
 function libHeadHtml(h) { const shut = libFolded().has(h.head);
   return `<div class="lrow lgh ${h.need ? 'need' : ''}" data-head="${h.head}" role="presentation" title="${shut ? 'Show' : 'Hide'} these songs"><span class="car">${ic(shut ? 'right' : 'down', 12)}</span><span class="ghn">${esc(h.label)}</span><span class="ghc">${h.n}</span></div>`; }
-const LIB_COLS = ['status', 'scan', 'bpm', 'key', 'feel', 'chords', 'drums', 'vocals', 'era', 'genre', 'date'];  // songlist.js: own block (Status ... Vocals) | ▶ Song | Era Genre Date (Andy's grill Dec 23 19:26-20:03; Instruments on hover of the song)  // genre + status: Andy's grill Dec 23 (one wide Library list)  // scan: on Tests only (tests.js scanCellHtml)
+const LIB_COLS = ['status', 'scan', 'bpm', 'key', 'chords', 'genre', 'drums', 'feel', 'date'];  // songlist.js: Status | ▶ Song | the tags | Date Modified (Andy's grill Dec 24 00:56-02:16; Era and Vocals stay Live tags, not columns)  // scan: on Tests only (tests.js scanCellHtml)
 // Andy's words (Dec 23 05:37-05:42): a Library song is Ready (scanned with Beat This, ready to check), Set, Exported,
 // or has a Problem
-function libStatus(d) { const k = stepKeyOf(d.rel), x = trayOf(d.rel); return k === 'problems' ? 'Problem' : d.locked ? (x && x.exported ? 'Exported' : 'Set') : 'Ready'; }
-function libRowHtml(d, tick) { if (d.head) return libHeadHtml(d); const x = trayOf(d.rel), byArtist = S.lsort && S.lsort[0] === 'artist';
+function libStatus(d) { const k = stepKeyOf(d.rel), x = trayOf(d.rel); return k === 'problems' ? 'Problem' : d.locked ? (x && x.exported ? 'Exported' : ((S.sentV || {}).queue || []).includes(d.rel) ? 'Exporting' : 'Set') : 'Ready'; }  // Dec 24: Exporting while it goes to Live
+function libRowHtml(d, tick) { if (d.head) return libHeadHtml(d); const byArtist = S.lsort && S.lsort[0] === 'artist';
   const a = esc(d.artist || ''), t = esc(d.title || d.name), rl = d.relearned ? ` <span class="relrn" title="Redone when Scan learned (#${d.relearned})'s markers (see History)">${ic('redo', 11)}</span>` : '';
   const name = byArtist ? `<b>${a}</b>${t ? `<span class="sart"> · ${t}</span>` : ''}` : `<b>${t}</b>${a ? `<span class="sart"> · ${a}</span>` : ''}`;
-  const more = (d.keys || []).filter((k) => k && k !== d.key);
-  return `<div class="lrow ${S.song === d.rel ? 'cur' : ''} ${S.libRel === d.rel ? 'lsel' : ''} ${S.pv && S.pv.rel === d.rel ? 'pvrow' : ''} ${tick.has(d.rel) ? 'picked' : ''}" role="option" aria-selected="${S.libRel === d.rel}" data-rel="${esc(d.rel)}"><span class="pkmark" aria-hidden="true"></span>`
-    + `<span class="c-status st-${libStatus(d).toLowerCase()}">${libStatus(d)}</span>`
+  const st = libStatus(d);
+  return `<div class="lrow ${S.song === d.rel ? 'cur' : ''} ${S.libRel === d.rel ? 'lsel' : ''} ${S.pv && S.pv.rel === d.rel && !S.pv.a.ended ? 'pvrow' : ''} ${tick.has(d.rel) ? 'picked' : ''}" role="option" aria-selected="${S.libRel === d.rel}" data-rel="${esc(d.rel)}"><span class="pkmark" aria-hidden="true"></span>`
+    + `<span class="c-status st-${st.toLowerCase()}">${st}</span>`
     + `<span class="c-scan">${typeof scanCellHtml === 'function' ? scanCellHtml(d.rel) : ''}</span>`
-    + `<span class="c-bpm bpm">${d.bpm ? Math.round(+d.bpm) : ''}</span>`
-    + `<span class="c-key" title="${more.length ? esc(`Changes key: ${[d.key].concat(more).join(' → ')}`) : ''}">${d.key ? `<span class="key">${esc(d.key)}</span>` : ''}${more.map((k) => ` <span class="kto">→ ${esc(k)}</span>`).join('')}</span>`
-    + `<span class="c-feel mut" title="Time signature (his pick, else Scan's guess)">${esc((x && x.feel === 'nobeat' ? FEELS.nobeat : x && x.time) || '')}</span>`  /* Andy's grill Dec 23: the Feel column shows the time signature */
-    + `<span class="c-chords" title="${esc(d.family || '')}">${esc(d.chords || '')}</span>`
-    + `<span class="c-drums">${esc(d.drums || '')}</span>`
-    + `<span class="c-vocals">${esc(d.vocals || '')}</span>`
-    + `<span class="pvc"><button class="pvplay" data-pvplay="${esc(d.rel)}" aria-label="Play ${esc(d.title)} from Bar 1" title="Play from Bar 1 · 1 / 2: previous / next part · Space or Esc stops">${PV_PLAY_SVG}</button></span>`
-    + `<span class="c-song" title="${esc([d.name, (d.inst_all || d.inst || []).length ? 'Instruments: ' + (d.inst_all || d.inst).join(', ') : ''].filter(Boolean).join('\n'))}">${name}${rl}</span>`  /* Andy's grill Dec 23: Instruments only on hover of the song */
-    + `<span class="c-era">${esc(d.era || libEra(d.rel))}</span>`
-    + `<span class="c-genre">${esc(libGenre(d.rel))}</span>`
-    + `<span class="c-date mut" title="${d.mtime ? esc([d.mwhy, new Date(d.mtime * 1000).toLocaleString()].filter(Boolean).join(' · ')) : ''}">${esc(finderDate(d.mtime))}</span></div>`; }
+    + `<span class="pvc">${slPlayHtml(d.rel, d.title)}</span>`
+    + `<span class="c-song" title="${esc([d.name, (d.inst_all || d.inst || []).length ? 'Instruments: ' + (d.inst_all || d.inst).join(', ') : '', d.vocals ? 'Vocals: ' + d.vocals : ''].filter(Boolean).join('\n'))}">${name}${rl}</span>`  /* Instruments and Vocals on hover of the song */
+    + slTagsHtml(d, d.rel)  /* songlist.js: BPM Key Chords Genre Drums Time, as Live tags (Andy's grill Dec 24) */
+    + `<span class="c-spare"></span><span class="c-date" title="${d.mtime ? esc([d.mwhy, new Date(d.mtime * 1000).toLocaleString()].filter(Boolean).join(' · ')) : ''}">${esc(finderDate(d.mtime))}</span></div>`; }
 // Andy 16:16 Dec 18: "Date Modified" like Finder's: Today / Yesterday with the time, otherwise the date and time.
 // Andy 21:35 Dec 19: the date is the song's last scan, Set or change (engine.last_change); hover says what changed
 function finderDate(s, now = new Date()) { if (!s) return ''; const t = new Date(s * 1000), day = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
@@ -188,7 +181,7 @@ function renderTray() {
   S.inStep = new Set(topR.map((d) => d.rel)); S.stepTop = topR.length ? topR[0].rel : null;
   let rows = topR.concat(rest);
   const pileRank = (d) => { const x = trayOf(d.rel), p = pileOf(x); return p === 'hard' ? 0 : p === 'check' ? 1 : p === 'easy' ? 2 : x && x.reviewed ? 3 : 4; };  // Andy 2026-12-12 11:19: sort by pile
-  if (S.lsort) { const [k, dir] = S.lsort; const srt = (a, b) => { const sv = (d) => k === 'step' ? STEP_RANK[SK[d.rel]] : k === 'pile' ? pileRank(d) : k === 'feel' ? (trayOf(d.rel) || {}).time || '~' : k === 'bpm' ? (d.bpm ? +d.bpm : 1e9) : k === 'date' ? -(d.mtime || 0) : k === 'scan' ? scanRank(d.rel) : k === 'inst' ? (d.inst || []).join(' ') || '~' : k === 'title' ? fold(d.title || d.name) : k === 'artist' ? fold(d.artist) || '~' : k === 'genre' ? libGenre(d.rel) || '~' : k === 'era' ? d.era || libEra(d.rel) || '~' : k === 'status' ? libStatus(d) : d[k] ?? '~', va = sv(a), vb = sv(b); return (typeof va === 'number' && typeof vb === 'number' ? va - vb : String(va).localeCompare(String(vb))) * dir; }; rows = plainLib() ? lib.slice().sort(srt) : topR.slice().sort(srt).concat(rest.slice().sort(srt)); }  // a header sort sorts within: the picked step's songs stay on top
+  if (S.lsort) { const [k, dir] = S.lsort; const srt = (a, b) => { const sv = (d) => k === 'step' ? STEP_RANK[SK[d.rel]] : k === 'pile' ? pileRank(d) : k === 'feel' ? (trayOf(d.rel) || {}).time || '~' : k === 'bpm' ? (d.bpm ? +d.bpm : 1e9) : k === 'date' ? -(d.mtime || 0) : k === 'scan' ? scanRank(d.rel) : k === 'inst' ? (d.inst || []).join(' ') || '~' : k === 'title' ? fold(d.title || d.name) : k === 'artist' ? fold(d.artist) || '~' : k === 'genre' ? libGenre(d.rel) || '~' : k === 'era' ? d.era || libEra(d.rel) || '~' : k === 'status' ? libStatus(d) : k === 'chords' ? d.chords || ((d.cparts || [])[0] || {}).c || '~' : d[k] ?? '~', va = sv(a), vb = sv(b); return (typeof va === 'number' && typeof vb === 'number' ? va - vb : String(va).localeCompare(String(vb))) * dir; }; rows = plainLib() ? lib.slice().sort(srt) : topR.slice().sort(srt).concat(rest.slice().sort(srt)); }  // a header sort sorts within: the picked step's songs stay on top
   const plainTests = plainLib();  // Andy 06:01 Dec 17: on Tests the run's songs are one plain list in run order, no To check / Ready to export headings
   if (plainTests) { if (!S.lsort) rows = lib.slice(); }
   else { const by = {}; for (const d of rows) (by[libGroupOf(d.rel)] = by[libGroupOf(d.rel)] || []).push(d);
@@ -205,7 +198,7 @@ function renderTray() {
   const tab = (k, label, cls = '') => { if (k === 'problems' && !cnt[k] && F !== k) return ''; const n = cnt[k] || 0, num = STEPN[k], done = !n && scanned && (k === 'listen' || (k === 'check' && !!S.checks));  // a tick only once a scan has run here (review 2026-12-14)
     return `<button title="${esc(TIP[k] || '')}${num ? ` (⌘${num})` : ''}" class="ltab ${cls} ${F === k ? 'on' : ''} ${done ? 'done' : ''}" data-f="${k}" aria-pressed="${F === k}">${num ? `<i class="sn">${done ? ic('check', 10) : num}</i>` : ''}${label}${done ? '' : `<b class="${!n ? 'z' : NEEDS[k] ? 'need' : ''}">${n}</b>`}</button>`; };
   const sep = '<span class="lsep" aria-hidden="true">›</span>', T = (S.qs && S.qs.types) || {}, nReady = Object.keys(T).filter((k) => T[k].status === 'result').length;
-  const key = JSON.stringify([S.fixOpen, S.lq, S.folder, F, S.lorder, S.lsort, S.qs && JSON.stringify([S.qs.busy, S.qs.order, S.easyScore]), JSON.stringify(cnt), scanned, rows.map((d) => d.head ? d.head + d.n : d.rel), rows.map((d) => d.head ? 0 : trayOf(d.rel)), rows.map((d) => d.head ? 0 : [d.locked, d.key, d.keys, d.bpm, d.chords, d.drums, d.inst, d.vocals, d.era, d.mtime, d.mwhy, d.relearned, stepColCell(d)]), [...tick], run, S.libLoading]);
+  const key = JSON.stringify([S.fixOpen, S.lq, S.folder, F, S.lorder, S.lsort, S.qs && JSON.stringify([S.qs.busy, S.qs.order, S.easyScore]), JSON.stringify(cnt), scanned, rows.map((d) => d.head ? d.head + d.n : d.rel), rows.map((d) => d.head ? 0 : trayOf(d.rel)), rows.map((d) => d.head ? 0 : [d.locked, d.key, d.keys, d.bpm, d.chords, d.drums, d.inst, d.vocals, d.era, d.mtime, d.mwhy, d.relearned, stepColCell(d)]), [...tick], run, S.libLoading, (S.sentV || {}).queue]);
   // Audit Dec 15: opening a song used to rebuild every row (1.2 s on a 1,500-song folder); now only its row's look changes
   learnTray(); if (key === S.trayKey) { markCurRow(); return renderJob(); } S.trayKey = key; S.trayCur = S.song;
   const sc = tray.querySelector('.lbody'), top = sc ? sc.scrollTop : 0, oldMini = {};
@@ -252,18 +245,18 @@ function markCurRow() {
 function colNeed(c, h) { return slMinW(S.tab, c, h); }
 function colMin(c) { return colNeed(c, colHidden()); }
 // Andy 23:55: the preview strip takes the spare width and shrinks first (to 180 px); then Tags, Steps, BPM, Key hide in that order
-const HIDE_ORDER = ['date', 'era', 'genre'];  // Andy's grill Dec 23 19:33: the own block keeps its width (the song name never moves), so a narrow window hides shared columns first  // Dec 23: Era, Genre and Status matter more in the one wide list  // narrow window: these hide first; Song, BPM and Key always stay (Andy 22:24 Dec 16 order)
+const HIDE_ORDER = ['drums', 'genre', 'date'];  // Andy's grill Dec 23 19:33: the own block keeps its width (the song name never moves), so a narrow window hides shared columns first  // Dec 23: Era, Genre and Status matter more in the one wide list  // narrow window: these hide first; Song, BPM and Key always stay (Andy 22:24 Dec 16 order)
 function colHidden() { return S.colHide || []; }
 function fitCols() {
   const body = tray.querySelector('.lbody'); if (!body) return; const c = colW(), W = body.clientWidth;
   // a column with nothing in it in this folder is hidden (Andy 22:27 Dec 16: Drums, Instruments, Vocals appear once their listeners fill them)
   const rows = (S.rowData || S.lib || []).filter((d) => !d.head), has = (f) => rows.some(f);
-  const HAS = { scan: (d) => typeof scanMarks === 'function' && !!scanMarks(d.rel), chords: (d) => !!d.chords, feel: (d) => { const x = trayOf(d.rel); return !!(x && (x.time || x.feel === 'nobeat')); }, drums: (d) => !!d.drums, vocals: (d) => !!d.vocals, era: (d) => !!d.era, date: (d) => !!d.mtime };
+  const HAS = { scan: (d) => typeof scanMarks === 'function' && !!scanMarks(d.rel), chords: (d) => !!(d.chords || (d.cparts || []).length), feel: (d) => { const x = trayOf(d.rel); return !!(x && (x.time || x.feel === 'nobeat')); }, drums: (d) => !!d.drums, date: (d) => !!d.mtime };
   let h = Object.keys(HAS).filter((k) => !has(HAS[k]));
   for (const k of HIDE_ORDER) { if (colNeed(c, h) <= W) break; if (!h.includes(k)) h = h.concat(k); }
   if (JSON.stringify(h) !== JSON.stringify(colHidden())) S.colHide = h;
   for (const k of LIB_COLS) body.classList.toggle('h-' + k, h.includes(k));
-  body.style.setProperty('--cols', colsFor(c)); body.style.setProperty('--minw', colNeed(c, h) + 'px'); body.style.setProperty('--shadex', slShadeX(S.tab, c, h) + 'px');
+  body.style.setProperty('--cols', colsFor(c)); body.style.setProperty('--minw', colNeed(c, h) + 'px');
 }
 const PVC_W = 30;  // ▶ only: the step bar went (Andy 22:17 Dec 16, the top-right panel shows the song's steps)
 const STAGE_W = 28;  // the stage icon (Andy 22:08-22:17 Dec 16)
@@ -276,12 +269,12 @@ function shortFlags(f) { return (f || []).map((t) => oneTxt(t)
   .replace(/^key: MIK (\S+) vs Keysh (\S+).*/i, 'key $1 or $2?').replace(/^key: Keysh unsure \([\d.]+\): (\S+) or (\S+)\?.*/i, 'key $1 or $2?')
   .replace(/^can't decode the audio.*/i, "damaged: can't decode audio").replace(/["']?\/(Volumes|Users)\/[^"']*["']?/g, '…')
   .replace(/^(.{70}).+/, '$1…')).join(' · '); }
-function colW() { return Object.assign({ song: 400, scan: 76, bpm: 44, key: 76, chords: 74, feel: 48, drums: 84, inst: 190, vocals: 58, era: 60, genre: 110, status: 104, date: 150, prog: 150, qual: 110, from: 150, rack: 250, tags: 150 }, S.colW || (S.colW = JSON.parse(localStorage.getItem('colW') || '{}'))); }
+function colW() { return Object.assign({ song: 400, scan: 76, status: 110, bpm: 46, key: 52, chords: 170, genre: 88, drums: 80, feel: 36, date: 120, inst: 190 }, S.colW || (S.colW = JSON.parse(localStorage.getItem('colW2') || '{}'))); }  // colW2: the Dec 24 tag layout (old saved widths were for the Dec 23 columns)
 tray.addEventListener('pointerdown', (e) => {
   const g = e.target.closest('.colgrip'); if (!g) return; e.preventDefault(); e.stopPropagation();
   const k = g.dataset.col, x0 = e.clientX, w0 = colW()[k], body = tray.querySelector('.lbody');
-  const mv = (m) => { S.colW[k] = Math.max(30, Math.min(800, w0 + m.clientX - x0)); const c = colW(); body.style.setProperty('--cols', colsFor(c)); body.style.setProperty('--minw', colMin(c) + 'px'); body.style.setProperty('--shadex', slShadeX(S.tab, c, colHidden()) + 'px'); };
-  const up = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); localStorage.setItem('colW', JSON.stringify(S.colW)); listChanged(); S.gripUp = Date.now(); };
+  const mv = (m) => { S.colW[k] = Math.max(30, Math.min(800, w0 + m.clientX - x0)); const c = colW(); body.style.setProperty('--cols', colsFor(c)); body.style.setProperty('--minw', colMin(c) + 'px'); };
+  const up = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); localStorage.setItem('colW2', JSON.stringify(S.colW)); listChanged(); S.gripUp = Date.now(); };
   addEventListener('pointermove', mv); addEventListener('pointerup', up);
 });
 function placeLoopsBtn() { // the preview moved to the left (Andy 23:43): the loops button just sits at the start of the toolbar
