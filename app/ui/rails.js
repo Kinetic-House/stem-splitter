@@ -185,7 +185,7 @@ function rlBar() { const el = $('#tqbar'); if (!el || !railsOn() || !S.song || R
   RL.panelQ = { btn: wo ? 'Next song' : set ? 'Set song' : 'Next', set };
   if (typeof learnFoot === 'function') learnFoot();
   // Andy 22:57: Next everywhere, Set song on the last (it saves the song); 22:58: Skip = a small grey link
-  const h = `<button class="tb go" data-rl="yes" title="${po ? 'Next song (Enter)\nKeeps your parts, opens the next song of the Parts test' : wo ? 'Next song (Enter)\nKeeps your Beats and Bar 1 answers, opens the next test song' : set ? 'Set and next (Enter)\nSets this song, opens the next one' : 'Next question (Enter)'}">${document.body.classList.contains('rlbusy') ? 'Saving…' : `${wo ? 'Next song' : set ? 'Set song' : 'Next'} ↵`}</button><button class="rlskip" data-rl="skip" title="Skip\nNot now, Bad file or No beat">Skip song</button>`;
+  const h = `<button class="tb go" data-rl="yes" title="${po ? 'Next song (Enter)\nKeeps your parts, opens the next song of the Parts test' : wo ? 'Next song (Enter)\nKeeps your Beats and Bar 1 answers, opens the next test song\n⌘Enter: Scan is right on the rest, save and next' : set ? 'Set and next (Enter)\nSets this song, opens the next one' : `Next question (Enter)${typeof tWarpOnly === 'function' && tWarpOnly() ? '\n⌘Enter: Scan is right on the rest, save and next' : ''}`}">${document.body.classList.contains('rlbusy') ? 'Saving…' : `${wo ? 'Next song' : set ? 'Set song' : 'Next'} ↵`}</button><button class="rlskip" data-rl="skip" title="Skip\nNot now, Bad file or No beat">Skip song</button>`;
   const ch = chips.map(([k, l, on]) => `<button class="rlchip${on ? ' on' : ''}" data-rlpress="${esc(k)}" title="Press ${k === '`' ? '`' : k.toUpperCase()}"><b>${k === '`' ? '`' : esc(k.toUpperCase())}</b>${l}</button>`).join('');
   /* Andy 06:25 Dec 16: no "Not right: …" help text in the question box (it made Next jump) */ rlHint(`<span class="rlhq">${t}</span>${ch ? `<span class="rlch">${ch}</span>` : ''}<span class="rlgo">${h}</span>`);
   if (el.innerHTML !== '') el.innerHTML = ''; }
@@ -201,6 +201,13 @@ document.addEventListener('click', (e) => { const b = e.target.closest('#tqbar [
 async function rlSaving(fn) { if (RL.busy) return; RL.busy = true; const t = setTimeout(() => { document.body.classList.add('rlbusy'); const b = $('#rlhint [data-rl=yes]'); if (b) b.textContent = 'Saving…'; }, 150);
   try { return await fn(); } finally { clearTimeout(t); RL.busy = false; if (document.body.classList.contains('rlbusy')) { document.body.classList.remove('rlbusy'); rlBar(); const b = $('#rlhint [data-rl=yes]'); if (b && b.textContent === 'Saving…') b.textContent = `${(RL.panelQ || {}).btn || 'Next'} ↵`; } } }
 function rlYes() { return rlSaving(rlYes_); }
+// ⌘Enter on a test song (Andy 19:08 Dec 24): Scan is right on every step left (his fixes so far stay); saves it and opens the next test song,
+// the same as Enter through each step. Stops if a step asks for something Enter can't answer (Tap the tempo first).
+async function rlAllRight() { const rel = S.song; if (!rel || RL.allRight) return; RL.allRight = true;
+  try { for (let i = 0; i < 12; i++) { const was = `${RL.step}|${JSON.stringify(rlQ() || null)}|${(S.hand && S.hand.bpm) || ''}`; await rlYes();
+      if (!railsOn() || S.song !== rel || RL.rel !== rel) return;
+      if (`${RL.step}|${JSON.stringify(rlQ() || null)}|${(S.hand && S.hand.bpm) || ''}` === was) return; } }
+  finally { RL.allRight = false; } }
 async function rlYes_() { const q = rlQ(); if (!q) return await trainEnter();
   {
     if (q.k === 'count' && (typeof handOn === 'function' && handOn()) && !S.hand.bpm) { const pk = handPicks(); if (!pk.length) return toast('Tap the tempo first (T)', 2500, 'Then Set to N.'); return handPickPair(pk[0]); }  // Enter = Scan's tempo; he hears it on the grid, then Enter again
@@ -482,6 +489,7 @@ addEventListener('keydown', (e) => {
   if ($('#rlpause') && $('#rlpause').style.display === 'flex') { if (k === 'Enter') { stop2(); rlPauseEnd(true); } else if (k === 'Escape') { stop2(); rlPauseEnd(false); } return; }
   const sm = $('#rlskipm'); if (sm) { if (k === 'Enter') { stop2(); return rlSkip('later'); } if (k === 'Escape') { stop2(); return sm.remove(); } }
   if (k === 'Escape' && plain && !e.shiftKey) { const cm = $('#ctx'); if (cm && cm.style.display === 'block') return; if (S.selRange || S.sel === 'part' || S.sel === 'rg') return; stop2(); return railsLeave(); }
+  if (k === 'Enter' && (e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && typeof tWarpOnly === 'function' && tWarpOnly()) { stop2(); if (!e.repeat) rlAllRight(); return; }  // Andy 19:08 Dec 24: one key when Scan got it all
   if (k === 'Enter' && plain) { stop2(); if (e.repeat) return; if (!e.shiftKey && typeof handNextUnsure === 'function' && handNextUnsure()) return; return e.shiftKey ? rlBack() : rlYes(); }
   if (!q || !plain) return;
   if (q.k === 'count' && (typeof handOn === 'function' && handOn()) && !S.hand.bpm && /^[1-7]$/.test(k)) { const o = handPicks()[+k - 1]; if (o) { stop2(); return handPickPair(o); } }  // Andy's grill Dec 23: 1 = Scan's pair (as Enter), 2-7 the other readings
