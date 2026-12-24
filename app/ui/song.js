@@ -149,6 +149,9 @@ document.addEventListener('click', (e) => {
 // parts, key or tempo, and nothing is saved.
 // the song view's quick outline (outline.fine on the server): looks like unpacked audio to draw(), but holds no samples
 // (fake: true). Lowest/highest value per 1/200 s, so a zoomed-in view is a little soft until the real audio replaces it.
+// The quick outline and the decoded song share one shape (Dec 24 architecture review idea 7): sr, n, mn, mx and dur.
+// Only real audio has samples (data, ab); readers that need them ask hasSamples(a), everything else reads .dur.
+const hasSamples = (a) => !!(a && !a.fake && a.ab);
 function outlineAudio(rel) {
   return api('/api/outline/fine?rel=' + encodeURIComponent(rel), undefined, true).then((d) => {
     const un = (b) => { const s = atob(b), out = new Float32Array(s.length); for (let i = 0; i < s.length; i++) { const v = s.charCodeAt(i); out[i] = (v > 127 ? v - 256 : v) / 127; } return out; };
@@ -1110,7 +1113,7 @@ function draw() {
   const drawWave = (a, color, y0, h, alpha, half) => {
     g.globalAlpha = alpha; g.fillStyle = color; g.strokeStyle = color;
     const spp = (secAt(S.p0 + S.span) - secAt(S.p0)) * a.sr / W;  // samples per pixel
-    if (spp < 3 && !a.fake) { g.beginPath(); for (let x = 0; x < W; x++) { const t = secAt(S.p0 + x * bpp), i = Math.floor(t * a.sr); let v = 0; if (i >= 0 && i < a.n) for (const d of a.data) if (Math.abs(d[i]) > Math.abs(v)) v = d[i]; const yy = y0 + h / 2 - v * h / 2; x ? g.lineTo(x, yy) : g.moveTo(x, yy); } g.stroke(); }
+    if (spp < 3 && hasSamples(a)) { g.beginPath(); for (let x = 0; x < W; x++) { const t = secAt(S.p0 + x * bpp), i = Math.floor(t * a.sr); let v = 0; if (i >= 0 && i < a.n) for (const d of a.data) if (Math.abs(d[i]) > Math.abs(v)) v = d[i]; const yy = y0 + h / 2 - v * h / 2; x ? g.lineTo(x, yy) : g.moveTo(x, yy); } g.stroke(); }
     else for (let x = 0; x < W; x++) {  // every column = the file's real lowest and highest sample in its time span: whole summary steps inside, real samples at the two ragged edges (no overreach)
       const t0 = secAt(S.p0 + x * bpp), t1 = secAt(S.p0 + (x + 1) * bpp); if (t1 <= 0 || t0 * a.sr >= a.n) continue;  /* Andy 06:47: nothing before the file's start or after its end (was a solid block) */
       const s0 = Math.max(0, Math.floor(t0 * a.sr)), s1 = Math.min(a.n, Math.max(s0 + 1, Math.ceil(t1 * a.sr))), b0 = Math.ceil(s0 / a.B), b1 = Math.floor(s1 / a.B);
