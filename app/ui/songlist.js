@@ -17,7 +17,7 @@ const SL_SONG_MIN = 200; // Song · Artist never gets narrower than this
 const SL_LEFT = ['status', 'scan'];  // scan: Lab only (tests.js scanCellHtml)
 const SL_TAGS = ['bpm', 'key', 'chords', 'genre', 'drums', 'feel'];
 const SL_HEAD = { status: 'Status', scan: 'Scan', bpm: 'BPM', key: 'Key', feel: 'Time', chords: 'Chords', drums: 'Drums', genre: 'Genre', date: 'Date Modified' };
-const SL_TIP = { bpm: 'Live tag Tempo', key: 'Live tag Key · blue major, red minor', chords: 'Live tags Chords and Chord names · one box per part, in the part’s colour · hover: the numbers',
+const SL_TIP = { bpm: 'Live tag Tempo', key: 'Live tag Key · blue major, red minor', chords: 'Live tags Chords and Chord names · one box per part, in the part’s colour · hover: numbers, then the specific chords · right-click this heading to switch what the row shows',
   genre: 'Live tag Genre', drums: 'Live tag Groove', feel: 'Live tag Time', date: 'The song’s last change: downloaded, filed, scanned, set or exported (hover a date: which)' };
 // The status words of the Library and Exports lists, in one place (Dec 24 architecture review idea 2): libStatus
 // (tray.js), the Exports list (shell.js), the main button (maingo.js) and the status menu all use these.
@@ -68,7 +68,7 @@ function slHeadHtml(tab, ar, hidden = []) {
   const top = slStTop(tab), grip = (k) => `<i class="colgrip" data-col="${k}" title="Drag to resize"></i>`;
   const hd = (k) => k === 'status'
     ? `<span class="c-status sthd" data-sthd="1" style="position:relative" title="${top ? `Status: ${esc(top)} on top. ` : ''}Click: bring the next status to the top (the rest stay in process order)">${top ? `<b>${esc(top)}</b> ${ic('up', 10)}` : 'Status'}${grip('status')}</span>`
-    : `<span class="c-${k}" data-sort="${k}" style="position:relative" title="${esc(SL_TIP[k] || '')}">${SL_HEAD[k]}${ar(k)}${grip(k)}</span>`;
+    : `<span class="c-${k}" data-sort="${k}"${k === 'chords' ? ' data-chhd="1"' : ''} style="position:relative" title="${esc(SL_TIP[k] || '')}">${SL_HEAD[k]}${ar(k)}${grip(k)}</span>`;
   return `<div class="lrow lhead"><span></span>${SL_LEFT.map(hd).join('')}<span class="pvh" title="Play"></span><span class="c-song"><span data-sort="title" class="sh2">Song${ar('title')}</span> · <span data-sort="artist" class="sh2">Artist${ar('artist')}</span></span>${SL_TAGS.map(hd).join('')}<span class="c-spare"></span><span class="c-date" data-sort="date" style="position:relative" title="${esc(SL_TIP.date)}">${SL_HEAD.date}${ar('date')}</span></div>`;
 }
 // a sort arrow like the Library's (Date: first click = newest first)
@@ -101,20 +101,15 @@ function chordCap(t) { const s = String(t || ''), j = /\s/.test(s) ? ' ' : '-', 
   if (a.length <= SL_FOLD) return s;
   let n = SL_FOLD; for (let p = 2; p * 2 <= a.length && p <= 8; p++) if (a.slice(0, p).every((c, i) => c === a[p + i])) { n = p; break; }
   return a.slice(0, n).join(j) + '\u2026'; }
-// hover on a chord box: each chord with its notes, root position (Andy Dec 24: "detailed chord voicing")
-// quality -> [name, [[semitones, letter step]...]]; letter steps keep the spelling right (E♯ not F in F♯ major)
-const SL_Q = { '': ['major', [[0, 0], [4, 2], [7, 4]]], m: ['minor', [[0, 0], [3, 2], [7, 4]]], dim: ['diminished', [[0, 0], [3, 2], [6, 4]]], aug: ['augmented', [[0, 0], [4, 2], [8, 4]]],
-  sus2: ['suspended 2', [[0, 0], [2, 1], [7, 4]]], sus4: ['suspended 4', [[0, 0], [5, 3], [7, 4]]], sus: ['suspended 4', [[0, 0], [5, 3], [7, 4]]],
-  '6': ['major 6', [[0, 0], [4, 2], [7, 4], [9, 5]]], m6: ['minor 6', [[0, 0], [3, 2], [7, 4], [9, 5]]],
-  '7': ['dominant 7', [[0, 0], [4, 2], [7, 4], [10, 6]]], maj7: ['major 7', [[0, 0], [4, 2], [7, 4], [11, 6]]], m7: ['minor 7', [[0, 0], [3, 2], [7, 4], [10, 6]]],
-  mmaj7: ['minor major 7', [[0, 0], [3, 2], [7, 4], [11, 6]]], m7b5: ['half-diminished 7', [[0, 0], [3, 2], [6, 4], [10, 6]]], dim7: ['diminished 7', [[0, 0], [3, 2], [6, 4], [9, 6]]],
-  '7sus4': ['dominant 7 sus 4', [[0, 0], [5, 3], [7, 4], [10, 6]]], '9': ['dominant 9', [[0, 0], [4, 2], [7, 4], [10, 6], [14, 1]]], maj9: ['major 9', [[0, 0], [4, 2], [7, 4], [11, 6], [14, 1]]],
-  m9: ['minor 9', [[0, 0], [3, 2], [7, 4], [10, 6], [14, 1]]], add9: ['major add 9', [[0, 0], [4, 2], [7, 4], [14, 1]]] };
-function chordSpell(c) { const m = /^([A-G])([#b]?)(.*?)(?:\/([A-G][#b]?))?$/.exec(String(c || '')), q = m && SL_Q[m[3]]; if (!q) return '';
-  const L = 'CDEFGAB', nat = [0, 2, 4, 5, 7, 9, 11], li = L.indexOf(m[1]), root = SL_PC[m[1] + m[2]], sg = (d) => d === 0 ? '' : d === 1 ? '\u266F' : d === -1 ? '\u266D' : d === 2 ? '\u{1D12A}' : '\u{1D12B}';
-  const notes = q[1].map(([semi, st]) => { const l = (li + st) % 7; let d = ((root + semi - nat[l]) % 12 + 12) % 12; if (d > 6) d -= 12; return L[l] + sg(d); });
-  return `${m[1]}${sg(m[2] === '#' ? 1 : m[2] === 'b' ? -1 : 0)} ${q[0]}: ${notes.join(' ')}${m[4] ? ` (bass ${m[4].replace('#', '\u266F').replace('b', '\u266D')})` : ''}`; }
-const chordTip = (chords) => String(chords || '').split(/\s+/).filter(Boolean).map((c) => chordSpell(c) || c.replace('#', '\u266F')).join('\n');
+// what a chord box shows on the row: simple (Cm, D), specific (Cdim, Dsus4, Fmaj7) or numbers (1-b6-b7); right-click the Chords heading to switch (Andy Dec 24)
+const SL_CHMODES = [['simple', 'Simple chords: Cm, D'], ['specific', 'Specific chords: Cdim, Dsus4, Fmaj7'], ['numbers', 'Numbers: 1-\u266D6-\u266D7']];
+S.chMode = localStorage.getItem('stemapp.chordMode') || 'simple'; if (!SL_CHMODES.some((m) => m[0] === S.chMode)) S.chMode = 'simple';
+// "A#m7b5/E" -> "A#m", "Dsus4" -> "D", "Cmaj7" -> "C": root plus m when the triad is minor or smaller
+const chordSimple = (c) => { const m = /^([A-G][#b]?)(.*?)(?:\/[A-G][#b]?)?$/.exec(c); if (!m) return c; return m[1] + (/^(m(?!aj)|dim)/.test(m[2]) ? 'm' : ''); };
+const chordRow = (names, num) => S.chMode === 'numbers' && num ? num : S.chMode === 'simple' ? String(names || '').split(/\s+/).filter(Boolean).map(chordSimple).join(' ') : names;
+function slChMenu(e) { showCtx([['Chords column shows', null], ...SL_CHMODES.map(([k, t]) => [(S.chMode === k ? '\u2713 ' : '&nbsp;&nbsp;&nbsp;') + esc(t), () => { S.chMode = k; localStorage.setItem('stemapp.chordMode', k);
+  S.trayKey = null; if (typeof listChanged === 'function') listChanged(); renderTray(); if (typeof dlRender === 'function') dlRender(); if (typeof xvRender === 'function') xvRender(); }])], e); }
+document.addEventListener('contextmenu', (e) => { const h = e.target.closest && e.target.closest('[data-chhd]'); if (!h) return; e.preventDefault(); e.stopPropagation(); slChMenu(e); }, true);
 // ---------- tag boxes (DESIGN.md §1: --tag-*, --key-*, --genre-*, --part-*) ----------
 const SL_GENRE = [[/garage/, 'garage'], [/r&b|rnb|soul|motown|funk|gospel/, 'rnb'], [/hip ?hop|rap/, 'hiphop'], [/electronic|house|techno|dance|disco/, 'electronic'],
   [/rock|indie|punk|metal/, 'rock'], [/world|reggae|latin|afro|brazil/, 'world'], [/pop/, 'pop']];
@@ -127,8 +122,9 @@ function slTagsHtml(d, rel) { const x = typeof trayOf === 'function' && rel ? tr
   const more = d ? (d.keys || []).filter((k) => k && k !== d.key) : [];
   const key = d && d.key ? tagBox(musicHtml(d.key), /m$/.test(d.key) ? 'var(--key-minor)' : 'var(--key-major)', more.length ? `Changes key: ${[d.key].concat(more).join(' → ')}` : (/m$/.test(d.key) ? 'Minor key' : 'Major key')) : '';
   const parts = d && (d.cparts || []).length ? d.cparts : null;
-  const chords = parts ? parts.map((p) => tagBox(musicHtml(chordCap(p.c)), partTok(p.n), `${p.n || ''}${p.n && p.num ? ' · ' : ''}${(p.num || '').replace(/b(?=\d)/g, '\u266D')}\n${chordTip(p.c)}`.trim())).join('')
-    : d && d.chords ? tagBox(musicHtml(chordCap(d.chords)), '', `${d.family ? d.family + '\n' : ''}${chordTip(d.chords)}`) : '';
+  const num = (t) => String(t || '').replace(/b(?=\d)/g, '\u266D');
+  const chords = parts ? parts.map((p) => tagBox(musicHtml(chordCap(chordRow(p.c, p.num))), partTok(p.n), `${p.n || ''}${p.n && p.num ? ' \u00B7 ' : ''}${num(p.num)}\n${p.c || ''}`.trim())).join('')
+    : d && d.chords ? tagBox(musicHtml(chordCap(chordRow(d.chords, ''))), '', `${d.family ? d.family + '\n' : ''}${d.chords}`) : '';
   const time = (x && x.feel === 'nobeat' ? FEELS.nobeat : x && x.time) || '';
   return `<span class="c-bpm">${d && d.bpm ? tagBox(String(Math.round(+d.bpm))) : ''}</span><span class="c-key">${key}</span>`
     + `<span class="c-chords">${chords}</span><span class="c-genre">${g ? tagBox(esc(g), genreTok(g)) : ''}</span>`
