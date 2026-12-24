@@ -4,6 +4,12 @@
 const whenReady = (fn) => (document.readyState === 'loading' ? addEventListener('DOMContentLoaded', fn) : setTimeout(fn, 0));
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+// Andy Dec 24: ONE date look everywhere, "Dec 23, 2026 at 8:05 PM" (never Today / Yesterday / "5 min ago"). Takes ms, a Date or a date string.
+function fmtDate(x) { const t = x instanceof Date ? x : new Date(x); if (isNaN(t)) return '';
+  return `${FD_DAY.format(t)} at ${FD_TIME.format(t)}`; }
+// one formatter each, made once: toLocale…String with options builds a new one per call (0.13 ms, half of drawing a
+// Library row; Dec 24 "make sure the library can be scrolled through to the bottom smoothly")
+const FD_DAY = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric' }), FD_TIME = new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit' });
 // Andy 06:33 Dec 16: while something saves, the waveform greys out (clicks blocked) and says what's saving; a failure shows briefly
 const SAVING = [];
 function savingSet() { busyPaint(); const ww = document.getElementById('wavewrap'); if (!ww) return; let o = document.getElementById('saveov');

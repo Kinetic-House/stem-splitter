@@ -826,11 +826,14 @@ function flagUnder(e) {  // the flag of his under the mouse on the warp % line, 
   const cv = $('#cv'), r = cv.getBoundingClientRect(), y = e.clientY - r.top, x = e.clientX - r.left; if (y < r.height - FLAG_LINE) return -1;
   return (S.info.andy_flags || []).findIndex((f) => { const a = beatToX(beatAt(f.t0), r.width), b = beatToX(beatAt(f.t1), r.width); return x >= Math.min(a, b) - 3 && x <= Math.max(a, b, a + 6) + 3; }); }
 function drawFlagLine(g, W, H) {
-  const fl = (S.info && S.info.andy_flags) || [], notes = (S.info && S.info.notes) || []; if (!fl.length && !notes.length) return;
+  const fl = (S.info && S.info.andy_flags) || [], notes = (S.info && S.info.notes) || [], chg = typeof handChanges === 'function' ? handChanges() : []; if (!fl.length && !notes.length && !chg.length) return;
   g.save(); g.font = `10px ${FONT}`; const y = H - FLAG_LINE;
   const label = (t, x, c) => { g.fillStyle = c; g.fillText(t, x, H - 4); return g.measureText(t).width; };
   for (const n of notes) { if (n.t == null) continue; const x = Math.round(beatToX(beatAt(n.t), W)) + .5; if (x < -60 || x > W) continue;
     g.fillStyle = tok('text-quiet'); g.fillRect(x, y, 1, FLAG_LINE); label(n.what, x + 3, tok('text-quiet')); }
+  // Andy Dec 24: Half-time, Double time, Speeds up... sit here with the stretch %, under the waveform, not on the ruler
+  for (const o of chg) { const x = Math.round(beatToX(o.b, W)) + .5; if (x < -120 || x > W) continue;
+    g.fillStyle = tok('text-quiet'); g.fillRect(x, y, 1, FLAG_LINE); label(o.t, x + 3, tok('text-quiet')); }
   const whole = notes.filter((n) => n.t == null).map((n) => n.what).join(' · ');
   if (whole) { const w = g.measureText(whole).width; g.fillStyle = tok('panel'); g.fillRect(W - w - 10, y, w + 10, FLAG_LINE); label(whole, W - w - 5, tok('text-quiet')); }
   for (const f of fl) { const a = beatToX(beatAt(f.t0), W), b = Math.max(a + 2, beatToX(beatAt(f.t1), W)); if (b < 0 || a > W) continue;
@@ -1236,7 +1239,7 @@ function draw() {
     fb.classList.toggle('onbar', onBar); fb.style.top = t0 + 'px'; fb.style.height = Math.max(0, cvh.offsetTop + cvh.offsetHeight - t0) + 'px';  /* Andy 07:41: his fills sit just above the part-name row; Andy 08:02: the app's guessed fills are small labels under the warp strip */ } }  // Andy 05:38 Dec 15: fills = small labels along the bottom of the wave
   layoutStemCol();
   if (typeof handUnsureHtml === 'function') html += handUnsureHtml(W);
-  if (typeof handChangeHtml === 'function') html += handChangeHtml(W);  // where the band really speeds up, slows down or goes half/double time (Andy 19:01 Dec 21)  // Scan's unsure bars (Andy's grill 09:27 Dec 21)  // by hand: bars still off the grid (Andy's card 23:03 Dec 20)
+  // (the Half-time / Double time / Speeds up labels moved under the waveform, drawFlagLine; Andy Dec 24)  // Scan's unsure bars (Andy's grill 09:27 Dec 21)  // by hand: bars still off the grid (Andy's card 23:03 Dec 20)
   ru.innerHTML = html;  // part borders on top of the bar numbers (Andy 07:47 Dec 16)  // Andy 00:21 Dec 16: no Grid chip; right-click the bar numbers for the grid (rulerMenu)
   // while it plays, the header and its question box follow a few times a second, not on every frame (playback.js drawPlaying)
   if (!S.tickDraw || !(performance.now() - (S.hdrT || 0) < 250)) { S.hdrT = performance.now(); updateHdr(); }

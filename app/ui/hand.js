@@ -384,10 +384,6 @@ function handChanges() {
     close(); }
   const l = out.filter((o) => o.b > 0.5).sort((a, b) => a.b - b.b); S._hch = { k: key, l }; return l;
 }
-function handChangeHtml(W) {
-  return handChanges().map((o) => { const x = beatToX(o.b, W); if (x < -120 || x > W) return '';
-    return `<span class="tchg" style="left:${Math.round(x) + 1}px" title="The band changes here (for information; nothing is re-warped)">${Math.abs(o.b / 4 - Math.round(o.b / 4)) < 0.02 ? Math.round(o.b / 4) + 1 + ' · ' : ''}${esc(o.t)}</span>`; }).join('');  // keeps the bar number it covers
-}
 function quantMenuItems(sr) { return Object.entries(HQUANT).map(([k, v]) => [`Quantize: ${v.toLowerCase()}${S.quantLast === k ? ' (⌘U)' : ''}`, () => quantize(k, sr)]); }
 // Andy's grill Dec 21 09:27 ("guesses + flag unsure spots"; his own songs too, card 09:44): once the tempo is set, the bars
 // Scan is unsure of get a small orange flag over their number (engine.unsure_spots: drums coming in, the 1 after a fill,
