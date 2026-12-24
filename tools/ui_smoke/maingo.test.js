@@ -15,6 +15,8 @@ const URL = process.argv[2] || 'http://localhost:8771/', SHOTS = process.argv[3]
   await tab('downloads'); let s = await btn();
   ok('M1 Downloads: "Split and scan N songs" top right, just left of ⋯', /^Split and scan \d+ songs?$/.test(s.t) && !s.off && s.inTop && s.r <= more && more - s.r < 16, s);
   ok('M2 songs that need him (Needs a genre) are left out of the count', !(await p.evaluate(() => mgDlRels().some((r) => /Lost Tape/.test(r)))));
+  ok('M2b the count is the rows the server marks next: split (no reading of hover words)', await p.evaluate(() => { const want = S.dl.rows.filter((r) => r.next === 'split').map((r) => r.rel); return want.length > 0 && JSON.stringify(mgDlRels()) === JSON.stringify(want) && S.dl.rows.every((r) => r.next !== 'split' || r.status === 'Processing'); }));
+  ok('M2c the status order on Downloads is the server\'s list', await p.evaluate(() => JSON.stringify(slOrder('downloads')) === JSON.stringify(S.dl.statuses)));
   if (SHOTS) await p.screenshot({ path: SHOTS + '/maingo-downloads.png', clip: { x: 0, y: 0, width: 1440, height: 300 } });
   await p.click('#rpgo'); await p.waitForTimeout(500);
   ok('M3 one press splits and scans them (no questions)', Array.isArray(scanned) && scanned.length > 0 && !(await p.$('#overlay[style*="flex"]')), scanned);

@@ -17,7 +17,7 @@ function mgJobWords() { const j = S.job || {}; if (!j.total) return 'Working…'
 function mgOrder(rels) { const ix = new Map((S.rowRels || []).map((r, i) => [r, i])); return rels.map((r, i) => [r, i]).sort((a, b) => (ix.get(a[0]) ?? 1e9 + a[1]) - (ix.get(b[0]) ?? 1e9 + b[1])).map((x) => x[0]); }
 function mgLibRels(word) { return (S.lib || []).filter((d) => libStatus(d) === word).map((d) => d.rel); }
 // Downloads: filed songs waiting for their split and scan (not the ones still downloading, filing, or needing him)
-function mgDlRels() { return ((S.dl && S.dl.rows) || []).filter((r) => r.rel && r.status === 'Processing' && /^(filed|waiting for)/.test(r.why || '')).map((r) => r.rel); }
+function mgDlRels() { return ((S.dl && S.dl.rows) || []).filter((r) => r.rel && r.next === 'split').map((r) => r.rel); }  // the server names each row's next step (downloads.py)
 function mgCheckPos() { const L = S.checkList || [], i = L.indexOf(S.song); return [i < 0 ? 1 : i + 1, L.length]; }
 // what the button says and does now: { label, go (a function, or null = grey), tip }
 function mgState() {
@@ -40,7 +40,7 @@ function mgState() {
     return { label: `Export ${mgN(rels.length, p ? 'picked song' : 'song')}`, go: () => mgAskExport(rels), tip: 'Write these songs’ racks into Live’s folder' };
   }
   // Library: Scan first while any song waits for it, then Check
-  const nsAll = mgLibRels('Not scanned'), rdAll = mgLibRels('Ready'), pk = mgPick(nsAll.concat(rdAll));
+  const nsAll = mgLibRels(ST.notScanned), rdAll = mgLibRels(ST.ready), pk = mgPick(nsAll.concat(rdAll));
   const ns = pk ? nsAll.filter((r) => pk.includes(r)) : nsAll, rd = pk ? rdAll.filter((r) => pk.includes(r)) : rdAll, w = (n) => mgN(n, pk ? 'picked song' : 'song');
   if (ns.length) {
     if (busy) return { label: mgJobWords(), go: null, tip: 'Scanning: progress in the footer' };
@@ -66,7 +66,7 @@ function mgCheck(rels) { if (!rels.length) return; S.checkList = rels.slice(); o
 function mgStop() { S.checkList = null; return shAct('learnoff'); }
 // Check's next song while walking S.checkList: the next one down that is still Ready (set or skipped ones drop out)
 function mgCheckNext(cur) { const L = S.checkList || [], i = L.indexOf(cur), lib = new Map((S.lib || []).map((d) => [d.rel, d]));
-  for (const r of L.slice(i + 1).concat(L.slice(0, Math.max(i, 0)))) { const d = lib.get(r); if (r !== cur && d && libStatus(d) === 'Ready') return r; }
+  for (const r of L.slice(i + 1).concat(L.slice(0, Math.max(i, 0)))) { const d = lib.get(r); if (r !== cur && d && libStatus(d) === ST.ready) return r; }
   return null; }
 // Exports asks first (Andy's card 06:31 Dec 24): a small box under the button
 function mgAskClose() { const el = $('#mgask'); if (el) el.remove(); }
