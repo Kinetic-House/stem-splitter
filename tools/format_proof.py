@@ -479,8 +479,14 @@ def _beat_this():
         if os.environ.get("STEMAPP_BEATS", "md") != "beat_this":
             try:
                 from md_beat_this.inference import File2Beats as MD
-                n = int(os.environ.get("STEMAPP_MD_MODELS") or 1)
-                _BT = MD(checkpoint_path="run1", device=dev, steps=8, snippets=True, num_models=n)
+                n, steps = int(os.environ.get("STEMAPP_MD_MODELS") or 0), 8
+                try:  # Settings › Beats and tempo › Listeners / Passes per listen (the env var still wins)
+                    import stepset
+                    n = n or max(1, min(3, stepset.val("mdModels", 1)))
+                    steps = max(1, min(16, stepset.val("mdSteps", 8)))
+                except Exception:  # noqa: BLE001
+                    n = n or 1
+                _BT = MD(checkpoint_path="run1", device=dev, steps=steps, snippets=True, num_models=n)
                 BEAT_MODEL = _BT_NAME = "md_beat_this run1"
                 return _BT
             except ImportError:

@@ -161,14 +161,20 @@ def song_hits(song: Path, beats=None, downs=None) -> dict:
     beats = [float(x) for x in beats]
     downs = [float(x) for x in (downs if downs is not None else [])]
 
+    import stepset
+    hats, tonal = stepset.on("hitsHats"), stepset.on("hitsTonal")
+
     def make():
         import soundfile as sf
         dur = sf.info(str(song)).duration
         bar = _bar_len(beats)
-        drm = drum_rule(drum_kinds(song), bar, beats)
+        kinds = drum_kinds(song)
+        if kinds and not hats:  # Settings › Hits › "Hats fill the gaps" Off: kick and snare only
+            kinds = {**kinds, "other": []}
+        drm = drum_rule(kinds, bar, beats)
         ton_whole = clear_attacks(song)
         quiet = drumless_spans(drm, dur) if drm else [(0.0, dur)]
-        ton_quiet = [t for t in ton_whole if any(a <= t < z for a, z in quiet)]
+        ton_quiet = [t for t in ton_whole if any(a <= t < z for a, z in quiet)] if tonal else []  # "No drums: Tonal attacks"
         try:
             vox = E.stem_hits(song, "vox") or []
         except Exception:  # noqa: BLE001
@@ -176,7 +182,7 @@ def song_hits(song: Path, beats=None, downs=None) -> dict:
         return {"ful": sorted(drm + ton_quiet), "drm": drm, "ton": ton_whole, "vox": vox,
                 "drumless": [[round(a, 2), round(z, 2)] for a, z in quiet]}
     key = hashlib.sha1(json.dumps([round(beats[0], 3) if beats else 0, len(beats), len(downs)]).encode()).hexdigest()[:8]
-    return _cache(song, f"songhits-{key}", make)
+    return _cache(song, f"songhits-{key}" + ("" if hats and tonal else f"-{int(hats)}{int(tonal)}"), make)
 
 
 def band_hits(song: Path, beats=None, downs=None) -> list:

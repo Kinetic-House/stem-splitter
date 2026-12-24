@@ -103,20 +103,29 @@ const tuneFmt = (fam, k, v) => fam === 'fill' && (k === 'shortest' || k === 'lon
 // ---------- one settings panel (ADR 0072): the shown preset's Scan's beat numbers + Grid, Stems, Clips; Names app-wide ----------
 // the folder the settings are for: Learn = the open song's folder; Home and Export = the folder on screen (Home says "<folder> settings")
 const curFolder = () => (S.song && S.tab === 'learn' ? S.song.split('/').slice(0, -1).join('/') : S.folder) || '';
-async function openPanel(name) {
-  S.pre = await api('/api/preset', name === undefined ? { folder: curFolder() } : { name, folder: curFolder() }); renderSettings();
+async function openPanel() {  // one set of settings for every song (Andy's grill Dec 24): no folder preset to fetch
+  try { S.settings = await api('/api/settings'); } catch (x) { /* keep what we have */ } S.labSc = undefined; renderSettings();
 }
-let preT = 0;
-function presetLater() { clearTimeout(preT); preT = setTimeout(async () => { const n = S.pre.name; const r = await api('/api/preset/save', { name: n, params: S.pre.params, folder: curFolder() }); if (S.pre && S.pre.name === n) { S.pre.score = r.score; renderSettings(); } }, 400); }
-// Andy's grill Dec 23 (thread "Unify the app's settings into one menu"): ONE Settings window (⌘,) holds every setting,
-// ordered like the songs travel: App (General) on top, then the Process pages Downloads › Library › Scan › Exports.
-// Scan and the Exports page's Clips are this folder's preset (the "uses" row); the rest is app-wide.
-const PREF_SECS = [['general', 'General'], ['downloads', 'Downloads'], ['library', 'Library'], ['scan', 'Scan'], ['exports', 'Exports']];
-const PREF_FOLDER = new Set(['scan', 'exports']);  // pages with a folder preset section
-const PREF_OLD = { beat: 'scan', grid: 'scan', stems: 'exports', pickup: 'exports', folders: 'library', clips: 'exports', rack: 'exports', names: 'downloads', waveform: 'general' };  // pages renamed or merged (Dec 15, Dec 18, Dec 23)
+// Andy's grill Dec 24 (thread "Unify settings with the pipeline steps"): one page per step a song goes through, grouped
+// App | Downloads | Library | Exports, each page the same shape: name + tool (+ On/Off), one line on what it does, the Lab
+// score, then Model, Rules and Flags. Every setting has an ⓘ hint. Same settings for every song (no folder presets).
+const PREF_GROUPS = [['App', [['general', 'General']]],
+  ['Downloads', [['download', 'Download'], ['lossless', 'Lossless check'], ['rename', 'Rename and file'], ['split', 'Split']]],
+  ['Library', [['beats', 'Beats and tempo'], ['bar1', 'Bar 1 guess'], ['hits', 'Hits'], ['key', 'Key'], ['chords', 'Chords'], ['marks', 'Problem marks'],
+    ['parts', 'Parts'], ['groove', 'Drum groove names'], ['vocal', 'Vocal kind'], ['fills', 'Fills'], ['check', 'Check']]],
+  ['Exports', [['export', 'Export'], ['rack', 'Drum rack'], ['clips', 'Clips']]]];
+const PREF_SECS = PREF_GROUPS.flatMap(([, xs]) => xs);
+const PREF_OLD = { beat: 'beats', grid: 'beats', scan: 'beats', stems: 'export', pickup: 'export', folders: 'general', library: 'beats', exports: 'export',
+  downloads: 'download', names: 'rename', waveform: 'general' };  // pages renamed or merged (Dec 15, Dec 18, Dec 23, Dec 24)
 const prefSec = () => { const k = S.prefSec || localStorage.getItem('prefSec') || 'general'; return PREF_OLD[k] || (PREF_SECS.some(([x]) => x === k) ? k : 'general'); };
 // the page Settings opens on: the one for the tab on screen (Andy's grill Dec 23)
-const PREF_FOR_TAB = { downloads: 'downloads', home: 'library', export: 'exports' };
+const PREF_FOR_TAB = { downloads: 'download', home: 'beats', export: 'export', tests: 'beats' };
+// the Lab score shown beside each scored step (nav and page): the newest test with answers for it
+const LAB_KEY = { beats: 'beats', bar1: 'one', parts: 'parts', groove: 'drums' };
+function labScores() { if (S.labSc === undefined) { S.labSc = null; api('/api/tests').then((r) => { const out = {};
+    for (const run of r.runs || []) for (const k of Object.values(LAB_KEY)) { const v = (run.score || {})[k]; if (!out[k] && v && v[1]) out[k] = v; }
+    S.labSc = out; if (S.settingsOpen) renderSettings(); }).catch(() => { S.labSc = {}; }); }
+  return S.labSc || {}; }
 function showPrefSec() { const k = prefSec(), st = $('#settings'); st.querySelectorAll('.pbody>.card').forEach((c) => c.classList.toggle('on', c.dataset.sec === k)); st.querySelectorAll('.pnb').forEach((b) => { const on = b.dataset.psec === k; b.classList.toggle('on', on); b.setAttribute('aria-current', on ? 'page' : 'false'); }); const pb = st.querySelector('.pbody'); if (pb) pb.scrollTop = 0; }
 function prefsLoad(force) { if (S.prefsV && !force) return; api('/api/prefs', {}).then((r) => { S.prefsV = r; if (S.settingsOpen) renderSettings(); }).catch(() => {}); }
 // Renaming blocks (Settings › Downloads): the file name and folder blocks, in Andy's order; Song is always the last folder
@@ -140,95 +149,152 @@ function blockRow(kind, label, blocks, all, sepr, fixedEnd) {
 const onoff = (attr, on, a = 'On', b = 'Off') => `<span class="seg" role="group">${[[a, true], [b, false]].map(([t, v]) => `<button type="button" ${attr}="${v ? 'on' : 'off'}" class="${on === v ? 'on' : ''}" aria-pressed="${on === v}">${t}</button>`).join('')}</span>`;
 const shortPath = (p) => String(p || '').split('/').filter(Boolean).slice(-2).join(' › ') || 'not set';
 function renderSettings() {
-  const s = S.settings, P = S.pre; if (!P) return;
-  const pr = P.params, ps = pr.settings || (pr.settings = {}), V = S.prefsV || {}; prefsLoad();
-  const sel = (k, opts, v) => `<select class="sel" data-k="${k}">${opts.map((o) => `<option ${String(o) === String(v) ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>`;
-  const psel = (k, opts, v) => `<select class="sel" data-p="${k}">${opts.map((o) => `<option ${String(o) === String(v) ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>`;
-  const fname = esc((P.folder || 'Music Stems').split('/').pop());
-  const w = S.watch || {}, root = (S.rootName || '').replace(/\/$/, ''), wpath = w.home ? root + '/' + w.home : root;
-  const used = P.name && !P.name.startsWith('Folder: ') ? 'Saved preset' : P.name ? 'Used by ' + (P.folders.length ? P.folders.join(', ') : 'no folder yet') : 'Used by folders without their own preset';
-  if (!S.rkExp) { S.rkExp = {}; api('/api/rack', {}).then((r) => { S.rkExp = r.export || {}; if (S.settingsOpen) renderSettings(); }).catch(() => {}); }
-  const X = S.rkExp;
-  const usel = (k, opts, v, u) => { const o = opts.includes(+v) ? opts : opts.concat(+v).sort((a, b) => a - b); return `<select class="sel" data-p="${k}">${o.map((n) => `<option value="${n}" ${+v === n ? 'selected' : ''}>${n} ${u}</option>`).join('')}</select>`; };
-  const pct = (k, v) => `<select class="sel" data-p="${k}">${[0, 25, 50, 75, 100].map((n) => `<option value="${n}" ${+v === n ? 'selected' : ''}>${n}%</option>`).join('')}</select>`;
-  const MS = [5, 10, 15, 20, 25, 30, 40, 50, 60, 80, 100];
-  const stemB = (t) => `<b style="color:${TXTC[t] || TAGC[t] || COLORS[t]}">(${t})</b>`;
-  const folder = (label, path, act, btn = 'Change…') => `<div class="plab"><span>${label}</span><span class="pwatch"><span class="mut" title="${esc(path || '')}">${esc(shortPath(path))}</span><button class="tb" data-pfold="${act}">${btn}</button></span></div>`;
-  // this folder's preset: "<Section> for this folder: New R&B ... uses [Default]" (Scan page top, Clips under Exports)
-  const presetHead = (title) => `<div class="psect"><span class="pst">${title}</span><span class="psf" title="${esc(used)}">for this folder: ${fname}</span><span style="flex:1"></span>
-      <span class="mut">uses</span><select class="sel" data-presetpick title="${esc(used)}">${P.options.map(([v, l]) => `<option value="${esc(v)}" ${v === P.name ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>
-      <button class="tb" data-preset="saveas" title="Keep these settings as a named preset, e.g. Motown soul. Any folder can start from it or use it.">Save as…</button>
-      ${P.name && !P.name.startsWith('Folder: ') ? '<button class="tb" data-preset="del" title="Delete this preset (folders keep their copies)">Delete</button>' : ''}
-      ${P.folder != null && P.name !== 'Folder: ' + (P.folder || 'Music Stems') ? `<button class="tb" data-preset="use" title="Give ${fname} a copy of this preset. Done songs change only when you rescan the folder.">Use for ${fname}</button>` : ''}</div>`;
+  const s = S.settings || {}, V = S.prefsV || {}; prefsLoad();
+  if (!S.rkExp) { S.rkExp = {}; api('/api/rack', {}).then((r) => { S.rkExp = r.export || {}; S.rkDef = r.default; if (S.settingsOpen) renderSettings(); }).catch(() => {}); }
+  const X = S.rkExp, LS = labScores();
+  const tip = (h) => h ? `<span class="tipi" data-tip="${esc(h)}">${ic('info', 12)}</span>` : '';
+  const lab = (t, h) => `<span class="plt">${t}${tip(h)}</span>`;
+  const isOn = (k, def = true) => s[k] === undefined || s[k] === null ? def : !(s[k] === false || s[k] === 'Off' || s[k] === 0);
+  // a dropdown saved app-wide: opts = values or [value, words] pairs
+  const sel = (k, opts, v) => `<select class="sel" data-k="${k}">${opts.map((o) => { const [val, t] = Array.isArray(o) ? o : [o, o]; return `<option value="${esc(val)}" ${String(val) === String(v) ? 'selected' : ''}>${esc(t)}</option>`; }).join('')}</select>`;
+  const row = (t, h, ctl) => `<div class="plab">${lab(t, h)}${ctl}</div>`;
+  const dd = (t, h, k, opts, v) => row(t, h, sel(k, opts, v));
+  const sw = (t, h, k, def = true) => row(t, h, onoff(`data-sw="${k}"`, isOn(k, def)));
+  const H = (t, h) => `<h4>${t}${tip(h)}</h4>`;
+  const head = (t, tool, swk, def = true) => `<div class="psect"><span class="pst">${t}</span>${tool ? `<span class="psf">${tool}</span>` : ''}<span style="flex:1"></span>${swk ? onoff(`data-sw="${swk}"`, isOn(swk, def)) : ''}</div>`;
+  const desc = (t) => `<p class="keep pdesc">${t}</p>`;
+  const score = (step) => { const v = LS[LAB_KEY[step]]; return row('Lab score', 'How many of your checked Lab songs this step got right. Open Scores for the songs.',
+    `<span class="pwatch"><span class="mut">${v ? `${v[0]} of ${v[1]} right` : 'not scored yet'}</span><button class="tb" data-scores>Open Scores</button></span>`); };
+  const wanted = (step) => (s.addModels || []).filter((m) => m.step === step);
+  const model = (step, cur, h, shared) => H('Model') + row('Model', h || 'The AI that does this step. + Add model takes a link to another model: it is tried on your Lab songs first, so you can compare scores before using it.',
+    shared ? `<span class="pwatch"><span class="mut">${esc(cur)}</span></span>` : `<span class="pwatch"><select class="sel"><option>${esc(cur)}</option></select><button class="tb" data-addmodel="${step}">+ Add model…</button></span>`)
+    + wanted(step).map((m) => `<div class="plab"><span class="plt mut">${esc(m.link)}</span><span class="pwatch"><span class="mut">waiting to be tried on your Lab songs</span><button class="tb" data-dropmodel="${esc(m.link)}">Remove</button></span></div>`).join('');
+  const rules = (xs) => H('Rules') + xs.map(([t, k, h]) => sw(t, h, k)).join('');
+  const folder = (t, h, path, act, btn = 'Change…') => row(t, h, `<span class="pwatch"><span class="mut" title="${esc(path || '')}">${esc(shortPath(path))}</span><button class="tb" data-pfold="${act}">${btn}</button></span>`);
+  const togs = (xs) => `<span class="ptogs">${xs.map(([t, k, on]) => `<button type="button" class="ptog ${on ? 'on' : ''}" data-flip="${k}" aria-pressed="${!!on}">${t}</button>`).join('')}</span>`;
+  const ms = (xs) => xs.map((n) => [n, `${n} ms`]);
   const genres = V.genres || ['R&B', 'Pop', 'Rock', 'Electronic', 'Hip Hop'];
   const lookOn = (k) => s[k] !== 'Off';
+  const P = {};
+  P.general = head('General') + desc('App-wide settings: where your music lives and where the heavy steps run.')
+    + dd('Scroll speed', 'How far a mouse or trackpad swipe moves the waveform.', 'scrollSpeed', ['Slow', 'Medium', 'Fast'], s.scrollSpeed || 'Slow')
+    + folder('Music Library', 'Where your finished, split and filed songs live.', V.root || S.rootName, 'root', 'Show in Finder')
+    + H('Cloud GPU', 'The split runs on rented Modal GPUs. Each song uploads once.')
+    + dd('GPU', 'L4 costs least per song. A10G and L40S are faster for more; A100 is fastest and costs most.', 'cloudGpu', [['T4', 'T4'], ['L4', 'L4 · cheapest per song'], ['A10G', 'A10G'], ['L40S', 'L40S'], ['A100', 'A100 · fastest']], s.cloudGpu || 'L4')
+    + dd('GPUs at once', 'How many GPUs work at the same time. Your upload feeds about 4; more only cost money while they wait.', 'cloudMaxGpus', [1, 2, 4, 6, 8, 10, 15, 20], s.cloudMaxGpus || 4)
+    + sw('Scan on the same trip', 'Beats, chords, parts, vocal kind and drum listening run on the GPU while the song is up there for its split. Off until the Lab check passes.', 'oneTrip', false)
+    + dd('Keep GPUs warm', 'How long a GPU waits for the next song before it shuts down. Longer: no start-up wait between songs, a little more cost.', 'cloudKeepWarmS', [[0, 'Off'], [30, '30 s'], [60, '1 min'], [120, '2 min'], [300, '5 min']], s.cloudKeepWarmS ?? 60)
+    + dd('Give up on a song after', 'A GPU job that runs longer than this stops, and the song goes to Problems.', 'cloudTimeoutMin', [5, 10, 15, 20, 30, 45, 60].map((n) => [n, `${n} min`]), s.cloudTimeoutMin || 15)
+    + row('Spending', 'What Modal has charged, on your Modal account.', '<span class="pwatch"><button class="tb" data-modal>Open Modal</button></span>');
+  P.download = head('Download', 'Soulseek') + desc('Watches your Soulseek folder: songs in “downloading” wait, songs in “completed” move on.') + H('Settings')
+    + folder('Downloads folder', 'Your Soulseek folder. The app looks inside it for “downloading” and “completed”.', V.soulseek, 'soulseek')
+    + (V.complete && V.found === false ? '<div class="pwarn">Can’t find the completed folder in it. Pick the folder Soulseek saves into.</div>' : '')
+    + row('File downloads by themselves', 'Finished downloads are renamed and filed into Music Library without you pressing anything.', onoff('data-autofile', !!V.autoFile));
+  P.lossless = head('Lossless check', 'Wall + flicker test', 'losslessCheck') + desc('Catches FLACs made from MP3s. Those go to Stem App › Problems › Not lossless.') + score('lossless')
+    + rules([['Wall and flicker must agree', 'lossBoth', 'Not lossless only when the top end is cut off like a wall AND flickers frame to frame. Off: a wall alone is enough.']]);
+  P.rename = head('Rename and file', 'Discogs · Deezer') + desc('Gives each download a clean name and files it into Music Library by era, genre, artist and album.') + H('Settings')
+    + `<div class="plab plrow">${lab('Genres', 'The genre folders new songs file into. A song whose genre isn’t on the list waits under “Needs a genre”.')}<div class="gchips">${genres.map((g) => `<span class="gchip">${esc(g)}<button data-genrex="${esc(g)}" aria-label="Take ${esc(g)} off the list" title="Take off the list">${ic('x', 10)}</button></span>`).join('')}<button class="blkadd" data-genreadd>+ Genre</button></div></div>`
+    + row('Look up years on', 'When a file doesn’t say its year and album, the app asks these. Both off: only the file info and answers it already has.', `<span class="ptogs">${[['lookDiscogs', 'Discogs'], ['lookDeezer', 'Deezer']].map(([k, t]) => `<button type="button" class="ptog ${lookOn(k) ? 'on' : ''}" data-look="${k}" aria-pressed="${lookOn(k)}">${t}</button>`).join('')}</span>`)
+    + (lookOn('lookDiscogs') ? row('Discogs key', 'Your personal Discogs token. Kept only on your drive (Stem App › Catalog).', `<input class="sel pkey" type="password" data-discogs autocomplete="off" spellcheck="false" placeholder="${V.hasDiscogsKey ? 'Saved · type to replace' : 'Paste your Discogs key'}">`) : '')
+    + H('Renaming', 'For new downloads only: songs already in the library keep their names.')
+    + blockRow('n', 'File name', nameBlocks(s), NAME_BLOCKS, '–')
+    + `<div class="pex"><span class="pexl">Example</span>${ic('wave', 14)}<span>${esc(exampleName(s))}</span></div>`
+    + blockRow('f', 'Folders', folderBlocks(s), FOLDER_BLOCKS, '›', 'Song')
+    + `<div class="pex"><span class="pexl">Example</span>${ic('fold', 14)}<span>${esc(exampleFolders(s))}</span></div>`
+    + dd('Duplicates', 'What goes after a second copy’s name, e.g. Love and Happiness V2.', 'fClash', ['V2', 'Alt 2', '(2)'], s.fClash || 'V2')
+    + dd('Artist names', 'Plain takes out apostrophes and accents.', 'fArt', ['Keep as tagged', 'Plain (no apostrophes/accents)'], s.fArt || 'Keep as tagged')
+    + rules([['Remixes go under the remixer', 'remixRule', 'A remix is named and filed under the remixer, in the remix’s year: 2010’s › Electronic › Kaytranada › Singles › Latch.']]);
+  P.split = head('Split', 'BS-RoFormer') + desc('Splits each song into Drums, Tonal and Vocals, always the full song’s length.') + H('Settings')
+    + row('Split and scan new songs by themselves', 'New songs (filed downloads, songs added to Music Library) are split and scanned straight away. Off: they wait for you to press Scan.', onoff('data-autonew', !!V.autoNew))
+    + dd('Songs at once', 'Songs scanned side by side. Each needs ~1.5 GB; the app waits if memory runs low. 2 is safe on 16 GB with Live open.', 'parallel', ['1', '2', '3', '4'], String(s.parallel || 2))
+    + row('Split as songs land', 'Each song splits as soon as it lands and is scanned when its stems are back. Off: songs go up in groups of 20.', onoff('data-stream', s.streamSplit === true || s.streamSplit === 'On'))
+    + model('split', 'BS-RoFormer SW (6 parts)')
+    + dd('Overlap', 'How many times each moment is heard and blended. Higher: smoother seams, slower and dearer.', 'splitOverlap', [[1, '1 · fast'], [2, '2 · normal'], [4, '4 · smoothest']], s.splitOverlap || 2)
+    + row('Tonal is made of', 'Which of the model’s parts are mixed into your Tonal stem.', togs(['bass', 'other', 'guitar', 'piano'].map((p) => [p[0].toUpperCase() + p.slice(1), 'tonal:' + p, (s.splitTonal || ['bass', 'other', 'guitar', 'piano']).includes(p)])));
+  P.beats = head('Beats and tempo', 'md_beat_this') + desc('Hears every beat and bar line, and the song’s tempo.') + score('beats')
+    + model('beats', 'md_beat_this run 1') + dd('Listeners', 'How many copies of the model listen and vote. 1 = 12 s a song; 3 = 31 s a song, about the same score on your checks.', 'mdModels', [[1, '1 · 12 s a song'], [2, '2 · 22 s a song'], [3, '3 · 31 s a song']], s.mdModels || 1)
+    + dd('Passes per listen', 'How many times each listen refines its beats. More: steadier, slower.', 'mdSteps', [2, 4, 8, 12, 16], s.mdSteps || 8)
+    + H('Rules') + dd('Let the band drift up to', 'How far a live band may push or pull off the grid before that bar gets a warp marker.', 'driftMs', ms([5, 10, 15, 20, 25, 30, 40, 50, 60, 80, 100]), s.driftMs ?? 30)
+    + dd('Felt tempo', 'As it feels: the tempo you would tap. Always half time: slow songs get half the BPM.', 'answers.feel', [['auto', 'As it feels'], ['half', 'Always half time']], (s.answers || {}).feel || 'auto')
+    + H('Flags') + dd('Grid misses the drums by', 'A flag goes under the waveform when the beats sit this far off the drum hits on average.', 'offDrumsMs', ms([5, 10, 15, 20, 25, 30, 40, 50]), s.offDrumsMs ?? 20);
+  P.bar1 = head('Bar 1 guess', 'md_beat_this') + desc('Guesses Bar 1: the first bar line where the Drums or Tonal stem plays (vocals don’t count). You set the real one in Check.') + score('bar1')
+    + model('bar1', 'md_beat_this · shared with Beats and tempo', 'Bar 1 uses the same listen as Beats and tempo. Change the model there.', true)
+    + rules([['Skip a pickup before the drums', 'bar1SkipPickup', 'Music this short before the drums come in is a pickup: Bar 1 is where the drums start.'],
+      ['Land on a hit', 'bar1Snap', 'The guess moves onto a band hit when one is within 70 ms.']])
+    + dd('Pickup up to', 'How much music before the drums counts as a pickup (also used for parts).', 'pickupBars', [[1, '1 bar'], [2, '2 bars'], [4, '4 bars']], s.pickupBars || 2);
+  P.hits = head('Hits', 'Kick + snare finder') + desc('Marks the hits the grid lines up to: kick and snare first.') + score('hits')
+    + rules([['Hats fill the gaps', 'hitsHats', 'Hats and light percussion mark the beats where no kick or snare plays.'],
+      ['No drums: Tonal attacks', 'hitsTonal', 'Where the drums are quiet, clear Tonal attacks (a strum, a piano chord) count as hits.']]);
+  P.key = head('Key', 'Keysh') + desc('Finds each song’s key. Keysh is the only key source.') + score('key')
+    + rules([['Unsure: key the chords fit', 'keyChordFit', 'When Keysh is unsure and the chords don’t fit its key, the key becomes the one they fit. Keys you set never change.']]);
+  P.chords = head('Chords', 'lv-chordia', 'chordsOn') + desc('Reads the chord in each bar from the Tonal stem.') + score('chords') + model('chords', 'lv-chordia');
+  P.marks = head('Problem marks') + desc('Marks songs you must fix. A kind turned off shows as a note instead.') + score('marks')
+    + H('Mark a song when') + [['Damaged file', 'markDamaged', 'The song or a stem won’t play all the way through.'],
+      ['Trimmed stem', 'markTrimmed', 'A stem is shorter than the song, so its grid won’t line up.'],
+      ['Missing stem', 'markMissing', 'A stem is silent where the song has that sound. Not marked for vocals on instrumentals or drums on drumless ballads.'],
+      ['No beat', 'markNoBeat', 'Scan can’t hear a steady beat to grid.'],
+      ['Unsure key', 'markKey', 'Keysh is unsure and the chords don’t settle it.']].map(([t, k, h]) => sw(t, h, k)).join('')
+    + sw('Missing stem only if it had sound', 'On: a silent stem is a mark only when the song has that sound (not vocals on instrumentals, not drums on ballads).', 'missingOnlyIfSound')
+    + dd('Quiet stem', 'A note goes on a stem this much quieter than the same stem in your other songs (a near-empty stem).', 'gainWarnDb', [[20, '20 dB'], [24, '24 dB'], [30, '30 dB']], Math.max(20, s.gainWarnDb ?? 20));
+  P.parts = head('Parts', 'SongFormer', 'partsOn') + desc('Guesses Intro, Verse, Chorus and the other parts.') + score('parts') + model('parts', 'SongFormer')
+    + H('Rules') + dd('Unsure start after', 'A part start that had to move more than this to reach a bar line is drawn orange.', 'partsUnsureBeats', [[0.5, '½ beat'], [1, '1 beat'], [2, '2 beats']], s.partsUnsureBeats || 1);
+  P.groove = head('Drum groove names', 'Groove MIDI Dataset', 'grooveOn') + desc('Names each part’s drum groove: Rock, Motown, Funk, Four on the floor…') + score('groove')
+    + model('groove', 'Pattern match (16 steps)')
+    + row('Learn from', 'Written patterns (a few per name), the Groove MIDI Dataset (pro drummers labelled by style), and the drum parts you set yourself.', togs([['Written patterns', 'grooveWritten', isOn('grooveWritten')], ['Groove MIDI Dataset', 'grooveGmd', isOn('grooveGmd')], ['My set songs', 'grooveMine', isOn('grooveMine')]]))
+    + sw('Drum listening model', 'Names grooves with the model that listens to the drum audio, instead of pattern matching. Off until it scores well on ~50 of your named songs.', 'drumModel', false);
+  P.vocal = head('Vocal kind', 'Pitch + lead/backing model', 'vocalKindOn') + desc('Tags each Vocals part Male, Female or Stacked, plus BGV.') + score('vocal') + model('vocal', 'Pitch listener')
+    + rules([['Lean on the artist’s sex', 'vocalSex', 'The main artist’s sex from MusicBrainz backs up what the pitch says.']]);
+  P.fills = head('Fills', 'Busier-bar finder', 'fillsOn') + desc('Finds the busier ends of parts, kept as played, from the nearest 16th to the next part’s 1.') + score('fills') + model('fills', 'Busier-bar finder')
+    + rules([['Only into a new part', 'fillsNewPart', 'A fill is only the last bar(s) before a new part starts.'], ['One fill of each kind', 'fillsOnePerKind', 'Keeps the cleanest fill of each kind per song.']]);
+  const lsSel = (k, opts, v) => `<select class="sel" data-ls="${k}">${opts.map(([val, t]) => `<option value="${val}" ${String(val) === String(v) ? 'selected' : ''}>${t}</option>`).join('')}</select>`;
+  P.check = head('Check', 'Signalsmith') + desc('Where you check tempo and Bar 1 by ear. Songs play warped. Changes apply to the next song you open.')
+    + H('Model') + row('Model', 'The stretch that plays songs warped in the app.', '<span class="pwatch"><select class="sel"><option>Signalsmith Stretch</option></select></span>')
+    + row('Quality', 'Best sounds closest to Live’s Complex Pro. Cheaper saves CPU on long sessions.', lsSel('stemapp.ssQuality', [['best', 'Best (more CPU)'], ['cheaper', 'Cheaper']], localStorage.getItem('stemapp.ssQuality') || 'best'))
+    + H('Rules') + row('Drums play with', 'Same stretch keeps Drums glued to the Full song. Beats mode keeps hits sharp.', lsSel('stemapp.drumBeats', [['0', 'Same stretch'], ['1', 'Beats mode']], localStorage.getItem('stemapp.drumBeats') === '1' ? '1' : '0'))
+    + row('Crossfade after an edit', 'A short fade where a re-warped piece meets the rest, so edits don’t click.', lsSel('stemapp.ssXfMs', [[10, '10 ms'], [20, '20 ms'], [30, '30 ms'], [50, '50 ms']], localStorage.getItem('stemapp.ssXfMs') || 30));
+  P.export = head('Export', 'Ableton Live') + desc('Set locks a song when you finish checking it. Export sends set songs to Live as racks and clips.') + H('Settings')
+    + row('Racks folder', 'Racks go here, in the same era/genre folders as Music Stems.', `<input class="sel prk" data-rkx="rackFolder" value="${esc(X.rackFolder || '')}" spellcheck="false" placeholder="Stem App">`)
+    + row('Live tags', 'Every rack and file gets the song’s tags in Live’s browser.', onoff('data-rkseg="rackTags"', (X.rackTags || 'On') === 'On'))
+    + row('Missing part', 'When a pad’s part isn’t in a song: leave the pad empty, use the next part, or hide the pad.', `<select class="sel" data-rkx="rackMissing">${['Empty', 'Next', 'Hide'].map((v) => `<option ${(X.rackMissing || 'Empty') === v ? 'selected' : ''}>${v}</option>`).join('')}</select>`);
+  P.rack = head('Drum rack', 'Ableton Live') + desc('Each song goes to Live as a Drum Rack: one pad per part, holding Full, Drums, Tonal and Vocals.') + rackPage();
+  const L = s.launch || {};
+  const stemB = (t) => `<b style="color:${TXTC[t] || TAGC[t] || COLORS[t]}">(${t})</b>`;
+  P.clips = head('Clips', 'Ableton Live') + desc('How each clip behaves in Live once the rack is there.')
+    + H('Launch', 'Trigger: one press plays the clip on. Gate: it plays only while the pad is held.') + ['ful', 'drm', 'ton', 'vox', 'fill'].map((t) => row(stemB(t), '', sel('launch.' + t, LAUNCH, L[t] || (t === 'fill' ? 'Gate' : 'Trigger')))).join('')
+    + H('Playing') + dd('Quantize', 'When a pad press starts the clip: Global follows your Live set.', 'quant', QUANT, s.quant || 'Global')
+    + dd('Velocity', 'How much a hit’s strength changes the clip’s volume in Live. A song’s own Velocity from the song view still wins.', 'velocity', [0, 25, 50, 75, 100].map((n) => [n, n + '%']), s.velocity ?? 0)
+    + H('Fills') + dd('Fill quantize', 'When a fill pad starts. None: right away, so fills can come in off the bar.', 'fillQuant', QUANT, s.fillQuant || 'None')
+    + dd('Fill velocity', 'How much a hit’s strength changes a fill’s volume.', 'fillVelocity', [0, 25, 50, 75, 100].map((n) => [n, n + '%']), s.fillVelocity ?? 100);
+  const cur = prefSec(), scoreTxt = (k) => { const v = LS[LAB_KEY[k]]; return v ? `${v[0]}/${v[1]}` : ''; };
+  const STEP_ON = { lossless: 'losslessCheck', chords: 'chordsOn', parts: 'partsOn', groove: 'grooveOn', vocal: 'vocalKindOn', fills: 'fillsOn' };
   $('#settings').innerHTML = `<div class="phead"><b>Settings</b><span style="flex:1"></span><button class="tb" id="setclose" aria-label="Close">${ic('x')}</button></div>
-    <div class="prefs"><nav class="pnav" aria-label="Settings pages">${PREF_SECS.map(([k, l]) => (k === 'general' ? '<div class="pscope">App</div>' : k === 'downloads' ? '<div class="pscope">Process</div>' : '') + `<button class="pnb ${prefSec() === k ? 'on' : ''}" data-psec="${k}">${l}</button>`).join('')}</nav><div class="pbody">
-    <div class="card" data-sec="general"><h3>General</h3>
-      <label>Scroll speed${sel('scrollSpeed', ['Slow', 'Medium', 'Fast'], s.scrollSpeed || 'Slow')}</label><p>How far a mouse or trackpad swipe moves the waveform.</p>
-      <h4>Runs by itself</h4>
-      <div class="plab">File downloads${onoff('data-autofile', !!V.autoFile)}</div><p>On: Soulseek's finished downloads are renamed and filed into Music Stems by themselves. Off: they stay in Soulseek's folder.</p>
-      <div class="plab">Split and scan new songs${onoff('data-autonew', !!V.autoNew)}</div><p>On: new songs (filed downloads and songs dropped in the watched folder) are split and scanned straight away. Off: they wait for you to press Scan.</p>
-      <h4>Speed</h4>
-      <label>Songs at once${sel('parallel', ['1', '2', '3', '4'], String(s.parallel || 2))}</label><p>Songs scanned side by side. Each needs ~1.5 GB; the app waits if memory runs low. 2 is safe on 16 GB with Live open.</p>
-      <div class="plab">Split as songs land${onoff('data-stream', s.streamSplit === true || s.streamSplit === 'On')}</div><p>On: each song is split as soon as it passes Check, and scanned when its stems are back. Off: songs go up in groups of 20.</p></div>
-    <div class="card" data-sec="downloads"><h3>Downloads</h3>
-      ${folder('Downloading folder', V.incomplete, 'incomplete')}<p>Where Soulseek keeps songs still coming in. The app never touches them.</p>
-      ${folder('Completed folder', V.complete, 'complete')}<p>Where Soulseek puts finished songs. They file from here.</p>
-      ${V.complete && V.found === false ? '<div class="pwarn">Can’t find this folder. Pick the one Soulseek saves finished songs in.</div>' : ''}
-      <h4>Filing</h4>
-      <div class="plab">Fake FLAC check${onoff('data-lossless', s.losslessCheck !== 'Off')}</div><p>A FLAC made from an MP3 has its top end cut off like a wall. On: those go to Stem App › Problems › Not lossless instead of the library.</p>
-      <div class="plab plrow"><span>Genres</span><div class="gchips">${genres.map((g) => `<span class="gchip">${esc(g)}<button data-genrex="${esc(g)}" aria-label="Take ${esc(g)} off the list" title="Take off the list">${ic('x', 10)}</button></span>`).join('')}<button class="blkadd" data-genreadd>+ Genre</button></div></div><p>The genre folders new songs file into. A song whose genre isn't on the list waits under "Needs a genre".</p>
-      <div class="plab"><span>Look up years on</span><span class="ptogs">${[['lookDiscogs', 'Discogs'], ['lookDeezer', 'Deezer']].map(([k, t]) => `<button type="button" class="ptog ${lookOn(k) ? 'on' : ''}" data-look="${k}" aria-pressed="${lookOn(k)}">${t}</button>`).join('')}</span></div><p>When a file doesn't say its year and album, the app asks these. Both off: only the file info and answers it already has.</p>
-      ${lookOn('lookDiscogs') ? `<label><span>Discogs key</span><input class="sel pkey" type="password" data-discogs autocomplete="off" spellcheck="false" placeholder="${V.hasDiscogsKey ? 'Saved · type to replace' : 'Paste your Discogs key'}"></label><p>Your personal Discogs token. Kept only on your drive (Stem App › Catalog).</p>` : ''}
-      <h4>Renaming</h4><p class="keep pnote">For new downloads only: songs already in the library keep their names.</p>
-      ${blockRow('n', 'File name', nameBlocks(s), NAME_BLOCKS, '–')}
-      <div class="pex"><span class="pexl">Example</span>${ic('wave', 14)}<span>${esc(exampleName(s))}</span></div>
-      ${blockRow('f', 'Folders', folderBlocks(s), FOLDER_BLOCKS, '›', 'Song')}
-      <div class="pex"><span class="pexl">Example</span>${ic('fold', 14)}<span>${esc(exampleFolders(s))}</span></div>
-      <label>Duplicates${sel('fClash', ['V2', 'Alt 2', '(2)'], s.fClash || 'V2')}</label><p>What goes after a second copy's name, e.g. Love and Happiness V2.</p>
-      <label>Artist names${sel('fArt', ['Keep as tagged', 'Plain (no apostrophes/accents)'], s.fArt || 'Keep as tagged')}</label></div>
-    <div class="card" data-sec="library"><h3>Library</h3>
-      ${folder('Music Stems folder', V.root || root, 'root', 'Show in Finder')}<p>Where every filed song lives. Moving it is a job for the setup, not this window.</p>
-      ${folder('Watched folder', wpath, 'watch')}<p>Songs dropped here are picked up as new songs.</p></div>
-    <div class="card" data-sec="scan">${presetHead('Scan')}
-      <label>Let the band drift up to${usel('settings.driftMs', MS, ps.driftMs ?? 30, 'ms')}</label><p>Past that, the bar's 1 gets a warp marker (for live drummers).</p>
-      <label>Felt tempo<select class="sel" data-p="settings.answers.feel">${[['auto', 'As it feels'], ['half', 'Always half time']].map(([v, t]) => `<option value="${v}" ${((ps.answers || {}).feel || 'auto') === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
-      <h4>Flag a song when</h4>
-      <label>The grid misses the drums by${usel('settings.offDrumsMs', MS, ps.offDrumsMs ?? 20, 'ms')}</label><p>Catches songs that would flam against a click.</p>
-      <label>A stem is quieter than usual by${usel('settings.gainWarnDb', [20, 24, 30], Math.max(20, ps.gainWarnDb ?? 20), 'dB')}</label><p>Vs the same stem in this folder's other songs (near-empty stems).</p></div>
-    <div class="card" data-sec="exports"><h3>Exports</h3>
-      <label><span>Racks folder</span><input class="sel prk" data-rkx="rackFolder" value="${esc(X.rackFolder || '')}" spellcheck="false" placeholder="Stem App"></label><p>Racks go here, in the same era/genre folders as Music Stems.</p>
-      <div class="plab"><span>Live tags</span>${onoff('data-rkseg="rackTags"', (X.rackTags || 'On') === 'On')}</div>
-      <label><span>Missing part</span><select class="sel" data-rkx="rackMissing">${['Empty', 'Next', 'Hide'].map((v) => `<option ${(X.rackMissing || 'Empty') === v ? 'selected' : ''}>${v}</option>`).join('')}</select></label><p>When a pad's part isn't in a song: leave the pad empty, use the next part, or hide the pad.</p>
-      <div class="pdiv">${presetHead('Clips')}</div>
-      <h4>Launch</h4>
-      ${['ful', 'drm', 'ton', 'vox', 'fill'].map((t) => `<label><span>${stemB(t)}</span>${psel('settings.launch.' + t, LAUNCH, (ps.launch || {})[t] || (t === 'fill' ? 'Gate' : 'Trigger'))}</label>`).join('')}
-      <h4>Playing</h4>
-      <label>Quantize${psel('settings.quant', QUANT, ps.quant || 'Global')}</label>
-      <label>Velocity${pct('settings.velocity', ps.velocity ?? 0)}</label><p>How much a hit's strength changes the clip's volume in Live. A song's own Velocity from the song view still wins.</p>
-      <h4>Fills</h4>
-      <label>Fill quantize${psel('settings.fillQuant', QUANT, ps.fillQuant || 'None')}</label>
-      <label>Fill velocity${pct('settings.fillVelocity', ps.fillVelocity ?? 100)}</label></div>
+    <div class="prefs"><nav class="pnav" aria-label="Settings pages">${PREF_GROUPS.map(([g, xs]) => `<div class="pscope">${g}</div>` + xs.map(([k, l]) => `<button class="pnb ${cur === k ? 'on' : ''} ${STEP_ON[k] && !isOn(STEP_ON[k]) ? 'off' : ''}" data-psec="${k}"><span>${l}</span><span class="pnsc">${scoreTxt(k)}</span></button>`).join('')).join('')}</nav><div class="pbody">
+    ${PREF_SECS.map(([k]) => `<div class="card" data-sec="${k}">${P[k]}</div>`).join('')}
   </div></div>`;
-  // help lines become an ⓘ on their setting (hover to read), so the panel shows only the settings (Andy 2026-12-12)
-  $('#settings').querySelectorAll('.card p:not(.keep)').forEach((p) => {
-    let t = p.previousElementSibling; while (t && !/^(LABEL|H3|H4)$/.test(t.tagName) && !t.classList.contains('plab')) t = t.previousElementSibling;
-    if (!t) return;
-    let i = t.querySelector('.tipi');
-    if (!i) { i = document.createElement('span'); i.className = 'tipi'; i.innerHTML = ic('info', 12); i.dataset.tip = '';
-      if (t.tagName === 'LABEL' || t.classList.contains('plab')) {  // keep the label's text and its ⓘ together as the label's first flex item
-        const w = document.createElement('span'), first = t.firstChild;
-        if (first && first.nodeType === 3) { t.insertBefore(w, first); w.appendChild(first); } else if (first && first.tagName === 'SPAN' && !first.querySelector('input,select')) { t.insertBefore(w, first); w.appendChild(first); } else t.insertBefore(w, first);
-        w.appendChild(i);
-      } else t.appendChild(i); }
-    i.dataset.tip = (i.dataset.tip ? i.dataset.tip + '\n\n' : '') + p.textContent.trim();
-    p.remove();
-  });
   showPrefSec();
 }
-function setPre(path, v) { const ks = path.split('.'); let o = S.pre.params; ks.slice(0, -1).forEach((k) => { o = o[k] || (o[k] = {}); }); o[ks[ks.length - 1]] = v; }
-$('#settings').addEventListener('input', (e) => { const el = e.target; if (!el.dataset.p || el.type !== 'range') return; setPre(el.dataset.p, +el.value); const v = el.parentElement.querySelector('.v'); if (v) v.textContent = v.dataset.fmt ? tuneFmt(...v.dataset.fmt.split('.'), +el.value) : +(+el.value).toFixed(2); presetLater(); });
+// Settings › Drum rack: the Default rack like a Push / Live Drum Rack: 16 pads in the part colours, bottom-left C1
+function rackPage() {
+  const R = S.rkDef || { pads: [], stems: {} }, tip = (h) => `<span class="tipi" data-tip="${esc(h)}">${ic('info', 12)}</span>`;
+  const NOTES = ['C1', 'C#1', 'D1', 'D#1', 'E1', 'F1', 'F#1', 'G1', 'G#1', 'A1', 'A#1', 'B1', 'C2', 'C#2', 'D2', 'D#2'];
+  const pad = (i) => { const p = (R.pads || [])[i] || [], first = p[0], c = first ? (PARTC[first] || (/^Fill/.test(first) ? '#d9a066' : 'var(--grey-600)')) : null;
+    return `<div class="rkpad ${c ? '' : 'empty'}" style="${c ? `background:${c}` : ''}" title="${esc(p.join(' · ') || 'Empty pad')}"><span>${esc(p.join(' · '))}</span><small>${NOTES[i]}</small></div>`; };
+  const grid = [12, 13, 14, 15, 8, 9, 10, 11, 4, 5, 6, 7, 0, 1, 2, 3].map(pad).join('');
+  const WARP = ['Beats', 'Tones', 'Texture', 'Re-Pitch', 'Complex', 'Complex Pro'];
+  const st = (t) => { const o = (R.stems || {})[t] || {}, opt = (k, xs, v) => `<select class="sel" data-rks="${t}:${k}">${xs.map(([val, l]) => `<option value="${val}" ${String(val) === String(v) ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
+    return `<div class="rkstem" style="--c:${TXTC[t] || COLORS[t]}"><b>(${t})</b>
+      <label>Warp${opt('warp', WARP.map((w) => [w, w]), o.warp || 'Complex Pro')}</label>
+      <label>Play${opt('play', [['Gate', 'Gate'], ['Trigger', 'Trigger']], o.play || 'Gate')}</label>
+      <label>Volume${opt('vol', [0, -3, -6, -9, -12, -15, -18, -24].map((n) => [n, n + ' dB']), Math.round(o.vol ?? -12))}</label>
+      <label>Low cut${opt('hp', [[0, 'Off'], [40, '40 Hz'], [80, '80 Hz'], [120, '120 Hz'], [200, '200 Hz']], o.hp || 0)}</label>
+      <button type="button" class="ptog ${o.prio ? 'on' : ''}" data-rkprio="${t}" aria-pressed="${!!o.prio}">Priority</button></div>`; };
+  return `<div class="rkwrap"><div class="rkgrid" title="Right-click the pads in a song to change the layout">${grid}</div>
+      <div class="rkside"><div class="rkknob"><svg width="64" height="64" viewBox="0 0 74 74" aria-hidden="true"><circle cx="37" cy="37" r="26" fill="var(--grey-850)"/><path d="M 18.6 55.4 A 26 26 0 1 1 55.4 55.4" fill="none" stroke="var(--grey-600)" stroke-width="5"/><path d="M 18.6 55.4 A 26 26 0 1 1 55.4 55.4" fill="none" stroke="var(--orange, #ff9b3d)" stroke-width="5"/><line x1="37" y1="37" x2="55" y2="55" stroke="var(--grey-0)" stroke-width="3" stroke-linecap="round"/></svg>
+        <div><div>Blend${tip('One knob in Live turns every pad: Vocals, Tonal, Drums, then Full at the right end, where each song starts.')}</div><div class="mut">Vocals › Tonal › Drums › <b class="rkfull">Full</b></div></div></div>
+        <div class="mut rkhint">Pad layout: right-click the pads in any song.${tip('“Use this pad layout for all songs” is in that menu too. Fill pads hold the Drums stem only and play while held (Gate).')}</div></div></div>
+    <h4>Stems${tip('How each stem plays inside every pad. Priority: a bigger share of the Blend knob and hard edges, no crossfade. Low cut: rolls off the lows below that frequency.')}</h4>
+    <div class="rkstems">${['ful', 'drm', 'ton', 'vox'].map(st).join('')}</div>`;
+}
 $('#settings').addEventListener('toggle', (e) => { if (e.target.id === 'finetune') S.fineOpen = e.target.open; }, true);
 document.body.insertAdjacentHTML('beforeend', '<div id="tipbox"></div>');
 document.addEventListener('pointerdown', () => { const b = $('#tipbox'); if (b) b.style.display = 'none'; }, true);  // a click or drag hides it
@@ -238,13 +304,17 @@ document.addEventListener('mouseover', (e) => { const i = e.target.closest && e.
   b.style.left = Math.max(6, Math.min(innerWidth - w - 6, r.left - 10)) + 'px'; b.style.top = (r.bottom + 6 + h > innerHeight ? r.top - h - 6 : r.bottom + 6) + 'px'; });
 $('#settings').addEventListener('change', async (e) => {
   const el = e.target;
-  if (el.dataset.presetpick != null) return openPanel(el.value);
   if (el.dataset.discogs != null) { const v = el.value.trim(); if (!v) return; try { await api('/api/discogs/key', { key: v }); status('Discogs key saved', 3000); } catch (x) { return status(x.message, 5000); } return prefsLoad(true); }
-  if (el.dataset.p) { const v = el.type === 'checkbox' ? (el.checked ? 1 : 0) : /^-?\d+(\.\d+)?$/.test(el.value) ? +el.value : el.value; setPre(el.dataset.p, v); presetLater(); return; }
   if (el.dataset.rkx) { const k = el.dataset.rkx, v = el.value.trim(); S.rkExp = Object.assign({}, S.rkExp, { [k]: v }); try { await api('/api/settings', { [k]: v }); } catch (x) { status(x.message, 4000); } S.namesKey = null; if (typeof shellRender === 'function') shellRender(true); return; }
+  if (el.dataset.ls) { localStorage.setItem(el.dataset.ls, el.value); if (typeof wpRestart === 'function') wpRestart(); status('Applies to the next song you open', 3000); return; }
+  if (el.dataset.rks) { const [t, f] = el.dataset.rks.split(':'), R = JSON.parse(JSON.stringify(S.rkDef || { pads: [], stems: {} }));
+    (R.stems[t] = R.stems[t] || {})[f] = /^-?\d+(\.\d+)?$/.test(el.value) ? +el.value : el.value;
+    try { const r = await api('/api/rack/save', { rack: R, default: true }); S.rkDef = r.default; } catch (x) { status(x.message, 4000); } return renderSettings(); }
   const k = el.dataset.k; if (!k) return;
-  const v = /^-?\d+$/.test(el.value) ? +el.value : el.value;
-  S.settings[k] = v; S.settings = await api('/api/settings', S.settings); renderSettings(); listChanged(); renderTray();
+  const v = /^-?\d+(\.\d+)?$/.test(el.value) ? +el.value : el.value;
+  // "answers.feel", "launch.ful": a key inside one of the settings (the rest of it is kept)
+  const [k0, k1] = k.split('.'), o = k1 ? { [k0]: Object.assign({}, S.settings[k0] || {}, { [k1]: v }) } : { [k0]: v };
+  await setSetting(o); listChanged(); renderTray();
 });
 // one setting changed from a switch or a block row: saved at once, the window redrawn
 async function setSetting(o) { try { S.settings = await api('/api/settings', o); } catch (x) { return status(x.message, 4000); } renderSettings(); }
@@ -253,6 +323,17 @@ async function settingsClick(e) {
   if (d.autofile) { const on = d.autofile === 'on'; try { await api('/api/downloads/auto', { on }); } catch (x) { status(x.message, 4000); } status(on ? 'Downloads file themselves' : 'Downloads stay in Soulseek', 3500); prefsLoad(true); if (typeof dlLoad === 'function') dlLoad(true); return true; }
   if (d.autonew) { const on = d.autonew === 'on'; try { await api('/api/auto-new', { on }); } catch (x) { status(x.message, 4000); } status(on ? 'New songs split and scan themselves' : 'New songs wait for Scan', 3500); S.settings = await api('/api/settings'); prefsLoad(true); return true; }
   if (d.stream) { await setSetting({ streamSplit: d.stream === 'on' }); return true; }
+  if (d.sw) { const on = t.textContent.trim() === 'On'; await setSetting({ [d.sw]: d.sw === 'losslessCheck' ? (on ? 'On' : 'Off') : on }); return true; }
+  if (d.flip) { if (d.flip.startsWith('tonal:')) { const p = d.flip.slice(6), L = S.settings.splitTonal || ['bass', 'other', 'guitar', 'piano'];
+      const n = L.includes(p) ? L.filter((x) => x !== p) : L.concat(p); if (!n.length) { status('Tonal needs at least one part', 3000); return true; } await setSetting({ splitTonal: n }); return true; }
+    const s0 = S.settings[d.flip]; await setSetting({ [d.flip]: s0 === false || s0 === 'Off' }); return true; }
+  if (d.addmodel) { const link = ((await typeBox('Add a model', '', 'Add', 'Its link, e.g. huggingface.co/…')) || '').trim(); if (!link) return true;
+    await setSetting({ addModels: (S.settings.addModels || []).concat({ step: d.addmodel, link, at: Date.now() }) }); status('Saved. It is tried on your Lab songs before it can be used.', 4000); return true; }
+  if (d.dropmodel) { await setSetting({ addModels: (S.settings.addModels || []).filter((m) => m.link !== d.dropmodel) }); return true; }
+  if (d.scores != null) { COG.click(); if (typeof setTab === 'function') setTab('tests'); return true; }
+  if (d.modal != null) { window.open('https://modal.com/settings/usage', '_blank', 'noopener'); return true; }
+  if (d.rkprio) { const R = JSON.parse(JSON.stringify(S.rkDef || { pads: [], stems: {} })), o = R.stems[d.rkprio] = R.stems[d.rkprio] || {}; o.prio = !o.prio;
+    try { const r = await api('/api/rack/save', { rack: R, default: true }); S.rkDef = r.default; } catch (x) { status(x.message, 4000); } renderSettings(); return true; }
   if (d.lossless) { await setSetting({ losslessCheck: d.lossless === 'on' ? 'On' : 'Off' }); return true; }
   if (d.look) { await setSetting({ [d.look]: S.settings[d.look] === 'Off' ? 'On' : 'Off' }); return true; }
   if (d.rkseg) { const k = d.rkseg, v = t.textContent.trim(); S.rkExp = Object.assign({}, S.rkExp, { [k]: v }); try { await api('/api/settings', { [k]: v }); } catch (x) { status(x.message, 4000); } renderSettings(); return true; }
@@ -260,7 +341,7 @@ async function settingsClick(e) {
     if (k === 'watch') { if (typeof shAct === 'function') await shAct('pick'); renderSettings(); return true; }
     if (k === 'root') { try { await api('/api/reveal', { rel: '' }); } catch (x) { status(x.message, 4000); } return true; }
     status('Pick the folder in the Mac window…', 4000);
-    try { const r = await api('/api/downloads/folder', { which: k }); if (!r.cancelled) status(k === 'complete' ? 'Completed folder set' : 'Downloading folder set', 3000); } catch (x) { status(x.message, 5000); }
+    try { const r = await api('/api/downloads/folder', { which: k }); if (!r.cancelled) status('Downloads folder set', 3000); } catch (x) { status(x.message, 5000); }
     prefsLoad(true); if (typeof dlLoad === 'function') dlLoad(true); return true; }
   const G = () => (S.prefsV && S.prefsV.genres) || [];
   if (d.genrex) { const g = G().filter((x) => x !== d.genrex); if (!g.length) { status('Keep at least one genre', 3000); return true; }
@@ -287,14 +368,6 @@ $('#settings').addEventListener('drop', async (e) => { const b = e.target.closes
   L.splice(i, 1); L.splice(j, 0, from); blkDrag = null; await setSetting({ [key]: L }); });
 $('#settings').addEventListener('click', async (e) => {
   if (await settingsClick(e)) return;
-  if (e.target.closest('[data-preset="saveas"]')) { const n = await typeBox('Name this preset', '', 'Save', 'e.g. Motown soul'); if (!n) return;
-    if ((S.pre.options || []).some(([v]) => v === n.trim()) && !(await askBox(`<b>${esc(n.trim())}</b> already exists. Replace it?`, 'Replace', 'Enter'))) return;
-    try { S.pre = await api('/api/preset/saveas', { new: n.trim(), params: S.pre.params, folder: curFolder() }); renderSettings(); status(`Preset saved · ${n.trim()}`); } catch (x) { status(String(x.message || x), 5000); } return; }
-  if (e.target.closest('[data-preset="del"]')) { const n = S.pre.name; if (!(await askBox(`Delete the preset <b>${esc(n)}</b>?`, 'Delete', 'Enter', 'Folders keep their copies.'))) return;
-    S.pre = await api('/api/preset/delete', { name: n, folder: curFolder() }); renderSettings(); status(`Preset deleted · ${n}`); return; }
-  if (e.target.closest('[data-preset="use"]')) { const f = curFolder(), n = S.pre.name, fn = (f || 'Music Stems').split('/').pop();
-    if (!(await askBox(`Use <b>${esc(n ? n.replace(/^Folder: /, '') : 'Default')}</b> for ${esc(fn)}?`, 'Use it', 'Enter', `${esc(fn)} gets its own copy, replacing its current settings. Done songs change only when you rescan the folder.`))) return;
-    S.pre = await api('/api/preset/use', { name: n, folder: f }); renderSettings(); status(`${fn}: copy of "${n ? n.replace(/^Folder: /, '') : 'Default'}"`); return; }
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.psec) { S.prefSec = b.dataset.psec; localStorage.setItem('prefSec', S.prefSec); return showPrefSec(); }
   if (b.id === 'setclose') return COG.click();

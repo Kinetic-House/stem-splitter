@@ -205,7 +205,8 @@ def file_songs(paths, online: bool = True, settings: dict | None = None, genres:
             dupes.append((p, row))  # Andy Dec 23 (card): the Soulseek copy goes to Removed songs, so complete empties
             continue
         f = M._facts(p, online, cache, folder={**g, "decade": None}, prefer_tags=True)
-        rx = C.remix_of(f.get("title") or title)
+        import stepset
+        rx = C.remix_of(f.get("title") or title) if stepset.on("remixRule") else None  # Settings › Rename and file
         if rx:  # Andy's grill Dec 23: "Remixer - Song", filed under the remixer, Singles, in the remix's own year
             f["artist"], f["title"], f["album"] = rx[0], rx[1], "Singles"
             f["year"] = C.year_of_tag(t) or f["year"]
