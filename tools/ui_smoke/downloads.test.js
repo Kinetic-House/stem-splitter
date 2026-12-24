@@ -20,7 +20,7 @@ const URL = process.argv[2] || 'http://localhost:8771/', SHOTS = process.argv[3]
   const row = (title) => t.rows.find((r) => (r['c-song'] || '').split(' · ')[0] === title) || {};
   ok('W2 one wide list: Status | Song · Artist | BPM Key Chords Genre Drums Time | Date Modified; no status buttons; folder note in the footer', t.head === 'Status|Song · Artist|BPM|Key|Chords|Genre|Drums|Time|Date Modified' && t.tray === 'none' && t.side === 'none' && t.wide < 40 && !t.chips && /Soulseek folder/.test(t.foot), t);
   ok('W3 status words say the step (Downloading, Filed in R&B, Split, orange Needs a genre); quality + Soulseek folder on hover; genre a tag box',
-    row('Use Me')['c-status'] === 'Downloading' && !row('Use Me').play && row('Inner City Blues')['c-status'] === 'Filed in R&B' && /Quality: FLAC 16 · /.test(row('Inner City Blues').tip) && /Soulseek folder: soulfan77/.test(row('Inner City Blues').tip) && row('Inner City Blues').play
+    row('Use Me')['c-status'] === 'Downloading' && !row('Use Me').play && row('Inner City Blues')['c-status'] === 'Filed in R&B' && /Quality: FLAC 16 · /.test(row('Inner City Blues').tip) && /Soulseek folder: complete › digger/.test(row('Lost Tape').tip) && row('Inner City Blues').play
     && row('Inner City Blues')['c-song'] === 'Inner City Blues · Marvin Gaye' && row('Inner City Blues')['c-genre'] === 'R&B' && /st-completed/.test(row('When I Think Of You').st) && /^Split/.test(row('When I Think Of You')['c-status'])
     && row('Lost Tape')['c-status'] === 'Needs a genre' && /st-needs/.test(row('Lost Tape').st), t.rows);
   ok('W4 process order: Downloading on top, Problem last', /st-downloading/.test(t.rows[0].st) && /st-problem/.test(t.rows[t.rows.length - 1].st), t.rows.map((r) => r.st));
