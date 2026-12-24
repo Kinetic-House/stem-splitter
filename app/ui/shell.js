@@ -299,7 +299,7 @@ function rpTabsHtml() { const t = [['downloads', 'Downloads', 'dl', '⌘1'], ['h
   return t.map(([k, l, i, key]) => `<button data-rp="${k}" role="tab" aria-label="${l}" title="${l}${key ? ' (' + key + ')' : ''}${k === 'tests' ? ' (opened from ⋯)' : ''}">${ic(i, 16)}</button>`).join(''); }
 function rpRender(force) {
   const rp = $('#rpanel'); if (!rp) return; stripRender(); const run = S.job && S.job.running, learn = S.tab === 'learn';
-  const tabs = rp.querySelector('.rptabs'), th = rpTabsHtml(); if (tabs && tabs.dataset.h !== th) { tabs.dataset.h = th; tabs.innerHTML = th; }
+  const tabs = rp.querySelector('.rptabs'), th = rpTabsHtml(); if (tabs && tabs.dataset.h !== th) { tabs.dataset.h = th; tabs.innerHTML = th; if (typeof stTabDots === 'function') stTabDots(); }  // fresh tabs get their orange dots at once
   for (const b of rp.querySelectorAll('[data-rp]')) { const on = b.dataset.rp === S.panel; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); }
   document.body.classList.toggle('xsetopen', !!S.rpSetOpen && S.panel === 'export');  // Export settings use the left panel
   if (typeof mgRender === 'function') mgRender();  // the main button (maingo.js, Andy's grill Dec 24) replaces the corner bulb and Export arrow
@@ -415,8 +415,8 @@ function xvHtml() {
   S.xCount = all.length; xvNames(all.map((r) => r.rel));
   const val = (r, k) => { const [t, a] = nm(r.rel); return k === 'title' ? fold(t) : k === 'artist' ? fold(a) || '~' : k === 'date' ? -(r.at || 0) : slTagVal(libItem(r.rel), r.rel, k); };
   const rows = slSort('export', all.filter((r) => slMatch(...nm(r.rel), r.st, S.xnames[r.rel], r.rel, ...slWords(libItem(r.rel)))), S.xSort, val, (r) => r.st).map((r) => { const [t, a] = nm(r.rel);
-    return slRowHtml({ cls: `song ${S.song === r.rel ? 'cur' : ''}`, attrs: `data-brel="${esc(r.rel)}"`, status: r.st, stCls: `st-${r.st.toLowerCase()}`,
-      stTip: [r.st === ST.set ? 'Set, not sent to Live yet' : r.st === ST.exporting ? 'Going to Live now' : `Sent to Live · ${sentAgo(r.at)}`, S.xnames[r.rel] ? `Rack in Live: ${S.xnames[r.rel]}` : '', tags(r.x)].filter(Boolean).join('\n'),
+    return slRowHtml({ cls: `song ${S.song === r.rel ? 'cur' : ''}`, attrs: `data-brel="${esc(r.rel)}"`, tab: 'export', status: r.st,
+      stTip: [r.st === ST.exported ? `Sent to Live ${sentAgo(r.at)}` : r.st === ST.set && r.at ? `Set ${fmtDate(r.at * 1000)}` : '', S.xnames[r.rel] ? `Rack in Live: ${S.xnames[r.rel]}` : '', tags(r.x)],
       rel: r.rel, play: true, title: t, artist: a, songTip: `${r.rel}\nClick: open it below`, d: libItem(r.rel), mtime: r.at,
       dateTip: r.at ? `${r.st} · ${fmtDate(r.at * 1000)}` : '' }); }).join('');
   // Andy's card 06:34 Dec 24: no bottom strip; the main button (top right) exports, the how-to shows only when the list is empty

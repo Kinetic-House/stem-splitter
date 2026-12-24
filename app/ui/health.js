@@ -32,7 +32,7 @@ function hlRow(r, cls = '') { return `<button class="hlrow ${cls}" data-hltab="$
 function hlPanelHtml(h) {
   if (!h) return '<div class="hlmut">Loading…</div>';
   const out = [`<div class="hlbig"><span>${hlNum(h.healthy)}</span> songs scanned</div><div class="hlmut">${h.pct}% of ${hlNum(h.total)} songs</div>`];
-  if ((h.needs || []).length) out.push('<div class="hls">Needs you</div>' + h.needs.map((r) => hlRow(r, 'prob')).join(''));
+  if ((h.needs || []).length) out.push('<div class="hls">Needs you</div>' + h.needs.map((r) => hlRow(r, r.look === 'bad' ? 'prob bad' : 'prob')).join(''));
   out.push('<div class="hls">Running now</div>' + ((h.running || []).length ? h.running.map((r) => {
     const pct = r.total ? Math.round(100 * Math.min(r.done, r.total) / r.total) : 0, of = r.total ? ` ${hlNum(Math.min(r.done + 1, r.total))} of ${hlNum(r.total)}` : '';
     const more = hlLeft(r) || (r.start ? 'since ' + hlTime(r.start) : '');

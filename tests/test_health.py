@@ -26,11 +26,17 @@ def test_view_counts_health_and_problems(monkeypatch):
     monkeypatch.setattr(E, "tray", lambda: TRAY)
     monkeypatch.setattr(health, "_sending", lambda: set())
     monkeypatch.setattr(downloads, "view", lambda: {"rows": [{"status": "Problem", "why": "not lossless"}, {"status": "Problem", "why": "no genre"},
-                                                             {"status": "Problem", "why": "not lossless"}, {"status": "Downloading"}]})
+                                                             {"status": "Problem", "why": "not lossless"}, {"status": "Downloading"},
+                                                             {"status": "Processing", "why": "filed, splitting next"}, {"status": "Processing", "why": "splitting"}]})
     monkeypatch.setattr(downloads, "_VIEW", {"at": 0.0, "sig": None, "out": None})
     v = health.view()
     assert (v["total"], v["healthy"], v["pct"]) == (6, 3, 50)  # b Ready, c Set, d Exported; a waits for Scan, e f are problems
-    needs = {r["label"]: (r["n"], r["tab"]) for r in v["needs"]}
-    assert needs == {"Not lossless": (2, "downloads"), "Damaged": (1, "home"), "Needs a genre": (1, "downloads"), "Scan couldn't finish": (1, "home")}
+    # Needs you = every orange status (look "wait") + broken files (look "bad", listed first): Andy's card 20:28 Dec 24
+    needs = {r["label"]: (r["n"], r["tab"], r["look"]) for r in v["needs"]}
+    assert needs == {"Not lossless": (2, "downloads", "wait"), "Damaged": (1, "home", "bad"), "Needs a genre": (1, "downloads", "wait"),
+                     "Scan couldn't finish": (1, "home", "bad"), "Waiting for Split and scan": (1, "downloads", "wait"),
+                     "Not scanned": (1, "home", "wait"), "Set, not exported": (1, "export", "wait")}
+    assert [r["look"] for r in v["needs"]][:2] == ["bad", "bad"]
     steps = {r["label"]: r["n"] for r in v["steps"]}
-    assert steps["Downloading"] == 1 and steps["Not scanned"] == 1 and steps["Ready"] == 1 and steps["Set"] == 1 and steps["Exported"] == 1
+    assert steps["Downloading"] == 1 and steps["Processing"] == 1 and steps["Ready"] == 1 and steps["Exported"] == 1
+    assert "Not scanned" not in steps and "Set" not in steps
