@@ -77,3 +77,36 @@ def test_library_lists_all_but_new_downloads_on_their_way(drive, monkeypatch):
     out = E.library("")
     assert [s["name"] for s in out["songs"]] == ["A - One.flac", "B - Two.flac", "C - Three.flac"] and out["waiting"] == 1
     assert [s["unscanned"] for s in out["songs"]] == [False, True, True]
+
+
+def test_not_scanned_means_scan_will_take_it(drive, monkeypatch):
+    """Dec 24 architecture review idea 1: the Library's "Not scanned" and Scan's own pick are one rule (scan_takes).
+    A song the old Beat This heard that he answered or checked is his work: Scan never redoes it, so it says Ready, not
+    Not scanned (it used to say Not scanned forever, and the main button offered "Scan 1 song" that scanned nothing)."""
+    import downloads as D
+    root, nb = drive
+    monkeypatch.setattr(E, "_nb", lambda: nb)
+    monkeypatch.setattr(E, "ROOT", root)
+    monkeypatch.setattr(E, "_LIB_ROWS", {})
+    monkeypatch.setattr(E, "_LIB_ALL", {})
+    monkeypatch.setattr(E, "_FOLDER_BYTES", {"": (9e18, 1)})
+    for i, n in enumerate(["A - Old.flac", "B - Mine.flac", "C - New.flac", "D - Failed.flac"]):
+        write(root / "Soul" / n, song_audio(i))
+    tm = {"Soul/A - Old.flac": {"rel": "Soul/A - Old.flac", "st": "done", "beats_by": "beat_this"},
+          "Soul/B - Mine.flac": {"rel": "Soul/B - Mine.flac", "st": "done", "beats_by": "beat_this", "reviewed": True},
+          "Soul/D - Failed.flac": {"rel": "Soul/D - Failed.flac", "st": "failed"}}
+    monkeypatch.setattr(D, "new_rels", lambda: set())
+    monkeypatch.setattr(E, "tray_map", lambda: tm)
+    monkeypatch.setattr(E, "tray", lambda: list(tm.values()))
+    monkeypatch.setattr(E, "answer_key", lambda: {})
+    monkeypatch.setattr(E, "_checked", lambda: {})
+    out = E.library("")
+    got = {s["name"]: s["unscanned"] for s in out["songs"]}
+    assert got == {"A - Old.flac": True, "B - Mine.flac": False, "C - New.flac": True, "D - Failed.flac": True}
+    picked = []
+    monkeypatch.setattr(E, "JOB", {"running": False})
+    monkeypatch.setattr(E, "rescan_start", lambda rels, md_redo=False: "stamp")
+    monkeypatch.setattr(E, "start_batch", lambda a, rels: picked.extend(rels))
+    every = [s["rel"] for s in out["songs"]]
+    assert E.scan_songs(every)["n"] == 3
+    assert sorted(picked) == sorted(r for r in every if got[r.split("/")[-1]])  # Scan takes exactly the Not scanned songs
