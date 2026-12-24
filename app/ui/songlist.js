@@ -97,6 +97,20 @@ function chordCap(t) { const s = String(t || ''), j = /\s/.test(s) ? ' ' : '-', 
   if (a.length <= SL_FOLD) return s;
   let n = SL_FOLD; for (let p = 2; p * 2 <= a.length && p <= 8; p++) if (a.slice(0, p).every((c, i) => c === a[p + i])) { n = p; break; }
   return a.slice(0, n).join(j) + '\u2026'; }
+// hover on a chord box: each chord with its notes, root position (Andy Dec 24: "detailed chord voicing")
+// quality -> [name, [[semitones, letter step]...]]; letter steps keep the spelling right (E♯ not F in F♯ major)
+const SL_Q = { '': ['major', [[0, 0], [4, 2], [7, 4]]], m: ['minor', [[0, 0], [3, 2], [7, 4]]], dim: ['diminished', [[0, 0], [3, 2], [6, 4]]], aug: ['augmented', [[0, 0], [4, 2], [8, 4]]],
+  sus2: ['suspended 2', [[0, 0], [2, 1], [7, 4]]], sus4: ['suspended 4', [[0, 0], [5, 3], [7, 4]]], sus: ['suspended 4', [[0, 0], [5, 3], [7, 4]]],
+  '6': ['major 6', [[0, 0], [4, 2], [7, 4], [9, 5]]], m6: ['minor 6', [[0, 0], [3, 2], [7, 4], [9, 5]]],
+  '7': ['dominant 7', [[0, 0], [4, 2], [7, 4], [10, 6]]], maj7: ['major 7', [[0, 0], [4, 2], [7, 4], [11, 6]]], m7: ['minor 7', [[0, 0], [3, 2], [7, 4], [10, 6]]],
+  mmaj7: ['minor major 7', [[0, 0], [3, 2], [7, 4], [11, 6]]], m7b5: ['half-diminished 7', [[0, 0], [3, 2], [6, 4], [10, 6]]], dim7: ['diminished 7', [[0, 0], [3, 2], [6, 4], [9, 6]]],
+  '7sus4': ['dominant 7 sus 4', [[0, 0], [5, 3], [7, 4], [10, 6]]], '9': ['dominant 9', [[0, 0], [4, 2], [7, 4], [10, 6], [14, 1]]], maj9: ['major 9', [[0, 0], [4, 2], [7, 4], [11, 6], [14, 1]]],
+  m9: ['minor 9', [[0, 0], [3, 2], [7, 4], [10, 6], [14, 1]]], add9: ['major add 9', [[0, 0], [4, 2], [7, 4], [14, 1]]] };
+function chordSpell(c) { const m = /^([A-G])([#b]?)(.*?)(?:\/([A-G][#b]?))?$/.exec(String(c || '')), q = m && SL_Q[m[3]]; if (!q) return '';
+  const L = 'CDEFGAB', nat = [0, 2, 4, 5, 7, 9, 11], li = L.indexOf(m[1]), root = SL_PC[m[1] + m[2]], sg = (d) => d === 0 ? '' : d === 1 ? '\u266F' : d === -1 ? '\u266D' : d === 2 ? '\u{1D12A}' : '\u{1D12B}';
+  const notes = q[1].map(([semi, st]) => { const l = (li + st) % 7; let d = ((root + semi - nat[l]) % 12 + 12) % 12; if (d > 6) d -= 12; return L[l] + sg(d); });
+  return `${m[1]}${sg(m[2] === '#' ? 1 : m[2] === 'b' ? -1 : 0)} ${q[0]}: ${notes.join(' ')}${m[4] ? ` (bass ${m[4].replace('#', '\u266F').replace('b', '\u266D')})` : ''}`; }
+const chordTip = (chords) => String(chords || '').split(/\s+/).filter(Boolean).map((c) => chordSpell(c) || c.replace('#', '\u266F')).join('\n');
 // ---------- tag boxes (DESIGN.md §1: --tag-*, --key-*, --genre-*, --part-*) ----------
 const SL_GENRE = [[/garage/, 'garage'], [/r&b|rnb|soul|motown|funk|gospel/, 'rnb'], [/hip ?hop|rap/, 'hiphop'], [/electronic|house|techno|dance|disco/, 'electronic'],
   [/rock|indie|punk|metal/, 'rock'], [/world|reggae|latin|afro|brazil/, 'world'], [/pop/, 'pop']];
@@ -109,8 +123,8 @@ function slTagsHtml(d, rel) { const x = typeof trayOf === 'function' && rel ? tr
   const more = d ? (d.keys || []).filter((k) => k && k !== d.key) : [];
   const key = d && d.key ? tagBox(musicHtml(d.key), /m$/.test(d.key) ? 'var(--key-minor)' : 'var(--key-major)', more.length ? `Changes key: ${[d.key].concat(more).join(' → ')}` : (/m$/.test(d.key) ? 'Minor key' : 'Major key')) : '';
   const parts = d && (d.cparts || []).length ? d.cparts : null;
-  const chords = parts ? parts.map((p) => tagBox(musicHtml(chordCap(p.c)), partTok(p.n), `${p.n ? p.n + ': ' : ''}${p.num || ''}${p.num && p.c ? ' · ' : ''}${p.c || ''}`.replace(/b(?=\d)/g, '\u266D'))).join('')
-    : d && d.chords ? tagBox(musicHtml(chordCap(d.chords)), '', `${d.family ? d.family + ': ' : ''}${d.chords}`) : '';
+  const chords = parts ? parts.map((p) => tagBox(musicHtml(chordCap(p.c)), partTok(p.n), `${p.n || ''}${p.n && p.num ? ' · ' : ''}${(p.num || '').replace(/b(?=\d)/g, '\u266D')}\n${chordTip(p.c)}`.trim())).join('')
+    : d && d.chords ? tagBox(musicHtml(chordCap(d.chords)), '', `${d.family ? d.family + '\n' : ''}${chordTip(d.chords)}`) : '';
   const time = (x && x.feel === 'nobeat' ? FEELS.nobeat : x && x.time) || '';
   return `<span class="c-bpm">${d && d.bpm ? tagBox(String(Math.round(+d.bpm))) : ''}</span><span class="c-key">${key}</span>`
     + `<span class="c-chords">${chords}</span><span class="c-genre">${g ? tagBox(esc(g), genreTok(g)) : ''}</span>`
