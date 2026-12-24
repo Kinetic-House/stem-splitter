@@ -38,6 +38,7 @@ node "$HERE/playrow.test.js" "http://localhost:$PORT/" || rc=1  # one player: a 
 node "$HERE/outline.test.js" "http://localhost:$PORT/" "${SHOTS:-$SB/shots}" || rc=1  # the whole outline at once while a song unpacks (Andy 2026-12-24)
 node "$HERE/popups.test.js" "http://localhost:$PORT/" || rc=1  # every question in the dark box, no old words (Andy 2026-12-20)
 node "$HERE/libscroll.test.js" "http://localhost:$PORT/" || rc=1  # the Library scrolls smoothly to the bottom (Andy 2026-12-24)
+node "$HERE/libload.test.js" "http://localhost:$PORT/" || rc=1  # the Library never sits empty after a failed read (Andy 2026-12-24)
 node "$HERE/tags.test.js" "http://localhost:$PORT/" "${SHOTS:-$SB/shots}" || rc=1  # one song list, Live-tag boxes (Andy 2026-12-24)
 node "$HERE/search.test.js" "http://localhost:$PORT/" "${SHOTS:-$SB/shots}" || rc=1  # search box dead centre of the window (Andy 2026-12-24)
 node "$HERE/settings.test.js" "http://localhost:$PORT/" "${SHOTS:-$SB/shots}" || rc=1  # settings by pipeline step (Andy 2026-12-24)
