@@ -37,7 +37,7 @@ function hlPanelHtml(h) {
     const more = [r.start ? 'Started ' + hlTime(r.start) : '', hlLeft(r)].filter(Boolean).join(' · ');
     return `<div class="hljob"><div><b>${esc(r.label)}</b>${of}${r.song ? ' · ' + esc(r.song) : ''}</div>${r.total ? `<div class="hlbar run"><i style="width:${pct}%"></i></div>` : ''}${more ? `<div class="hlmut">${esc(more)}</div>` : ''}</div>`; }).join('')
     : '<div class="hlnone">Nothing running</div>'));
-  out.push('<div class="hls">Songs by step</div>' + (h.steps || []).map((r) => hlRow(r)).join(''));
+  out.push('<div class="hls">Songs by step</div><div class="hlsteps">' + (h.steps || []).map((r) => hlRow(r)).join('') + '</div>');  // quiet, two columns (Andy 14:49)
   if ((h.finished || []).length) out.push('<div class="hls">Finished</div>' + h.finished.map((f) =>
     `<div class="hlrow fin ${f.error ? 'prob' : ''}" title="${esc(f.error || '')}"><span>${esc(f.label)}${f.n ? ' · ' + hlNum(f.n) + ' song' + (f.n === 1 ? '' : 's') : ''}${f.error ? ' · ' + esc(f.error) : ''}</span><span class="hlmut">${esc(hlTime(f.end))}</span></div>`).join(''));
   return out.join('');
