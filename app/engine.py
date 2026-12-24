@@ -332,7 +332,9 @@ def set_rels() -> set:
     return _SET_RELS["rels"]
 
 
-def tree(max_depth: int = 3):
+def tree(max_depth: int = 3, fresh: bool = False):
+    if fresh:
+        forget_folders()
     out = []
     # Andy 02:55 Dec 23: the Library's folder counts are the songs it lists (heard by md_beat_this, or set by him);
     # the rest are on their way, in the Downloads tab
@@ -340,46 +342,31 @@ def tree(max_depth: int = 3):
     lib = {r for r, x in tm.items() if x.get("st") == "done" and str(x.get("beats_by") or "").startswith("md")}
     sets = set_rels()
 
-    def is_full_song(p: Path) -> bool:  # noqa: F811 (counts only Library songs)
-        if not _is_full_song(p):
-            return False
-        try:
-            r = path_to_rel(p)
-            return r in lib or r in sets
-        except Exception:  # noqa: BLE001
-            return False
+    shown = lib | sets
 
-    def walk(d: Path, depth: int):
-        try:
-            kids = sorted([k for k in d.iterdir() if k.is_dir() and not skip_dir(k.name)],
-                          key=lambda k: k.name.lower())
-        except OSError:
-            return
-        for k in kids:
-            # n = songs right in this folder (the Folders panel adds up the subfolders: Andy 2026-12-15 09:52)
-            try:
-                if depth + 1 < max_depth:
-                    n = sum(1 for p in k.iterdir() if p.is_file() and is_full_song(p))
-                else:  # the deepest folder listed counts everything under it (catalog: Era/Genre/Artist/Album/Song)
-                    n = sum(1 for dp, dns, fns in os.walk(k) for f in fns
-                            if not dp.endswith("/Stems") and is_full_song(Path(dp) / f))
-            except OSError:
-                n = 0
-            out.append({"rel": path_to_rel(k), "name": k.name, "depth": depth, "n": n})
+    def count(rels) -> int:
+        return sum(1 for r in rels if r in shown)
+
+    def walk(d: str, r: str, depth: int):  # the folder walk remembers each folder until it changes (_listing)
+        for name in sorted(_listing(d)[1], key=str.lower):
+            k, kr = os.path.join(d, name), f"{r}/{name}" if r else name
+            songs, _ = _listing(k)
+            if depth + 1 < max_depth:  # n = songs right in this folder (the Folders panel adds up the subfolders)
+                n = count(f"{kr}/{x}" for x in songs)
+            else:  # the deepest folder listed counts everything under it (catalog: Era/Genre/Artist/Album/Song)
+                n = count(songs_under(kr))
+            out.append({"rel": kr, "name": name, "depth": depth, "n": n})
             if depth + 1 < max_depth:
-                walk(k, depth + 1)
+                walk(k, kr, depth + 1)
 
     if ROOT.is_dir():
-        try:
-            n0 = sum(1 for p in ROOT.iterdir() if p.is_file() and is_full_song(p))
-        except OSError:
-            n0 = 0
+        n0 = count(_listing(str(ROOT))[0])
         out.insert(0, {"rel": "", "name": ROOT.name, "depth": 0, "n": n0})
-        walk(ROOT, 1)
+        walk(str(ROOT), "", 1)
     for pre, base in extra_roots().items():  # Stem App/Reference songs, listed after the library
         if pre == REF and base.is_dir():
-            out.append({"rel": pre, "name": base.name, "depth": 0, "n": sum(1 for p in base.iterdir() if p.is_file() and is_full_song(p))})
-            walk(base, 1)
+            out.append({"rel": pre, "name": base.name, "depth": 0, "n": count(f"{pre}/{x}" for x in _listing(str(base))[0])})
+            walk(str(base), pre, 1)
     return {"root": str(ROOT), "folders": out, "online": ROOT.is_dir()}
 
 
@@ -399,15 +386,58 @@ def ls(rel: str):
     return {"rel": rel, "name": d.name, "files": files}
 
 
+_DIRS: dict = {}  # folder -> (its mtime_ns, [song file names], [sub folders], read at): the library walk's memory
+DIRS_FRESH_S = 1800  # a folder is read again after this anyway (a drive whose folder times don't move); Refresh folders now
+
+
+def _listing(d: str):
+    """A folder's songs and sub folders, read again only when the folder changed (its mtime moves whenever a file
+    or folder in it is added, removed or renamed). Andy 03:41 UTC Dec 24, "why is library just stuck loading?":
+    the walk of 7,015 folders took 7-11 s on every Library load, even when nothing had changed."""
+    try:
+        mt = os.stat(d).st_mtime_ns
+    except OSError:
+        _DIRS.pop(d, None)
+        return [], []
+    h = _DIRS.get(d)
+    if h and h[0] == mt and time.time() - h[3] < DIRS_FRESH_S:
+        return h[1], h[2]
+    songs, subs = [], []
+    try:
+        with os.scandir(d) as it:
+            for e in it:
+                try:
+                    if e.is_dir(follow_symlinks=False):
+                        if not skip_dir(e.name):
+                            subs.append(e.name)
+                    elif is_full_song(Path(e.name)):
+                        songs.append(e.name)
+                except OSError:
+                    continue
+    except OSError:
+        return [], []
+    songs.sort()
+    subs.sort()
+    _DIRS[d] = (mt, songs, subs, time.time())
+    return songs, subs
+
+
+def forget_folders():
+    """Refresh folders: the next walk reads every folder again."""
+    _DIRS.clear()
+
+
 def songs_under(rel: str):
     d = rel_to_path(rel)
+    base = path_to_rel(d) if rel else ""
     out = []
-    for dp, dns, fns in os.walk(d):
-        dns[:] = sorted(n for n in dns if not skip_dir(n))
-        for n in sorted(fns):
-            p = Path(dp) / n
-            if is_full_song(p):
-                out.append(path_to_rel(p))
+
+    def walk(dp: str, r: str):
+        songs, subs = _listing(dp)
+        out.extend(f"{r}/{n}" if r else n for n in songs)
+        for n in subs:
+            walk(os.path.join(dp, n), f"{r}/{n}" if r else n)
+    walk(str(d), base)
     return out
 
 
