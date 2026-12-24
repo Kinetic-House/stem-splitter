@@ -87,3 +87,18 @@ def test_the_tool_deletes_old_set_aside_stems(tmp_path, monkeypatch):
     log = T.write(p)
     assert not (dest / f.name).exists() and not orphan.exists() and log.exists()
     assert E.silent_stems(song) == ["drm"]
+
+
+def test_the_worker_hears_first_sounds_and_the_parent_uses_them(tmp_path, monkeypatch):
+    """Build order step 3 (the pipeline map's suggestion 1): the worker hears each stem's first sound; the parent
+    deletes from that without listening again, and only for the very same file."""
+    root, E, *_ = _world(tmp_path, monkeypatch)
+    song = _song(root, E)
+    _quiet(monkeypatch, E, ["drm"])
+    out = {"b": [0.5 * i for i in range(16)], "d": [2.0 * i for i in range(4)], "note": ""}
+    E._finish_heard(song, out)
+    assert out["firsts"]["drm"]["t"] is None and out["firsts"]["ton"]["t"] == 1.5
+    aps = E._aps()
+    monkeypatch.setattr(aps, "stem_first_sound", lambda *a: (_ for _ in ()).throw(AssertionError("listened again")))
+    firsts = E.set_aside_silent(song, out["firsts"])
+    assert set(firsts) == {"ton", "vox"} and E.silent_stems(song) == ["drm"]

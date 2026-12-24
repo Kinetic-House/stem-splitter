@@ -94,6 +94,9 @@ def _fp():
         import feel
         format_proof.FEEL = lambda p, b, d, bpm: feel.decide(p, b, d, bpm, stem_path(Path(p), "drm"))
         format_proof.TAPPED = lambda p: andy_tempo((_nb().grid(Path(p)) or (0, 0, ""))[2])  # his tempo outranks the name's
+    if format_proof.CLOUD_BEATS is None:  # Andy Dec 23: beats heard on a Lightning GPU stand in for the Mac's (app/cloud.py)
+        import cloud
+        format_proof.CLOUD_BEATS = cloud.beats
     return format_proof
 
 
@@ -1139,7 +1142,41 @@ def _analyze_song_(sp: str, keys_too: bool = True) -> dict:
     except Exception as e:  # noqa: BLE001
         out["pre_err"] = str(e)
     tick("checks")
+    try:  # the pipeline map's suggestion 1 (build order step 3, Andy 23:47 UTC Dec 23): the workers finish their own songs
+        _finish_heard(s, out)
+    except Exception as e:  # noqa: BLE001  the parent hears what's missing itself, as before
+        out["finish_err"] = str(e)[:200]
+    tick("finish")
     return out
+
+
+def _finish_heard(s: Path, out: dict):
+    """The listening that used to run one song at a time in the parent ("warp+flags", ~14 s a song on Dec 23, the
+    bottleneck once 4 workers listen), heard here in the worker instead. Writes nothing the parent writes: the
+    half-speed fill comes back in out["filled"], each stem's first sound in out["firsts"], and the hits go into
+    their own per-song cache file (hits.song_hits), where the parent finds them."""
+    import numpy as np
+    b, d, note = np.asarray(out["b"], float), np.asarray(out["d"], float), out["note"]
+    if out.get("new_beats"):
+        b, d, note = fill_half(s, b, d, note)
+        out["filled"] = {"b": np.asarray(b, float).tolist(), "d": np.asarray(d, float).tolist(), "note": note}
+    aps = _aps()
+    import tuning
+    tp = tuning.current(s)
+    sdb = dict(aps.START_DB)
+    sdb.update({k: float(tp["start"][k]) for k in ("drm", "ton", "vox")})
+    firsts = {}
+    for typ in ("drm", "ton", "vox"):
+        f = stem_path(s, typ)
+        if f:
+            st = f.stat()
+            t0 = aps.stem_first_sound(f, s, float(sdb[typ]))
+            firsts[typ] = {"stem": str(f), "size": int(st.st_size), "mtime": int(st.st_mtime), "db": float(sdb[typ]),
+                           "t": None if t0 is None else float(t0)}
+    out["firsts"] = firsts
+    if all(v["t"] is not None for v in firsts.values()):  # a silent stem is deleted first, which changes the hits
+        import hits as H
+        H.band_hits(s, b, d)
 
 
 def ratio_beats(beats, r: float, bar1=None):
@@ -4066,7 +4103,9 @@ def _drop_and_clips(s, r, marks, answers, pre=None, writer=None):
         return None
     JOB.update(step="Listening", song=s.name)
     if pre.get("new_beats"):
-        b, d, note = fill_half(s, np.asarray(pre["b"], float), np.asarray(pre["d"], float), pre["note"])
+        fl = pre.get("filled")  # heard in the worker (_finish_heard)
+        b, d, note = ((np.asarray(fl["b"], float), np.asarray(fl["d"], float), fl["note"]) if fl
+                      else fill_half(s, np.asarray(pre["b"], float), np.asarray(pre["d"], float), pre["note"]))
         store_beats(s, b, d, note, model=pre.get("beat_model"))
         meter_guess(s, b, d)
     b, d, note = beats_for(s)
@@ -4081,7 +4120,7 @@ def _drop_and_clips(s, r, marks, answers, pre=None, writer=None):
         _log(f"{s.name}: no beat found; set aside as No beat")
         return None
     tray_step(r, "grid", "ok")
-    firsts = set_aside_silent(s)
+    firsts = set_aside_silent(s, pre.get("firsts"))
     flags = []
     try:
         import hits as H
@@ -4108,7 +4147,7 @@ BAR1_GUESS_HOW = "md_beat_this's first 1 with music"
 BAR1_GUESS_V = 3  # 3: Bar 1 where the steady beat starts, pickups skipped (Andy 09:3x Dec 21). 2: a song that starts without drums: the first note (Andy's card 04:21 UTC Dec 21)  # how Scan's Bar 1 guess is saved (drop_how) since Dec 21
 
 
-def set_aside_silent(song: Path) -> dict:
+def set_aside_silent(song: Path, heard: dict | None = None) -> dict:
     """Each stem's first sound over its level (drums -20 dB, Tonal/Vocals -40 dB); a stem with nothing but bleed is
     DELETED for good (Andy 23:21 UTC Dec 23: no Trash, no Silent stems folder) and its tag saved in the song's
     "silent_stems" mark, so the stem column greys that header. Kept in the folder's warp-stems log (song_info reads
@@ -4120,11 +4159,18 @@ def set_aside_silent(song: Path) -> dict:
     sdb.update({k: float(tp["start"][k]) for k in ("drm", "ton", "vox")})
     out, log = {}, []
     gone = set(silent_stems(song))
+    heard = heard or {}
     for typ in ("drm", "ton", "vox"):
         f = stem_path(song, typ)
         if not f:
             continue
-        t0 = aps.stem_first_sound(f, song, float(sdb[typ]))
+        h = heard.get(typ) or {}
+        try:  # heard in a worker (_finish_heard): used only for the very same file at the same level
+            same = h.get("stem") == str(f) and h.get("db") == float(sdb[typ]) and \
+                (h.get("size"), h.get("mtime")) == (int(f.stat().st_size), int(f.stat().st_mtime))
+        except OSError:
+            same = False
+        t0 = h["t"] if same else aps.stem_first_sound(f, song, float(sdb[typ]))
         if t0 is not None and "Silent stems" in str(f.parent):  # set aside by the splitter (one -20 dB line) or an old Scan, but it plays
             home = stems_dir(song)
             home.mkdir(parents=True, exist_ok=True)
@@ -4692,7 +4738,7 @@ def _split(folder: Path, songs: list[Path], tries: int = 3):
         link.mkdir(parents=True)
         for s in todo:
             (link / (base_name(s) + s.suffix)).symlink_to(s)
-        cmd = [MODAL, "run", str(REPO / "modal_app.py"), "--folder", str(link), "--warp-first", "--fmt", "flac", "--cap", "100000"]
+        cmd = [MODAL, "run", str(REPO / "modal_app.py") + "::main", "--folder", str(link), "--warp-first", "--fmt", "flac", "--cap", "100000"] + (["--listen"] if one_trip() else [])
         _log(f"split ({len(todo)} songs{', try ' + str(attempt) if attempt > 1 else ''}): " + " ".join(cmd[1:]))
         env = dict(os.environ, PYTHONUNBUFFERED="1")
         p = subprocess.Popen(cmd, cwd=str(REPO), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=env)
@@ -4723,6 +4769,7 @@ def _split(folder: Path, songs: list[Path], tries: int = 3):
                 break
         seen = _move_stems(link, dest, dests)
         _log(f"split: {seen} stem files moved to {dest}")
+        _take_heard(link)
         if p.returncode not in (0, None) and not hung:
             _log(f"split: modal exited with {p.returncode}")
         if not hung:
@@ -4745,8 +4792,8 @@ def _split_stream(folder: Path, feed, split_done: set):
     if link.exists():
         shutil.rmtree(link)
     link.mkdir(parents=True)
-    cmd = [MODAL, "run", str(REPO / "modal_app.py"), "--folder", str(link), "--warp-first", "--fmt", "flac",
-           "--cap", "100000", "--stream", "--checked"]
+    cmd = [MODAL, "run", str(REPO / "modal_app.py") + "::main", "--folder", str(link), "--warp-first", "--fmt", "flac",
+           "--cap", "100000", "--stream", "--checked"] + (["--listen"] if one_trip() else [])
     _log("split (streaming): " + " ".join(cmd[1:]))
     p = subprocess.Popen(cmd, cwd=str(REPO), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
                          env=dict(os.environ, PYTHONUNBUFFERED="1"))
@@ -4782,6 +4829,7 @@ def _split_stream(folder: Path, feed, split_done: set):
             dest = stems_dir(songs[0])
         if dest is not None and _move_stems(link, dest):
             last["t"] = time.time()
+        _take_heard(link)
         for s in songs:
             if str(s) not in split_done and song_status(s):
                 split_done.add(str(s))
@@ -4810,6 +4858,22 @@ def _split_stream(folder: Path, feed, split_done: set):
         if str(s) not in split_done:
             split_done.add(str(s))
             tray_step(path_to_rel(s), "split", "ok" if song_status(s) else "failed")
+
+
+def one_trip() -> bool:
+    """The one Modal trip (Andy 23:29 UTC Dec 23): a split also hears beats, chords and parts on the same upload.
+    Setting "oneTrip", off until the 24-song check on Lab run 6 matches the Mac (tools/cloud_scan/mac.py compare)."""
+    return bool(settings().get("oneTrip"))
+
+
+def _take_heard(link: Path):
+    try:
+        import cloud
+        n = cloud.take_split(link)
+        if n:
+            _log(f"split: kept beats, chords and parts heard on Modal for {n} song(s)")
+    except Exception as e:  # noqa: BLE001  without them Scan hears the song on the Mac, as before
+        _log(f"split: cloud results not kept ({e})")
 
 
 def _split_state(link: Path) -> dict:
