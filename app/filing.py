@@ -18,6 +18,7 @@ from pathlib import Path
 
 import catalog as C
 import engine as E
+import moves as diary
 import placement as P
 import samesong as S
 import songname
@@ -275,6 +276,7 @@ def file_songs(paths, online: bool = True, settings: dict | None = None, genres:
                 continue
             to.parent.mkdir(parents=True, exist_ok=True)
             P.move_file(p, to)
+            diary.note(diary.new_op("set aside"), "set aside", p, to)
             log["moves"].append([str(p), str(to)])
             row["moved_to"] = str(to)
             E._write(undo_file, log)
@@ -283,12 +285,14 @@ def file_songs(paths, online: bool = True, settings: dict | None = None, genres:
                 old = E.rel_to_path(rel)
                 if not p.exists() or not old.exists() or _keeps_his_work(old):
                     continue
+                op = diary.new_op("set aside")
                 for x in E._song_files(old):
                     to = E.set_aside_dir() / Path(rel).parent / x.name
                     if to.exists():
                         continue
                     to.parent.mkdir(parents=True, exist_ok=True)
                     P.move_file(x, to)
+                    diary.note(op, "set aside", x, to, song=x == old)
                     log["moves"].append([str(x), str(to)])
                     if x == old:
                         E._nb().moved(old, to)
@@ -306,6 +310,11 @@ def file_songs(paths, online: bool = True, settings: dict | None = None, genres:
             dest, moves = P.destination(p, f, taken, files=[p], join=True, naming=naming)
             new = Path(moves[0][1])
             new.parent.mkdir(parents=True, exist_ok=True)
+            try:
+                got = p.stat().st_mtime  # when the download finished, for the song's history
+            except OSError:
+                got = None
+            op = diary.new_op("filed")
             if flac:
                 new = new.with_suffix(".flac")
                 P.move_file(flac, new)
@@ -314,9 +323,11 @@ def file_songs(paths, online: bool = True, settings: dict | None = None, genres:
                 P.move_file(p, keep)
                 log["made"].append(str(new))
                 log["originals"].append([str(p), str(keep)])
+                diary.note(op, "filed", p, new, got=got, orig=keep)
             else:
                 P.move_file(p, new)
                 log["moves"].append([str(p), str(new)])
+                diary.note(op, "filed", p, new, got=got)
             C.write_info(new, P.info_fields(f))
             library_songs().setdefault(S.who(f["artist"], f["title"]), []).append(E.path_to_rel(new))
             row.update(new=str(new), step="filed", era=f["era"], genre=f["genre"], album=f["album"],
@@ -332,27 +343,34 @@ def file_songs(paths, online: bool = True, settings: dict | None = None, genres:
 
 def undo(stamp: str) -> dict:
     """Put a filing back: each download returns to where it was, the FLAC copies made from MP3s etc. go, and the
-    folders it made are removed when nothing else is in them."""
+    folders it made are removed when nothing else is in them. A song Scan renamed since ([Key BPM]) is followed to
+    its name now through the move diary (architecture review Dec 24, idea 5: this used to do nothing after a rename)."""
     log = E._read(P.logs_dir() / f"filed-{stamp}.json", None)
     if not log:
         raise FileNotFoundError(f"no filing called {stamp}")
     back, made_dirs = 0, set()
+    rows = diary.lines()
     with E.LOCK:
         for a, b in reversed(log["moves"]):
-            a, b = Path(a), Path(b)
+            op = next((r["op"] for r in rows if r["a"] == a and r["b"] == b), None)
+            a, b = Path(a), diary.where(b, rows)
             if b.exists() and not a.exists():
                 a.parent.mkdir(parents=True, exist_ok=True)
                 P.move_file(b, a)
+                E._nb().moved(b, a)
+                diary.note(diary.new_op("undone"), "undone", b, a, of=op)
                 back += 1
                 made_dirs.add(b.parent)
         for (a, keep), made in zip(reversed(log["originals"]), reversed(log["made"])):
-            a, keep, made = Path(a), Path(keep), Path(made)
+            op = next((r["op"] for r in rows if r["a"] == a and r["b"] == made), None)
+            a, keep, made = Path(a), Path(keep), diary.where(made, rows)
             if keep.exists() and not a.exists():
                 a.parent.mkdir(parents=True, exist_ok=True)
                 P.move_file(keep, a)
                 back += 1
                 made_dirs |= {keep.parent, made.parent}
                 made.unlink(missing_ok=True)  # the copy we made; the original is back
+                diary.note(diary.new_op("undone"), "undone", made, a, of=op)
         for d in sorted(made_dirs, key=lambda p: -len(p.parts)):
             p = d
             while p not in (E.ROOT, originals_dir(), E.app_home(), E.app_home() / "Removed songs", E.set_aside_dir()) and \
