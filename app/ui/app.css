@@ -436,7 +436,7 @@ body.rails #sbmid > :not(#tqbar):not(.rlon):not(.rlup){opacity:.3}
 body.rails #songbar #sbmid .rlon{opacity:1;outline:none;box-shadow:inset 0 0 0 1px var(--needs)}  /* Andy 20:45 Dec 19: drawn inside the button, so the bar never clips it */
 #rlhint{flex:0 0 auto;display:flex;align-items:center;justify-content:center;gap:var(--sp-2);height:34px;padding:0 12px;background:var(--needs-wash);border-bottom:1px solid var(--line-panel);border-top:2px solid var(--needs);white-space:nowrap;overflow:hidden}
 body.rlbusy #rlhint{opacity:.55;pointer-events:none;transition:opacity .15s}body.rlbusy #rlhint .tb.go{opacity:1}
-#saveov{position:absolute;inset:0;background:rgba(10,10,10,.55);display:flex;align-items:center;justify-content:center;color:var(--grey-0);font-size:14px;font-weight:400;cursor:progress}/* Andy 06:33 Dec 16: greyed out while saving */
+#saveov{position:absolute;inset:0;background:rgba(10,10,10,.55);display:flex;align-items:center;justify-content:center;color:var(--grey-0);font-size:14px;font-weight:400}/* Andy 06:33 Dec 16: greyed out while saving */
 #rlbatch{position:absolute;top:16px;left:50%;transform:translateX(-50%);display:none;flex-direction:column;gap:var(--sp-3);background:var(--grey-850);border:1.5px solid var(--needs);border-radius:var(--radius-panel);padding:12px 14px;box-shadow:0 8px 26px rgba(0,0,0,.55);color:var(--grey-150)}#rlbatch .bf{display:flex;gap:var(--sp-2)}/* Andy 06:40 Dec 16 */
 #rlhint .rlhq{font-size:14px;color:var(--grey-0);margin-right:8px}#rlhint .rlhq b{color:var(--needs);font-weight:400}
 #rlhint .rlkey{background:var(--grey-800);color:var(--grey-200);border:1px solid var(--line-box);border-radius:var(--radius);padding:1px 8px;margin-left:4px;font-size:12px;cursor:pointer}#rlhint .rlkey.on{background:var(--needs);color:var(--grey-950);border-color:var(--needs)}
@@ -811,7 +811,6 @@ body.shell #tleft #crumbs{display:none}
 #tleft #lsearch:focus-within{border-color:var(--grey-0);box-shadow:0 0 0 2px color-mix(in srgb,var(--grey-0) 20%,transparent)}
 
 /* Andy 20:44 Dec 16: the grid is being rebuilt from a moved Groove (background, nothing else waits) */
-body.gridbusy #cv{cursor:progress}
 body.gridbusy #saveov{background:rgba(0,0,0,.88)}  /* Andy 20:50 Dec 16: black while the grid rebuilds */
 #gridwipe{position:absolute;inset:0;background:rgba(0,0,0,.88);pointer-events:none;animation:gridwipe .3s ease-out forwards}
 @keyframes gridwipe{from{clip-path:inset(0 0 0 0)}to{clip-path:inset(0 0 0 100%)}}
@@ -1306,7 +1305,6 @@ body.shell #footbar #rpstrip[hidden]{display:none}
 #busy[hidden]{display:none}
 #busy .bring{width:11px;height:11px;border-radius:50%;border:2px solid var(--grey-600);border-top-color:var(--grey-0);box-sizing:border-box;animation:busyspin .8s linear infinite}
 @keyframes busyspin{to{transform:rotate(360deg)}}
-body.busywait,body.busywait *{cursor:progress!important}
 @media (prefers-reduced-motion:reduce){#busy .bring{animation:none;border-color:var(--grey-0)}}
 /* By hand (Andy's card 23:03 Dec 20): an orange line under each bar number whose hits are still more than 20 ms off the grid */
 #ruler .unsure{position:absolute;top:1px;width:0;height:0;border-left:7px solid var(--needs);border-bottom:5px solid transparent;pointer-events:auto;cursor:help}
