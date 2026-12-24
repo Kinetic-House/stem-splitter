@@ -63,12 +63,26 @@ function handFresh() {
   if (typeof tapWarpOff === 'function') tapWarpOff();  // as recorded; Set to N (or Enter on the tempo) turns Warp back on
 }
 // a tempo from Tap or the tempo list: the grid's tempo, a whole number; his markers stay where they are
-function handSetTempo(bpm) {
-  if (!handOn() || !(bpm > 0)) return; bpm = Math.round(bpm); partUndo();
+function handSetTempo(bpm, quiet) {
+  if (!handOn() || !(bpm > 0)) return; bpm = Math.round(bpm); if (!quiet) partUndo();
   S.hand.bpm = bpm; handBpmKeep(S.song, bpm); S.edit.markers = true; S.dirty = true; S.warp = handMine(S.warp); handFix();
   handWarpOn();
   buildTrack(); draw(); updateHdr(); if (typeof rlBar === 'function' && typeof railsOn === 'function' && railsOn()) rlBar();
-  toast(`Grid at ${bpm} BPM`, 2500, 'Your warp markers stay where they are.');
+  if (!quiet) toast(`Grid at ${bpm} BPM`, 2500, 'Your warp markers stay where they are.');
+}
+// Andy 19:01 Dec 24 ("adjust the tempo by single digits but keep the bar 1 on the bar its at so we can see the song line
+// up", 19:05: "by clicking and holding tempo box and dragging up or down"): dragging the tempo box moves the grid 1 BPM down / up from Bar 1, which stays on its hit. To see the song as recorded against a
+// straight grid, the warp markers after Bar 1 go on the first nudge (⌘Z brings them back); Q warps it again once it
+// lines up. One drag is one undo step.
+function handNudge(d, fresh) {
+  if (!handOn()) return false;
+  const cur = handGridBpm(), bpm = Math.max(30, Math.min(250, d > 0 ? Math.floor(cur) + d : Math.ceil(cur) + d));
+  if (fresh) partUndo();
+  const after = S.warp.filter((m) => m[0] > 0 && !handEdge(m)), cleared = after.length;
+  if (cleared) { S.warp = S.warp.filter((m) => m[0] <= 0 && !handEdge(m)); handQKeep(new Set()); }
+  handSetTempo(bpm, true);
+  toast(`Grid at ${bpm} BPM`, 2000, cleared ? `Bar 1 stays put. ${cleared} warp marker${cleared === 1 ? '' : 's'} cleared so you hear and see it straight (⌘Z brings them back). Q warps it once it lines up.` : 'Bar 1 stays put. Keep dragging until the hits sit on the grid lines.');
+  return true;
 }
 // Andy 01:24 Dec 21 ("show scan tempo"): instead of tapping, pick Scan's tempo or the usual slips of it (half, double,
 // 2/3, 3/2 for swung notes counted as beats); a pick sets the grid from Bar 1 like a tap. Whole numbers, 40-250, no repeats.

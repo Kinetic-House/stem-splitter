@@ -275,7 +275,7 @@ function buildTrack() {
     <span class="grp">
       ${i.key ? `<span style="position:relative;display:inline-flex"><button class="tb q ${keyAsk && !S.keyShut ? 'on' : ''}" id="keybtn" title="${kc ? 'Key (used in names and tags)\nClick: see the key check and change it' : 'Key from the file name (Keysh hasn\'t read this song yet)\nClick: pick the key by hand'}">${esc(i.key)}${mk.key_by_andy ? ' ✓' : ''}</button></span>` : ''}
       <span id="tempotxt" class="mut"></span>
-      <span class="seg"><button class="tb q" id="tfprev" title="Previous tempo + time pair" aria-label="Previous option">${ic('left', 12)}</button><button class="tb q" id="tfbtn" title="Tempo and time signature\nClick: try other readings (3/4, 12/8, half, double)\nSet keeps it, Revert goes back">–</button><button class="tb q" id="tfnext" title="Next tempo + time pair" aria-label="Next option">${ic('right', 12)}</button><button class="tb q" id="tftap" title="Tap tempo (T)\nTap 4+ times: the closest tempo is tried on">Tap</button></span>
+      <span class="seg"><button class="tb q" id="tfprev" title="Previous tempo + time pair" aria-label="Previous option">${ic('left', 12)}</button><button class="tb q" id="tfbtn" title="Tempo and time signature\nClick: try other readings (3/4, 12/8, half, double)\nDrag up / down: 1 BPM faster / slower, Bar 1 stays put\nSet keeps it, Revert goes back">–</button><button class="tb q" id="tfnext" title="Next tempo + time pair" aria-label="Next option">${ic('right', 12)}</button><button class="tb q" id="tftap" title="Tap tempo (T)\nTap 4+ times: the closest tempo is tried on">Tap</button></span>
       <span class="sep"></span>
       <span id="spantxt" class="mut"></span>
     </span>
