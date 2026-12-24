@@ -364,7 +364,7 @@ function rkExpLoad() { if (S.rkExp) return; S.rkExp = {}; api('/api/rack', {}).t
 // press: this tab lists the racks that went (newest first), with Undo, and sends set songs from before this change.
 function sentLoad(force) { const now = Date.now(); if (!force && S.sentAt && now - S.sentAt < 4000) return; S.sentAt = now;
   api('/api/rack/sent', { prefix: S.folder || '' }).then((r) => { const k = JSON.stringify(r); if (k !== S.sentKey) { S.sentKey = k; const q0 = JSON.stringify((S.sentV || {}).queue || []); S.sentV = r; if (S.panel === 'export') shellRender(true); else if (q0 !== JSON.stringify(r.queue || []) && typeof renderTray === 'function') renderTray(); } }).catch(() => {}); }  // renderTray: the Library's Exporting status
-function sentAgo(t) { const d = new Date(t * 1000), m = Math.round((Date.now() - d) / 60000); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : d.toDateString() === new Date().toDateString() ? d.toTimeString().slice(0, 5) : d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }); }
+function sentAgo(t) { return fmtDate(t * 1000); }
 function unsentRels() { const V = S.sentV || {}, done = new Set([...(V.sent || []).map((x) => x.rel), ...(V.queue || [])]); return (S.lib || []).filter((d) => d.locked && !done.has(d.rel)).map((d) => d.rel); }
 function exportHtml() {
   rkExpLoad(); sentLoad(); const V = S.sentV || { sent: [], queue: [] }, X = S.rkExp || {}, un = unsentRels();
@@ -406,9 +406,9 @@ function xvHtml() {
   const val = (r, k) => { const [t, a] = nm(r.rel); return k === 'title' ? fold(t) : k === 'artist' ? fold(a) || '~' : k === 'date' ? -(r.at || 0) : slTagVal(libItem(r.rel), r.rel, k); };
   const rows = slSort('export', all.filter((r) => slMatch(...nm(r.rel), r.st, S.xnames[r.rel], r.rel, ...slWords(libItem(r.rel)))), S.xSort, val, (r) => r.st).map((r) => { const [t, a] = nm(r.rel);
     return slRowHtml({ cls: `song ${S.song === r.rel ? 'cur' : ''}`, attrs: `data-brel="${esc(r.rel)}"`, status: r.st, stCls: `st-${r.st.toLowerCase()}`,
-      stTip: [r.st === 'Set' ? 'Set, not sent to Live yet' : r.st === 'Exporting' ? 'Going to Live now' : `Sent to Live ${sentAgo(r.at)}`, S.xnames[r.rel] ? `Rack in Live: ${S.xnames[r.rel]}` : '', tags(r.x)].filter(Boolean).join('\n'),
+      stTip: [r.st === 'Set' ? 'Set, not sent to Live yet' : r.st === 'Exporting' ? 'Going to Live now' : `Sent to Live · ${sentAgo(r.at)}`, S.xnames[r.rel] ? `Rack in Live: ${S.xnames[r.rel]}` : '', tags(r.x)].filter(Boolean).join('\n'),
       rel: r.rel, play: true, title: t, artist: a, songTip: `${r.rel} · click: open it below`, d: libItem(r.rel), mtime: r.at,
-      dateTip: r.at ? `${r.st === 'Set' ? 'Set' : r.st === 'Exporting' ? 'Exporting' : 'Exported'} · ${new Date(r.at * 1000).toLocaleString()}` : '' }); }).join('');
+      dateTip: r.at ? `${r.st === 'Set' ? 'Set' : r.st === 'Exporting' ? 'Exporting' : 'Exported'} · ${fmtDate(r.at * 1000)}` : '' }); }).join('');
   // Andy's card 06:34 Dec 24: no bottom strip; the main button (top right) exports, the how-to shows only when the list is empty
   return `<div class="lbody slist h-scan" style="${slVars('export', c, SL_NOSCAN)}">${slHeadHtml('export', slArrow(S.xSort), SL_NOSCAN)}${rows || '<div class="hnote">No set songs yet. Set a song in the Library, then right-click it › Send to Export or drag it onto this tab.</div>'}</div>`;
 }
