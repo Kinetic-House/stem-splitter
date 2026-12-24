@@ -136,15 +136,25 @@ function libRowsHtml(rows, tick) { S.rowRels = rows.filter((d) => !d.head).map((
   if (rows.length <= LIB_VIRT) { S.vWin = null; return rows.map((d) => libRowHtml(d, tick)).join(''); }
   const [a, b] = S.vWin = libWindow(rows.length);
   return `<div class="lvpad" style="height:${a * LIB_RH}px"></div><div class="lvrows">${rows.slice(a, b).map((d) => libRowHtml(d, tick)).join('')}</div><div class="lvpad" style="height:${(rows.length - b) * LIB_RH}px"></div>`; }
-// swap the drawn rows when the scroll position leaves the drawn window (or force=true)
+// swap the drawn rows when the scroll position leaves the drawn window (or force=true). Rows still in the new window
+// stay in the page; only the rows that scroll in are built and only the ones that scroll out are dropped, so a shift
+// costs a few rows, not the whole window (Andy Dec 24: "scroll through to the bottom smoothly"; was ~20 ms a shift).
 function libShift(force) { if (!S.vWin || !S.rowData) return; const body = tray.querySelector('.lbody'), box = body && body.querySelector('.lvrows'); if (!box) return;
   const n = S.rowData.length, [a, b] = S.vWin, [a2, b2] = libWindow(n), first = Math.floor(body.scrollTop / LIB_RH), last = first + Math.ceil(body.clientHeight / LIB_RH);
   if (!force && first - a >= 10 && b - last >= 10) return;  // still well inside the drawn rows
-  const oldMini = {}; box.querySelectorAll('canvas.mini').forEach((c) => { oldMini[c.dataset.mini] = c; });
+  if (!force && a2 === a && b2 === b) return;
+  const tick = S.rowTick || new Set(), make = (x, y) => { const t = document.createElement('template'); t.innerHTML = S.rowData.slice(x, y).map((d) => libRowHtml(d, tick)).join(''); return t.content; };
+  const minis = (els) => els.flatMap((e) => [...e.querySelectorAll('canvas.mini')]);
+  if (force || a2 >= b || b2 <= a || box.children.length !== b - a) {  // no overlap: build the whole window, keeping drawn mini waveforms
+    const oldMini = {}; minis([box]).forEach((c) => { oldMini[c.dataset.mini] = c; }); box.replaceChildren(make(a2, b2));
+    minis([box]).forEach((c) => { const o = oldMini[c.dataset.mini]; if (o) { c.replaceWith(o); delete oldMini[c.dataset.mini]; } });
+    for (const k in oldMini) miniIO.unobserve(oldMini[k]); }
+  else { const gone = [];
+    for (let k = a; k < a2; k++) { const e = box.firstElementChild; gone.push(e); e.remove(); }  // rows that scrolled off the top
+    for (let k = b2; k < b; k++) { const e = box.lastElementChild; gone.push(e); e.remove(); }                    // rows that scrolled off the bottom
+    minis(gone).forEach((c) => miniIO.unobserve(c));
+    if (a2 < a) box.prepend(make(a2, a)); if (b2 > b) box.append(make(b, b2)); }
   S.vWin = [a2, b2]; box.previousElementSibling.style.height = a2 * LIB_RH + 'px'; box.nextElementSibling.style.height = (n - b2) * LIB_RH + 'px';
-  box.innerHTML = S.rowData.slice(a2, b2).map((d) => libRowHtml(d, S.rowTick || new Set())).join('');
-  box.querySelectorAll('canvas.mini').forEach((c) => { const o = oldMini[c.dataset.mini]; if (o) { c.replaceWith(o); delete oldMini[c.dataset.mini]; } });
-  for (const k in oldMini) miniIO.unobserve(oldMini[k]);
   S.trayCur = S.song; drawMinis(); scanRows(); }
 // UX audit Dec 15: Tab reaches the song list; with nothing picked yet, the first song is picked (↑ ↓ then move, Enter opens)
 tray.addEventListener('focusin', (e) => { if (!e.target.classList || !e.target.classList.contains('lbody') || (typeof libRel === 'function' && libRel())) return; const f = listRels()[0]; if (f) setLibSel(f); });
