@@ -23,6 +23,7 @@ function play(tag, at, loopSecs, pre, mix) {  // pre: seconds of silence first (
   if (mix) tag = 'ful';
   if (S.pv) pvStop();
   stop(); if (!S.full) return; tag = tag || S.clip; // the stem selected on the right is the one that plays
+  if (S.full.fake) return outlinePlay(tag, at != null ? at : Math.max(0, secAt(selBeat())));  // still unpacking: the quick player plays, the waveform takes over
   const a = tag && tag !== 'ful' ? S.stemAudio[tag] : S.full; if (!a) return toast('That stem is still loading.');
   const t0 = Math.max(0, at != null ? at : secAt(selBeat())); const m = Object.assign({}, S.info.mark || {}, S.edit);
   // a Fill always loops; a highlighted stretch loops while it plays
@@ -75,9 +76,11 @@ function drawPlaying() {
   if (!PV.snap || PV.k !== k || !(performance.now() - PV.t < PLAY_REDRAW_MS)) { S.tickDraw = true; try { draw(); } finally { S.tickDraw = false; } return; }
   const g = cv.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(PV.snap, 0, 0); playLine(cv); barCounter();
 }
+// where the quick player is in the open song while the waveform gets ready to take over (one player, Andy Dec 24)
+function handBeat() { const P = S.pv; return P && P.hand && P.rel === S.song && S.info && !P.a.paused ? beatAt(P.a.currentTime) : null; }
 // the play line, full height, in front of everything (Andy 06:53 Dec 16)
-function playLine(cv) { if (!S.playing || S.playBeat == null) return; const dpr = devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight, g = cv.getContext('2d');
-  g.setTransform(dpr, 0, 0, dpr, 0, 0); const x = Math.round(beatToX(S.playBeat, W)); g.fillStyle = '#ffffff'; g.fillRect(x - 1, 0, 2, H); }
+function playLine(cv) { const hb = handBeat(); if ((!S.playing || S.playBeat == null) && hb == null) return; const dpr = devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight, g = cv.getContext('2d');
+  g.setTransform(dpr, 0, 0, dpr, 0, 0); const x = Math.round(beatToX(S.playing && S.playBeat != null ? S.playBeat : hb, W)); g.fillStyle = '#ffffff'; g.fillRect(x - 1, 0, 2, H); }
 // after every whole draw (and the screens' own layers on top of it): keep a picture of the view while playing, then the play line
 onAfter('draw', 'playline', 99, () => { const cv = $('#cv'); if (!cv || !S.full) return;
   if (S.playing) { if (!PV.snap) PV.snap = document.createElement('canvas'); const c = PV.snap; if (c.width !== cv.width || c.height !== cv.height) { c.width = cv.width; c.height = cv.height; }
@@ -174,8 +177,14 @@ async function rowPlay(rel, tag = 'ful', plain) {
   await pvPlay(rel, tag); const P = S.pv; if (!P || P.rel !== rel) return;
   P.hand = true; S.libNav = true; setLibSel(rel);  // ↑ ↓ keep stepping the list while it plays
   openSong(rel, false, false, plain);  // not awaited: it goes on finding beats on a song with none yet, the hand-over needs only the sound
+  handOver(P, rel, tag);
+}
+// Play while the open song still shows only its quick outline: the quick player plays from that spot, the waveform takes over
+async function outlinePlay(tag, at) { const rel = S.song; await pvPlay(rel, tag, at); const P = S.pv; if (!P || P.rel !== rel) return; P.hand = true; handOver(P, rel, tag); }
+// the waveform takes over from the quick player P on the same spot, once the song is open, unpacked and its warp copy can play
+function handOver(P, rel, tag) {
   const step = () => { if (S.pv !== P || P.a.ended || S.song !== rel) return;  // stopped, or moved on to another song (paused = not started yet)
-    const a = tag !== 'ful' ? S.stemAudio[tag] : S.full; if (S.infoRel !== rel || !S.info || !a || P.a.readyState < 2 || P.a.paused) return setTimeout(step, 60);
+    const a = tag !== 'ful' ? S.stemAudio[tag] : S.full; if (S.infoRel !== rel || !S.info || !a || a.fake || !S.full || S.full.fake || P.a.readyState < 2 || P.a.paused) return setTimeout(step, 60);
     const pts = S.warpOff || S.plain ? null : wpPts(), w = pts ? wpGet(a, pts) : null;
     if (w && !wpPlayable(w, P.a.currentTime + 0.1, null)) return setTimeout(step, 60);
     if (tag !== 'ful') { S.clip = tag; S.mix = 'solo'; } else S.clip = 'ful';
@@ -275,7 +284,9 @@ function drawMini(cv) {
 // audit 2026-12-13: only the strips you can see are drawn (the rest when they scroll into view); 1,300 songs took ~3.5 s per redraw
 const miniIO = new IntersectionObserver((es) => es.forEach((e) => { const cv = e.target; cv._vis = e.isIntersecting; if (cv._vis && cv._dirty) drawMini(cv); }), { rootMargin: '300px 0px' });
 function drawMinis() { tray.querySelectorAll('canvas.mini').forEach((cv) => { cv._dirty = true; if (!cv._obs) { cv._obs = 1; miniIO.observe(cv); } else if (cv._vis) drawMini(cv); }); }
-(function miniTick() { const r = S.pv && S.pv.a && !S.pv.a.paused ? S.pv.rel : S.playing ? S.song : null; if (r) { const c = tray.querySelector(`canvas.mini[data-mini="${CSS.escape(r)}"]`); if (c) drawMini(c); } requestAnimationFrame(miniTick); })();
+let handDrawT = 0;
+(function miniTick() { if (!S.playing && handBeat() != null && performance.now() - handDrawT > 50 && $('#cv')) { handDrawT = performance.now(); draw(); }  // the play line moves before the waveform takes over
+  const r = S.pv && S.pv.a && !S.pv.a.paused ? S.pv.rel : S.playing ? S.song : null; if (r) { const c = tray.querySelector(`canvas.mini[data-mini="${CSS.escape(r)}"]`); if (c) drawMini(c); } requestAnimationFrame(miniTick); })();
 tray.addEventListener('scroll', () => {}, true);
 addEventListener('resize', () => drawMinis());
 // the selected library song gets its own orange frame; with the library framed, the keys go to it (Andy 23:38)

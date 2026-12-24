@@ -109,3 +109,42 @@ def queue(files):
         if _T["t"] is None and _Q:
             _T["t"] = threading.Thread(target=_worker, daemon=True)
             _T["t"].start()
+
+
+# Andy 06:07 Dec 24 (thread "Keep playback going between preview and waveform", card "Whole outline at once"): a finer
+# outline for the song view, so the whole song's shape shows the moment a song opens, while the browser is still unpacking
+# the audio (about a second); it sharpens when that's done. FINE_RATE lowest/highest values a second, as signed bytes,
+# kept next to the row outlines (one file per song, made once).
+FINE_RATE = 200
+
+
+def _fine_file(f: Path) -> Path:
+    return _dir() / ("fine-" + hashlib.sha1(str(f).encode()).hexdigest()[:20] + ".json")
+
+
+def fine(f) -> dict:
+    f = Path(f)
+    ff = _fine_file(f)
+    try:
+        d = json.loads(ff.read_text())
+        if d.get("sig") == _sig(f):
+            return d
+    except Exception:  # noqa: BLE001
+        pass
+    import soundfile as sf
+    y, sr = sf.read(str(f), dtype="float32", always_2d=True)
+    hop = max(1, int(round(sr / FINE_RATE)))
+    n = len(y) // hop
+    dur = len(y) / sr
+    if n:
+        z = y[: n * hop].reshape(n, hop, y.shape[1])
+        lo, hi = z.min(axis=(1, 2)), z.max(axis=(1, 2))
+    else:
+        lo = hi = np.zeros(1, np.float32)
+    del y
+    q = lambda a: np.clip(np.round(a * 127), -127, 127).astype(np.int8).tobytes()  # noqa: E731
+    d = {"sig": _sig(f), "dur": round(float(dur), 3), "rate": sr / hop, "mn": base64.b64encode(q(lo)).decode(), "mx": base64.b64encode(q(hi)).decode()}
+    tmp = ff.with_suffix(f".{os.getpid()}.tmp")
+    tmp.write_text(json.dumps(d))
+    tmp.replace(ff)
+    return d

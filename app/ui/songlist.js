@@ -12,7 +12,7 @@
 // - The Status heading still brings one status to the top per click (Dec 23); every heading sorts and resizes.
 const SL_GAP = 6;        // .lrow column-gap
 const SL_PICK = 6;       // the picked mark at the row's left
-const SL_PLAY_W = 24;    // the ▶ column
+const SL_PLAY_W = 28;    // the ▶ column (its 20 px button centred, clear of the song name: Andy Dec 24)
 const SL_SONG_MIN = 200; // Song · Artist never gets narrower than this
 const SL_LEFT = ['status', 'scan'];  // scan: Lab only (tests.js scanCellHtml)
 const SL_TAGS = ['bpm', 'key', 'chords', 'genre', 'drums', 'feel'];

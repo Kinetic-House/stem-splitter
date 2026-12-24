@@ -384,7 +384,7 @@ function wpXfade(d, old, r0, xf) { if (!(xf > 0) || d.length < 2 * xf) return;
 const WP_NEAR = [-2, 20];  // seconds around the play line (Bar 1 at first) warped first, so Play can start before the whole copy is made
 const WP_PLAY_AHEAD = 8;   // seconds a not-yet-whole copy must hold past the play point (when not looping)
 // the open song's audio, [[tag, audio], ...]: the full song first, then its stems (Play waits for the ones that sound together)
-function wpSongAudio() { return [['ful', S.full], ...Object.entries(S.stemAudio || {})].filter(([, a]) => a); }
+function wpSongAudio() { return [['ful', S.full], ...Object.entries(S.stemAudio || {})].filter(([, a]) => a && !a.fake); }  // fake: the quick outline, no samples yet
 // warp each [tag, audio] to the map pts; inTurn: one after another (a song loaded ahead must not hold up the open one)
 async function wpWarm(list, pts, inTurn) { const out = [];
   for (const [tag, a] of list) { const c = wpGet(a, pts, wpModeOf(tag)); out.push(c); if (inTurn) await c.p; }

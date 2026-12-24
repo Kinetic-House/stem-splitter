@@ -147,6 +147,13 @@ document.addEventListener('click', (e) => {
 // plain: Andy's grill Dec 23 20:01-20:02 (thread "Unify the Downloads, Library and Exports song lists"): a Completed or
 // Processing download opens for PLAIN PLAYBACK: waveform, minutes:seconds ruler, play/stop. No beat finding, no grid,
 // parts, key or tempo, and nothing is saved.
+// the song view's quick outline (outline.fine on the server): looks like unpacked audio to draw(), but holds no samples
+// (fake: true). Lowest/highest value per 1/200 s, so a zoomed-in view is a little soft until the real audio replaces it.
+function outlineAudio(rel) {
+  return api('/api/outline/fine?rel=' + encodeURIComponent(rel), undefined, true).then((d) => {
+    const un = (b) => { const s = atob(b), out = new Float32Array(s.length); for (let i = 0; i < s.length; i++) { const v = s.charCodeAt(i); out[i] = (v > 127 ? v - 256 : v) / 127; } return out; };
+    const mn = un(d.mn), mx = un(d.mx); return { fake: true, sr: d.rate, n: mn.length, data: [], B: 1, F: 0, mn, mx, dur: d.dur }; }).catch(() => null);
+}
 async function openSong(rel, keepView, force, plain) {
   if (!force && hasMoves() && rel !== S.song && S.info) return leaveAsk(rel);
   stop(); if (S.pv && !(S.pv.hand && S.pv.rel === rel)) pvStop();  // a library preview never keeps playing under the opened song (a row's ▶ hands over to the waveform: rowPlay)
@@ -163,8 +170,14 @@ async function openSong(rel, keepView, force, plain) {
     const infoP = pre ? Promise.resolve(pre) : api('/api/song?fast=1&rel=' + encodeURIComponent(rel));
     // Andy 22:33 Dec 22 (speed): the stems start unpacking as soon as the quick details name them, not after the full song is unpacked
     infoP.then((i0) => { if (S.song !== rel) return; for (const st of i0.stems || []) { audioKeep.add(st.rel); decode(st.rel, true); } }).catch(() => {});
-    const [info, full] = await Promise.all([infoP, decode(rel)]);
+    // Andy 06:07 Dec 24 (card "Whole outline at once"): the whole song's shape shows as soon as the quick details are here,
+    // from a small outline the server keeps (outline.fine), while the audio unpacks; it sharpens when that's done. Play in
+    // the meantime starts the quick player, and the waveform takes over on the same spot (playback.js handOver).
+    const fullP = decode(rel); let full = null; fullP.then((a) => { full = a; }, () => {});
+    const info = await infoP; if (S.song !== rel) return;
+    if (!full) { const olP = outlineAudio(rel); full = await Promise.race([fullP, olP.then((o) => o || fullP, () => fullP)]); }
     if (S.song !== rel) return;
+    if (full.fake) fullP.then((a) => { if (S.song === rel && S.full && S.full.fake) { S.full = a; draw(); if (typeof wpPrewarm === 'function') wpPrewarm(); } }, () => {});
     S.info = info; S.infoRel = rel; S.full = full; S.stemAudio = {};
     if (!keepView) { const mk = info.mark || {}, x = trayOf(rel); S.triplet = ['12/8', '6/8'].includes(mk.time) || (!mk.time && ['12/8', '6/8'].includes(mk.time_scan)) || (!mk.time && !mk.time_scan && (mk.meter === '12/8' || ['slow128', 'in3'].includes(mk.feel) || !!(x && ['slow128', 'in3'].includes(x.feel)))); }  // Andy's grill Dec 23: a 12/8 or 6/8 song (his pick, else Scan's) opens on the triplet grid; a waltz (3/4) is straight  // Andy 05:46 Dec 16: a Triplet-feel song shows (and snaps to) the triplet grid  // ADR 0078 item 3: a slow 12/8 opens on the triplet grid (⌘3 back)
     pruneAudio([rel, ...info.stems.map((st) => st.rel)]);
@@ -1094,12 +1107,12 @@ function draw() {
   const drawWave = (a, color, y0, h, alpha, half) => {
     g.globalAlpha = alpha; g.fillStyle = color; g.strokeStyle = color;
     const spp = (secAt(S.p0 + S.span) - secAt(S.p0)) * a.sr / W;  // samples per pixel
-    if (spp < 3) { g.beginPath(); for (let x = 0; x < W; x++) { const t = secAt(S.p0 + x * bpp), i = Math.floor(t * a.sr); let v = 0; if (i >= 0 && i < a.n) for (const d of a.data) if (Math.abs(d[i]) > Math.abs(v)) v = d[i]; const yy = y0 + h / 2 - v * h / 2; x ? g.lineTo(x, yy) : g.moveTo(x, yy); } g.stroke(); }
+    if (spp < 3 && !a.fake) { g.beginPath(); for (let x = 0; x < W; x++) { const t = secAt(S.p0 + x * bpp), i = Math.floor(t * a.sr); let v = 0; if (i >= 0 && i < a.n) for (const d of a.data) if (Math.abs(d[i]) > Math.abs(v)) v = d[i]; const yy = y0 + h / 2 - v * h / 2; x ? g.lineTo(x, yy) : g.moveTo(x, yy); } g.stroke(); }
     else for (let x = 0; x < W; x++) {  // every column = the file's real lowest and highest sample in its time span: whole summary steps inside, real samples at the two ragged edges (no overreach)
       const t0 = secAt(S.p0 + x * bpp), t1 = secAt(S.p0 + (x + 1) * bpp); if (t1 <= 0 || t0 * a.sr >= a.n) continue;  /* Andy 06:47: nothing before the file's start or after its end (was a solid block) */
       const s0 = Math.max(0, Math.floor(t0 * a.sr)), s1 = Math.min(a.n, Math.max(s0 + 1, Math.ceil(t1 * a.sr))), b0 = Math.ceil(s0 / a.B), b1 = Math.floor(s1 / a.B);
       let lo = 1, hi = -1;
-      if (b1 <= b0) { wavePeak(a, s0, s1); lo = WPK[0]; hi = WPK[1]; } else { wavePeak(a, s0, b0 * a.B); lo = WPK[0]; hi = WPK[1]; wavePeak(a, b1 * a.B, s1); if (WPK[0] < lo) lo = WPK[0]; if (WPK[1] > hi) hi = WPK[1];
+      if (a.fake && b1 <= b0) { if (s0 < a.n) { lo = a.mn[s0]; hi = a.mx[s0]; } } else if (b1 <= b0) { wavePeak(a, s0, s1); lo = WPK[0]; hi = WPK[1]; } else { wavePeak(a, s0, b0 * a.B); lo = WPK[0]; hi = WPK[1]; wavePeak(a, b1 * a.B, s1); if (WPK[0] < lo) lo = WPK[0]; if (WPK[1] > hi) hi = WPK[1];
         for (let i = b0; i < b1; i++) { if (a.mn[i] < lo) lo = a.mn[i]; if (a.mx[i] > hi) hi = a.mx[i]; } }
       if (hi < lo) continue;
       if (half) { const pk = Math.max(Math.abs(lo), Math.abs(hi)); g.fillRect(x, y0 + h - pk * h, 1, Math.max(1, pk * h)); }  /* one-sided: peaks grow up from the bottom */
