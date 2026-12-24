@@ -794,9 +794,9 @@ function onWaveHover(e) {
     && !S.warp.some((m) => Math.abs(m[0] - S.cursor) < 0.05)) g = { t: secAt(S.cursor), plus: true };
   if ((g && g.t) !== (S.ghost && S.ghost.t) || !!(g && g.plus) !== !!(S.ghost && S.ghost.plus)) { S.ghost = g; if (g && g.plus) cv.title = 'Add a warp marker at the play point'; draw(); }
 }
-// Andy 20:41 UTC Dec 24: right-click any warp marker > "Delete all warp markers" (Bar 1 and the last two stay, like deleting one by one; ⌘Z undoes)
+// Andy 20:41 UTC Dec 24: right-click any warp marker > "Delete all warp markers" (only Bar 1 stays; ⌘Z undoes)
 function delAllWarpItem() {
-  if (!S.warp) return null; const n = S.warp.length, keep = (m, i) => m[0] === 0 || i >= n - 2 || handHidden(m), gone = S.warp.filter((m, i) => !keep(m, i)).length;
+  if (!S.warp) return null; const keep = (m) => m[0] === 0 || handHidden(m), gone = S.warp.filter((m, i) => !keep(m, i)).length;
   if (!gone) return null;
   return [`Delete all warp markers (${gone})`, () => { if (isLocked()) return toast(VER_MSG, 3000, VER_TIP); partUndo(); S.warp = S.warp.filter(keep); S.wmulti = []; S.edit.markers = true; S.dirty = true; S.sel = 'drop'; buildTrack(); draw(); updateHdr(); toast(`Deleted ${gone} warp marker${gone > 1 ? 's' : ''}`, 2500, '⌘Z undoes'); }];
 }
