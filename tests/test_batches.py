@@ -21,3 +21,10 @@ def test_song_folders_batch_together_old_layout_by_folder(tmp_path, monkeypatch)
     assert got[0] == ("70's/R&B", ["Art0 - S0 (ful).flac", "Art1 - S1 (ful).flac", "Art2 - S2 (ful).flac", "Art3 - S3 (ful).flac"])
     assert got[1] == ("70's/R&B", ["Art4 - S4 (ful).flac", "Art0 - S0 (ful).flac"])  # full batch, and the same name
     assert got[2] == ("Motown", ["A - One.flac"])
+
+
+def test_fill_clips_are_not_songs(tmp_path, monkeypatch):
+    _, E, *_ = _world(tmp_path, monkeypatch)
+    from pathlib import Path as P
+    assert not E.is_full_song(P("Love - Belong Together [A 42] (fill16).flac"))
+    assert not E.is_full_song(P("A - B (fill2).flac")) and E.is_full_song(P("A - B (ful).flac"))
