@@ -238,7 +238,7 @@ function wpNear(chans, sr, tl, u0, u1, beats, pre) {  // pre: the worker's kept 
 const WP_SS_BLOCK = 512;
 function wpSSRender(m, chans, sr, tl, r0, r1) {  // output samples r0..r1 of the warped copy
   const C = chans.length, nIn = chans[0].length, out = chans.map(() => new Float32Array(Math.max(0, r1 - r0)));
-  m._presetDefault(C, sr); m._reset();
+  if (typeof WP_SS_CHEAP !== 'undefined' && WP_SS_CHEAP) m._presetCheaper(C, sr); else m._presetDefault(C, sr); m._reset();
   const inLat = m._inputLatency(), outLat = m._outputLatency(), BL = Math.max(8192, 2 * (inLat + outLat)), B = WP_SS_BLOCK;
   const ptr = m._setBuffers(C, BL), view = (c, n) => new Float32Array(m.HEAP8.buffer, ptr + BL * 4 * c, n), outv = (c, n) => new Float32Array(m.HEAP8.buffer, ptr + BL * 4 * (c + C), n);
   const srcAt = (o) => Math.round(tl.sec(o / sr) * sr);  // output sample -> input sample
@@ -256,7 +256,13 @@ function wpSSRender(m, chans, sr, tl, r0, r1) {  // output samples r0..r1 of the
 }
 // seconds crossfaded where a redone stretch meets the copy it goes into: the two carry the same sound but not the same wave
 // (a frequency-domain stretch's phases depend on where it started), so the fade is equal-power and long enough not to dip
-const WP_SS_XF = 0.03;
+// Settings › Check (Andy's grill Dec 24): "Crossfade after an edit" (ms) and "Quality" (Best = presetDefault, Cheaper =
+// presetCheaper) are kept in this browser; the warp workers read them when they start (wpRestart after a change)
+const wpLS = (k) => (typeof localStorage !== 'undefined' ? localStorage.getItem(k) : null);  // none in node tests
+let WP_SS_XF = (+wpLS('stemapp.ssXfMs') || 30) / 1000;
+let WP_SS_CHEAP = wpLS('stemapp.ssQuality') === 'cheaper' ? 1 : 0;
+function wpRestart() { WP_SS_XF = (+wpLS('stemapp.ssXfMs') || 30) / 1000; WP_SS_CHEAP = wpLS('stemapp.ssQuality') === 'cheaper' ? 1 : 0;
+  for (const x of WP.workers) if (x) x.terminate(); WP.workers = []; }
 // after a marker moved: only the output that now comes from somewhere else is made again (and a little either side,
 // crossfaded in by the page). null when the song's length changed or most of it moved.
 function wpSSPart(m, chans, sr, tl, oldTl) {
@@ -316,7 +322,7 @@ const WP_AHEAD = 4;
 function wpWorker(i) {
   if (WP.workers[i]) return WP.workers[i];
   const code = [wpInterp, wpSections, wpMainTempo, wpSongTempo, wpTimeline, wpPlan, wpPick, wpFit, wpRender, wpStretch, wpStretchPart, wpOnsets, wpCuts, wpCutsAt, wpTailLoop, wpBeatsRender, wpBeats, wpBeatsPart, wpNear, wpSSRender, wpSSPart, wpJobs].map(String).join('\n') +
-    '\nconst wpWant = ' + String(wpWant) + ', wpPieces = ' + String(wpPieces) + ', WP_KEEP = ' + (i === WP_AHEAD ? 1 : WP_KEEP) + ', WP_SS_BLOCK = ' + WP_SS_BLOCK + ', WP_SS_XF = ' + WP_SS_XF + ';' +
+    '\nconst wpWant = ' + String(wpWant) + ', wpPieces = ' + String(wpPieces) + ', WP_KEEP = ' + (i === WP_AHEAD ? 1 : WP_KEEP) + ', WP_SS_BLOCK = ' + WP_SS_BLOCK + ', WP_SS_XF = ' + WP_SS_XF + ', WP_SS_CHEAP = ' + WP_SS_CHEAP + ';' +
     // Signalsmith loads once per worker; jobs wait for it in turn (if it can't load, WSOLA does the job as before)
     '\nlet SSM = null, q = Promise.resolve();' + (WP_COMPLEX ? ' try { importScripts(' + JSON.stringify(new URL('ui/signalsmith-stretch.js', location.href).href) + '); q = SignalsmithStretch().then((m) => { SSM = m; }).catch(() => {}); } catch (x) {}' : '') +
     '\nconst wpRun = wpJobs((m, t) => postMessage(m, t), () => SSM); onmessage = (e) => { q = q.then(() => wpRun(e.data)); };';

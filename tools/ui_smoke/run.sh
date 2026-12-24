@@ -35,6 +35,7 @@ node "$HERE/moving.test.js" "http://localhost:$PORT/" || rc=1  # quick moves: ke
 node "$HERE/popups.test.js" "http://localhost:$PORT/" || rc=1  # every question in the dark box, no old words (Andy 2026-12-20)
 node "$HERE/tags.test.js" "http://localhost:$PORT/" "${SHOTS:-$SB/shots}" || rc=1  # one song list, Live-tag boxes (Andy 2026-12-24)
 node "$HERE/search.test.js" "http://localhost:$PORT/" "${SHOTS:-$SB/shots}" || rc=1  # search box dead centre of the window (Andy 2026-12-24)
+node "$HERE/settings.test.js" "http://localhost:$PORT/" "${SHOTS:-$SB/shots}" || rc=1  # settings by pipeline step (Andy 2026-12-24)
 node "$HERE/fold.test.js" "http://localhost:$PORT/" "${SHOTS:-$SB/shots}" || rc=1  # fold the pads, waveform full width (Andy 2026-12-21)
 node "$HERE/monitor.test.js" "http://localhost:$PORT/" "${SHOTS:-$SB/shots}" || rc=1  # the one big-monitor shot (Andy 2026-12-18)
 pkill -f sandbox_server.py; sleep 0.5; rm -rf "$SB"; tar xzf "$BASE" -C "$(dirname "$SB")"  # a Parts test on SongFormer's parts (Andy 2026-12-22)

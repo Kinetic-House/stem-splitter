@@ -260,7 +260,9 @@ def check(song: Path, ks: dict | None = None) -> dict | None:
     except Exception:  # noqa: BLE001  the vote is a helper: without it the old rules stand
         pass
     try:
-        d = chord_fit(d, bar_chords(song))
+        import stepset
+        if stepset.on("keyChordFit"):  # Settings › Key › "Unsure: key the chords fit"
+            d = chord_fit(d, bar_chords(song))
     except Exception as e:  # noqa: BLE001
         E._log(f"{song.name}: chord fit skipped ({e})")
     kw = {"key_check": {**ks, "mik": mik, **{k: d[k] for k in ("why", "relation", "options", "unsure")},

@@ -1465,3 +1465,35 @@ body.shell #footbar #probbtn{color:var(--needs-soft)}body.shell #footbar #probbt
 .pvplay svg+svg,.lrow.pvrow .pvplay svg:first-child{display:none}.lrow.pvrow .pvplay svg+svg{display:block}
 /* no gap (the thin line) between the tabs' header and the top bar with the search box (Andy 02:14 Dec 24) */
 #topbar{box-shadow:calc(-1 * var(--panel-gap) - 2px) 0 0 var(--grey-800)}
+
+/* 30. Settings by pipeline step (Andy's grill Dec 24, thread "Unify settings with the pipeline steps"): every page the
+   same shape (name + tool + On/Off, one line, Lab score, Model, Rules, Flags), one 200 px control column, ⓘ hints */
+#settings .pnav .pnb{display:flex;align-items:center;gap:var(--sp-2)}
+#settings .pnav .pnb .pnsc{margin-left:auto;font-size:11px;color:var(--grey-400)}
+#settings .pnav .pnb.on .pnsc{color:inherit;opacity:.75}
+#settings .pnav .pnb.off>span:first-child{color:var(--grey-500)}
+#settings .pdesc{margin:var(--sp-2) 0 var(--sp-3);color:var(--grey-300);font-size:12px;line-height:1.4}
+#settings .card .plab .plt{display:inline-flex;align-items:center;gap:4px;min-width:0}
+#settings .card .plab>select.sel,#settings .card .plab>input.sel{width:200px;max-width:200px;box-sizing:border-box;justify-self:end}
+#settings .card .pwatch select.sel{width:200px;max-width:200px}
+#settings .card h4 .tipi{margin-left:4px}
+/* Drum rack page: Push / Live Drum Rack look, pads in the part colours, C1 bottom-left */
+#settings .rkwrap{display:flex;gap:var(--sp-4);align-items:flex-start;margin:var(--sp-2) 0 var(--sp-3)}
+#settings .rkgrid{display:grid;grid-template-columns:repeat(4,86px);gap:4px;background:var(--grey-950,#1a1a1a);padding:5px;border-radius:6px}
+#settings .rkpad{height:50px;border-radius:4px;padding:4px 6px;display:flex;flex-direction:column;justify-content:space-between;color:#111;font-size:11px;overflow:hidden}
+#settings .rkpad span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#settings .rkpad small{font-size:9px;opacity:.6}
+#settings .rkpad.empty{background:var(--grey-850);color:var(--grey-500)}
+#settings .rkside{display:flex;flex-direction:column;gap:var(--sp-3);font-size:12px;color:var(--grey-200);flex:1}
+#settings .rkknob{display:flex;align-items:center;gap:var(--sp-2)}
+#settings .rkfull{color:#ff9b3d}
+#settings .rkhint{font-size:11px;line-height:1.4}
+#settings .rkstems{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+#settings .rkstem{background:var(--grey-850);border-top:3px solid var(--c);border-radius:4px;padding:6px 8px;display:flex;flex-direction:column;gap:4px;font-size:10px;color:var(--grey-400)}
+#settings .rkstem b{color:var(--c);font-size:12px}
+#settings .rkstem label{display:flex;flex-direction:column;gap:2px;text-transform:uppercase;letter-spacing:.04em;border:0;min-height:0}
+#settings .rkstem .sel{width:100%;font-size:11px}
+#settings .rkstem .ptog{align-self:flex-start;font-size:10px;text-transform:uppercase}
+#settings .rkstem .ptog.on{background:#ff9b3d;color:#111}
+#settings .pnav .pnb{min-height:0;padding:4px 14px;line-height:1.35}
+#settings .rkstem label{display:flex;text-align:left;align-items:stretch;font-size:10px;padding:0;grid-template-columns:none}

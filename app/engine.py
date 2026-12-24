@@ -198,6 +198,9 @@ def settings(folder: Path | None = None):
             name = None
         ps = ((s.get("tunings") or {}).get(name) or {}).get("settings") or {}
         base_tl = s.get("typeLearned") or {}
+        # Andy's grill Dec 24 ("Same for every song"): a folder's preset no longer changes any setting; only the
+        # lessons it learned (typeLearned) still count. The old presets were copied to Stem App/Old presets.
+        ps = {k: v for k, v in ps.items() if k == "typeLearned"}
         s.update(ps)
         if "typeLearned" in ps:  # app-wide lessons fill in the types the folder's own preset hasn't learned (09:01)
             pt = ps.get("typeLearned") or {}
@@ -209,7 +212,26 @@ def save_settings(new: dict):
     s = settings()
     s.update(new or {})
     _write(STATE / "settings.json", s)
+    try:
+        import stepset
+        stepset.forget()
+    except Exception:  # noqa: BLE001
+        pass
     return s
+
+
+def copy_old_presets() -> Path | None:
+    """Andy's grill Dec 24: settings are the same for every song. The old folder presets (tunings + which folder used
+    which) are copied once to Stem App/Old presets, so nothing he made is lost. They stay in settings.json too."""
+    s = _read(STATE / "settings.json", {})
+    if s.get("presetsCopied") or not (s.get("tunings") or s.get("folder_tuning")):
+        return None
+    d = app_home() / "Old presets"
+    d.mkdir(parents=True, exist_ok=True)
+    f = d / ("presets-" + time.strftime("%Y%m%d-%H%M%S") + ".json")
+    f.write_text(json.dumps({"tunings": s.get("tunings") or {}, "folder_tuning": s.get("folder_tuning") or {}}, indent=1))
+    save_settings({"presetsCopied": str(f)})
+    return f
 
 
 def is_full_song(p: Path) -> bool:
@@ -672,10 +694,28 @@ def tray():
 SCAN_NOTE = re.compile(r"^(tempo\b|beats off the drums|(drm|ton|vox) low\b)", re.I)
 
 
+# Settings › Problem marks (Andy's grill Dec 24): each kind of mark has a switch; a kind he turns off becomes a note
+MARK_KINDS = {"markDamaged": re.compile(r"damaged|decode|can't read", re.I), "markTrimmed": re.compile(r"trimm|shorter than", re.I),
+              "markMissing": re.compile(r"stem missing|silent", re.I), "markNoBeat": re.compile(r"no beat", re.I),
+              "markKey": re.compile(r"\bkey\b", re.I)}
+
+
+def _is_note(f) -> bool:
+    if not isinstance(f, str):
+        return False
+    if SCAN_NOTE.match(f):
+        return True
+    try:
+        import stepset
+        return any(rx.search(f) for k, rx in MARK_KINDS.items() if not stepset.on(k))
+    except Exception:  # noqa: BLE001
+        return False
+
+
 def split_flags(flags) -> tuple:
     """(must-fix flags, notes) from a list of Scan's flags."""
     flags = list(flags or [])
-    return [f for f in flags if not SCAN_NOTE.match(f)], [f for f in flags if SCAN_NOTE.match(f)]
+    return [f for f in flags if not _is_note(f)], [f for f in flags if _is_note(f)]
 
 
 MISSING = re.compile(r"^(drm|ton|vox) stem missing$")
@@ -697,19 +737,19 @@ def _missing_again(x: dict) -> dict:
     x = dict(x, flags=flags)
     if x.get("pile") == "hard":
         x["pile_why"] = [w for w in x.get("pile_why") or [] if not (isinstance(w, str) and MISSING.match(w)) or w in now]
-        if not any(not SCAN_NOTE.match(f) for f in flags if isinstance(f, str)):
+        if not any(not _is_note(f) for f in flags if isinstance(f, str)):
             x["pile"] = "easy"
     return x
 
 
 def _notes_apart(x: dict) -> dict:
     x = _missing_again(x)
-    if not any(SCAN_NOTE.match(f) for f in x.get("flags") or [] if isinstance(f, str)):
+    if not any(_is_note(f) for f in x.get("flags") or [] if isinstance(f, str)):
         return x
     probs, notes = split_flags(x["flags"])
     x = dict(x, flags=probs, notes=list(dict.fromkeys(list(x.get("notes") or []) + notes)))
     if x.get("pile") == "hard":
-        x["pile_why"] = [w for w in x.get("pile_why") or [] if not SCAN_NOTE.match(w)]
+        x["pile_why"] = [w for w in x.get("pile_why") or [] if not _is_note(w)]
         if not probs:
             x["pile"] = "easy"
     return x
@@ -3016,7 +3056,8 @@ def song_parts(rel: str, again: bool = False, save: bool = False) -> dict:
         # Andy 2026-12-22: songs SongFormer was run on (his test songs first) take its parts, on his bars, until saved
         # parts exist (a Bar 1 move keeps Scan's parts on their audio: they are not snapped to the new bars again)
         import songformer as SF
-        sf = SF.parts_for(s, rel)
+        import stepset
+        sf = SF.parts_for(s, rel) if stepset.on("partsOn") else None  # Settings › Parts On/Off
         if sf is not None:
             if save or again:
                 keep_part_guess(rel, sf, also_parts=True)
@@ -4319,7 +4360,8 @@ def scan_bar1(song: Path, b, d, firsts: dict | None = None, hits=None, early: fl
         dd = np.r_[dd[0] - bar, dd]
     td, tt = firsts.get("drm"), firsts.get("ton")
     import pickup
-    if tt is not None and td is not None and td > tt + early and (pickup.is_pickup(pickup.lead_beats(tt, td, bb, bar / 4))
+    import stepset  # Settings › Bar 1 guess › "Skip a pickup before the drums" / "Land on a hit"
+    if stepset.on("bar1SkipPickup") and tt is not None and td is not None and td > tt + early and (pickup.is_pickup(pickup.lead_beats(tt, td, bb, bar / 4))
                                                                    or not steady_intro(bb, hits, tt, td)):
         # Andy's card 09:38 Dec 21: music of up to 2 bars before the drums is a pickup, skipped. Andy 09:32: a
         # free-time intro of any length sits before Bar 1. Either way Bar 1 is where the beat (the drums) starts.
@@ -4328,7 +4370,7 @@ def scan_bar1(song: Path, b, d, firsts: dict | None = None, hits=None, early: fl
     # too (replaces the Dec 21 04:21 "first note" rule: The Song Is Over's first piano note is a pickup on beat 2).
     later = dd[dd >= t0 - early]
     t = float(later[0]) if len(later) else float(t0)
-    if hits:
+    if hits and stepset.on("bar1Snap"):
         H = np.asarray(hits, float)
         j = int(np.argmin(np.abs(H - t))) if len(H) else -1
         if j >= 0 and abs(H[j] - t) <= snap:
