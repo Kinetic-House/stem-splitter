@@ -225,6 +225,11 @@ document.addEventListener('click', (e) => { const b = e.target.closest('#cdropbt
 // Home and Export: the same bar, playing the picked row (Home: finished songs, Export: the batch).
 // Andy 16:43 Dec 17: the Song rack and waveform share one header bar; the song's save icon (padlock / Set tag) and its
 // name sit on its left end, over the pads. Kept by reference: rkRender rebuilds the rack's strip, buildTrack the song bar.
+// Andy 17:35 Dec 24: clicking the song's name in the waveform header jumps the Library list to that song's row
+document.addEventListener('click', (e) => { const n = e.target.closest && e.target.closest('#rksong .nm, #songbar .nm'); if (!n || !S.song) return;
+  if (S.tab === 'downloads' || S.tab === 'export') setTab('home');
+  const go = (k = 0) => { const row = rowEl(S.song); if (row) { row.scrollIntoView({ block: 'center' }); row.classList.remove('lflash'); void row.offsetWidth; row.classList.add('lflash'); setTimeout(() => row.classList.remove('lflash'), 1400); } else if (k < 10) setTimeout(() => go(k + 1), 120); };
+  go(); });
 function sbIntoRack() {
   const sb = $('#songbar'), lk = sb && sb.querySelector('#lockbtn'), nm = sb && sb.querySelector('.nm');
   if (lk && nm) S.sbEls = [padsFoldBtn(), lk.parentElement, nm]; else if (!sb) S.sbEls = null;
@@ -576,7 +581,7 @@ async function rescanFolder(rel, name, plan) {
   el.dataset.keys = ''; el._keys = (e) => { if (e.key === 'Escape') { e.preventDefault(); close(); } else if (e.key === 'Enter' && !e.repeat) { e.preventDefault(); e.target.id === 'rs-no' ? close() : run(); } }; }  // hooks.js: no app shortcut under it
 async function rescanSongs(rels) { if (S.job && S.job.running) return status('Can’t rescan · pause the scan first', 2500); rels = rels.filter((r) => { const x = trayOf(r); return !x || !['running', 'queued'].includes(x.st); }); if (!rels.length) return;
   const set = rels.filter((r) => ((S.lib || []).find((d) => d.rel === r) || {}).locked).length, one = rels.length === 1 ? shortName(rels[0]) : `${rels.length} songs`;
-  if (!(await askBox(`Rescan ${esc(one)} from scratch?`, 'Rescan', 'Enter', `Grid, warp and markers are done again. Stems are reused (no splitting).${set ? `\n\n${set === rels.length && set === 1 ? 'This song is set' : `${set} of them are set`}: your markers on ${set === 1 ? 'it' : 'them'} are done again too (your answers stay saved, so Scan keeps learning from them).` : ''}\n\nYou can undo it in History.`))) return;
+  if (!(await askBox(`Rescan ${esc(one)} from scratch?`, 'Rescan', 'Enter', `Grid, warp and markers are done again. Stems are reused (no splitting).${set ? `\n\n${set === rels.length && set === 1 ? 'This song is set' : `${set} of them are set`}: your markers on ${set === 1 ? 'it' : 'them'} are done again too (your answers stay saved).` : ''}\n\nYou can undo it in History.`))) return;
   if (railsOn && typeof railsOn === 'function' && railsOn() && rels.includes(S.song)) railsLeave();
   const dirs = rels.map((r) => r.split('/').slice(0, -1)); let cd = dirs[0] || []; dirs.forEach((d) => { let i = 0; while (i < cd.length && cd[i] === d[i]) i++; cd = cd.slice(0, i); });
   S.rescanFolder = cd.join('/');  // the songs' own folder: Start only runs inside one folder, without switching the library

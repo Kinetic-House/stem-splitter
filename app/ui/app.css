@@ -497,7 +497,7 @@ body.shell .hsplit div{display:none}
 .lvb>.tb.off{color:var(--grey-500)}
 .lvpop{display:none;position:absolute;top:100%;left:50%;transform:translateX(-50%);background:var(--grey-850);border:1px solid var(--line-box);border-radius:var(--radius-panel);box-shadow:var(--shadow-pop);padding:8px 6px;flex-direction:column;align-items:center;gap:var(--sp-2);margin-top:2px}
 .lvpop::before{content:'';position:absolute;left:0;right:0;top:-6px;height:6px}
-.lvb:hover .lvpop,.lvb:focus-within .lvpop{display:flex}
+.lvb:hover .lvpop,.lvb:has(:focus-visible) .lvpop{display:flex}
 .lvpop .lvv{font-size:10px;color:var(--grey-350);font-weight:400;font-variant-numeric:tabular-nums}
 .lvpop input[type=range]{writing-mode:vertical-lr;direction:rtl;width:18px;height:110px;margin:0;accent-color:var(--grey-200)}
 /* the path */
@@ -1502,3 +1502,8 @@ body.shell #footbar #probbtn{color:var(--needs-soft)}body.shell #footbar #probbt
 /* walkthrough Dec 24 #6: key pop-up when Keysh hasn't read the song: all 24 keys, major row over minor row */
 .waveask .la-b.keyall{display:grid;grid-template-columns:repeat(12,auto);gap:var(--sp-1);margin-bottom:var(--sp-2)}
 .waveask .la-b.keyall .la-card{width:auto;min-width:40px;padding:6px 8px;align-items:center}
+
+/* jump-to-song from the header title: the row glows briefly, and the title looks clickable */
+#rksong .nm,#songbar .nm{cursor:pointer}
+@keyframes lflash{0%,60%{box-shadow:inset 0 0 0 2px var(--accent,#ff764d)}100%{box-shadow:inset 0 0 0 2px transparent}}
+.lrow.lflash{animation:lflash 1.4s ease-out}

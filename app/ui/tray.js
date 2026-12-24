@@ -73,7 +73,7 @@ function stageMark(d) { const k = stepKeyOf(d.rel), x = trayOf(d.rel);
   if (k === 'problems') return ['bad', 'bad', 'A problem: see Problems'];
   if (d.locked) { const left = (d.lanes_left || []).length ? ` · still to learn: ${(d.lanes_left || []).map((i) => ({ 1: 'Drums', 4: 'Chords', 5: 'Vocals' })[i]).join(', ')}` : '';
     if (x && x.exported) return ['out', 'on', 'Exported to Live' + left];
-    return ['lock', 'on', 'Set · Scan learns from it' + left]; }
+    return ['lock', 'on', 'Set' + left]; }
   if (k === 'listen') return ['wait', 'off', 'Waiting for the scan'];
   if (typeof testDone === 'function' && testDone(d.rel)) return ['tick', 'on', 'Checked: Beats and Bar 1 · not set (Scan can still improve the rest)'];  // Andy 23:41 Dec 18: a yellow tick = checked, not set
   return ['bulb', 'off', 'To check\nClick: Check just this song']; }
@@ -111,13 +111,13 @@ function libHeadHtml(h) { const shut = libFolded().has(h.head);
 const LIB_COLS = ['status', 'scan', 'bpm', 'key', 'chords', 'genre', 'drums', 'feel', 'date'];  // songlist.js: Status | ▶ Song | the tags | Date Modified (Andy's grill Dec 24 00:56-02:16; Era and Vocals stay Live tags, not columns)  // scan: on Tests only (tests.js scanCellHtml)
 // Andy's words (Dec 23 05:37-05:42): a Library song is Ready (scanned with Beat This, ready to check), Set, Exported,
 // or has a Problem
-function libStatus(d) { const k = stepKeyOf(d.rel), x = trayOf(d.rel); return k === 'problems' ? ST.problem : d.locked ? (x && x.exported ? ST.exported : ((S.sentV || {}).queue || []).includes(d.rel) ? ST.exporting : ST.set) : d.unscanned ? ST.notScanned : ST.ready; }  // Dec 24: Exporting while it goes to Live; Andy's card 05:25 Dec 24: a song Scan hasn't heard says Not scanned
+function libStatus(d) { const k = stepKeyOf(d.rel), x = trayOf(d.rel); return k === 'problems' ? ST.problem : d.locked ? (x && x.exported ? ST.exported : ((S.sentV || {}).queue || []).includes(d.rel) ? ST.exporting : ST.set) : d.oldscan ? ST.oldScan : d.unscanned ? ST.notScanned : ST.ready; }  // Andy's card 17:15 Dec 24: a song with an out-of-date scan says Old scan  // Dec 24: Exporting while it goes to Live; Andy's card 05:25 Dec 24: a song Scan hasn't heard says Not scanned
 function libRowHtml(d, tick) { if (d.head) return libHeadHtml(d); const byArtist = S.lsort && S.lsort[0] === 'artist';
   const a = esc(d.artist || ''), t = esc(d.title || d.name), rl = d.relearned ? ` <span class="relrn" title="Redone by Scan\nWhen Scan learned (#${d.relearned})'s markers (see History)">${ic('redo', 11)}</span>` : '';
   const name = byArtist ? `<b>${a}</b>${t ? `<span class="sart"> · ${t}</span>` : ''}` : `<b>${t}</b>${a ? `<span class="sart"> · ${a}</span>` : ''}`;
   const st = libStatus(d);
   return `<div class="lrow ${S.song === d.rel ? 'cur' : ''} ${S.libRel === d.rel ? 'lsel' : ''} ${typeof pvNow === 'function' && pvNow() === d.rel ? 'pvrow' : ''} ${tick.has(d.rel) ? 'picked' : ''}" role="option" aria-selected="${S.libRel === d.rel}" data-rel="${esc(d.rel)}"><span class="pkmark" aria-hidden="true"></span>`
-    + `<span class="c-status st-${st.toLowerCase().replace(/ /g, '-')}"${st === ST.notScanned ? ' title="Not scanned yet\nNo tempo, key or Bar 1 guess"' : ''}>${st}</span>`
+    + `<span class="c-status st-${st.toLowerCase().replace(/ /g, '-')}"${st === ST.notScanned ? ' title="Not scanned yet\nNo tempo, key or Bar 1 guess"' : st === ST.oldScan ? ' title="Scanned by an older Scan\nThe orange Scan button redoes it (undo in History)"' : ''}>${st}</span>`
     + `<span class="c-scan">${typeof scanCellHtml === 'function' ? scanCellHtml(d.rel) : ''}</span>`
     + `<span class="pvc">${slPlayHtml(d.rel, d.title)}</span>`
     + `<span class="c-song" title="${esc([d.name, (d.inst_all || d.inst || []).length ? 'Instruments: ' + (d.inst_all || d.inst).join(', ') : '', d.vocals ? 'Vocals: ' + d.vocals : ''].filter(Boolean).join('\n'))}">${name}${rl}</span>`  /* Instruments and Vocals on hover of the song */
@@ -347,7 +347,7 @@ const START_TYPES = { full: 'Band from the start', drums: 'Drum intro', band: 'B
 const START_MORE = { leadin: 'Pickup', countin: 'Count-in', acappella: 'A cappella intro', fadein: 'Fade-in / live crowd', djintro: 'DJ intro', build: 'Build and drop', spoken: 'Spoken / skit intro', freetime: 'Free-time intro' };
 const FEEL_MORE = { mpc: 'Loose swing (MPC)', breakbeat: 'Breakbeat', halftime: 'Half-time', twostep: '2-step', dtbreaks: 'Double-time breaks', four: 'Four on the floor', onedrop: 'One-drop', latin: 'Latin / clave', tempochange: 'Tempo change' };
 Object.assign(START_TYPES, START_MORE); Object.assign(FEELS, FEEL_MORE);
-const moreHead = '<div class="ctxh" style="border-top:1px solid var(--line-row);margin-top:4px;padding-top:6px">More (a label for now; Scan learns from it)</div>';
+const moreHead = '<div class="ctxh" style="border-top:1px solid var(--line-row);margin-top:4px;padding-top:6px">More (a label for now)</div>';
 async function pickFeel(b) { const x = trayOf(S.song), cur = x && x.feel, m = $('#ctx');
   m.innerHTML = '<div class="ctxh">What\'s the feel?</div>' + Object.entries(FEELS).map(([k, l]) => (k === Object.keys(FEEL_MORE)[0] ? moreHead : '') + `<button data-fe="${k}">${k === cur ? ic('check', 12) + ' ' : ''}${esc(k === 'nobeat' ? 'No beat: start everything at the first sound' : l)}</button>`).join('');
   const r = b.getBoundingClientRect(); m.style.left = r.left + 'px'; m.style.top = r.bottom + 4 + 'px'; m.style.display = 'block';
@@ -355,7 +355,7 @@ async function pickFeel(b) { const x = trayOf(S.song), cur = x && x.feel, m = $(
     try { const r = await api('/api/song/feel', { rel: S.song, feel: t.dataset.fe }); b.textContent = FEELS[t.dataset.fe]; if (x) x.feel = t.dataset.fe; toast(t.dataset.fe === 'nobeat' ? `No beat: clips start at the first sound (${r.song && r.song.first_sound != null ? r.song.first_sound.toFixed(2) + ' s' : ''}). Set.` : r.recount ? `Feel: ${FEELS[t.dataset.fe]}. Grid re-counted that way.` : `Feel: ${FEELS[t.dataset.fe]}.`); if (t.dataset.fe === 'nobeat') { refreshTray(); refreshQs(); } listChanged(); if (r.recount) openSong(S.song); } catch (y) { toast(y.message); } }; }
 const INTRO_KINDS = { musical: 'Musical', loose: 'Loose (no beat)', odd: 'Odd timing', pickup: 'Just a pickup', none: 'No intro' };
 function introKindBtn() { if (!S.info || !S.info.mark) return ''; const m = S.info.mark, k = m.intro_kind;
-  return `<span class="mut" style="margin:0 2px">·</span><button class="tb q" id="introkbtn" title="What kind of intro this song has (Scan learns Intros from it)">${k ? 'Intro: ' + INTRO_KINDS[k] : 'Intro?'}</button>`; }
+  return `<span class="mut" style="margin:0 2px">·</span><button class="tb q" id="introkbtn" title="What kind of intro this song has">${k ? 'Intro: ' + INTRO_KINDS[k] : 'Intro?'}</button>`; }
 async function pickIntroKind(b) { if (isLocked()) return toast(VER_MSG, 3000, VER_TIP); const mk = S.info.mark || (S.info.mark = {}), cur = mk.intro_kind, m = $('#ctx'), rel = S.song;
   m.innerHTML = '<div class="ctxh">What kind of intro?</div>' + Object.entries(INTRO_KINDS).map(([k, l]) => `<button data-ik="${k}">${k === cur ? ic('check', 12) + ' ' : ''}${esc(l)}</button>`).join('');  // Andy 22:17 Dec 17: no note box
   const r = b.getBoundingClientRect(); m.style.left = r.left + 'px'; m.style.top = r.bottom + 4 + 'px'; m.style.display = 'block';
@@ -368,7 +368,7 @@ async function pickType(b) { const x = trayOf(S.song), cur = x && x.opening, m =
   m.innerHTML = '<div class="ctxh">How does it start?</div>' + Object.entries(START_TYPES).map(([k, l]) => (k === Object.keys(START_MORE)[0] ? moreHead : '') + `<button data-ty="${k}">${k === cur ? ic('check', 12) + ' ' : ''}${esc(l)}</button>`).join('');
   const r = b.getBoundingClientRect(); m.style.left = r.left + 'px'; m.style.top = r.bottom + 4 + 'px'; m.style.display = 'block';
   m.onclick = async (e) => { const t = e.target.closest('[data-ty]'); if (!t) return; m.style.display = 'none'; m.onclick = null;
-    try { await api('/api/song/type', { rel: S.song, type: t.dataset.ty }); b.textContent = START_TYPES[t.dataset.ty]; if (x) x.opening = t.dataset.ty; toast(`Start type: ${START_TYPES[t.dataset.ty]}. Scan learns that kind from its markers.`); refreshQs().then(() => { S.learnKey = null; learnTray(); }); } catch (y) { toast(y.message); } }; }
+    try { await api('/api/song/type', { rel: S.song, type: t.dataset.ty }); b.textContent = START_TYPES[t.dataset.ty]; if (x) x.opening = t.dataset.ty; toast(`Start type: ${START_TYPES[t.dataset.ty]}. `); refreshQs().then(() => { S.learnKey = null; learnTray(); }); } catch (y) { toast(y.message); } }; }
 const TOPIC_WHAT = { drop: 'where Bar 1 is', section: 'where the next part starts', tempo: 'the tempo', feel: 'the tempo', count: 'the count', meter: 'the count', key: 'the key' };
 const KIND_WORDS = { full: 'songs where the band plays from the start', drums: 'songs that start with drums', band: 'songs that start with the band, no drums', quiet: 'songs with a quiet intro', nodrums: 'songs with no drums' };
 function lessonWhat(tk) { const tp = String(tk).split(':')[1]; return TOPIC_WHAT[tp] || tp; }

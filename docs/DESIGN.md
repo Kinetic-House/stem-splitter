@@ -559,7 +559,10 @@ Dec 24 (thread "Design a look for Ableton tag values", replaces the Dec 23 own b
 - **Placement:** Status pinned left (11.5px, `--text-quiet`), Song · Artist right after it (title `--grey-0` weight 500,
   artist quiet), the tag block centred on the list (the song column is `max(200px, 50% − left columns − half the tag
   block)`), Date Modified pinned right (quiet, right aligned). Same grey for every row, no shaded block.
-- **Status words:** Library Ready / Set / Exporting / Exported / Problem. Downloads say the step: Downloading, Waiting in
+- **Status words:** Library Not scanned / Old scan / Ready / Set / Exporting / Exported / Problem. Old scan = an
+  older Scan (or other Scan settings, or the old Beat This) heard it; the orange Scan button redoes it with the new
+  songs ("Scan 12 songs · 4 old", or "Rescan 4 songs"), backed up first, undo in History (Andy's card Dec 24 17:15:
+  Rescan's home now that the folder list is gone). Downloads say the step: Downloading, Waiting in
   line, Splitting, Filed in R&B, Split · scanning next; orange (`--needs`) "Not lossless" and "Needs a genre". Quality,
   Soulseek folder and where it sits are on hover of the Status. Date Modified is the last thing that happened
   (downloaded, filed, scanned, set, exported); hover says which.
@@ -629,10 +632,11 @@ Pictures: `app-mockups/overview-2026-12-24/` in the project files.
 - **Rest the mouse on it** (or click / focus it) and the slide-out opens under it at the right edge; it closes a beat
   after the mouse leaves both, or on Esc. Top to bottom, problems first:
   - the big number: "1,240 songs scanned", with "31% of 4,000 songs · no problems" and a green bar under it;
-  - **Needs you** (orange, only kinds with songs): Damaged files, Not lossless, Needs a genre, Couldn't file, Scan couldn't finish;
+  - **Needs you** (orange, only kinds with songs): Damaged, Not lossless, Needs a genre, Couldn't file, Scan couldn't finish;
   - **Running now**: every job, in the app or not ("Scanning 3 of 12 · song", "Filing Motown", "Cloud scan on Modal"),
     with an orange bar, start time and time left; "Nothing running" when quiet;
-  - **Songs by step**: Downloading, Splitting and filing, Not scanned, Ready to check, Set, (Exporting), Exported;
+  - **Songs by step**: Downloading, Processing, Not scanned, (Old scan), Ready, Set, (Exporting), Exported: the same
+    words as the lists' Status column and Status menus (Andy's card Dec 24 17:15, unify idea 3);
   - **Finished**: the last 5 jobs, newest first, with song count and end time; a job that stopped with an error is orange.
 - Clicking a count opens its tab with those songs on top (the Status menu's pick).
 - Jobs outside the app report into `Stem App/Logs/jobs.json` with `jobs.run(kind, label)` (app/jobs.py): catalog

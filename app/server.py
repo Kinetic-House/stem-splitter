@@ -38,21 +38,19 @@ def warm_up():
     import testruns
     import train
     t0 = time.time()
-    steps = [("tree", E.tree), ("tray", E.tray_view), ("tests", testruns.view), ("train", lambda: train.view(""))]
+    steps = [("tree", E.tree), ("tray", E.tray_view),
+             ("the Library list", lambda: E.library("")),  # the Library tab is the whole library (Andy 17:40 Dec 24)
+             ("tests", testruns.view), ("train", lambda: train.view(""))]
+    try:  # then every top folder's song list (the rows are shared with the Library's, so these are quick)
+        tops = [f["rel"] for f in E.tree()["folders"] if f.get("depth") == 1]
+    except Exception:  # noqa: BLE001
+        tops = []
+    steps += [(f"song list {rel}", lambda rel=rel: E.library(rel)) for rel in tops]
     for name, fn in steps:
         try:
             fn()
         except Exception as e:  # noqa: BLE001
             E._log(f"Warm-up: {name} failed ({e})")
-    try:  # every top folder's song list (the rows are shared, so the later folders are quick)
-        tops = [f["rel"] for f in E.tree()["folders"] if f.get("depth") == 1]
-    except Exception:  # noqa: BLE001
-        tops = []
-    for rel in tops:
-        try:
-            E.library(rel)
-        except Exception as e:  # noqa: BLE001
-            E._log(f"Warm-up: song list {rel} failed ({e})")
     print(f"Warm-up done in {time.time() - t0:.1f} s ({len(tops)} folders)", flush=True)
 
 

@@ -13,9 +13,11 @@ import jobs
 import status as ST
 
 # Downloads problem reasons (downloads.py "why") -> the words Andy reads
-DL_PROBLEM = {"not lossless": "Not lossless", "damaged": "Damaged files", "no genre": "Needs a genre"}
-LIB_PROBLEM = {"damaged": "Damaged files", "failed": "Scan couldn't finish", "nobeat": "No beat found"}
-LIB_STEPS = ["Not scanned", "Ready", "Set", "Exporting", "Exported"]
+DL_PROBLEM = {"not lossless": "Not lossless", "damaged": "Damaged", "no genre": "Needs a genre"}
+LIB_PROBLEM = {"damaged": "Damaged", "failed": "Scan couldn't finish", "nobeat": "No beat found"}
+# Andy's card Dec 24 17:15 (unify idea 3): the slide-out uses the same status words as the lists and their Status
+# menus (songlist.js ST, downloads.STATUS, ui/downloads.js dlWord for problems), never words of its own
+LIB_STEPS = ["Not scanned", "Old scan", "Ready", "Set", "Exporting", "Exported"]
 
 
 def lib_status(d: dict, x: dict | None, sending: set) -> tuple[str, str | None]:
@@ -25,7 +27,7 @@ def lib_status(d: dict, x: dict | None, sending: set) -> tuple[str, str | None]:
         return "Problem", prob
     if d.get("locked"):
         return ("Exported" if x and x.get("exported") else "Exporting" if d["rel"] in sending else "Set"), None
-    return ("Not scanned" if d.get("unscanned") else "Ready"), None
+    return ("Old scan" if d.get("oldscan") else "Not scanned" if d.get("unscanned") else "Ready"), None
 
 
 def _sending() -> set:
@@ -72,12 +74,13 @@ def view() -> dict:
     total = len(lib)
     healthy = steps["Ready"] + steps["Set"] + steps["Exporting"] + steps["Exported"]
     step_rows = [{"label": "Downloading", "n": dl["Downloading"], "tab": "downloads", "status": "Downloading"},
-                 {"label": "Splitting and filing", "n": dl["Processing"], "tab": "downloads", "status": "Processing"},
+                 {"label": "Processing", "n": dl["Processing"], "tab": "downloads", "status": "Processing"},
                  {"label": "Not scanned", "n": steps["Not scanned"], "tab": "home", "status": "Not scanned"},
-                 {"label": "Ready to check", "n": steps["Ready"], "tab": "home", "status": "Ready"},
+                 {"label": "Old scan", "n": steps["Old scan"], "tab": "home", "status": "Old scan"},
+                 {"label": "Ready", "n": steps["Ready"], "tab": "home", "status": "Ready"},
                  {"label": "Set", "n": steps["Set"], "tab": "home", "status": "Set"},
                  {"label": "Exporting", "n": steps["Exporting"], "tab": "export", "status": "Exporting"},
                  {"label": "Exported", "n": steps["Exported"], "tab": "export", "status": "Exported"}]
     return {"total": total, "healthy": healthy, "pct": int(100 * healthy / total) if total else 0,
-            "needs": sorted(needs.values(), key=lambda r: -r["n"]), "steps": [r for r in step_rows if r["n"] or r["label"] != "Exporting"],
+            "needs": sorted(needs.values(), key=lambda r: -r["n"]), "steps": [r for r in step_rows if r["n"] or r["label"] not in ("Exporting", "Old scan")],
             **jobs.view()}
