@@ -678,7 +678,32 @@ def split_flags(flags) -> tuple:
     return [f for f in flags if not SCAN_NOTE.match(f)], [f for f in flags if SCAN_NOTE.match(f)]
 
 
+MISSING = re.compile(r"^(drm|ton|vox) stem missing$")
+
+
+def _missing_again(x: dict) -> dict:
+    """Rows scanned before Andy's 04:21 Dec 24 rule still carry "vox stem missing" on instrumentals and "drm stem missing"
+    on ballads: those flags are checked again when the list is read (only rows that have one, so the list stays quick)."""
+    old = [f for f in x.get("flags") or [] if isinstance(f, str) and MISSING.match(f)]
+    if not old:
+        return x
+    try:
+        now = {f"{t} stem missing" for t in missing_stems(rel_to_path(x["rel"]))}
+    except Exception:  # noqa: BLE001
+        return x
+    flags = [f for f in x["flags"] if not (isinstance(f, str) and MISSING.match(f)) or f in now]
+    if len(flags) == len(x["flags"]):
+        return x
+    x = dict(x, flags=flags)
+    if x.get("pile") == "hard":
+        x["pile_why"] = [w for w in x.get("pile_why") or [] if not (isinstance(w, str) and MISSING.match(w)) or w in now]
+        if not any(not SCAN_NOTE.match(f) for f in flags if isinstance(f, str)):
+            x["pile"] = "easy"
+    return x
+
+
 def _notes_apart(x: dict) -> dict:
+    x = _missing_again(x)
     if not any(SCAN_NOTE.match(f) for f in x.get("flags") or [] if isinstance(f, str)):
         return x
     probs, notes = split_flags(x["flags"])
@@ -4685,13 +4710,29 @@ def _stem_flags(s, levels=None):
         save_mark(s, instrumental=True)  # Andy 2026-12-12: a silent vox means an instrumental: tag it, no flag
     # a silent Drums or Tonal stem is no Problem mark (Andy 23:24 Dec 23: marks only for must-fix); its header greys.
     # A stem that is simply not there (never split, lost in a move) is one.
-    quiet, mk = set(silent_stems(s)), mark_of(s)
-    for typ in ("drm", "ton", "vox"):
-        if typ not in quiet and not stem_path(s, typ) and not (typ == "vox" and mk.get("instrumental")):
-            flags.append(f"{typ} stem missing")
+    flags += [f"{typ} stem missing" for typ in missing_stems(s)]
     flags += gain_flags(s, levels)
     flags += stem_length_flags(s)
     return flags
+
+
+def missing_only_if_sound() -> bool:
+    """Setting "missingOnlyIfSound" (on unless Andy turns it off, Problem marks page): Andy 04:21 UTC Dec 24, "only show
+    missing stem mark if that stem would of had something on it (not instrumentals with missing vocals) or (ballads with
+    no drum)". Off: every stem that isn't there is a mark, a silent one too."""
+    return settings().get("missingOnlyIfSound", True) is not False
+
+
+def missing_stems(s) -> list:
+    """The song's stems that are not there and would have had sound: a stem the splitter left out because it was
+    silent (the song has its other stems, or Scan deleted it) or the vocals of an instrumental are no Problem mark.
+    A song never split (or whose stems were all lost) still gets one for each."""
+    have = [typ for typ in ("drm", "ton", "vox") if stem_path(s, typ)]
+    gone = [typ for typ in ("drm", "ton", "vox") if typ not in have]
+    if not gone or not missing_only_if_sound():
+        return gone
+    quiet, mk = set(silent_stems(s)), mark_of(s)
+    return [t for t in gone if t not in quiet and not (t == "vox" and (mk.get("instrumental") or "Instrumental" in s.stem))]
 
 
 def stem_length_flags(s):
