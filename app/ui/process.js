@@ -63,19 +63,19 @@ addEventListener('keydown', (e) => { if (!(e.metaKey || e.ctrlKey) || e.altKey |
   e.preventDefault(); e.stopImmediatePropagation(); setTab(['downloads', 'home', 'export'][+e.key - 1]); }, true);  // Andy Dec 23: ⌘1-3 = Downloads | Library | Exports
 
 // ---------- Export: every setting that shapes the Live files (Andy 04:47-04:53) ----------
-// They are the open folder's own settings (the same ones as in the settings window); a change here sticks for the next
-// batch. A song's own choice from the waveform (say a Gate launch on its drums) still wins. The .asd files are written
-// again from these settings when Export runs, so a change after a Confirm still lands in Live.
+// They are the app-wide settings (the same ones as in the settings window: one set for every song, Andy's grill Dec 24);
+// a change here sticks for the next batch. A song's own choice from the waveform (say a Gate launch on its drums) still
+// wins. The .asd files are written again from these settings when Export runs, so a change after a Confirm still lands in Live.
 function xpLoad() { if (S.xpLoading === S.folder) return; S.xpLoading = S.folder;
-  api('/api/preset', { folder: S.folder || '' }).then((r) => { S.xpre = r; S.xpreFolder = S.folder; S.xpLoading = null; procRender(true); }).catch((x) => { S.xpLoading = null; status(x.message, 4000); }); }
+  api('/api/settings').then((r) => { S.xpre = { params: { settings: r } }; S.xpreFolder = S.folder; S.xpLoading = null; procRender(true); }).catch((x) => { S.xpLoading = null; status(x.message, 4000); }); }
 function xpGet(path) { let o = S.xpre && S.xpre.params;  /* the settings may not have loaded yet (Export opened straight after a reload) */ for (const k of path.split('.')) { if (o == null) return undefined; o = o[k]; } return o; }
 async function xpSet(path, v) {
   if (!S.xpre) return; if (/^-?\d+(\.\d+)?$/.test(String(v)) && !/launch|quant|sectionBars/.test(path)) v = +v;
   const ks = path.split('.'); let o = S.xpre.params; ks.slice(0, -1).forEach((k) => { o = o[k] || (o[k] = {}); }); o[ks[ks.length - 1]] = v;
   S.xpPrevKey = null; procRender(true); clearTimeout(S.xpT);
-  S.xpT = setTimeout(async () => { try {
-    if (!S.xpre.name && S.folder) { const own = await api('/api/preset/use', { name: '', folder: S.folder }); S.xpre.name = own.name; }  // "save for this folder": the folder gets its own copy first
-    const r = await api('/api/preset/save', { name: S.xpre.name, params: S.xpre.params, folder: S.folder || '' }); S.xpre.name = r.name; status('Saved for this folder', 1200);
+  (S.xpKeys = S.xpKeys || new Set()).add(ks[1]);  // paths are settings.<key>[.<sub>]: each changed top-level key is saved whole
+  S.xpT = setTimeout(async () => { const keys = [...S.xpKeys]; S.xpKeys.clear(); try {
+    const st = S.xpre.params.settings; S.settings = await api('/api/settings', Object.fromEntries(keys.map((k) => [k, st[k]]))); status('Saved', 1200);
   } catch (x) { status('Not saved: ' + x.message, 4000); } }, 400);
 }
 function xpRels() { const all = exportRels(), tk = S.ticked || new Set(); return xpGet('settings.export.which') === 'ticked' ? all.filter((r) => tk.has(r)) : all; }

@@ -2394,21 +2394,6 @@ def answer_key(all_songs: bool = False) -> dict:
     return a  # Andy 2026-12-18 03:01: every set song teaches Scan (the per-song lightbulb switch is gone)
 
 
-def set_train(rel: str, on: bool) -> dict:
-    """The library's lightbulb on a set song: it trains the app (on) or not (off)."""
-    song = rel_to_path(rel)
-    m = mark_of(song)
-    if on and not m.get("confirmed"):
-        raise ValueError("Set the song first: only a set song can train the app.")
-    save_mark(song, train=bool(on))
-    try:
-        record_answer(rel, source="padlock")
-    except Exception as e:  # noqa: BLE001
-        _log(f"{song.name}: answer not kept ({e})")
-    tray_update(rel, train=bool(on))
-    return {"rel": rel, "train": bool(on)}
-
-
 def record_answer(rel: str, source="touched"):
     song = rel_to_path(rel)
     m = mark_of(song)

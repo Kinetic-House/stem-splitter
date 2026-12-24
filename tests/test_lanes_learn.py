@@ -126,8 +126,3 @@ def test_lane_learn_buttons_gone_but_what_they_kept_still_counts(monkeypatch):
     assert not hasattr(lanes, "learn")
     monkeypatch.setattr(E, "settings", lambda *a: {"lane_learned": {"drum_examples": [{"name": "Funk", "v": [1.0]}]}})
     assert lanes.drum_examples() == [("Funk", [1.0])]
-
-
-def test_training_switch_only_on_a_set_song(song):
-    with pytest.raises(ValueError):
-        E.set_train("x", True)

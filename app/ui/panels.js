@@ -3,9 +3,6 @@
 const QS = {
   start: [  // Andy 03:34: no preset question; a new folder starts from everything learned so far (answers.from = 'all')
   ],
-  _old: [
-    ['from', 'Start from which preset?', 'A preset holds felt tempo, grid and Scan’s beat numbers. This folder gets its own copy. The closest folder is pre-selected.', [['default', 'Default']]],
-  ],
   export: [
     ['live', 'Write Live browser tags?', 'Close Live first. Tags (Key, e.g. Key|A#m, and stem type) go on after the rename.', [['yes', 'Yes'], ['no', 'No']]],
     ['flagged', 'Songs still flagged unsure?', '', [['hold', 'Hold them back'], ['export', 'Export them anyway']]],
