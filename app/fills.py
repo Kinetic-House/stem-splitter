@@ -103,8 +103,11 @@ def find(song: Path, beats, downs, drop_t, prm=None, part_starts=None, one_per_k
     if prm is None:
         import tuning
         prm = tuning.current(song)["fill"]
-    if not prm.get("on", 1) or drop_t is None:
+    import stepset
+    if not prm.get("on", 1) or drop_t is None or not stepset.on("fillsOn"):  # Settings › Fills On/Off
         return []
+    if one_per_kind and not stepset.on("fillsOnePerKind"):
+        one_per_kind = False
     drm = E.stem_path(song, "drm")
     if not drm or "Silent stems" in str(drm.parent):
         return []
@@ -145,7 +148,8 @@ def find(song: Path, beats, downs, drop_t, prm=None, part_starts=None, one_per_k
             dev, j = r
             t0 = float(d[k - 1] + (d[k] - d[k - 1]) * j / 16)
             cands.append({"t": [round(t0, 3), round(float(d[k]), 3)], "kind": kind_of(j), "dev": round(dev, 3)})
-    if part_starts:  # Andy 23:45 UTC Dec 23 (pipeline grill): ONLY fills into a new part
+    import stepset
+    if part_starts and stepset.on("fillsNewPart"):  # Andy 23:45 UTC Dec 23 (pipeline grill): ONLY fills into a new part
         cands = into_parts(cands + [c for c in long_fills(R, ref, d, ratio, cands, most=2)], part_starts, d)
     if not one_per_kind:  # Andy 05:20 Dec 21: every fill the drums play (Q leaves them all unwarped)
         return groove_repeats(sorted(cands + long_fills(R, ref, d, ratio, cands), key=lambda c: c["t"][0]), d)

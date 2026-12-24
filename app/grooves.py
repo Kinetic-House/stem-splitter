@@ -127,14 +127,21 @@ _EX: list | None = None
 
 
 def examples() -> list:
-    """[(name, 48-step vector, weight)] from the written patterns and the Groove MIDI beats."""
+    """[(name, 48-step vector, weight)] from the written patterns and the Groove MIDI beats (Settings › Drum groove
+    names › Learn from picks which)."""
+    import stepset
+    w, g = stepset.on("grooveWritten"), stepset.on("grooveGmd")
+    return [(n, v, wt) for n, v, wt, written in _all_examples() if (w if written else g)]
+
+
+def _all_examples() -> list:
     global _EX
     if _EX is None:
-        ex = [(n, np.r_[_p(k), _p(s), _p(h)], 1.0) for n, pats in WRITTEN.items() for k, s, h in pats]
+        ex = [(n, np.r_[_p(k), _p(s), _p(h)], 1.0, True) for n, pats in WRITTEN.items() for k, s, h in pats]
         try:
             for x in json.loads(_GMD.read_text())["examples"]:
                 if x["name"] in NAMES:
-                    ex.append((x["name"], np.asarray(x["v"], float), 1.0))
+                    ex.append((x["name"], np.asarray(x["v"], float), 1.0, False))
         except FileNotFoundError:
             pass
         _EX = ex
@@ -154,7 +161,8 @@ def rank(vec, bpm: float | None = None, swung: bool = False, mine: list | None =
         return [(n, 0.0) for n in NAMES]
     for n, e, w in examples():
         best[n] = max(best[n], _cos(v, e) * w)
-    for n, e in mine or []:
+    import stepset
+    for n, e in (mine or []) if stepset.on("grooveMine") else []:
         n = new_name(n)
         if n in best:
             best[n] = max(best[n], min(1.0, _cos(v, np.asarray(e, float)) * 1.05))

@@ -73,6 +73,15 @@ def name_of(label: str) -> str | None:
     return LABELS.get(lab, LABELS.get(lab.split()[0] if lab else "", "Instrumental"))
 
 
+def unsure_beats() -> float:
+    """Settings › Parts › "Unsure start after" (default 1 beat)."""
+    try:
+        import stepset
+        return float(stepset.val("partsUnsureBeats", UNSURE_BEATS))
+    except Exception:  # noqa: BLE001
+        return UNSURE_BEATS
+
+
 def to_parts(segments, beat_of, bar: int = 4, lead_of=None) -> list:
     """SongFormer's segments -> Scan's parts [{b, name, src, unsure, at}] on his bars.
     segments: [(start s, end s, label)]; beat_of: seconds -> beats from Bar 1 (0 = Bar 1); bar: beats in a bar.
@@ -117,7 +126,7 @@ def to_parts(segments, beat_of, bar: int = 4, lead_of=None) -> list:
     while len(out) > 1 and out[-1]["name"] == "Outro" and out[-2]["name"] == "Outro":
         out.pop()  # one Outro: the last part
     return [{"b": r["b"], "name": r["name"], "src": "songformer", "at": round(r["at"], 3),
-             "unsure": abs(r["at"] - r["b"]) > UNSURE_BEATS and not (r is out[0] and r["b"] == 0.0 and r["at"] < 0)}
+             "unsure": abs(r["at"] - r["b"]) > unsure_beats() and not (r is out[0] and r["b"] == 0.0 and r["at"] < 0)}
             for r in out]
 
 

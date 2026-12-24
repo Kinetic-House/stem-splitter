@@ -446,7 +446,11 @@ def drum_lane(rel: str) -> dict:
             y["name"] = mine
         out.append(y)
     _letters(out)
+    import stepset
+    named = stepset.on("grooveOn")  # Settings › Drum groove names Off: Scan's blocks stay unnamed, his names stay
     for y in out:
+        if not named and y.get("by") != "andy":
+            y["name"] = "Drums"
         y["label"] = f"{y['name']} {y['letter']}"
         for k in ("vec", "hits", "bpm", "swung", "s0", "s1"):
             y.pop(k, None)
@@ -571,14 +575,17 @@ def vocal_lane(rel: str) -> dict:
     fix = fixes(E.mark_of(s), "vox")
     try:
         import singers
-        sex = singers.sex_of(singers.song_artist(s), ask=False)  # looked up in Scan, never on open
+        import stepset
+        sex = singers.sex_of(singers.song_artist(s), ask=False) if stepset.on("vocalSex") else None  # looked up in Scan, never on open
     except Exception:  # noqa: BLE001
         sex = None
+    import stepset
+    kind_on = stepset.on("vocalKindOn")  # Settings › Vocal kind Off: blocks stay, Scan names no kind
     out = []
     for x in raw:
         y = {k: v for k, v in x.items() if k not in ("f0", "poly", "bgv")}
         kind = voice_kind([x["f0"]], x["poly"], sex=sex) if "f0" in x else voice_name(x.get("label", "Male"))
-        y["app"] = kind + (" + BGV" if x.get("bgv") else "")
+        y["app"] = (kind + (" + BGV" if x.get("bgv") else "")) if kind_on else "Vocals"
         y["label"] = y["app"]
         mine = fix.get(_k(x["b0"]))
         y["by"] = "andy" if mine else "app"
@@ -692,6 +699,9 @@ def chord_lane(rel: str) -> dict:
     bm = E._beat_map(s)
     if not ton or not bm:
         return {"blocks": []}
+    import stepset
+    if not stepset.on("chordsOn") and not fixes(E.mark_of(s), "ton"):  # Settings › Chords Off (his chords still show)
+        return {"blocks": [], "off": True}
     to_b, to_s = bm
     P = _chord_params()
     ch0, t = _frames(ton, P)
