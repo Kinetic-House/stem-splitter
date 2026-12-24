@@ -1351,6 +1351,7 @@ body[data-tab=export] #xview{display:flex;flex-direction:column;flex:1 1 auto;mi
 .slist{flex:1 1 auto;overflow:auto;min-height:0}
 .slist .lrow.nosong{cursor:default}
 .lhead .sthd{cursor:pointer}.lhead .sthd:hover{color:var(--grey-200)}.lhead .sthd b{font-weight:400;color:var(--grey-150)}
+.dlfoot{padding-right:8px}  /* Dec 24: the song count shares the rows' right padding, so it ends under the Date column at any width */
 .dlfoot .dlwhere{padding:0}
 /* Plain playback (Andy's grill Dec 23 20:01): a download opened from the Downloads tab only plays. No Set, key, tempo,
    parts, loops or Bar 1; the ruler is minutes:seconds */

@@ -30,7 +30,7 @@ ROOT = Path(os.environ.get("STEMAPP_ROOT", "/Volumes/Andy 4TB/Music Stems"))
 STATE = Path(os.environ.get("STEMAPP_STATE", Path.home() / "Documents" / "Stem Extractor" / "state" / "app"))
 MODAL = os.environ.get("STEMAPP_MODAL", str(Path.home() / "Documents" / "Stem Extractor" / "app" / ".venv" / "bin" / "modal"))
 AUDIO = {".flac", ".wav"}
-STEM_TAG = re.compile(r" \((drm|vox|ton|loop1|loop2|tonA|tonB|ful|fill|perc|bgv)( [A-Za-z0-9 \-]+)?\)$")  # "(drm Chorus 1)" = a part loop (Push 2 design)
+STEM_TAG = re.compile(r" \((drm|vox|ton|loop1|loop2|tonA|tonB|ful|fill\d*|perc|bgv)( [A-Za-z0-9 \-]+)?\)$")  # "(drm Chorus 1)" = a part loop (Push 2 design)
 TYPES = ("drm", "ton", "vox", "fill")
 LOCK = threading.RLock()
 
