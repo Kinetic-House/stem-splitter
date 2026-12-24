@@ -501,7 +501,7 @@ def list_cols(rel: str, mk: dict, cs: dict) -> dict:
         if f and f not in fams:
             fams.append(f)
     return {"era": song_era(rel), "chords": cs.get("numbers") or None, "family": cs.get("family") or None,
-            "keys": cs.get("keys") or [], "vocals": mk.get("vocals") or None, "drums": mk.get("drums") or None,
+            "cparts": cs.get("parts") or [], "keys": cs.get("keys") or [], "vocals": mk.get("vocals") or None, "drums": mk.get("drums") or None,
             "inst": fams, "inst_all": [x[1] if isinstance(x, (list, tuple)) and len(x) > 1 else x for x in ins]}
 
 
@@ -5139,6 +5139,23 @@ def _chord_sum(sc: dict) -> dict:
     out = {"numbers": top, "keys": sc.get("keys") or []}
     if fam:
         out["family"] = fam
+    cp = chord_parts(sc)
+    if cp:
+        out["parts"] = cp
+    return out
+
+
+def chord_parts(sc: dict) -> list:
+    """The song list's chord boxes (Andy's grill 01:20-01:23 UTC Dec 24): one per part with its own loop, in song
+    order, each {"n": part name, "c": chord names "A#m F# G#", "num": "1-b6-b7"}; a loop already shown is not repeated."""
+    import chords as CH
+    out, seen = [], set()
+    for p in sc.get("parts") or []:
+        names = " ".join(CH.pretty(c) for c in (p.get("letters") or []) if c and c != "N")
+        if not names or names in seen:
+            continue
+        seen.add(names)
+        out.append({"n": p.get("name") or "", "c": names, "num": p.get("numbers") or ""})
     return out
 
 
@@ -5171,8 +5188,10 @@ def set_part_chords(rel: str, b: float, text: str) -> dict:
 
 
 def chord_tags(rel: str) -> list:
-    """Live tags for a song's chords (Andy 19:35-19:36 UTC Dec 16): Chords|6-4-1-5 per distinct loop, Chord family|Pop
-    four, and Key|X for every other key the song uses (the main key tag is written already)."""
+    """Live tags for a song's chords (Andy 19:35-19:36 UTC Dec 16): Chords|6-4-1-5 per distinct loop (and Chord
+    names|Am F C G beside it, Dec 24), Chord family|Pop four, and Key|X for every other key the song uses (the main
+    key tag is written already). Names keep # and b so typing them in Live's browser finds them."""
+    import chords as CH
     try:
         sc = song_chords(rel)
     except Exception:  # noqa: BLE001
@@ -5181,6 +5200,9 @@ def chord_tags(rel: str) -> list:
     for p in sc["parts"]:
         if p["numbers"] and 2 <= p["numbers"].count("-") + 1 <= 8 and f"Chords|{p['numbers']}" not in out:
             out.append(f"Chords|{p['numbers']}")
+            names = " ".join(CH.pretty(c) for c in p.get("letters") or [] if c and c != "N")
+            if names and f"Chord names|{names}" not in out:  # Andy 01:13 UTC Dec 24: both tags, numbers and names
+                out.append(f"Chord names|{names}")
         if p["family"] and f"Chord family|{p['family']}" not in out:
             out.append(f"Chord family|{p['family']}")
     out += [f"Key|{k}" for k in sc["keys"][1:]]
