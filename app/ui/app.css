@@ -1468,3 +1468,6 @@ body.shell #footbar #probbtn{color:var(--needs-soft)}body.shell #footbar #probbt
 #hlpanel .hlsteps{display:grid;grid-template-columns:1fr 1fr;column-gap:var(--sp-3)}
 #hlpanel .hlsteps .hlrow{padding:1px var(--sp-1);font-size:var(--fs-label);color:var(--text-quiet)}#hlpanel .hlsteps .hlrow b{color:var(--text-quiet)}
 #hlpanel .hljob{padding:2px var(--sp-1) 2px var(--sp-2);background:none}
+#hlpanel .hljobt{display:flex;align-items:center;justify-content:space-between;gap:var(--sp-2)}
+#hlpanel .hlstop{display:flex;align-items:center;justify-content:center;flex:0 0 auto;width:18px;height:18px;padding:0;border:0;border-radius:var(--radius);background:transparent;color:var(--grey-500);cursor:pointer}
+#hlpanel .hlstop:hover{color:var(--grey-0);background:var(--grey-750)}#hlpanel .hlstop:focus-visible{outline:1px solid var(--grey-300)}

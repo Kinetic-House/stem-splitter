@@ -243,6 +243,9 @@ class H(BaseHTTPRequestHandler):
                 self._json(E.md_redo_start() if body.get("go") else {"n": len(E.md_redo_rels())})
             elif u.path == "/api/rescan/plan":  # Andy 2026-12-16 08:07: right-click a folder > Rescan this folder
                 self._json(E.rescan_plan(body.get("prefix") or ""))
+            elif u.path == "/api/jobs/stop":  # the ✕ on a Running now line of the health slide-out (Andy Dec 24)
+                import jobs
+                self._json(jobs.stop(str(body.get("id") or "")))
             elif u.path == "/api/job/stop":
                 self._json(E.stop_job())
             elif u.path == "/api/rack":  # Song rack (Andy 2026-12-16 v21): the song's pads + the Default + export settings

@@ -6,6 +6,7 @@
 // - rest the mouse on it and the slide-out opens: Needs you (problems) > Running now > Songs by step > Finished
 // - every job shows, in the app or not (filing, cloud scans report into Stem App/Logs/jobs.json: app/jobs.py)
 // - click a line: that tab opens with those songs on top (the Status menu's pick, songlist.js slStPick)
+// - each Running now line has a ✕ that stops that job (Andy 14:57); Export finishes on its own
 // - the orange dot = something new since he last looked (a job finished, more problems); hovering clears it
 // The numbers come from the server (app/health.py) so they cover the whole library, not the open folder.
 S.health = null;
@@ -35,7 +36,8 @@ function hlPanelHtml(h) {
   out.push('<div class="hls">Running now</div>' + ((h.running || []).length ? h.running.map((r) => {
     const pct = r.total ? Math.round(100 * Math.min(r.done, r.total) / r.total) : 0, of = r.total ? ` ${hlNum(Math.min(r.done + 1, r.total))} of ${hlNum(r.total)}` : '';
     const more = hlLeft(r) || (r.start ? 'since ' + hlTime(r.start) : '');
-    return `<div class="hljob"><div><b>${esc(r.label)}</b>${of}${r.song ? ' · ' + esc(r.song) : ''}</div>${r.total ? `<div class="hlbar run"><i style="width:${pct}%"></i></div>` : ''}${more ? `<div class="hlmut">${esc(more)}</div>` : ''}</div>`; }).join('')
+    const x = r.kind === 'export' ? '' : r.stopping ? '<span class="hlmut">Stopping…</span>' : `<button class="hlstop" data-hlstop="${esc(r.id)}" title="Stop this job" aria-label="Stop ${esc(r.label)}">${ICX}</button>`;
+    return `<div class="hljob"><div class="hljobt"><span><b>${esc(r.label)}</b>${of}${r.song ? ' · ' + esc(r.song) : ''}</span>${x}</div>${r.total ? `<div class="hlbar run"><i style="width:${pct}%"></i></div>` : ''}${more ? `<div class="hlmut">${esc(more)}</div>` : ''}</div>`; }).join('')
     : '<div class="hlnone">Nothing running</div>'));
   out.push('<div class="hls">Songs by step</div><div class="hlsteps">' + (h.steps || []).filter((r) => r.n).map((r) => hlRow(r)).join('') + '</div>');  // quiet, two columns (Andy 14:49)
   if ((h.finished || []).length) out.push('<div class="hls">Finished</div>' + h.finished.map((f) =>
@@ -70,6 +72,10 @@ function hlInit() {
   for (const el of [b, p]) { el.addEventListener('mouseenter', hlShow); el.addEventListener('mouseleave', () => hlHide()); }
   b.addEventListener('click', () => (hlOpen() ? hlHide(true) : hlShow()));  // a click (or the keyboard) opens it too
   b.addEventListener('focus', hlShow);
+  p.addEventListener('click', async (e) => { const s = e.target.closest('[data-hlstop]'); if (!s) return; e.stopPropagation();  // the ✕ stops that job (Andy 14:57)
+    s.replaceWith(Object.assign(document.createElement('span'), { className: 'hlmut', textContent: 'Stopping…' }));
+    try { const r = await api('/api/jobs/stop', { id: s.dataset.hlstop }); if (!r.ok) status(r.why || 'Nothing to stop', 4000); } catch (x) { status(x.message, 4000); }
+    if (typeof refreshTray === 'function') refreshTray(); hlLoad(); });
   p.addEventListener('click', (e) => { const r = e.target.closest('[data-hltab]'); if (r) hlGo(r.dataset.hltab, r.dataset.hlst); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && hlOpen()) hlHide(true); });
   // the main button is placed absolutely and its width follows its words, so the percent keeps just left of it
