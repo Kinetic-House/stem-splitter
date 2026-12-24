@@ -33,6 +33,16 @@ async function rescanDrive() { status('Refreshing folders…', 2000); const keep
 // the rows only redraw when something changed (renderTray's key). 4,067 songs took 3 s to come back, up to 28 s.
 const LIB_KEPT = new Map();  // 'folder|run id' -> { songs, bytes }
 function libRun() { return S.tab === 'learn' && S.panel === 'tests' && !S.checkMine && typeof testsShownRun === 'function' && S.tests ? testsShownRun() : null; }
+// Andy 17:40 Dec 24 ("its still taking long", reload showed "Loading songs…"): LIB_KEPT lived only in the page, so every
+// reload waited for the whole-library list again (1-2 s, far longer while the server was restarting). The Library's list
+// is also kept in the browser (IndexedDB: 2-3 MB is too big for localStorage) and shown at once on a reload; the fresh
+// list replaces it as soon as it comes, the same as going back to a folder.
+const LIB_DB = { key: '|', db: null };
+function libDb() { if (LIB_DB.db) return LIB_DB.db; LIB_DB.db = new Promise((ok) => { try { const r = indexedDB.open('stemapp', 1);
+  r.onupgradeneeded = () => r.result.createObjectStore('kept'); r.onsuccess = () => ok(r.result); r.onerror = () => ok(null); } catch (x) { ok(null); } }); return LIB_DB.db; }
+function libDiskRead() { return libDb().then((db) => db && new Promise((ok) => { try { const q = db.transaction('kept').objectStore('kept').get(LIB_DB.key); q.onsuccess = () => ok(q.result || null); q.onerror = () => ok(null); } catch (x) { ok(null); } })).catch(() => null); }
+function libDiskWrite(v) { libDb().then((db) => { if (db) try { db.transaction('kept', 'readwrite').objectStore('kept').put(v, LIB_DB.key); } catch (x) { /* only a speed-up */ } }).catch(() => {}); }
+const LIB_DISK = libDiskRead();  // started as the page loads, so it's usually ready before the folder opens
 function libKept(rel) { const run = libRun(); return LIB_KEPT.get(rel + '|' + (run ? run.id : '')) || null; }
 async function libFetch(rel, shown) {
   let run = null;
@@ -43,7 +53,7 @@ async function libFetch(rel, shown) {
   const k = rel + '|' + (run ? run.id : ''), kept = LIB_KEPT.get(k);
   if (kept && S.folder === rel) { S.lib = kept.songs; S.libBytes = kept.bytes; S.libOnly = !!run; if (shown) shown(); }
   const L = await api('/api/library?rel=' + encodeURIComponent(rel) + (run ? '&run=' + run.id : ''));
-  LIB_KEPT.set(k, { songs: L.songs, bytes: L.bytes ?? (kept && kept.bytes) });
+  LIB_KEPT.set(k, { songs: L.songs, bytes: L.bytes ?? (kept && kept.bytes) }); if (k === LIB_DB.key) libDiskWrite(LIB_KEPT.get(k));
   if (S.folder === rel) { S.lib = L.songs; S.libBytes = L.bytes ?? (kept && kept.bytes); S.libOnly = !!run; }
 }
 async function openFolder(rel) {
@@ -54,6 +64,9 @@ async function openFolder(rel) {
   if (typeof fixClose === 'function' && S.fixOpen) fixClose(); S.fixHidden = null; S.tuning = null; S.drop = null; S.learnKey = null; if (typeof learnTray === 'function') learnTray();
   renderTree();
   S.lfilter = null; S.lorder = null; S.lsort = null;  // a new folder opens on its own best step (Andy 06:2x Dec 15: a paused scan made New R&B open on Listen)
+  if (rel === '' && !libRun() && !LIB_KEPT.has(LIB_DB.key)) {  // a reload: the Library's list from the browser, if it comes quickly
+    const d = await Promise.race([LIB_DISK, new Promise((f) => setTimeout(() => f(null), 500))]);
+    if (S.folder !== rel) return; if (d && d.songs && !LIB_KEPT.has(LIB_DB.key)) LIB_KEPT.set(LIB_DB.key, d); }
   const kept = rel != null ? libKept(rel) : null;  // a folder seen before shows its kept list at once
   S.lib = kept ? kept.songs : []; S.libBytes = kept ? kept.bytes : null; S.libOnly = false; S.ticked = new Set(); S.libLoading = rel != null && !kept; listChanged(); renderTray();
   if (kept) setTimeout(openTopSong, 0);

@@ -25,8 +25,8 @@ def test_warm_up_reads_every_list_and_survives_a_failure(monkeypatch):
     logs = []
     monkeypatch.setattr(E, "_log", logs.append)
     server.warm_up()
-    assert seen[:4] == ["tree", "tray", "tests", ("train", "")]
-    assert [x for x in seen if isinstance(x, tuple) and x[0] == "library"] == [("library", "1960's"), ("library", "1970's")]
+    assert seen[seen.index("tray") - 1:seen.index("tray") + 4] == ["tree", "tray", ("library", ""), "tests", ("train", "")]
+    assert [x for x in seen if isinstance(x, tuple) and x[0] == "library"] == [("library", ""), ("library", "1960's"), ("library", "1970's")]
     assert any("tests failed" in m for m in logs)
 
 
@@ -35,3 +35,24 @@ def test_server_starts_the_warm_up():
     main = src[src.index('if __name__ == "__main__":'):]
     assert "threading.Thread(target=warm_up, daemon=True).start()" in main
     assert main.index("warm_up") < main.index("srv.serve_forever()")
+
+
+def test_two_callers_build_one_song_list_at_a_time(monkeypatch):
+    """The warm-up and a reloaded page asking for the same list at once: the second waits and gets the kept one."""
+    import threading
+    import time
+    E = server.E
+    busy, most, calls = [0], [0], []
+
+    def slow(rel, run=None):
+        busy[0] += 1
+        most[0] = max(most[0], busy[0])
+        calls.append(rel)
+        time.sleep(0.05)
+        busy[0] -= 1
+        return {"rel": rel}
+    monkeypatch.setattr(E, "_library", slow)
+    ts = [threading.Thread(target=E.library, args=("",)) for _ in range(3)]
+    [t.start() for t in ts]
+    [t.join() for t in ts]
+    assert most[0] == 1 and len(calls) == 3
