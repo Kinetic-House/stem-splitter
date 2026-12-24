@@ -26,16 +26,16 @@ const PUSH = (() => {
   const rackPad = (r, c) => (r >= 4 && c < 4 ? (7 - r) * 4 + c : -1);  // Note layout: the song rack's 4x4, bottom-left like Live
   function rackCell(r, c) { const i = rackPad(r, c), rack = i >= 0 && typeof rkCur === 'function' ? rkCur() : null; if (!rack) return null;
     const slots = rack.pads[i] || [], reps = rkResolve(slots, rkParts());
-    if (!slots.length) return { lab: '', col: '#2a2a2a', lit: false, off: true, tip: `Pad ${i + 1}: empty (drag a part onto it in the Song rack)` };
+    if (!slots.length) return { lab: '', col: '#2a2a2a', lit: false, off: true, tip: `Pad ${i + 1}: empty\nDrag a part onto it in the Song rack` };
     if (!reps.length) return { lab: rkTitle(slots, reps), col: '#444', lit: false, off: true, tip: `${rkTitle(slots, reps)}: not in this song` };
     const cy = Math.min(S.rkCyc[i] || 0, reps.length - 1);
     return { lab: reps.length > 1 ? reps[cy].lb : rkTitle(slots, reps), col: RK_COL[rkType(reps[0].lb)] || '#9a9a9a', lit: true, sel: S.rkPick === i, now: S.rkLit === i && S.playing,
-      tip: `Pad ${i + 1}: hold to play · knobs: ${rkKnobs(i).join(', ')}` }; }
+      tip: `Pad ${i + 1}\nHold: play it\nKnobs: ${rkKnobs(i).join(', ')}` }; }
   function setMode(m) { if (P.mode === m) return; P.mode = m; localStorage.setItem('stemapp.pushMode', m); P.down = new Set(); P.partHeld = null; P.laneHeld = null;
     status(m === 'rack' ? 'Push: rack pads' : 'Push: parts', 1600); renderPads(); }
   function cell(r, c) {  // what each pad shows: {lab, col, lit, ring, now, tip}
     if (P.mode === 'rack') return rackCell(r, c);
-    if (r <= 1) { const nm = NAMES[r * 8 + c]; return nm ? { lab: nm, col: PARTC[nm], lit: true, tip: `${nm}: tap = a ${nm} starts on the 1 nearest the playhead · hold a part + tap = rename it` } : null; }
+    if (r <= 1) { const nm = NAMES[r * 8 + c]; return nm ? { lab: nm, col: PARTC[nm], lit: true, tip: `${nm}\nTap: a ${nm} starts on the 1 nearest the playhead\nHold a part + tap: rename it` } : null; }
     if (r === 2) return null;
     const pp = pageParts();
     if (r === 3) { if (c === 0) return parts().length > 7 ? { lab: `${P.page + 1}/${Math.ceil(parts().length / 7)}`, col: '#888', lit: true, tip: '◀ ▶ page the parts (7 a page)' } : null;
@@ -51,7 +51,7 @@ const PUSH = (() => {
     return { lab: '', col: '#2a2a2a', lit: true, off: true, tip: stem === 'drm' ? `Empty: tap = a drum loop on ${labs[x.i]} · Shift + tap = a fill into it` : `Empty: tap = a ${stem} loop on ${labs[x.i]} · fills come from the drums (Shift + an empty drm pad)` };
   }
   function html() {
-    let h = `<div class="phd"><span class="mut">${esc(pushStatus())}</span><button class="tb" id="pushconn" title="Connect Ableton Push 2 over MIDI (Chrome). Press User on the Push to hand it to the app.">${P.out ? 'Reconnect' : 'Connect Push'}</button></div><div class="pgrid">`;
+    let h = `<div class="phd"><span class="mut">${esc(pushStatus())}</span><button class="tb" id="pushconn" title="Push 2\nClick: connect it over MIDI\nUser on the Push: hand it to the app">${P.out ? 'Reconnect' : 'Connect Push'}</button></div><div class="pgrid">`;
     for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) { const x = cell(r, c);
       h += x ? `<button class="pc ${x.lit ? '' : 'dim'} ${x.ring ? 'ring' : ''} ${x.now ? 'now' : ''} ${P.down && P.down.has(r * 8 + c) ? 'hit' : ''} " data-pr="${r}" data-pcc="${c}" style="background:${x.col};color:${inkOn(x.col)};--wl:${Math.max(4, ...String(x.lab).split(/[\s-]/).map((w) => w.length))}" title="${esc(x.tip || x.lab)}">${esc(x.lab)}</button>` : '<span class="pc off"></span>'; }
     return h + '</div>';

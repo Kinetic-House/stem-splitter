@@ -17,8 +17,8 @@ const SL_SONG_MIN = 200; // Song · Artist never gets narrower than this
 const SL_LEFT = ['status', 'scan'];  // scan: Lab only (tests.js scanCellHtml)
 const SL_TAGS = ['bpm', 'key', 'chords', 'genre', 'drums', 'feel'];
 const SL_HEAD = { status: 'Status', scan: 'Scan', bpm: 'BPM', key: 'Key', feel: 'Time', chords: 'Chords', drums: 'Drums', genre: 'Genre', date: 'Date Modified' };
-const SL_TIP = { bpm: 'Live tag Tempo', key: 'Live tag Key · blue major, red minor', chords: 'Live tags Chords and Chord names · one box per part, in the part’s colour · hover: numbers, then the specific chords · scroll sideways over the column to see more · right-click this heading to switch what the row shows',
-  genre: 'Live tag Genre', drums: 'Live tag Groove', feel: 'Live tag Time', date: 'The song’s last change: downloaded, filed, scanned, set or exported (hover a date: which)' };
+const SL_TIP = { bpm: 'Live tag Tempo', key: 'Live tag Key\nBlue major, red minor', chords: 'Live tags Chords and Chord names\nOne box per part, in the part’s colour\nHover a box: its chords\nScroll sideways: see more\nRight-click: switch what the row shows',
+  genre: 'Live tag Genre', drums: 'Live tag Groove', feel: 'Live tag Time', date: 'Date modified\nThe song’s last change: downloaded, filed, scanned, set or exported\nHover a date: which' };
 // The status words of the Library and Exports lists, in one place (Dec 24 architecture review idea 2): libStatus
 // (tray.js), the Exports list (shell.js), the main button (maingo.js) and the status menu all use these.
 const ST = { ready: 'Ready', notScanned: 'Not scanned', set: 'Set', exporting: 'Exporting', exported: 'Exported', problem: 'Problem' };
@@ -71,9 +71,9 @@ new MutationObserver(() => { if (S.chScroll) slChSync(); }).observe(document.bod
 function slStRank(tab, st) { const o = slOrder(slTab(tab)), top = slStTop(tab), i = o.indexOf(st); return st === top ? -1 : i < 0 ? o.length : i; }
 // header cells: ar(k) = the sort arrow for column k; every column is drawn, a hidden one is hidden by the list's h-<key> class
 function slHeadHtml(tab, ar, hidden = []) {
-  const top = slStTop(tab), grip = (k) => `<i class="colgrip" data-col="${k}" title="Drag to resize"></i>`;
+  const top = slStTop(tab), grip = (k) => `<i class="colgrip" data-col="${k}" title="Drag: resize"></i>`;
   const hd = (k) => k === 'status'
-    ? `<span class="c-status sthd" data-sthd="1" style="position:relative" title="${top ? `Status: ${esc(top)} on top. ` : ''}Click: bring the next status to the top (the rest stay in process order)">${top ? `<b>${esc(top)}</b> ${ic('up', 10)}` : 'Status'}${grip('status')}</span>`
+    ? `<span class="c-status sthd" data-sthd="1" style="position:relative" title="Status${top ? `: ${esc(top)} on top` : ''}\nClick: bring the next status to the top">${top ? `<b>${esc(top)}</b> ${ic('up', 10)}` : 'Status'}${grip('status')}</span>`
     : `<span class="c-${k}" data-sort="${k}"${k === 'chords' ? ' data-chhd="1"' : ''} style="position:relative" title="${esc(SL_TIP[k] || '')}">${SL_HEAD[k]}${ar(k)}${grip(k)}</span>`;
   return `<div class="lrow lhead"><span></span>${SL_LEFT.map(hd).join('')}<span class="pvh" title="Play"></span><span class="c-song"><span data-sort="title" class="sh2">Song${ar('title')}</span> · <span data-sort="artist" class="sh2">Artist${ar('artist')}</span></span>${SL_TAGS.map(hd).join('')}<span class="c-spare"></span><span class="c-date" data-sort="date" style="position:relative" title="${esc(SL_TIP.date)}">${SL_HEAD.date}${ar('date')}</span></div>`;
 }
@@ -167,7 +167,7 @@ function slTagsHtml(d, rel) { const x = typeof trayOf === 'function' && rel ? tr
     + `<span class="c-chords">${chords}</span><span class="c-genre">${g ? tagBox(esc(g), genreTok(g)) : ''}</span>`
     + `<span class="c-drums">${d && d.drums ? tagBox(esc(d.drums)) : ''}</span><span class="c-feel" title="Time signature">${esc(time)}</span>`; }
 // the ▶ button: always there; lit on the row under the mouse; a pause sign on the song that's playing (Andy 02:16 Dec 24)
-const slPlayHtml = (rel, title) => rel ? `<button class="pvplay" data-pvplay="${esc(rel)}" aria-label="Play ${esc(title || '')}" title="Play from Bar 1 · again to stop · Space or Esc stops">${ic('play', 10)}${ic('pause', 10)}</button>` : '';
+const slPlayHtml = (rel, title) => rel ? `<button class="pvplay" data-pvplay="${esc(rel)}" aria-label="Play ${esc(title || '')}" title="Play from Bar 1\nClick again, Space or Esc: stop">${ic('play', 10)}${ic('pause', 10)}</button>` : '';
 const slSongHtml = (title, artist, tip) => `<span class="c-song"${tip ? ` title="${esc(tip)}"` : ''}><b>${esc(title || '')}</b>${artist ? `<span class="sart"> · ${esc(artist)}</span>` : ''}</span>`;
 // one whole row for Downloads and Exports (the Library builds its own in tray.js libRowHtml, same cells)
 function slRowHtml(o) {

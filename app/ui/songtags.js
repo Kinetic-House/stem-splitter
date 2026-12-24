@@ -4,7 +4,7 @@
 // Genre and Era show read-only: they come from the song's folder.
 const ST_KINDS = [['instruments', 'Instruments'], ['vocals', 'Vocals'], ['mood', 'Mood']];
 function stWords(v) { if (!v) return []; if (typeof v === 'string') return [v]; return v.map((x) => Array.isArray(x) ? x[1] || x[0] : x).filter(Boolean); }
-function stBtnHtml() { return `<button class="tb q" id="tagsbtn" title="Song tags: instruments, vocals and mood (sent to Live as tags)" aria-haspopup="dialog">Tags</button>`; }
+function stBtnHtml() { return `<button class="tb q" id="tagsbtn" title="Song tags\nInstruments, vocals and mood, sent to Live as tags\nClick: edit them" aria-haspopup="dialog">Tags</button>`; }
 async function stWordsLoad() { if (!S.tagWords) { try { S.tagWords = await api0('/api/song/tagwords'); } catch (x) { S.tagWords = {}; } } return S.tagWords; }
 function stClose() { const p = $('#stpop'); if (p) p.remove(); const b = $('#tagsbtn'); if (b) b.classList.remove('on'); S.stOpen = false; }
 function stRowHtml(kind, label, vals) {

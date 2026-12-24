@@ -401,7 +401,7 @@ function handUnsure() {
 function handUnsureHtml(W) {
   const l = handUnsure(); if (!l.length) return ''; const bl = barLen(), done = S.hand.useen || new Set();
   return l.map((u) => { const a = beatToX(u.n * bl, W); if (a < -8 || a > W) return '';
-    return `<span class="unsure${done.has(u.n) ? ' seen' : ''}" style="left:${Math.round(a) + 2}px" title="Bar ${u.n + 1}: ${esc(u.why)}. Enter jumps to the next flag"></span>`; }).join('');
+    return `<span class="unsure${done.has(u.n) ? ' seen' : ''}" style="left:${Math.round(a) + 2}px" title="Bar ${u.n + 1}: ${esc(u.why)}\nEnter: next flag"></span>`; }).join('');
 }
 // Andy's card 18:12 Dec 21: on a flag, Enter = his count is right (and on to the next flag), key 1 = Scan's right. Every
 // answer is kept with the song (flag_answers) so Scan can learn from his checks when md_beat_this is retrained.

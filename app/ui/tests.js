@@ -72,9 +72,9 @@ function testsHtml() {
   // the last test that scored that step, so he sees at a glance if Scan got better; the test's name opens the past tests.
   const rows = SCAN_ROWS.map(([k, l]) => { const v = (run && run.score[k]) || [0, 0], p = testPct(v), c = pctCls(p), pv = testPrev(run, k), pp = pv && testPct(pv.score[k]);
     const tick = pv ? `<i class="tprev" style="left:${pp}%"></i>` : '', was = pv ? ` Last test (${esc(pv.name)}): ${pp}%.` : '';
-    return `<button class="tsrow" data-step="${k}" title="${v[1] ? `Scan was right on ${v[0]} of ${v[1]} songs you checked.` : 'Nothing checked yet.'}${was} Click to see how Scan finds ${l}"><span>${l}</span><span class="tsb"><i class="${c}" style="width:${p || 0}%"></i>${tick}</span><b class="${c}">${p == null ? '–' : p + '%'}</b></button>`; }).join('');
+    return `<button class="tsrow" data-step="${k}" title="${v[1] ? `Scan was right on ${v[0]} of ${v[1]} songs you checked` : 'Nothing checked yet'}${was}\nClick: see how Scan finds ${l}"><span>${l}</span><span class="tsb"><i class="${c}" style="width:${p || 0}%"></i>${tick}</span><b class="${c}">${p == null ? '–' : p + '%'}</b></button>`; }).join('');
   const name = !run ? '' : S.tRenaming === run.id ? `<input class="tren" data-tren="${run.id}" value="${esc(run.name)}" maxlength="60" aria-label="Test name" spellcheck="false">`
-    : `<button class="tname" data-tmenu aria-haspopup="menu" title="Your tests: switch, rename or make the next one">${esc(run.name)}${ic('down', 10)}</button>${sub ? ' · ' : ''}`;
+    : `<button class="tname" data-tmenu aria-haspopup="menu" title="Your tests\nClick: switch, rename or make the next one">${esc(run.name)}${ic('down', 10)}</button>${sub ? ' · ' : ''}`;
   return `<div class="rpbody tnew"><div class="tlab" style="margin-top:0">Check</div><div class="tbig"><b>${wait ? '…' : total}</b><span class="of">${total === 1 ? 'song' : 'songs'} to check</span></div><div class="tsub">${name}${sub}</div>${bar}
     <div class="tlab tlabrow"><span>Scan right so far</span></div>${lastLessonHtml()}${rows}</div>`;
 }
@@ -122,7 +122,7 @@ function lessonWhen(at) { return at ? fmtDate(String(at).replace(' ', 'T')) : ''
 function lessonMoved(ls) { const n = {}; for (const c of ls.changes || []) n[c.marker] = (n[c.marker] || 0) + 1;
   return Object.entries(n).map(([k, v]) => `moved ${LESSON_WHAT[k] || k} on ${plN(v, 'song')}`).join(', '); }
 const lessonUndoable = (ls) => !!ls.applied && !ls.undone && (ls.changed > 0 || (ls.use || []).length > 0);
-const lessonUndoBtn = (ls) => (lessonUndoable(ls) ? `<button class="tundo" data-lnundo="${ls.id}" title="Scan goes back to its old numbers, and the songs this lesson moved go back (unless you changed them since)">Undo</button>` : '');
+const lessonUndoBtn = (ls) => (lessonUndoable(ls) ? `<button class="tundo" data-lnundo="${ls.id}" title="Undo this lesson\nScan and the songs it moved go back (unless you changed them since)">Undo</button>` : '');
 function lastLessonHtml() { const L = S.tuning && S.tuning.learner, ls = L && (L.lessons || [])[0]; if (!ls || !ls.applied || (L.run || {}).running) return '';
   const kept = (ls.results || []).filter((r) => (ls.use || []).includes(r.id)).map((r) => r.label), moved = lessonMoved(ls);
   const what = ls.undone ? 'undone' : kept.length ? `better at ${kept.join(', ')}${moved ? `; ${moved}` : '; no songs changed'}` : 'nothing better found, nothing changed';

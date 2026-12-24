@@ -36,11 +36,11 @@ function dlTreeHtml() {
   const where = d.complete.split('/').filter(Boolean).slice(-2).join(' › '), c = colW();
   const rows = slSort('downloads', (d.rows || []).filter((r) => slMatch(r.title, r.artist, r.status, dlWord(r), r.why, r.quality, r.from, r.rel, ...slWords(libItem(r.rel)))).map((r) => Object.assign(r, { mtime: r.mtime > 1e12 ? r.mtime / 1e9 : r.mtime })), S.dlSort, dlVal, (r) => r.status);
   const out = rows.slice(0, 3000).map((r) => {
-    const word = dlWord(r), tip = [r.why && !word.toLowerCase().includes(r.why) ? r.why : '', r.quality ? `Quality: ${r.quality}` : '', r.from ? `Soulseek folder: ${r.from}` : '', r.where ? `Where: ${r.where}` : '', r.needs ? 'Right-click to pick a genre' : ''].filter(Boolean).join('\n');
+    const word = dlWord(r), tip = [r.why && !word.toLowerCase().includes(r.why) ? r.why : '', r.quality ? `Quality: ${r.quality}` : '', r.from ? `Soulseek folder: ${r.from}` : '', r.where ? `Where: ${r.where}` : '', r.needs ? 'Right-click: pick a genre' : ''].filter(Boolean).join('\n');
     return slRowHtml({ cls: `${dlOpens(r) ? 'song' : 'nosong'} ${r.needs ? 'needs' : ''} ${r.rel && S.song === r.rel ? 'cur' : ''}`,
       attrs: `${dlOpens(r) ? `data-dlrel="${esc(r.rel)}"` : ''} ${r.needs ? `data-dlneeds="${esc(r.path)}"` : ''}`,
       status: word, stCls: `st-${r.status.toLowerCase()} ${dlNeeds(r) ? 'st-needs' : ''}`, stTip: tip, rel: r.rel, play: dlOpens(r), title: r.title, artist: r.artist,
-      songTip: dlOpens(r) ? `${r.rel} · click: play it below` : (r.path || r.rel || ''), d: libItem(r.rel), mtime: r.mtime,
+      songTip: dlOpens(r) ? `${r.rel}\nClick: play it below` : (r.path || r.rel || ''), d: libItem(r.rel), mtime: r.mtime,
       dateTip: r.mtime ? `${r.status === 'Downloading' ? 'Downloading' : r.rel ? 'Filed' : 'Downloaded'} · ${fmtDate(r.mtime * 1000)}` : '' }); });
   if (!out.length) out.push('<div class="hnote">Nothing on its way. New Soulseek downloads show up here.</div>');
   else if (rows.length > 3000) out.push(`<div class="hnote">And ${(rows.length - 3000).toLocaleString()} more. Sort by a column to see others.</div>`);

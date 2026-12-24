@@ -42,7 +42,7 @@ function shellInit() {
   const main = document.querySelector('main');
   const tb = document.createElement('div'); tb.id = 'topbar';
   tb.innerHTML = `<div id="tleft"></div>
-    <div id="tlev"><span id="tright"></span><i class="tdiv" aria-hidden="true"></i><span class="lvb" id="lvvol"><button class="tb" id="volbtn" aria-label="Volume: click to mute" title="Volume (click: mute)">${ICON.vol}</button><span class="lvpop"><b class="lvv"></b><input type="range" min="0" max="100" orient="vertical" data-shlv="pvVol" aria-label="Volume"></span></span>
+    <div id="tlev"><span id="tright"></span><i class="tdiv" aria-hidden="true"></i><span class="lvb" id="lvvol"><button class="tb" id="volbtn" aria-label="Volume: click to mute" title="Volume\nClick: mute">${ICON.vol}</button><span class="lvpop"><b class="lvv"></b><input type="range" min="0" max="100" orient="vertical" data-shlv="pvVol" aria-label="Volume"></span></span>
     <span class="lvb" id="lvmet"><button class="tb" id="metbtn" aria-label="Metronome on or off (K)" aria-pressed="false" title="Metronome (K)">${ICON.met}</button><span class="lvpop"><b class="lvv"></b><input type="range" min="0" max="100" orient="vertical" data-shlv="pvClick" aria-label="Metronome level"></span></span></div>`;
   // the frame: right panel | [top bar + list + waveform] (Andy v21; mirrored 06:38 Dec 17: Home/Tests/Export + pads on the left edge)
   const frame = document.createElement('div'); frame.id = 'frame'; const lcol = document.createElement('div'); lcol.id = 'lcol';
@@ -51,7 +51,7 @@ function shellInit() {
   rp.innerHTML = `<div id="rphd"><span class="rptabs" role="tablist"></span><span style="flex:1"></span></div><div id="rptop"></div><div id="rpbot"></div>`;
   // Andy 19:38 Dec 23: the settings button sits at the very right of the top bar, as a gear (was ⋯ beside the tabs)
   tb.insertAdjacentHTML('beforeend', '<button id="rpgo" class="go xp" hidden></button>');  // Andy's grill Dec 24: the main button, top right left of ⋯ (maingo.js)
-  tb.insertAdjacentHTML('beforeend', `<button id="rppref" class="rpico" title="Settings (⌘,), Refresh folders, Lab" aria-label="More: Settings, Refresh folders, Lab" aria-haspopup="menu" aria-expanded="false">${ic('more', 16)}</button>`);
+  tb.insertAdjacentHTML('beforeend', `<button id="rppref" class="rpico" title="More (⌘,)\nSettings, Refresh folders, Lab" aria-label="More: Settings, Refresh folders, Lab" aria-haspopup="menu" aria-expanded="false">${ic('more', 16)}</button>`);
   frame.append(rp, lcol); document.body.classList.toggle('padsfold', S.padsFold); requestAnimationFrame(padsFoldWidth);
   const fb = $('#footbar'); if (fb) { frame.after(fb); const sp = document.createElement('div'); sp.id = 'rpstrip'; sp.hidden = true; fb.prepend(sp); }  /* Andy 20:18 Dec 18: the Checking / Scan strip lives at the far left of the footer */  // Andy 23:44 Dec 17: app-wide notes + scan progress in a thin footer the full width of the window, like Live's status bar
   if (typeof applySizes === 'function') requestAnimationFrame(applySizes);  // Andy 06:37 Dec 16: the lower panel fits the rack's 2 rows (needs the panel's width)
@@ -208,8 +208,8 @@ function lvSet(k, v) {
 }
 function lvShow() { const tb = $('#topbar'); if (!tb) return;
   for (const inp of (S.lvEls ? S.lvEls.flatMap((x) => [...x.querySelectorAll('[data-shlv]')]) : document.querySelectorAll('[data-shlv]'))) { const v = S[inp.dataset.shlv]; if (+inp.value !== v) inp.value = v; inp.closest('.lvpop').querySelector('.lvv').textContent = v; }
-  const vb = S.lvEls ? S.lvEls[0].querySelector('#volbtn') : $('#volbtn'); if (vb) { const m = !S.pvVol; vb.innerHTML = m ? ICON.mute : ICON.vol; vb.classList.toggle('off', m); vb.title = m ? 'Muted (click: sound back on)' : `Volume ${S.pvVol} (click: mute)`; }
-  const mb = S.lvEls ? S.lvEls[1].querySelector('#metbtn') : $('#metbtn'); if (mb) { mb.classList.toggle('on', !!S.click); mb.setAttribute('aria-pressed', String(!!S.click)); mb.title = `Metronome ${S.click ? 'on' : 'off'} (K) · level ${S.pvClick}`; } }
+  const vb = S.lvEls ? S.lvEls[0].querySelector('#volbtn') : $('#volbtn'); if (vb) { const m = !S.pvVol; vb.innerHTML = m ? ICON.mute : ICON.vol; vb.classList.toggle('off', m); vb.title = m ? 'Muted\nClick: sound back on' : `Volume ${S.pvVol}\nClick: mute`; }
+  const mb = S.lvEls ? S.lvEls[1].querySelector('#metbtn') : $('#metbtn'); if (mb) { mb.classList.toggle('on', !!S.click); mb.setAttribute('aria-pressed', String(!!S.click)); mb.title = `Metronome ${S.click ? 'on' : 'off'} (K)\nLevel ${S.pvClick}`; } }
 
 // ---------- the path, from the watched folder down ----------
 function crumbsHome() {
@@ -308,7 +308,7 @@ function stripHtml() {
   const j = S.job || {}, rows = [];
   // Andy Dec 23 (thread "Make the footer easier to read"): centred in the footer, "Scanning 3 of 6 · song", a thin ✕ stops it
   if (j.running) { const txt = jobLine(j), pct = j.total ? Math.round(100 * (j.done || 0) / j.total) : 0;
-    rows.push(`<div class="strow"><span class="stx" title="${esc((j.folder ? j.folder.split('/').pop() + ' · ' : '') + (j.step || '') + ' · ' + (j.song || ''))}">${esc(txt)}</span>${j.folder && j.folder !== (S.folder || '').replace(/\/$/, '') ? `<button class="tlink" id="jobopen" data-fo="${esc(j.folder)}" title="Open the folder this run is working on">Open folder</button>` : ''}${j.kind === 'export' ? '' : j.step === 'Stopping' ? '<span class="mut">Stopping…</span>' : `<button class="stopx" data-sh="pause" title="Stop now. Songs not finished go back to Waiting (nothing is left half written); Start picks them up." aria-label="Stop">${ICX}</button>`}<i class="stbar" style="width:${pct}%"></i></div>`); }
+    rows.push(`<div class="strow"><span class="stx" title="${esc((j.folder ? j.folder.split('/').pop() + ' · ' : '') + (j.step || '') + ' · ' + (j.song || ''))}">${esc(txt)}</span>${j.folder && j.folder !== (S.folder || '').replace(/\/$/, '') ? `<button class="tlink" id="jobopen" data-fo="${esc(j.folder)}" title="Open the folder this run is working on">Open folder</button>` : ''}${j.kind === 'export' ? '' : j.step === 'Stopping' ? '<span class="mut">Stopping…</span>' : `<button class="stopx" data-sh="pause" title="Stop now\nUnfinished songs go back to Waiting, nothing half written\nStart picks them up" aria-label="Stop">${ICX}</button>`}<i class="stbar" style="width:${pct}%"></i></div>`); }
   if (S.tab === 'learn') { const r = S.panel === 'tests' && typeof testsShownRun === 'function' ? testsShownRun() : null;
     rows.push(`<div class="strow"><span class="stx">${S.checkMine ? 'Checking your songs' : r ? `Checking ${Math.min(r.rels.length, r.done.length + 1)} of ${r.rels.length} · ${esc(r.name)}` : 'Checking songs Scan isn’t sure of'}</span></div>`); }
   return rows.join('');
@@ -337,7 +337,7 @@ function homeHtml() {  // Andy v21: the folder tree with song counts and how man
   // problems, grouped by what's wrong, one fix per group (Andy 17:01)
   const g = { failed: [], damaged: [], nobeat: [] }; for (const d of S.lib || []) { const x = trayOf(d.rel), s = songState(x); if (g[s]) g[s].push(d.rel); }
   const run = S.job && S.job.running, N = g.failed.length + g.damaged.length + g.nobeat.length;
-  const grp = (k, title, btn) => !g[k].length ? '' : `<div class="pgrp"><div class="pgh"><b>${title} · ${g[k].length}</b>${btn}</div>${g[k].slice(0, 8).map((r) => `<div class="pgs" data-brel="${esc(r)}" title="Double-click: open in Check">${esc(shortName(r))}</div>`).join('')}${g[k].length > 8 ? `<div class="pgs mut">+${g[k].length - 8} more</div>` : ''}</div>`;
+  const grp = (k, title, btn) => !g[k].length ? '' : `<div class="pgrp"><div class="pgh"><b>${title} · ${g[k].length}</b>${btn}</div>${g[k].slice(0, 8).map((r) => `<div class="pgs" data-brel="${esc(r)}" title="Double-click: open it in Check">${esc(shortName(r))}</div>`).join('')}${g[k].length > 8 ? `<div class="pgs mut">+${g[k].length - 8} more</div>` : ''}</div>`;
   const probs = `<div class="rpsub"><button class="tlink" data-sh="probs">‹ Folders</button><span style="flex:1"></span><button class="tlink" data-sh="log" title="What the last scan or export did, line by line">Scan log</button></div>${N ? grp('failed', 'Scan crashed', `<button class="tb" data-sh="retry" ${run ? 'disabled' : ''} title="Scan these songs again">Scan again</button>`)
     + grp('damaged', 'Damaged file', `<span><button class="tb" data-sh="reveal" title="Show the first one in Finder">Show in Finder</button> <button class="tb" data-sh="damaged" title="Damaged files to replace">List</button></span>`)
     + grp('nobeat', 'No steady beat', `<button class="tb" data-sh="nobeat" title="Open the first one in Check">Check it</button>`) : '<div class="hnote">No problems here.</div>'}`;
@@ -377,7 +377,7 @@ function exportHtml() {
     <div class="rsx"><button class="xlink" data-pref="exports">More in Settings › Exports</button></div>
     <div class="rsgo">${un.length ? `<span class="mut">Send ${un.length} set song${un.length === 1 ? '' : 's'} to Live?</span><button class="tb" data-sh="xset">Cancel</button><button class="tb go" data-sh="sendold">Send</button>` : '<span class="mut">No set songs waiting to go.</span><button class="tb" data-sh="xset">Done</button>'}</div></div></div>`;
   const wait = (x) => !x.tagged && V.tags;
-  const row = (rel, when, st) => `<div class="xsrow ${S.song === rel ? 'cur' : ''}" data-brel="${esc(rel)}" title="${esc(shortName(rel))} · click: open it below">${st === 'q' ? `<span class="xsq">${ic('clock', 14)}</span>` : `<span class="xsa">${ICON.exp}</span>`}<span class="nm">${esc(shortName(rel))}</span><span class="mut">${esc(when)}</span></div>`;
+  const row = (rel, when, st) => `<div class="xsrow ${S.song === rel ? 'cur' : ''}" data-brel="${esc(rel)}" title="${esc(shortName(rel))}\nClick: open it below">${st === 'q' ? `<span class="xsq">${ic('clock', 14)}</span>` : `<span class="xsa">${ICON.exp}</span>`}<span class="nm">${esc(shortName(rel))}</span><span class="mut">${esc(when)}</span></div>`;
   const rows = (V.queue || []).map((r) => row(r, 'sending…', 'q')).join('') + (V.sent || []).map((x) => row(x.rel, wait(x) ? (V.live_open ? 'tags wait: Live open' : 'tags next') : sentAgo(x.at))).join('');
   const nWait = (V.sent || []).filter(wait).length;
   return `<div class="rpbody"><div class="xshead">Sent to Live${(V.sent || []).length ? ` · ${(V.sent || []).length}` : ''}</div>
@@ -407,7 +407,7 @@ function xvHtml() {
   const rows = slSort('export', all.filter((r) => slMatch(...nm(r.rel), r.st, S.xnames[r.rel], r.rel, ...slWords(libItem(r.rel)))), S.xSort, val, (r) => r.st).map((r) => { const [t, a] = nm(r.rel);
     return slRowHtml({ cls: `song ${S.song === r.rel ? 'cur' : ''}`, attrs: `data-brel="${esc(r.rel)}"`, status: r.st, stCls: `st-${r.st.toLowerCase()}`,
       stTip: [r.st === ST.set ? 'Set, not sent to Live yet' : r.st === ST.exporting ? 'Going to Live now' : `Sent to Live · ${sentAgo(r.at)}`, S.xnames[r.rel] ? `Rack in Live: ${S.xnames[r.rel]}` : '', tags(r.x)].filter(Boolean).join('\n'),
-      rel: r.rel, play: true, title: t, artist: a, songTip: `${r.rel} · click: open it below`, d: libItem(r.rel), mtime: r.at,
+      rel: r.rel, play: true, title: t, artist: a, songTip: `${r.rel}\nClick: open it below`, d: libItem(r.rel), mtime: r.at,
       dateTip: r.at ? `${r.st} · ${fmtDate(r.at * 1000)}` : '' }); }).join('');
   // Andy's card 06:34 Dec 24: no bottom strip; the main button (top right) exports, the how-to shows only when the list is empty
   return `<div class="lbody slist h-scan" style="${slVars('export', c, SL_NOSCAN)}">${slHeadHtml('export', slArrow(S.xSort), SL_NOSCAN)}${rows || '<div class="hnote">No set songs yet. Set a song in the Library, then right-click it › Send to Export or drag it onto this tab.</div>'}</div>`;

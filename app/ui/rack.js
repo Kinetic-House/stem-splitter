@@ -56,9 +56,9 @@ function rkRender() {
     const slots = rack.pads[i] || [], reps = rkResolve(slots, parts), n = reps.length, c = Math.min(S.rkCyc[i] || 0, Math.max(0, n - 1));
     const title = rkTitle(slots, reps), col = RK_COL[rkType(reps.length ? reps[0].lb : slots[0] || '')] || '#9a9a9a';
     const cls = !slots.length ? 'off' : !n ? 'miss' : '', on = S.rkLit === i && S.playing ? ' lit' : '', key = RK_KEYS[i] ? RK_KEYS[i].toUpperCase() : '';
-    const tip = !slots.length ? `Pad ${i + 1}: empty. Drag a part here from the part strip` : !n ? `${title}: not in this song (right-click to change)` : `${reps.map((r) => r.lb).join(', ')} · click to play/stop${key ? ` (hold ${key})` : ''} · right-click: change`;
+    const tip = !slots.length ? `Pad ${i + 1}: empty\nDrag a part here from the part strip` : !n ? `${title}: not in this song\nRight-click: change it` : `${reps.map((r) => r.lb).join(', ')} pad\nClick: play or stop${key ? ` (hold ${key})` : ''}\nRight-click: change it`;
     const vs = n ? rkVsScan(reps) : null, vc = vs ? ` sc${vs.s}` : '', vt = vs ? ` · ${vs.tip}` : '';
-    return `<div class="rkpad ${cls}${on}${vc}" data-pad="${i}" title="${esc(tip + vt)}" style="${n ? `background:${col}` : ''}">${vs && vs.s === 'fix' ? `<small class="rkscan">Scan: ${esc(vs.scan)}</small>` : ''}${n > 1 ? `<button class="rkcy" data-cy="${i}" title="Next repeat (${esc(reps[c].lb)} now)">${c + 1}/${n} ›</button>` : ''}<b>${esc(n ? (n > 1 ? reps[c].lb : title) : title)}</b></div>`;
+    return `<div class="rkpad ${cls}${on}${vc}" data-pad="${i}" title="${esc(tip + vt)}" style="${n ? `background:${col}` : ''}">${vs && vs.s === 'fix' ? `<small class="rkscan">Scan: ${esc(vs.scan)}</small>` : ''}${n > 1 ? `<button class="rkcy" data-cy="${i}" title="Repeat: ${esc(reps[c].lb)}\nClick: next repeat">${c + 1}/${n} ›</button>` : ''}<b>${esc(n ? (n > 1 ? reps[c].lb : title) : title)}</b></div>`;
   }).join('');
   const h = head + `<div class="rkwrap"><div class="rkgrid">${pads}</div></div>`;
   if (el.dataset.h !== h) { el.dataset.h = h; el.innerHTML = h; }

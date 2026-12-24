@@ -34,14 +34,14 @@ function mgState(x = mgSnap()) {
   const learn = x.tab === 'learn', pick = (rels) => mgPick(rels, x.ticked);
   if (x.panel === 'tests') {
     if (learn) { const r = x.testRun; return { label: r && !x.checkMine ? `Stop checking · ${Math.min(r.done + 1, r.n)} of ${r.n}` : 'Stop checking', go: mgStop, tip: 'Leave Check (Esc)' }; }
-    return { label: 'Check next test song', go: () => testsLearn(), tip: 'Open the next test song: tempo, Bar 1, then the end of the song' };
+    return { label: 'Check next test song', go: () => testsLearn(), tip: 'Next test song\nTempo, Bar 1, then the end of the song' };
   }
   if (learn) { const [i, n] = mgCheckPos(x.checkList || [], x.song); return { label: x.checkList ? `Stop checking · ${i} of ${n}` : 'Stop checking', go: mgStop, tip: 'Leave Check (Esc)' }; }
   if (x.panel === 'downloads') {
     const all = x.dlSplit, p = pick(all), rels = p || all;
     if (x.busy) return { label: mgJobWords(x.job), go: null, tip: 'Splitting and scanning: progress in the footer' };
     if (!rels.length) return { label: 'Nothing to split', go: null, tip: 'New Soulseek downloads show up here once filed' };
-    return { label: `Split and scan ${mgN(rels.length, p ? 'picked song' : 'song')}`, go: () => mgStart(rels), tip: 'Splits each song into Drums, Tonal and Vocals and scans it; it lands in the Library ready to check. Songs that need you are left out.' };
+    return { label: `Split and scan ${mgN(rels.length, p ? 'picked song' : 'song')}`, go: () => mgStart(rels), tip: 'Split and scan\nSplits each song into Drums, Tonal and Vocals and scans it\nIt lands in the Library ready to check, songs that need you are left out' };
   }
   if (x.panel === 'export') {
     const all = x.unsent, p = pick(all), rels = p || all, q = x.exporting;

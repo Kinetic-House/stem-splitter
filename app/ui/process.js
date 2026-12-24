@@ -100,9 +100,9 @@ function procExport() {
   // Andy 16:05 Dec 15 (layout grill Q10): settings fold into one-line groups so the Export button never hides them
   return `<div class="xp">
     ${fold('songs', 'Songs', sumSongs, `
-    ${S.tab === 'export' ? `<div class="xrow"><span title="Songs in the batch that aren't Set yet export too when this is All">Which songs export</span><span class="pseg" role="group">${[['1', 'All'], ['0', 'Set only']].map(([v, l]) => `<button class="${(S.batchAll ? '1' : '0') === v ? 'on' : ''}" data-xall="${v}" aria-pressed="${(S.batchAll ? '1' : '0') === v}">${l}</button>`).join('')}</span></div>` /* Andy 00:25 Dec 16: was the "Export unchecked too" tick box above the batch */
+    ${S.tab === 'export' ? `<div class="xrow"><span title="Which songs export\nAll: songs not set yet export too">Which songs export</span><span class="pseg" role="group">${[['1', 'All'], ['0', 'Set only']].map(([v, l]) => `<button class="${(S.batchAll ? '1' : '0') === v ? 'on' : ''}" data-xall="${v}" aria-pressed="${(S.batchAll ? '1' : '0') === v}">${l}</button>`).join('')}</span></div>` /* Andy 00:25 Dec 16: was the "Export unchecked too" tick box above the batch */
       : `<div class="xrow"><span>Which</span>${seg('settings.export.which', [['all', `All ${all} set`], ['ticked', `Picked only (${nT})`]], g('settings.export.which') || 'all')}</div>`}
-    <div class="xrow"><span title="Close Live first. Tags (Key, stem type) go on after the rename.">Live browser tags</span>${seg('settings.export.live', [['yes', 'On'], ['no', 'Off']], ans.live)}</div>
+    <div class="xrow"><span title="Rename\nClose Live first. Tags (key, stem type) go on after it">Live browser tags</span>${seg('settings.export.live', [['yes', 'On'], ['no', 'Off']], ans.live)}</div>
     `)}
     ${fold('clips', 'Clips', sumClips, `
     <div class="xgrid"><span></span><span class="xh">Launch</span>
@@ -110,7 +110,7 @@ function procExport() {
     <div class="xrow"><span>Quantize</span>${sel('settings.quant', QUANT, g('settings.quant') || 'Global')}</div>
     `)}
     ${fold('lf', 'Loops + fills', sumLf, `
-    <div class="xrow"><span title="Cuts checked fills and part loops before renaming">Cut fills</span>${seg('settings.export.cut', [['yes', 'On'], ['no', 'Off']], ans.cut)}</div>
+    <div class="xrow"><span title="Cut fills and loops\nCuts checked fills and part loops before renaming">Cut fills</span>${seg('settings.export.cut', [['yes', 'On'], ['no', 'Off']], ans.cut)}</div>
     `)}
     ${fold('names', 'Names', sumNames, `<div class="xsub">Names${rels.length && (S.xpPrev || []).length ? ` <span class="xsame">first ${Math.min(3, S.xpPrev.length)} files</span>` : ''}</div>${names}
     <button class="xlink" data-xpnames title="Same naming for every folder">Naming rule (every folder) in ${ic('more', 12)} › Names</button>

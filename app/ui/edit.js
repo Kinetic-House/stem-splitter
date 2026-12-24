@@ -71,15 +71,15 @@ const isSet = () => !!(S.info && S.infoRel === S.song && S.info.mark && S.info.m
 const VER_MSG = 'This is an earlier version', VER_TIP = 'Click "Use this version" to edit it.';
 function showLock() { const b = $('#lockbtn'); if (!b) return; const ch = S.dirty ? changeList() : [], n = ch.length + (S.tf ? 1 : 0);
   b.className = 'settag'; b.removeAttribute('aria-label');
-  if (S.version) { b.classList.add('ver'); b.textContent = 'Earlier version · Use this version'; b.title = 'Make this earlier version the current one, to edit it'; }
+  if (S.version) { b.classList.add('ver'); b.textContent = 'Earlier version · Use this version'; b.title = 'Earlier version\nClick: make it the current one, to edit it'; }
   // Andy 20:09 Dec 16: one save icon instead of "● N changes · Set song ↵"; hovering it lists what changed
   // Andy 21:08 Dec 19: one Set icon in every state (no floppy, no box); only its colour changes: grey not set, orange unsaved changes, yellow set
   else if (n) { b.classList.add('chg', 'ico', 'lk'); b.innerHTML = LOCK_SVG(); b.setAttribute('aria-label', `Set song: ${n} change${n === 1 ? '' : 's'}`);
-    b.title = `Set song (Enter) · ${n} change${n === 1 ? '' : 's'}:\n` + ch.concat(S.tf ? ['tempo + time'] : []).map((x) => '• ' + x).join('\n') + '\nRight-click: Revert'; }
+    b.title = `Set song (Enter)\n${n} change${n === 1 ? '' : 's'}:\n` + ch.concat(S.tf ? ['tempo + time'] : []).map((x) => '• ' + x).join('\n') + '\nRight-click: Revert'; }
   // Andy 22:08 Dec 16: Set is a lock icon, yellow when set, grey (open) when not; clicking the grey lock sets the song.
   // Setting it here doesn't train the app: the library's lightbulb does (Andy 22:04).
-  else if (isSet()) { b.classList.add('on', 'ico', 'lk'); b.innerHTML = LOCK_SVG(true); b.setAttribute('aria-label', 'Set'); b.title = 'Set. Any change you make waits for the save icon (Enter).'; }
-  else { b.classList.add('off', 'ico', 'lk'); b.innerHTML = LOCK_SVG(false); b.setAttribute('aria-label', 'Set this song'); b.title = 'Not set · click: set this song (Scan learns from every set song)'; }
+  else if (isSet()) { b.classList.add('on', 'ico', 'lk'); b.innerHTML = LOCK_SVG(true); b.setAttribute('aria-label', 'Set'); b.title = 'Set\nA change waits here until you set it again (Enter)'; }
+  else { b.classList.add('off', 'ico', 'lk'); b.innerHTML = LOCK_SVG(false); b.setAttribute('aria-label', 'Set this song'); b.title = 'Not set\nClick: set this song (Scan learns from it)'; }
   const c = $('#chglist'); if (c) { if (!n) c.classList.remove('open'); else c.innerHTML = '<b>Not saved yet</b>' + ch.map((x) => `<div>• ${esc(x)}</div>`).join('') + (S.tf ? '<div>• tempo + time</div>' : '') + '<button class="tb" id="revertbtn" title="Throw away the unsaved changes">Revert</button>'; } }
 const LOCK_SVG = () => ic('save', 16);  // Set = arrow down onto a line: grey not set, orange unsaved changes, yellow set
 async function setSong(force) {  // the orange tag / Enter: save the edits and mark the song Set (force: the grey lock, nothing changed)

@@ -1490,3 +1490,12 @@ body.shell #footbar #probbtn{color:var(--needs-soft)}body.shell #footbar #probbt
 #stpop .st-ro{color:var(--grey-500);font-size:11px}
 #stpop .st-sug{position:absolute;z-index:1;min-width:160px;max-height:240px;overflow:auto;padding:2px 0;background:var(--grey-800);border:1px solid var(--line-panel);border-radius:var(--radius);box-shadow:var(--shadow-pop)}
 #stpop .st-sug button{display:block;width:100%;text-align:left;background:none;border:0;color:var(--grey-200);font:12px var(--font);padding:3px 10px;cursor:pointer;white-space:nowrap}#stpop .st-sug button.hi,#stpop .st-sug button:hover{background:var(--grey-700);color:var(--grey-0)}
+/* ONE black hover box (Andy Dec 24 "make all hint and hover boxes black"): every tip, the ? marks, Check's "how to fix" note,
+   every button's title (shown in #tipbox by panels.js, never the browser's light box) and the waveform pop-up */
+:root{--tip-bg:#000;--tip-text:var(--grey-0);--tip-quiet:var(--grey-300)}
+#tipbox{background:var(--tip-bg);color:var(--tip-text);border:0;border-radius:var(--radius-panel);padding:7px 10px;max-width:320px;font-size:12px;line-height:1.45;box-shadow:0 6px 18px rgba(0,0,0,.55)}
+.tq:hover::after,.tq:focus::after{content:none;display:none}
+#tipbox .tt{display:block;color:var(--tip-text)}#tipbox .td{display:block;margin-top:2px;color:var(--tip-quiet)}
+#rlhint.bubble .bfix{background:var(--tip-bg);color:var(--tip-text);border:0}
+#toast{background:var(--tip-bg);color:var(--tip-text)}#toast .tip{color:var(--tip-quiet)}
+.chcard{background:var(--tip-bg);color:var(--tip-text);border:0;border-radius:var(--radius-panel);box-shadow:0 6px 18px rgba(0,0,0,.55)}
