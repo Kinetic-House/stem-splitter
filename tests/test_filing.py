@@ -188,3 +188,21 @@ def test_settings_renaming_genres_and_lookups(tmp_path, monkeypatch):
     assert dest.name == "Love and Happiness Alt 2"
     assert Path(moves[0][1]).name == "1972 - Al Green - Love and Happiness Alt 2 (ful).flac"
     C.LOOKUP_OFF.clear()
+
+
+def test_a_remix_is_filed_under_the_remixer_in_its_own_year(tmp_path, monkeypatch):
+    """Andy's grill Dec 23: "Disclosure - Latch (Kaytranada Remix)" -> 2010's/Electronic/Kaytranada/Singles/Latch."""
+    import engine as E
+    import filing as F
+    root, home = tmp_path / "Music Stems", tmp_path / "Stem App"
+    root.mkdir()
+    monkeypatch.setattr(E, "ROOT", root)
+    monkeypatch.setattr(E, "app_home", lambda: home)
+    monkeypatch.setattr(E, "STATE", tmp_path / "state")
+    dl = tmp_path / "dl" / "complete"
+    s = {"downloads": str(dl), "downloadsIncomplete": str(tmp_path / "dl" / "incomplete")}
+    rx = dl / "Disclosure" / "Latch (Kaytranada Remix).flac"
+    _song(rx, artist="Disclosure", title="Latch (Kaytranada Remix)", album="Latch (Remixes)", date="2013", genre="House")
+    r = F.file_songs([rx], online=False, settings=s)
+    new = Path(r["songs"][0]["new"])
+    assert new == root / "2010's" / "Electronic" / "Kaytranada" / "Singles" / "Latch" / "Kaytranada - Latch (ful).flac", new

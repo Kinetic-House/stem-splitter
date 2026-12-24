@@ -50,3 +50,15 @@ def test_song_is_over_numbers_find_the_early_fill():
     R = [np.r_[np.full(8, l * (1 + o)), np.full(8, l * (1 - o))] if l else np.zeros(16) for o, l in zip(off, loud)]
     got = FL.long_fills(R, ref, d)
     assert any(abs(g["t"][0] - 92.1) < 0.01 and abs(g["t"][1] - 104.06) < 0.01 for g in got), got
+
+
+def test_fills_only_lead_into_a_new_part():
+    # Andy 23:45 UTC Dec 23: only the fills into a new part, from their 16th to that part's 1
+    import fills as F
+    downs = [float(2 * i) for i in range(40)]
+    cands = [{"t": [13.5, 14.0], "kind": "4", "dev": 1.2},   # lands on bar 8: no part there -> gone
+             {"t": [31.5, 32.02], "kind": "4", "dev": 1.0},  # into the chorus at 32 s -> kept, ends on its 1
+             {"t": [30.0, 32.0], "kind": "long", "dev": 1.4}]  # a busier two-bar run into the same part wins
+    got = F.into_parts(cands, [0.0, 32.0, 64.0], downs)
+    assert got == [{"t": [30.0, 32.0], "kind": "long", "dev": 1.4}]
+    assert F.into_parts(cands[:2], [32.1], downs) == [{"t": [31.5, 32.0], "kind": "4", "dev": 1.0}]

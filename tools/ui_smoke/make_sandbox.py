@@ -22,7 +22,9 @@ for i,(a,ti,k) in enumerate(songs):
     kick = np.zeros(n)
     for bt in np.arange(lead, dur, beat):
         j=int(bt*sr); m=min(n,j+2000); kick[j:m]+=np.exp(-np.arange(m-j)/300)*np.sin(2*np.pi*60*np.arange(m-j)/sr)
-    ton = 0.2*np.sin(2*np.pi*(220+20*i)*t)*(0.5+0.5*np.sin(2*np.pi*t/16))
+    ton = np.zeros(n)  # a plucked chord on every beat from the start (Scan's Tonal hits are clear attacks only, Andy Dec 23)
+    for bt in np.arange(0, dur, beat):
+        j=int(bt*sr); m=min(n,j+int(beat*sr)); u=np.arange(m-j)/sr; ton[j:m]+=0.25*np.exp(-u*9)*np.sin(2*np.pi*(220+20*i)*u)
     vox = 0.15*np.sin(2*np.pi*440*t)*(t>lead+16*beat)
     full = (kick*0.8+ton+vox+0.02*rng.standard_normal(n)).astype(np.float32)
     for tag,x in [("drm",kick),("ton",ton),("vox",vox)]:

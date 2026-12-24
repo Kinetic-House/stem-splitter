@@ -23,6 +23,7 @@ const api = (p, path, body) => p.evaluate(([path, body]) => fetch(path, { method
 
   // ---- A. first load opens Home; the lightbulb starts Learn with a question
   await p.goto(URL); await p.evaluate(() => localStorage.clear()); await p.reload(); await wait(4000);
+  await p.evaluate(() => { HAND_SCAN_FIRST = false; });  // these checks walk the from-scratch Check (scandone.test.js covers test songs that open with Scan done); the old hum-only Tonal stems never had hits, so this path never ran here
   let s = await st();
   ok('A1 left panel: Downloads | Library | Exports word tabs (Lab in ⋯, Andy Dec 23) + one orange button, no tabs on top', (await p.$$eval('#rphd [data-rp]', (b) => b.map((x) => x.textContent.trim()).join('|'))) === 'Downloads|Library|Exports' && !!(await p.$('#rpgo')) && (await p.$$('#ttabs .ttab')).length === 0);
   ok('T0 Home has no corner button (the lightbulb lives on Tests)', await p.$eval('#rpgo', (e) => e.hidden));

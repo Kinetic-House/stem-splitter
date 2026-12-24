@@ -630,7 +630,31 @@ def folder_bytes(rel: str):
 def tray():
     # Andy Dec 23 20:36: songs in "Music Stems (set aside)" are never listed, scanned or split, so the run list skips
     # them (the next write drops their rows)
-    return [x for x in _read(STATE / "tray.json", []) if not _set_aside_rel(x.get("rel"))]
+    return [_notes_apart(x) for x in _read(STATE / "tray.json", []) if not _set_aside_rel(x.get("rel"))]
+
+
+# Andy 23:24 UTC Dec 23 (pipeline grill): Problem marks only for must-fix (damaged, trimmed or missing stem, no beat,
+# key still unsure). Tempo changes, beats off the drums and a quiet stem are NOTES: shown as flags on the warp % line
+# under the waveform, never a Problem mark. Old rows are read the same way (nothing to rewrite).
+SCAN_NOTE = re.compile(r"^(tempo\b|beats off the drums|(drm|ton|vox) low\b)", re.I)
+
+
+def split_flags(flags) -> tuple:
+    """(must-fix flags, notes) from a list of Scan's flags."""
+    flags = list(flags or [])
+    return [f for f in flags if not SCAN_NOTE.match(f)], [f for f in flags if SCAN_NOTE.match(f)]
+
+
+def _notes_apart(x: dict) -> dict:
+    if not any(SCAN_NOTE.match(f) for f in x.get("flags") or [] if isinstance(f, str)):
+        return x
+    probs, notes = split_flags(x["flags"])
+    x = dict(x, flags=probs, notes=list(dict.fromkeys(list(x.get("notes") or []) + notes)))
+    if x.get("pile") == "hard":
+        x["pile_why"] = [w for w in x.get("pile_why") or [] if not SCAN_NOTE.match(w)]
+        if not probs:
+            x["pile"] = "easy"
+    return x
 
 
 def _set_aside_rel(rel) -> bool:
@@ -1637,6 +1661,7 @@ def song_info(rel: str, compute_beats: bool = True):
     if compute_beats:
         out.update(heard(rel))
     log = {e["stem"]: e for e in _read(_aps().undo_dir(song.parent) / "warp-stems.json", [])}
+    quiet = set(silent_stems(song))
     for typ in TYPES:
         f = stem_path(song, typ)
         if not f:
@@ -1646,10 +1671,24 @@ def song_info(rel: str, compute_beats: bool = True):
         out["stems"].append({"tag": typ, "rel": path_to_rel(f), "silent": "Silent stems" in str(f.parent) or app_home() / "Silent stems" in f.parents,
                              "start_beat": (a or {}).get("start"), "markers": (a or {}).get("markers"), "first_sound": e.get("first_sound"),
                              "match": e.get("markers_match")})
+    have = {x["tag"] for x in out["stems"]}
+    out["silent_stems"] = [t for t in ("drm", "ton", "vox") if t in quiet and t not in have]  # deleted for no sound: greyed header (Andy 22:41 Dec 23)
     for x in tray():
         if x["rel"] == rel:
             out["flags"] = x.get("flags", [])
+            out["notes"] = [note_at(n) for n in x.get("notes") or []]
+    out["andy_flags"] = list((out.get("mark") or mark_of(song)).get("andy_flags") or [])
     return out
+
+
+def note_at(n: str) -> dict:
+    """A Scan note for the warp % line: {"what": short words, "t": where in the song (s) or None for the whole song}."""
+    m = re.search(r"\bat (\d+(?:\.\d+)?) s\b", n)
+    low = n.lower()
+    what = ("Tempo change" if "jump" in low or "change" in low else "Tempo?" if low.startswith("tempo") else
+            "Beats off drums" + (" " + re.search(r"\d+ ms", n).group(0) if re.search(r"\d+ ms", n) else "") if low.startswith("beats off") else
+            {"drm": "Drums", "ton": "Tonal", "vox": "Vocals"}.get(low[:3], low[:3]) + " quiet" if low[4:7] == "low" else n)
+    return {"what": what, "t": float(m.group(1)) if m else None, "why": n}
 
 
 def set_lock(rel: str, on: bool, train: bool | None = None) -> dict:
@@ -2542,7 +2581,7 @@ def _save_song(rel: str, edit: dict):
         except Exception as e:  # noqa: BLE001
             _log(f"{song.name}: region learning skipped ({e})")
     ent = tray_row(rel, {})
-    flags_before = ent.get("flags") or []
+    flags_before = (ent.get("flags") or []) + (ent.get("notes") or [])
     if not edit.get("grid_only") and not edit.get("draft"):  # an instant grid rebuild isn't a confirm: the song stays in its pile
         tray_flags_clear(rel)  # audit Dec 15: nor is a Learn draft (Enter on a step, Esc, Skip, Leave open): it marked the song reviewed, so it left Learn for Export
     # Andy 2026-12-12: Save and Confirm change only this song; the Teach button makes it a lesson (tuning.teach)
@@ -4071,25 +4110,32 @@ BAR1_GUESS_V = 3  # 3: Bar 1 where the steady beat starts, pickups skipped (Andy
 
 def set_aside_silent(song: Path) -> dict:
     """Each stem's first sound over its level (drums -20 dB, Tonal/Vocals -40 dB); a stem with nothing but bleed is
-    set aside in Stem App/Silent stems for a listen (never deleted), as the clip step did before Scan stopped writing
-    clips. Kept in the folder's warp-stems log (song_info reads first_sound from it). Returns {tag: first sound s}."""
+    DELETED for good (Andy 23:21 UTC Dec 23: no Trash, no Silent stems folder) and its tag saved in the song's
+    "silent_stems" mark, so the stem column greys that header. Kept in the folder's warp-stems log (song_info reads
+    first_sound from it). Returns {tag: first sound s}."""
     aps = _aps()
     import tuning
     tp = tuning.current(song)
     sdb = dict(aps.START_DB)
     sdb.update({k: float(tp["start"][k]) for k in ("drm", "ton", "vox")})
     out, log = {}, []
+    gone = set(silent_stems(song))
     for typ in ("drm", "ton", "vox"):
         f = stem_path(song, typ)
-        if not f or "Silent stems" in str(f.parent):
+        if not f:
             continue
         t0 = aps.stem_first_sound(f, song, float(sdb[typ]))
+        if t0 is not None and "Silent stems" in str(f.parent):  # set aside by the splitter (one -20 dB line) or an old Scan, but it plays
+            home = stems_dir(song)
+            home.mkdir(parents=True, exist_ok=True)
+            f = f.rename(home / f.name)
+            gone.discard(typ)
+            _log(f"{f.name}: has sound after all -> back in {home}")
         if t0 is None:
-            dest = silent_dir(song.parent)
-            dest.mkdir(parents=True, exist_ok=True)
-            f.rename(dest / f.name)
-            _log(f"{f.name}: no sound over {sdb[typ]:g} dB -> {dest}")
-            log.append({"stem": f.name, "silent": True})
+            f.unlink()
+            gone.add(typ)
+            _log(f"{f.name}: no sound over {sdb[typ]:g} dB -> deleted")
+            log.append({"stem": f.name, "silent": True, "deleted": True})
             continue
         out[typ] = float(t0)
         log.append({"stem": f.name, "first_sound": float(t0)})
@@ -4100,7 +4146,22 @@ def set_aside_silent(song: Path) -> dict:
         tmp = lf.with_name(lf.name + f".{threading.get_ident()}.tmp")
         tmp.write_text(json.dumps(list(old.values()), indent=1))
         os.replace(tmp, lf)
+    if gone != set(silent_stems(song)):
+        save_mark(song, silent_stems=sorted(gone))
     return out
+
+
+def silent_stems(song: Path) -> list:
+    """The song's stems that had no sound: deleted by Scan (the "silent_stems" mark), or an old one still waiting in
+    Stem App/Silent stems."""
+    tags = set(mark_of(song).get("silent_stems") or [])
+    for typ in ("drm", "ton", "vox"):
+        f = stem_path(song, typ)
+        if f and "Silent stems" in str(f.parent):
+            tags.add(typ)
+        elif f:
+            tags.discard(typ)  # a new split brought it back
+    return sorted(tags)
 
 
 def scan_bar1(song: Path, b, d, firsts: dict | None = None, hits=None, early: float = 0.12, snap: float = 0.07):
@@ -4288,7 +4349,8 @@ def _after_clips(s, r, answers, pre, flags, b, note, t0, t1, took):
         tray_step(r, "clips", "ok")
         # Andy's grill Dec 21 02:05-02:08: no Easy/Check/Hard piles; every flag is a Problem mark with its reason
         # (kept as pile "hard" so old lists still sort it first), no flag = no mark
-        pile = {"pile": "hard" if flags else "easy", "pile_why": list(flags), "choices": []}
+        flags, notes = split_flags(flags)  # Andy 23:24 Dec 23: only must-fix flags are Problem marks
+        pile = {"pile": "hard" if flags else "easy", "pile_why": list(flags), "choices": [], "notes": notes}
         try:  # the app's own markers, so his Confirm can score them (earn it by score, Andy 18:14)
             import earn
             earn.keep_guess(s)
@@ -4535,13 +4597,14 @@ def grid_for_drop(song: Path, drop: float, fresh=None) -> str | None:
 
 def _stem_flags(s, levels=None):
     flags = []
-    for typ in ("drm", "vox", "ton"):
-        f = stem_path(s, typ)
-        if f and "Silent stems" in str(f.parent):
-            if typ == "vox":  # Andy 2026-12-12: a silent vox means an instrumental: tag it, no flag
-                save_mark(s, instrumental=True)
-            else:
-                flags.append(f"silent {typ}")
+    if "vox" in silent_stems(s) and not mark_of(s).get("instrumental"):
+        save_mark(s, instrumental=True)  # Andy 2026-12-12: a silent vox means an instrumental: tag it, no flag
+    # a silent Drums or Tonal stem is no Problem mark (Andy 23:24 Dec 23: marks only for must-fix); its header greys.
+    # A stem that is simply not there (never split, lost in a move) is one.
+    quiet, mk = set(silent_stems(s)), mark_of(s)
+    for typ in ("drm", "ton", "vox"):
+        if typ not in quiet and not stem_path(s, typ) and not (typ == "vox" and mk.get("instrumental")):
+            flags.append(f"{typ} stem missing")
     flags += gain_flags(s, levels)
     flags += stem_length_flags(s)
     return flags

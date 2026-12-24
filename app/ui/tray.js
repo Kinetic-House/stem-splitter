@@ -556,7 +556,7 @@ const TOPICS_JS = ['meter', 'tempo', 'drop', 'section', 'intro', 'key'];
 function openTopics(x) { // same reading as the server's topics_of, minus what he already answered
   const so = x && S.qs && S.qs.open && S.qs.open[x.rel]; if (so) return so.filter((t) => !(x.asked || []).includes(t));  // the server's list knows which markers earned it (Andy 18:14)
   const got = new Set();
-  for (let w of (x.pile_why || []).concat(x.flags || [])) { w = w.toLowerCase();
+  for (let w of (x.pile_why || []).concat(x.flags || [], x.notes || [])) { w = w.toLowerCase();
     if (w.includes('12/8') || w.includes('in 4 or in 3')) got.add('meter'); else if (w.startsWith('key')) got.add('key');
     else if (w.includes('tempo') || w.includes('70 or 140') || (w.includes('half') && w.includes('double'))) got.add('tempo');
     else if (w.startsWith('section')) got.add('section'); else if (w.includes('drop') || w.includes('1.1.1') || w.includes('the one') || w.includes('groove') || w.startsWith('count')) got.add('drop'); }

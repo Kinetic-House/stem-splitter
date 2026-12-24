@@ -248,10 +248,12 @@ def file_now(paths=None, genres: dict | None = None) -> dict:
         p = Path(p)
         if p.exists() and not os.environ.get("STEMAPP_NO_LOSSLESS") and E.settings().get("losslessCheck") != "Off":
             lc = lossless.check(p)
-            if not lc["ok"]:  # a FLAC made from an MP3 (its top end cut off like a wall)
+            if not lc["ok"]:  # a FLAC made from an MP3: its top end cut off like a wall AND flickering under it
                 to_problems(p, "not lossless")
                 rows.append({"old": str(p), "new": None, "skipped": "not lossless", "step": "skipped", "cutoff": lc["cutoff"]})
                 continue
+        else:
+            lc = {}
         try:
             r = filing.file_songs([str(p)], online=online, genres=genres)
         except Exception as e:  # noqa: BLE001
@@ -264,6 +266,8 @@ def file_now(paths=None, genres: dict | None = None) -> dict:
                 rel = E.path_to_rel(Path(row["new"]))
                 d["songs"][rel] = {"at": time.time(), "from": row["old"], "genre_from": row.get("genre_from"),
                                    "undo": r.get("undo")}
+                if lc.get("maybe"):  # a wall alone: kept, with a small mark in the Quality column (Andy 22:47 Dec 23)
+                    d["songs"][rel]["maybe_mp3"] = lc.get("cutoff")
                 d["skipped"].pop(row["old"], None)
                 if _wants_scan(row):
                     d["pending"] = sorted(set(d["pending"]) | {rel})
@@ -439,6 +443,8 @@ def _row(kind: str, status: str, name: str, where: str, **kw) -> dict:
     p = Path(kw["path"]) if kw.get("path") else (E.rel_to_path(kw["rel"]) if kw.get("rel") else None)
     if p is not None:
         kw.setdefault("quality", "Not lossless" if kw.get("why") == "not lossless" or "Not lossless" in p.parts else quality(p))
+        if kw.pop("maybe_mp3", None):  # a wall but no flicker: kept, marked
+            kw["quality"] += " · maybe MP3"
         kw.setdefault("mtime", _mt(p))
     if kw.get("path") and str(where).startswith("Soulseek › "):
         kw.setdefault("from", where.split(" › ", 1)[1])
@@ -524,11 +530,11 @@ def _view_now() -> dict:
             continue
         i, word = step_of(r, x, m)
         if i >= 3:
-            rows.append(_row("song", "Completed", name, where, rel=r, new=new,
+            rows.append(_row("song", "Completed", name, where, rel=r, new=new, maybe_mp3=(d["songs"].get(r) or {}).get("maybe_mp3"),
                              why="scanning" if word == "Scanning" else ("" if new else "waiting for your “scan”")))
         else:
             why = "splitting" if word == "Splitting stems" else "filed, splitting next" if new else "waiting for your “scan”"
-            rows.append(_row("song", "Processing", name, where, rel=r, new=new, why=why))
+            rows.append(_row("song", "Processing", name, where, rel=r, new=new, why=why, maybe_mp3=(d["songs"].get(r) or {}).get("maybe_mp3")))
     counts = {k: sum(1 for x in rows if x["status"] == k) for k in STATUS}
     out = {"complete": str(dd["complete"]), "incomplete": str(dd["incomplete"]), "found": dd["complete"].is_dir(),
            "rows": rows, "counts": counts, "statuses": STATUS, "auto": auto, "scan": scan_on(),  "skipElectronic": "Electronic" in scan_skip(), "genres": genres(),
@@ -537,13 +543,26 @@ def _view_now() -> dict:
     return out
 
 
+_WAKE = threading.Event()
+
+
+def refresh() -> dict:
+    """Right-click the Downloads tab > Refresh (Andy 22:41 Dec 23): look at Soulseek's folder now, not in 15 s."""
+    _VIEW["at"] = 0.0
+    _WAKE.set()
+    view()
+    return {"ok": True}
+
+
 def start_loop():
-    """Andy 02:48 + 02:58 Dec 23: file on open, then each download about 30 s after Soulseek finishes it."""
+    """Andy 02:48 + 02:58 Dec 23 (again in the pipeline grill, 22:41): look at Soulseek's folder when the app opens,
+    then every EVERY s (a download is filed about 30 s after Soulseek finishes it), or at once on Refresh."""
     move_old_damaged()
     view()  # start working out the Downloads list now, so the tab is ready sooner
 
     def loop():
         while True:
+            _WAKE.clear()
             STATE["busy"] = True
             try:
                 if auto_on():
@@ -553,5 +572,5 @@ def start_loop():
                 STATE["error"] = str(e)
                 E._log(f"Downloads: look failed ({e})")
             STATE.update(busy=False, looked=time.time())
-            time.sleep(EVERY)
+            _WAKE.wait(EVERY)
     threading.Thread(target=loop, daemon=True).start()

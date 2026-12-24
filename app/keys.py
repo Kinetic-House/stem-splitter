@@ -8,6 +8,9 @@
   multiple-choice options in the song view. His pick always wins and Scan never changes it.
 - Was (2026-12-11 to 12-23): Mixed In Key first, Keysh a second opinion that flagged real clashes.
 - Chord vote (Andy 2026-12-16): only a hint in the key check ("chords say X"); it never changes the key.
+- CHORD-FIT SWITCH (Andy 23:23 UTC Dec 23, pipeline grill): when Keysh is unsure (under 0.5) AND the song's chords
+  (one per bar, from the Tonal stem) don't fit Keysh's key, the key becomes the one they fit (chord_fit), and the
+  song is no longer ⚑ Unsure. Keysh's other picks (runner-up, relative) win a tie. Andy's pick never changes.
 """
 from __future__ import annotations
 
@@ -201,6 +204,46 @@ def with_chords(d: dict, v: dict | None) -> dict:
     return out
 
 
+FIT_LOW = 0.7    # Keysh's key fits the chords worse than this: they don't fit
+FIT_GOOD = 0.85  # the chords' own key must fit at least this well ...
+FIT_GAIN = 0.15  # ... and this much better than Keysh's
+
+
+def bar_chords(song: Path) -> list:
+    """The chord of each bar of the song (most heard, from the Tonal stem), 'N' where nothing plays."""
+    import chords as CH
+    ton = E.stem_path(song, "ton")
+    if not ton or "Silent stems" in str(ton.parent):
+        return []
+    ch, t = E._chord_frames(ton)
+    _, d, _ = E.beats_for(song)
+    d = [float(x) for x in d]
+    return CH.bar_chords(ch, t, d) if len(d) > 4 else []
+
+
+def chord_fit(d: dict, bars: list) -> dict:
+    """decide()'s answer switched to the key the chords fit, when Keysh is unsure and its key doesn't fit them
+    (Andy 23:23 Dec 23). Returns a new dict; unchanged when the rule doesn't apply."""
+    import chords as CH
+    if not d.get("unsure") or len([c for c in bars if c and c != "N"]) < 8:
+        return d
+    here = CH.fit(bars, d["key"])
+    if here >= FIT_LOW:
+        return d
+    pref = [o["key"] for o in d.get("options") or []]
+    keys = pref + [CH.key_name(pc, md) for pc in range(12) for md in ("maj", "min")]
+    best = max(keys, key=lambda k: (CH.fit(bars, k), k in pref))  # max keeps the first of equals: Keysh's picks first
+    got = CH.fit(bars, best)
+    if got < FIT_GOOD or got - here < FIT_GAIN:
+        return d
+    best = sharp(best)
+    out = dict(d, key=best, unsure=False, keysh_key=d["key"], fit={"keysh": here, "chords": got},
+               why=d["why"].split(":")[0] + f": the chords fit {best} ({got:.2f}) better than {d['key']} ({here:.2f})")
+    if all(parse(o["key"]) != parse(best) for o in out.get("options") or []):
+        out["options"] = [{"key": best, "label": "fits the chords"}] + list(out.get("options") or [])
+    return out
+
+
 def check(song: Path, ks: dict | None = None) -> dict | None:
     """Run the key check for one song, store it in its mark, and return the result (None if Keysh isn't there).
     ks: Keysh's answer already worked out in a worker process."""
@@ -216,8 +259,12 @@ def check(song: Path, ks: dict | None = None) -> dict | None:
         d = with_chords(d, chord_vote(song))
     except Exception:  # noqa: BLE001  the vote is a helper: without it the old rules stand
         pass
+    try:
+        d = chord_fit(d, bar_chords(song))
+    except Exception as e:  # noqa: BLE001
+        E._log(f"{song.name}: chord fit skipped ({e})")
     kw = {"key_check": {**ks, "mik": mik, **{k: d[k] for k in ("why", "relation", "options", "unsure")},
-                        "chords": d.get("chords")}}
+                        "chords": d.get("chords"), **({"fit": d["fit"], "keysh_key": d["keysh_key"]} if d.get("fit") else {})}}
     if not m.get("key_by_andy"):  # Andy's pick never changes
         kw["key"] = d["key"]
     E.save_mark(song, **kw)

@@ -61,6 +61,33 @@ def era_of(year: int | None) -> str | None:
     return f"{d % 100:02d}'s" if d < 2000 else f"{d}'s"
 
 
+REMIX_RE = re.compile(r"\s*[\(\[]\s*(?P<who>[^()\[\]]+?)\s+(?:re-?mix|rmx|bootleg|flip|refix|rework)\s*[\)\]]\s*$", re.I)
+NOT_A_REMIXER = re.compile(r"^(?:original|extended|club|radio|album|single|dub|instrumental|vocal|official|the|a|\d+)$", re.I)
+
+
+def remix_of(title: str) -> tuple[str, str] | None:
+    """Andy's grill Dec 23 23:19 UTC + 23:59: "Song (Kaytranada Remix)" -> ("Kaytranada", "Song"): a remix is named
+    "Remixer - Song", with no remix marker. None when the title names no remixer ("(Remix)", "(Extended Mix)")."""
+    m = REMIX_RE.search(title or "")
+    if not m:
+        return None
+    who = m.group("who").strip(" -")
+    who = re.sub(r"^(?:feat\.?|ft\.?)\s+", "", who, flags=re.I)
+    base = title[:m.start()].strip(" -")
+    if not who or not base or NOT_A_REMIXER.match(who):
+        return None
+    return who, base
+
+
+def year_of_tag(t: dict) -> int | None:
+    """The year in a file's own date tag (a remix's release year), else None."""
+    for k in ("date", "year", "originaldate", "tdrc"):
+        m = re.search(r"(19|20)\d\d", str(t.get(k) or ""))
+        if m:
+            return int(m.group(0))
+    return None
+
+
 def era_of_folder(name: str) -> bool:
     """True for a top-level era folder of the new layout ("70's", "2000's", "Unknown era")."""
     return name == "Unknown era" or bool(re.fullmatch(r"\d0's|\d{3}0's", name))

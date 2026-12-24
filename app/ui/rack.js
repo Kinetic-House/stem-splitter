@@ -223,7 +223,7 @@ function rkStemMenu(tag, row) {
 }
 function rkStemClose() { const el = $('#rkstem'); if (el) el.style.display = 'none'; }
 document.addEventListener('contextmenu', (e) => {
-  const row = e.target.closest && e.target.closest('#stemcol .stem'); if (!row) return;
+  const row = e.target.closest && e.target.closest('#stemcol .stem:not(.gone)'); if (!row) return;
   if (rkStemMenu(row.dataset.clip, row)) { e.preventDefault(); e.stopPropagation(); }
 }, true);
 document.addEventListener('pointerdown', (e) => { if (!e.target.closest || !e.target.closest('#rkstem')) rkStemClose(); }, true);

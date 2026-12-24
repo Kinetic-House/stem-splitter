@@ -11,6 +11,9 @@ async function dlLoad(quiet) {
   try { S.dl = await api('/api/downloads'); } catch (x) { if (!quiet) status(x.message, 4000); return; }
   if (S.panel === 'downloads') { dlRender(); if (typeof shellRender === 'function') shellRender(); }
 }
+// Andy 22:41 Dec 23: the app looks at Soulseek's folder on open (and every 15 s); right-click the Downloads tab to look now
+document.addEventListener('contextmenu', (e) => { const b = e.target.closest && e.target.closest('[data-rp="downloads"]'); if (!b) return; e.preventDefault();
+  showCtx([['Refresh <span class="mut">look at Soulseek\'s folder now</span>', async () => { status('Looking at Soulseek\'s folder…', 2000); await api('/api/downloads/refresh', {}, true).catch(() => null); setTimeout(() => dlLoad(true), 1500); }]], e); });
 const DL_ORDER = { Downloading: 0, Processing: 1, Completed: 2, Problem: 3 };
 function downloadsHtml() { return '<div class="rpbody"></div>'; }
 // The same list as the Library (songlist.js): Andy's grill Dec 24 00:56-02:16. No Progress, Quality or Soulseek folder

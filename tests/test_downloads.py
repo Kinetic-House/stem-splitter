@@ -95,8 +95,15 @@ def test_downloading_folder_and_problems(tmp_path, monkeypatch):
     x = np.random.default_rng(1).standard_normal(n)
     X = np.fft.rfft(x)
     X[np.fft.rfftfreq(n, 1 / sr) > 16000] = 0
+    y = np.fft.irfft(X, n)
+    rng, f = np.random.default_rng(2), np.fft.rfftfreq(1152, 1 / sr)
+    for i in range(0, n - 1152, 1152):  # an MP3's flicker under the wall: the top band off in some frames
+        if rng.random() < 0.3:
+            Y = np.fft.rfft(y[i:i + 1152])
+            Y[(f > 13000) & (f < 16000)] = 0
+            y[i:i + 1152] = np.fft.irfft(Y, 1152)
     fake = dl / "01 - Fake Band - Fake.flac"
-    sf.write(str(fake), (np.fft.irfft(X, n) * 0.05).astype("float32"), sr)
+    sf.write(str(fake), (y * 0.05).astype("float32"), sr)
     import os
     import time
     old = time.time() - 120
