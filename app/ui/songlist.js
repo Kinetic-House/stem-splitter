@@ -19,8 +19,12 @@ const SL_TAGS = ['bpm', 'key', 'chords', 'genre', 'drums', 'feel'];
 const SL_HEAD = { status: 'Status', scan: 'Scan', bpm: 'BPM', key: 'Key', feel: 'Time', chords: 'Chords', drums: 'Drums', genre: 'Genre', date: 'Date Modified' };
 const SL_TIP = { bpm: 'Live tag Tempo', key: 'Live tag Key · blue major, red minor', chords: 'Live tags Chords and Chord names · one box per part, in the part’s colour · hover: numbers, then the specific chords · right-click this heading to switch what the row shows',
   genre: 'Live tag Genre', drums: 'Live tag Groove', feel: 'Live tag Time', date: 'The song’s last change: downloaded, filed, scanned, set or exported (hover a date: which)' };
-// process order per tab (Problem last)
-const SL_ORDER = { home: ['Ready', 'Not scanned', 'Set', 'Exporting', 'Exported', 'Problem'], downloads: ['Downloading', 'Processing', 'Problem'], export: ['Set', 'Exporting', 'Exported'] };
+// The status words of the Library and Exports lists, in one place (Dec 24 architecture review idea 2): libStatus
+// (tray.js), the Exports list (shell.js), the main button (maingo.js) and the status menu all use these.
+const ST = { ready: 'Ready', notScanned: 'Not scanned', set: 'Set', exporting: 'Exporting', exported: 'Exported', problem: 'Problem' };
+// process order per tab (Problem last). Downloads' order comes from the server with its rows (downloads.STATUS).
+const SL_ORDER = { home: [ST.ready, ST.notScanned, ST.set, ST.exporting, ST.exported, ST.problem], export: [ST.set, ST.exporting, ST.exported] };
+const slOrder = (tab) => tab === 'downloads' ? ((S.dl && S.dl.statuses) || []) : SL_ORDER[tab] || [];
 const slTab = (t) => (t === 'downloads' || t === 'export' ? t : 'home');
 const slShown = (ks, hidden) => ks.filter((k) => !hidden.includes(k));
 // the tag block's width, gaps included
@@ -38,15 +42,15 @@ const SL_NOSCAN = ['scan'];  // Downloads and Exports have no Scan column
 function slVars(tab, c, hidden) { return `--cols:${slCols(tab, c, hidden)};--minw:${slMinW(tab, c, hidden)}px`; }
 // Status heading: "Status" in process order, or "Status: Set" while that status is on top
 S.stTop = JSON.parse(localStorage.getItem('stemapp.stTop') || '{}');
-function slStTop(tab) { const t = S.stTop[slTab(tab)]; return SL_ORDER[slTab(tab)].includes(t) ? t : ''; }
-function slStCycle(tab) { const o = SL_ORDER[slTab(tab)].slice(1), i = o.indexOf(slStTop(tab)); S.stTop[slTab(tab)] = i + 1 < o.length ? o[i + 1] : '';  // the first step is on top already
+function slStTop(tab) { const t = S.stTop[slTab(tab)]; return slOrder(slTab(tab)).includes(t) ? t : ''; }
+function slStCycle(tab) { const o = slOrder(slTab(tab)).slice(1), i = o.indexOf(slStTop(tab)); S.stTop[slTab(tab)] = i + 1 < o.length ? o[i + 1] : '';  // the first step is on top already
   localStorage.setItem('stemapp.stTop', JSON.stringify(S.stTop)); }
 // right-click the Status heading: a menu of every status on this tab; pick one to bring it to the top (Andy Dec 24)
 function slStPick(tab, st) { S.stTop[slTab(tab)] = st; localStorage.setItem('stemapp.stTop', JSON.stringify(S.stTop));
   if (tab === 'downloads') { S.dlSort = null; return dlRender(); }
   if (tab === 'export') { S.xSort = null; return xvRender(); }
   S.lsort = null; S.trayKey = null; listChanged(); renderTray(); }
-function slStMenu(tab, e) { const o = SL_ORDER[tab], top = slStTop(tab), mark = (on) => on ? '✓ ' : '&nbsp;&nbsp;&nbsp;';
+function slStMenu(tab, e) { const o = slOrder(tab), top = slStTop(tab), mark = (on) => on ? '✓ ' : '&nbsp;&nbsp;&nbsp;';
   showCtx([['Statuses · pick one to show first', null], ...o.map((s) => [mark(s === top || (!top && s === o[0])) + esc(s), () => {
     const t = $('[data-rp="home"]'); if (tab === 'home' && t && !t.classList.contains('on') && S.panel !== 'home') t.click();  // open the Library, then show that status first
     slStPick(tab, s === o[0] ? '' : s); }])], e); }
@@ -58,7 +62,7 @@ document.addEventListener('mouseover', (e) => { const h = e.target.closest && e.
   clearTimeout(slStTimer); slStTimer = setTimeout(() => { if (!h.isConnected || !h.matches(':hover') || $('#ctx').style.display === 'block') return; const r = h.getBoundingClientRect(); slStMenu('home', { clientX: r.left, clientY: r.bottom + 2 }); }, 500); });
 document.addEventListener('mouseout', (e) => { const h = e.target.closest && e.target.closest('[data-rp="home"]'); if (h && !h.contains(e.relatedTarget)) clearTimeout(slStTimer); });
 // rank of a status in the list: the picked status first, then process order
-function slStRank(tab, st) { const o = SL_ORDER[slTab(tab)], top = slStTop(tab), i = o.indexOf(st); return st === top ? -1 : i < 0 ? o.length : i; }
+function slStRank(tab, st) { const o = slOrder(slTab(tab)), top = slStTop(tab), i = o.indexOf(st); return st === top ? -1 : i < 0 ? o.length : i; }
 // header cells: ar(k) = the sort arrow for column k; every column is drawn, a hidden one is hidden by the list's h-<key> class
 function slHeadHtml(tab, ar, hidden = []) {
   const top = slStTop(tab), grip = (k) => `<i class="colgrip" data-col="${k}" title="Drag to resize"></i>`;

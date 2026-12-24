@@ -548,8 +548,12 @@ def _view_now() -> dict:
             rows.append(_row("song", "Problem", name, where, rel=r, why=("damaged" if "decode" in fl or "damaged" in fl else fl)[:80]))
             continue
         word = step_of(r, x, m)[1]
-        why = "splitting" if word == "Splitting stems" else "filed, splitting next"
-        rows.append(_row("song", "Processing", name, where, rel=r, new=True, why=why, maybe_mp3=(d["songs"].get(r) or {}).get("maybe_mp3")))
+        splitting = word == "Splitting stems"
+        why = "splitting" if splitting else "filed, splitting next"
+        # next: what the main button does with the row (Dec 24 architecture review idea 2: the page reads this, never
+        # the hover words). "split" = filed, waiting for its split and scan. Rows still downloading, filing, splitting
+        # or needing Andy carry none.
+        rows.append(_row("song", "Processing", name, where, rel=r, new=True, why=why, next=None if splitting else "split", maybe_mp3=(d["songs"].get(r) or {}).get("maybe_mp3")))
     counts = {k: sum(1 for x in rows if x["status"] == k) for k in STATUS}
     out = {"complete": str(dd["complete"]), "incomplete": str(dd["incomplete"]), "found": dd["complete"].is_dir(),
            "rows": rows, "counts": counts, "statuses": STATUS, "auto": auto, "scan": scan_on(),  "skipElectronic": "Electronic" in scan_skip(), "genres": genres(),
