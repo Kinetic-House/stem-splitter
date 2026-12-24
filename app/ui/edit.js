@@ -79,7 +79,7 @@ function showLock() { const b = $('#lockbtn'); if (!b) return; const ch = S.dirt
   // Andy 22:08 Dec 16: Set is a lock icon, yellow when set, grey (open) when not; clicking the grey lock sets the song.
   // Setting it here doesn't train the app: the library's lightbulb does (Andy 22:04).
   else if (isSet()) { b.classList.add('on', 'ico', 'lk'); b.innerHTML = LOCK_SVG(true); b.setAttribute('aria-label', 'Set'); b.title = 'Set\nA change waits here until you set it again (Enter)'; }
-  else { b.classList.add('off', 'ico', 'lk'); b.innerHTML = LOCK_SVG(false); b.setAttribute('aria-label', 'Set this song'); b.title = 'Not set\nClick: set this song (Scan learns from it)'; }
+  else { b.classList.add('off', 'ico', 'lk'); b.innerHTML = LOCK_SVG(false); b.setAttribute('aria-label', 'Set this song'); b.title = 'Not set\nClick: set this song'; }
   const c = $('#chglist'); if (c) { if (!n) c.classList.remove('open'); else c.innerHTML = '<b>Not saved yet</b>' + ch.map((x) => `<div>• ${esc(x)}</div>`).join('') + (S.tf ? '<div>• tempo + time</div>' : '') + '<button class="tb" id="revertbtn" title="Throw away the unsaved changes">Revert</button>'; } }
 const LOCK_SVG = () => ic('save', 16);  // Set = arrow down onto a line: grey not set, orange unsaved changes, yellow set
 async function setSong(force) {  // the orange tag / Enter: save the edits and mark the song Set (force: the grey lock, nothing changed)

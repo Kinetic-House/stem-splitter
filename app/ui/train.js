@@ -183,7 +183,7 @@ function tBar() { const mid = $('#sbmid'); let el = $('#tqbar'); const on = tSon
   if (!on) { if (el) el.remove(); return; } if (!mid) return;
   if (!el) { el = document.createElement('span'); el.id = 'tqbar'; mid.prepend(el); el.addEventListener('click', (e) => { const b = e.target.closest('[data-ta]'); if (!b) return; if (b.dataset.ta === 'next') trainEnter(true); else trainConfirm(); }); }
   const si = S.tstep || 0, last = tNext(si) == null, q = tRegionsOnly() ? 'Are the fills right?' : (TQUESTION[si] || 'Is this step right?');
-  const h = `<span class="tqq">${q}</span><button class="tb go" data-ta="${last ? 'confirm' : 'next'}" title="${last ? 'Set this song (Enter)\nSaves everything, Scan learns from it, opens the next song' : 'Next step (Enter)'}">${last ? 'Set this song' : 'Next'} ↵</button>`;
+  const h = `<span class="tqq">${q}</span><button class="tb go" data-ta="${last ? 'confirm' : 'next'}" title="${last ? 'Set this song (Enter)\nSaves everything, opens the next song' : 'Next step (Enter)'}">${last ? 'Set this song' : 'Next'} ↵</button>`;
   if (el.innerHTML !== h) el.innerHTML = h; }
 function trainPanel() {
   if (!trainOn()) { tBar(); return; } const p = tpanelEl(), rel = S.song, ok = !!(S.info && S.infoRel === rel), r = trec(rel); tBar();
@@ -539,11 +539,11 @@ document.addEventListener('pointerdown', (e) => { if (!tSong() || S.tstep !== 1 
 document.addEventListener('contextmenu', (e) => { const r = e.target.closest && e.target.closest('#tray .lrow[data-rel]'); if (!r || e.target.closest('input')) return; e.preventDefault(); const rel = r.dataset.rel, x = trec(rel);
   // Andy's card 17:15 Dec 24: no "Send to Export" here any more; set songs show on Exports and the orange Export button sends them
   showCtx([
-    [x.added || x.left_open ? 'Scan learns from it again' : 'Scan learns from it', async () => { try { await api('/api/train/add', { rels: [rel], on: true }); trecSet(rel, { added: true, left_open: false, confirmed_at: null }); toast('Added: Scan learns from it.'); listChanged(); renderTray(); } catch (y) { toast(y.message); } }],
-    x.added ? ['Scan stops learning from it', async () => { try { await api('/api/train/add', { rels: [rel], on: false }); trecSet(rel, { added: false }); listChanged(); renderTray(); } catch (y) { toast(y.message); } }] : null,
+    // Andy's card 17:15 Dec 24 (unify idea 4): "Scan learns from it" / "Scan stops learning from it" are gone; Scan
+    // stopped learning from set songs on Dec 21 (Teach Scan gone)
     // Delete (was Remove; Andy 05:42 Dec 18 "delete it from everywhere"): a picked song deletes every picked song, any other just this one
     // Andy 08:09 Dec 16: Rescan from scratch, for this song or every picked song (set songs too; backed up, undo from the folder's right-click)
-    null, ['History', () => setTimeout(() => undoListOpen(rel), 0)],  // Andy 06:05 Dec 24: the song's whole life (idea 5)
+    ['History', () => setTimeout(() => undoListOpen(rel), 0)],  // Andy 06:05 Dec 24: the song's whole life (idea 5)
     [(n => `Rescan ${n > 1 ? n + ' songs' : 'this song'} from scratch…`)(S.ticked && S.ticked.has(rel) ? S.ticked.size : 1), () => rescanSongs(S.ticked && S.ticked.has(rel) ? [...S.ticked] : [rel])],
     [(n => `<span style="color:var(--bad)">Delete ${n > 1 ? n + ' songs' : 'this song'} from everywhere…</span>`)(S.ticked && S.ticked.has(rel) ? S.ticked.size : 1), () => (typeof railsOn === 'function' && railsOn() && rel === S.song && !(S.ticked && S.ticked.has(rel)) ? rlSkip('remove') : removeSongs(S.ticked && S.ticked.has(rel) ? null : rel))]], e); }, true);  // the song being learned: Learn moves on after
 // Andy 00:48 Dec 15: in the Start step a right-click anywhere on the waveform sets The One, the Intro or the Pickup there
