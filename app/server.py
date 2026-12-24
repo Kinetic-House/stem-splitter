@@ -129,6 +129,9 @@ class H(BaseHTTPRequestHandler):
                 self._json(E.song_version(q["rel"], int(q["i"])))
             elif u.path == "/api/checksongs":
                 self._json({"check": E.check_songs(q.get("folder", ""))})
+            elif u.path == "/api/outline/fine":  # the song view's quick outline while the audio unpacks (Andy Dec 24)
+                import outline as OL
+                self._json(OL.fine(E.rel_to_path(q["rel"])))
             elif u.path == "/api/song/heard":  # what Scan heard (slow part of a song's details)
                 E.page_busy()
                 self._json(E.heard(q["rel"]))
