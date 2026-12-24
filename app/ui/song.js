@@ -907,7 +907,7 @@ async function onWaveDbl(e) {
     if (k >= 0) { if (Date.now() - (S.madeAt || 0) < 600) return; return removeMarker('w' + k); } } // a double-click on the pseudo-marker keeps the marker its first click made
   if (!S.warp) { // no warp yet (the batch hasn't reached this song): build the grid the batch would, then add the marker
     const t0 = secAt(xToBeat(e.clientX)); toast('Building the grid from Bar 1…', 8000);
-    S.edit.drop = dropTime(); S.edit.regrid = true; S.dirty = true; await saveSong(true);
+    S.edit.drop = dropTime(); S.edit.regrid = true; S.dirty = true; await saveSong(true, true);  // grid only: building a grid is not a Set (Dec 24)
     if (!S.warp) return toast('Couldn\'t build a grid for this song.');
     return addWarpAt(beatAt(t0));
   }
