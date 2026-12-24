@@ -12,6 +12,7 @@ import json
 import os
 import re
 import sys
+import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
@@ -26,6 +27,33 @@ HERE = Path(__file__).resolve().parent
 
 
 _GONE = (ConnectionResetError, BrokenPipeError, ConnectionAbortedError)
+
+
+def warm_up():
+    """Andy 17:09 Dec 24 ("why does loading songs take so long when reloading app?"): right after a restart the first
+    Lab list took 8 s, the training list 4 s and each era's song list up to 0.5 s, and a reloaded page waits for them
+    before it reopens his song. The server works them out once in the background as it starts, so the page finds
+    them kept. Read-only: the same answers the page asks for, nothing saved."""
+    import time
+    import testruns
+    import train
+    t0 = time.time()
+    steps = [("tree", E.tree), ("tray", E.tray_view), ("tests", testruns.view), ("train", lambda: train.view(""))]
+    for name, fn in steps:
+        try:
+            fn()
+        except Exception as e:  # noqa: BLE001
+            E._log(f"Warm-up: {name} failed ({e})")
+    try:  # every top folder's song list (the rows are shared, so the later folders are quick)
+        tops = [f["rel"] for f in E.tree()["folders"] if f.get("depth") == 1]
+    except Exception:  # noqa: BLE001
+        tops = []
+    for rel in tops:
+        try:
+            E.library(rel)
+        except Exception as e:  # noqa: BLE001
+            E._log(f"Warm-up: song list {rel} failed ({e})")
+    print(f"Warm-up done in {time.time() - t0:.1f} s ({len(tops)} folders)", flush=True)
 
 
 class Server(ThreadingHTTPServer):
@@ -539,4 +567,5 @@ if __name__ == "__main__":
     import downloads
     downloads.migrate_settings()  # the merged "Split and scan new songs" switch starts Off (Andy, Dec 23)
     downloads.start_loop()  # Soulseek's finished downloads file themselves on open and as they finish (Andy Dec 23)
+    threading.Thread(target=warm_up, daemon=True).start()
     srv.serve_forever()

@@ -123,12 +123,8 @@ function wrapHooks() {
     e.dataTransfer.setData('text/plain', JSON.stringify({ batch: rels })); e.dataTransfer.effectAllowed = 'copy';
     const z = $('#xbatch'); if (z) z.classList.add('ready'); });
   tray.addEventListener('dragend', () => { const z = $('#xbatch'); if (z) z.classList.remove('ready', 'over'); const t = $('[data-rp="export"]'); if (t) t.classList.remove('over'); });
-  // Andy's grill Dec 23 (Q4): drop a Library song on the Exports tab = send it to Live now (set songs only); the orange
-  // Export button too (Andy 01:57 Dec 24)
-  const rp = $('#rpanel'); rp.addEventListener('dragover', (e) => { const t = e.target.closest && e.target.closest('[data-rp="export"], #rpgo:not([hidden])'); if (!t) return; e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; t.classList.add('over'); });
-  rp.addEventListener('dragleave', (e) => { const t = e.target.closest && e.target.closest('[data-rp="export"], #rpgo:not([hidden])'); if (t) t.classList.remove('over'); });
-  rp.addEventListener('drop', (e) => { const t = e.target.closest && e.target.closest('[data-rp="export"], #rpgo:not([hidden])'); if (!t) return; e.preventDefault(); e.stopPropagation(); t.classList.remove('over');
-    let d; try { d = JSON.parse(e.dataTransfer.getData('text/plain') || '{}'); } catch (x) { return; } const rels = d.batch || d.rels || []; if (rels.length) sendToLive(rels); });
+  // Andy's card Dec 24 17:15 (thread "Find parts of the app to unify", idea 1): songs go to Live ONLY from the orange
+  // Export button on Exports (it asks first). Dropping a song on the Exports tab no longer sends it.
 }
 // the volume and metronome buttons sit in the song bar, just left of play/stop (Andy v21)
 function lvIntoSongbar() { if (!S.lvEls) S.lvEls = [$('#lvvol'), $('#lvmet')];  // kept by reference: a rebuilt song bar would drop them
@@ -401,8 +397,8 @@ function xvHtml() {
   rkExpLoad(); sentLoad(); const V = S.sentV || { sent: [], queue: [] }, un = unsentRels(), c = colW();
   const nm = (rel) => { const d = libItem(rel); return d ? [d.title || d.name, d.artist || ''] : [shortName(rel), '']; };
   const tags = (x) => !x ? '' : !V.tags ? 'Live tags off' : x.tagged ? 'Live tags on' : V.live_open ? 'Live tags wait: Live is open' : 'Live tags go on next';
-  // Andy's grill Dec 24 (01:57): Exports is the Library's set songs (Set > Exporting > Exported), same columns; a set
-  // song gets here by right-click > Send to Export or by dragging it onto the Exports tab
+  // Andy's grill Dec 24 (01:57): Exports is the Library's set songs (Set > Exporting > Exported), same columns; every
+  // set song shows here by itself, and the orange Export button is the one way to send them (Andy's card 17:15 Dec 24)
   const all = (V.queue || []).map((r) => ({ rel: r, st: ST.exporting, at: Date.now() / 1000 }))
     .concat((V.sent || []).map((x) => ({ rel: x.rel, st: ST.exported, at: x.at, x })), un.map((r) => ({ rel: r, st: ST.set, at: (libItem(r) || {}).mtime })));
   S.xCount = all.length; xvNames(all.map((r) => r.rel));
@@ -413,7 +409,7 @@ function xvHtml() {
       rel: r.rel, play: true, title: t, artist: a, songTip: `${r.rel}\nClick: open it below`, d: libItem(r.rel), mtime: r.at,
       dateTip: r.at ? `${r.st} · ${fmtDate(r.at * 1000)}` : '' }); }).join('');
   // Andy's card 06:34 Dec 24: no bottom strip; the main button (top right) exports, the how-to shows only when the list is empty
-  return `<div class="lbody slist h-scan" style="${slVars('export', c, SL_NOSCAN)}">${slHeadHtml('export', slArrow(S.xSort), SL_NOSCAN)}${rows || '<div class="hnote">No set songs yet. Set a song in the Library, then right-click it › Send to Export or drag it onto this tab.</div>'}</div>`;
+  return `<div class="lbody slist h-scan" style="${slVars('export', c, SL_NOSCAN)}">${slHeadHtml('export', slArrow(S.xSort), SL_NOSCAN)}${rows || '<div class="hnote">No set songs yet. Set a song in the Library and it shows up here; the orange Export button sends it to Live.</div>'}</div>`;
 }
 function xvRender() {
   const panes = $('#panes'); if (!panes) return; let v = $('#xview');
