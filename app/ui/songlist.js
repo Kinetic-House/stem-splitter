@@ -17,7 +17,7 @@ const SL_SONG_MIN = 200; // Song · Artist never gets narrower than this
 const SL_LEFT = ['status', 'scan'];  // scan: Lab only (tests.js scanCellHtml)
 const SL_TAGS = ['bpm', 'key', 'chords', 'genre', 'drums', 'feel'];
 const SL_HEAD = { status: 'Status', scan: 'Scan', bpm: 'BPM', key: 'Key', feel: 'Time', chords: 'Chords', drums: 'Drums', genre: 'Genre', date: 'Date Modified' };
-const SL_TIP = { bpm: 'Live tag Tempo', key: 'Live tag Key · blue major, red minor', chords: 'Live tags Chords and Chord names · one box per part, in the part’s colour · hover: numbers, then the specific chords · right-click this heading to switch what the row shows',
+const SL_TIP = { bpm: 'Live tag Tempo', key: 'Live tag Key · blue major, red minor', chords: 'Live tags Chords and Chord names · one box per part, in the part’s colour · hover: numbers, then the specific chords · scroll sideways over the column to see more · right-click this heading to switch what the row shows',
   genre: 'Live tag Genre', drums: 'Live tag Groove', feel: 'Live tag Time', date: 'The song’s last change: downloaded, filed, scanned, set or exported (hover a date: which)' };
 // The status words of the Library and Exports lists, in one place (Dec 24 architecture review idea 2): libStatus
 // (tray.js), the Exports list (shell.js), the main button (maingo.js) and the status menu all use these.
@@ -61,6 +61,12 @@ let slStTimer = 0;
 document.addEventListener('mouseover', (e) => { const h = e.target.closest && e.target.closest('[data-rp="home"]'); if (!h || h.contains(e.relatedTarget)) return;
   clearTimeout(slStTimer); slStTimer = setTimeout(() => { if (!h.isConnected || !h.matches(':hover') || $('#ctx').style.display === 'block') return; const r = h.getBoundingClientRect(); slStMenu('home', { clientX: r.left, clientY: r.bottom + 2 }); }, 500); });
 document.addEventListener('mouseout', (e) => { const h = e.target.closest && e.target.closest('[data-rp="home"]'); if (h && !h.contains(e.relatedTarget)) clearTimeout(slStTimer); });
+// Chords column: swipe sideways (or Shift + wheel) with the mouse over it and every row's chords slide together; up/down still scrolls the list (Andy Dec 24)
+S.chScroll = 0;
+document.addEventListener('scroll', (e) => { const el = e.target; if (!el || !el.classList || !el.classList.contains('c-chords') || el.scrollLeft === S.chScroll) return;
+  S.chScroll = el.scrollLeft; slChSync(); }, true);
+function slChSync() { document.querySelectorAll('.lrow>.c-chords').forEach((c) => { if (c.scrollLeft !== S.chScroll) c.scrollLeft = S.chScroll; }); }
+new MutationObserver(() => { if (S.chScroll) slChSync(); }).observe(document.body, { childList: true, subtree: true });  // rows drawn while scrolling the list start at the same place
 // rank of a status in the list: the picked status first, then process order
 function slStRank(tab, st) { const o = slOrder(slTab(tab)), top = slStTop(tab), i = o.indexOf(st); return st === top ? -1 : i < 0 ? o.length : i; }
 // header cells: ar(k) = the sort arrow for column k; every column is drawn, a hidden one is hidden by the list's h-<key> class
