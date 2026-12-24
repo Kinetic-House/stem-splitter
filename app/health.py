@@ -1,0 +1,83 @@
+"""The library health button (Andy's grill Dec 24 2026, thread "Design an overview button with a slide-out",
+docs/DESIGN.md §36): one percent at the top right, and a slide-out on hover.
+
+- Health = songs Scan has done with no problem mark, out of every song in Music Stems (Andy's card 13:58).
+- Slide-out, problems first (Andy 14:04): Needs you (problem kinds with songs) > Running now > Songs by step > Finished.
+- Each line names the tab and status it opens (Andy's card 14:05: clicking a line opens those songs).
+The Library statuses follow ui/tray.js libStatus (Problem > Exported / Exporting / Set > Not scanned > Ready).
+"""
+from __future__ import annotations
+
+import engine as E
+import jobs
+import status as ST
+
+# Downloads problem reasons (downloads.py "why") -> the words Andy reads
+DL_PROBLEM = {"not lossless": "Not lossless", "damaged": "Damaged files", "no genre": "Needs a genre"}
+LIB_PROBLEM = {"damaged": "Damaged files", "failed": "Scan couldn't finish", "nobeat": "No beat found"}
+LIB_STEPS = ["Not scanned", "Ready", "Set", "Exporting", "Exported"]
+
+
+def lib_status(d: dict, x: dict | None, sending: set) -> tuple[str, str | None]:
+    """(status word, problem kind or None) for one Library song: the rules of ui/tray.js libStatus."""
+    prob = ST.status_of(x)["problem"] if x else None
+    if prob:
+        return "Problem", prob
+    if d.get("locked"):
+        return ("Exported" if x and x.get("exported") else "Exporting" if d["rel"] in sending else "Set"), None
+    return ("Not scanned" if d.get("unscanned") else "Ready"), None
+
+
+def _sending() -> set:
+    try:
+        import rack
+        return set((rack.sent_view() or {}).get("queue") or [])
+    except Exception:  # noqa: BLE001
+        return set()
+
+
+def view() -> dict:
+    lib = E.library("").get("songs") or []
+    trays = {x["rel"]: x for x in E.tray()}
+    sending = _sending()
+    steps = {k: 0 for k in LIB_STEPS}
+    needs: dict[tuple, dict] = {}
+
+    def need(label: str, tab: str, status: str):
+        k = (label, tab)
+        needs.setdefault(k, {"label": label, "n": 0, "tab": tab, "status": status})["n"] += 1
+
+    for d in lib:
+        st, prob = lib_status(d, trays.get(d["rel"]), sending)
+        if prob:
+            need(LIB_PROBLEM.get(prob, "Scan couldn't finish"), "home", "Problem")
+        else:
+            steps[st] += 1
+    dl = {"Downloading": 0, "Processing": 0}
+    try:
+        import downloads
+        # the last Downloads list while it's under 5 minutes old (working a fresh one out takes up to ~50 s on his Mac,
+        # so the button's 30-second poll must not keep one running all the time); older, it asks for a fresh one
+        import time
+        v = downloads._VIEW["out"] if downloads._VIEW["out"] and time.time() - downloads._VIEW["at"] < 300 else downloads.view()
+        for r in v.get("rows") or []:
+            s = r.get("status")
+            if s == "Problem":
+                why = (r.get("why") or "").lower()
+                need(DL_PROBLEM.get(why, "Couldn't file"), "downloads", "Problem")
+            elif s in dl:
+                dl[s] += 1
+    except Exception:  # noqa: BLE001
+        pass
+    total = len(lib)
+    healthy = steps["Ready"] + steps["Set"] + steps["Exporting"] + steps["Exported"]
+    step_rows = [{"label": "Downloading", "n": dl["Downloading"], "tab": "downloads", "status": "Downloading"},
+                 {"label": "Splitting and filing", "n": dl["Processing"], "tab": "downloads", "status": "Processing"},
+                 {"label": "Not scanned", "n": steps["Not scanned"], "tab": "home", "status": "Not scanned"},
+                 {"label": "Ready to check", "n": steps["Ready"], "tab": "home", "status": "Ready"},
+                 {"label": "Set", "n": steps["Set"], "tab": "home", "status": "Set"},
+                 {"label": "Exporting", "n": steps["Exporting"], "tab": "export", "status": "Exporting"},
+                 {"label": "Exported", "n": steps["Exported"], "tab": "export", "status": "Exported"}]
+    return {"total": total, "healthy": healthy, "pct": int(100 * healthy / total) if total else 0,
+            "needs": sorted(needs.values(), key=lambda r: -r["n"]), "steps": [r for r in step_rows if r["n"] or r["label"] != "Exporting"],
+            **jobs.view()}
