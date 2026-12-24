@@ -20,7 +20,7 @@ const SL_HEAD = { status: 'Status', scan: 'Scan', bpm: 'BPM', key: 'Key', feel: 
 const SL_TIP = { bpm: 'Live tag Tempo', key: 'Live tag Key · blue major, red minor', chords: 'Live tags Chords and Chord names · one box per part, in the part’s colour · hover: the numbers',
   genre: 'Live tag Genre', drums: 'Live tag Groove', feel: 'Live tag Time', date: 'The song’s last change: downloaded, filed, scanned, set or exported (hover a date: which)' };
 // process order per tab (Problem last)
-const SL_ORDER = { home: ['Ready', 'Set', 'Exporting', 'Exported', 'Problem'], downloads: ['Downloading', 'Processing', 'Completed', 'Problem'], export: ['Set', 'Exporting', 'Exported'] };
+const SL_ORDER = { home: ['Ready', 'Not scanned', 'Set', 'Exporting', 'Exported', 'Problem'], downloads: ['Downloading', 'Processing', 'Problem'], export: ['Set', 'Exporting', 'Exported'] };
 const slTab = (t) => (t === 'downloads' || t === 'export' ? t : 'home');
 const slShown = (ks, hidden) => ks.filter((k) => !hidden.includes(k));
 // the tag block's width, gaps included

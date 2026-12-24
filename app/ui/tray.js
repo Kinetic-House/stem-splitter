@@ -115,13 +115,13 @@ function libHeadHtml(h) { const shut = libFolded().has(h.head);
 const LIB_COLS = ['status', 'scan', 'bpm', 'key', 'chords', 'genre', 'drums', 'feel', 'date'];  // songlist.js: Status | ▶ Song | the tags | Date Modified (Andy's grill Dec 24 00:56-02:16; Era and Vocals stay Live tags, not columns)  // scan: on Tests only (tests.js scanCellHtml)
 // Andy's words (Dec 23 05:37-05:42): a Library song is Ready (scanned with Beat This, ready to check), Set, Exported,
 // or has a Problem
-function libStatus(d) { const k = stepKeyOf(d.rel), x = trayOf(d.rel); return k === 'problems' ? 'Problem' : d.locked ? (x && x.exported ? 'Exported' : ((S.sentV || {}).queue || []).includes(d.rel) ? 'Exporting' : 'Set') : 'Ready'; }  // Dec 24: Exporting while it goes to Live
+function libStatus(d) { const k = stepKeyOf(d.rel), x = trayOf(d.rel); return k === 'problems' ? 'Problem' : d.locked ? (x && x.exported ? 'Exported' : ((S.sentV || {}).queue || []).includes(d.rel) ? 'Exporting' : 'Set') : d.unscanned ? 'Not scanned' : 'Ready'; }  // Dec 24: Exporting while it goes to Live; Andy's card 05:25 Dec 24: a song Scan hasn't heard says Not scanned
 function libRowHtml(d, tick) { if (d.head) return libHeadHtml(d); const byArtist = S.lsort && S.lsort[0] === 'artist';
   const a = esc(d.artist || ''), t = esc(d.title || d.name), rl = d.relearned ? ` <span class="relrn" title="Redone when Scan learned (#${d.relearned})'s markers (see History)">${ic('redo', 11)}</span>` : '';
   const name = byArtist ? `<b>${a}</b>${t ? `<span class="sart"> · ${t}</span>` : ''}` : `<b>${t}</b>${a ? `<span class="sart"> · ${a}</span>` : ''}`;
   const st = libStatus(d);
   return `<div class="lrow ${S.song === d.rel ? 'cur' : ''} ${S.libRel === d.rel ? 'lsel' : ''} ${typeof pvNow === 'function' && pvNow() === d.rel ? 'pvrow' : ''} ${tick.has(d.rel) ? 'picked' : ''}" role="option" aria-selected="${S.libRel === d.rel}" data-rel="${esc(d.rel)}"><span class="pkmark" aria-hidden="true"></span>`
-    + `<span class="c-status st-${st.toLowerCase()}">${st}</span>`
+    + `<span class="c-status st-${st.toLowerCase().replace(/ /g, '-')}"${st === 'Not scanned' ? ' title="Scan hasn’t listened to this song yet: no tempo, key or Bar 1 guess"' : ''}>${st}</span>`
     + `<span class="c-scan">${typeof scanCellHtml === 'function' ? scanCellHtml(d.rel) : ''}</span>`
     + `<span class="pvc">${slPlayHtml(d.rel, d.title)}</span>`
     + `<span class="c-song" title="${esc([d.name, (d.inst_all || d.inst || []).length ? 'Instruments: ' + (d.inst_all || d.inst).join(', ') : '', d.vocals ? 'Vocals: ' + d.vocals : ''].filter(Boolean).join('\n'))}">${name}${rl}</span>`  /* Instruments and Vocals on hover of the song */

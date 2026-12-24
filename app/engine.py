@@ -248,7 +248,7 @@ def stems_dir(song: Path) -> Path:
 
 # Andy Dec 23 20:36: set-aside songs (damaged, spare copies) live in Music Stems/"Music Stems (set aside)" in the
 # library's own Era/Genre/... layout; the app never lists, scans or splits them
-SET_ASIDE = "Music Stems (set aside)"
+from layout import SET_ASIDE  # noqa: E402  (app/layout.py reads the library's layout)
 
 
 def set_aside_dir() -> Path:
@@ -263,15 +263,12 @@ def skip_dir(name: str) -> bool:
 
 
 def in_song_folder(song: Path) -> bool:
+    """Era/Genre/Artist/Album (year)/Song/file, Era/Garage/Song/file (app/layout.py)."""
+    import layout
     try:
-        parts = Path(song).relative_to(ROOT).parts
+        return layout.in_song_folder(Path(song).relative_to(ROOT))
     except ValueError:
         return False
-    # Era/Genre/Artist/Album (year)/Song/file (Andy Dec 23 17:57); 5 parts = the earlier "Artist - Album" folders
-    # Garage: Era/Garage/Song/file, song folders with no artist or album level (Andy Dec 23 20:04)
-    if len(parts) == 4 and parts[1] == "Garage":
-        return bool(re.fullmatch(r"\d0's|\d{3}0's", parts[0]))
-    return len(parts) in (5, 6) and (parts[0] == "Unknown era" or bool(re.fullmatch(r"\d0's|\d{3}0's", parts[0])))
 
 
 def renamed() -> dict:
@@ -358,16 +355,13 @@ def tree(max_depth: int = 3, fresh: bool = False):
     if fresh:
         forget_folders()
     out = []
-    # Andy 02:55 Dec 23: the Library's folder counts are the songs it lists (heard by md_beat_this, or set by him);
-    # the rest are on their way, in the Downloads tab
-    tm = tray_map()
-    lib = {r for r, x in tm.items() if x.get("st") == "done" and str(x.get("beats_by") or "").startswith("md")}
-    sets = set_rels()
-
-    shown = lib | sets
+    # the Library's folder counts are the songs it lists: every song but a new download still on its way
+    # (Andy's card 05:25 Dec 24; downloads.on_its_way)
+    import downloads as D
+    sets, new = set_rels(), D.new_rels()
 
     def count(rels) -> int:
-        return sum(1 for r in rels if r in shown)
+        return sum(1 for r in rels if r in sets or not D.on_its_way(r, new))
 
     def walk(d: str, r: str, depth: int):  # the folder walk remembers each folder until it changes (_listing)
         for name in sorted(_listing(d)[1], key=str.lower):
@@ -581,7 +575,8 @@ def library(rel: str, run: int | None = None):
         tfile = train.FILE
     except Exception:  # noqa: BLE001
         train, tfile = None, None
-    sig = (_nb().stamp(), _mtime(tuning.GROUPS), _mtime(tfile) if tfile else None, tuple(rels), _mtime(STATE / "tray.json") if run is None else None)
+    sig = (_nb().stamp(), _mtime(tuning.GROUPS), _mtime(tfile) if tfile else None, tuple(rels), _mtime(STATE / "tray.json"),
+           _mtime(STATE / "downloads.json") if run is None else None)
     hit = _LIB_ALL.get((rel, run))
     if hit and hit[0] == sig:
         out = hit[1]
@@ -624,10 +619,14 @@ def library(rel: str, run: int | None = None):
         _LIB_ROWS[r] = (rs, row)
         rows[r] = row
     keep = rels
-    if run is None:  # Andy 02:55 Dec 23: the Library tab is every song Scan heard with md_beat_this (and his set songs);
-        tm = tray_map()  # the rest are still on their way and show in the Downloads tab (downloads.py)
-        keep = [r for r in rels if str((tm.get(r) or {}).get("beats_by") or "").startswith("md") and (tm.get(r) or {}).get("st") == "done"
-                or rows[r].get("set")]
+    tm = tray_map()
+    for r in rels:  # Andy's card 05:25 Dec 24: songs Scan hasn't heard with md_beat_this say "Not scanned"
+        x = tm.get(r) or {}
+        rows[r]["unscanned"] = not (x.get("st") == "done" and str(x.get("beats_by") or "").startswith("md"))
+    if run is None:  # every song but a new download still on its way, which shows in the Downloads tab (downloads.py)
+        import downloads as D
+        new = D.new_rels()
+        keep = [r for r in rels if rows[r].get("set") or not D.on_its_way(r, new)]
     out = {"rel": rel, "songs": [rows[r] for r in keep], "waiting": len(rels) - len(keep)}
     _LIB_ALL[(rel, run)] = (sig, out)
     return {**out, "bytes": folder_bytes(rel) if run is None else None}  # sizing walks the whole folder
@@ -713,8 +712,14 @@ def _notes_apart(x: dict) -> dict:
     return x
 
 
+def _set_aside_path(p) -> bool:
+    import layout
+    return layout.is_set_aside(Path(p))
+
+
 def _set_aside_rel(rel) -> bool:
-    return isinstance(rel, str) and (rel == SET_ASIDE or rel.startswith(SET_ASIDE + "/"))
+    import layout
+    return isinstance(rel, str) and layout.is_set_aside(rel)
 
 
 def tray_map() -> dict:

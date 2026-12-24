@@ -8,7 +8,8 @@
   "scan" as before (they are listed here as waiting, never started).
 - The tab lists every song still on its way, in the folders it sits in, with its step:
   Downloading > Downloaded > Renamed > Split > Scanned > Set. A song leaves the list when he sets it.
-- The Library tab lists only the songs Scan heard with md_beat_this, plus anything he set (in_library).
+- The Library tab lists every song except a new download still on its way (on_its_way): Andy's card 05:25 Dec 24,
+  "Library, marked unscanned". Songs Scan hasn't heard with md_beat_this show there as "Not scanned".
 """
 from __future__ import annotations
 
@@ -216,9 +217,22 @@ def is_set(m: dict) -> bool:
     return bool(m.get("locked") or m.get("confirmed"))
 
 
-def in_library(rel: str, x: dict | None, m: dict) -> bool:
-    """Andy 02:55 Dec 23: the Library is every song the app has scanned with (md_)Beat This. A song he set stays too."""
-    return md_heard(x) or is_set(m)
+def new_rels() -> set:
+    """The songs the Downloads filer brought into the library (from Soulseek)."""
+    return set(_read()["songs"])
+
+
+def on_its_way(rel: str, new: set | None = None) -> bool:
+    """A new download stays in the Downloads tab (and out of the Library) until it is filed and split. Every other song
+    is in the Library, scanned or not (Andy's card 05:25 Dec 24, which replaces his 02:55 Dec 23 "Library = songs
+    md_beat_this heard": 2,188 filed and split songs were stuck in Downloads waiting for the held catch-up scan)."""
+    if rel not in (new_rels() if new is None else new):
+        return False
+    return not _split(E.rel_to_path(rel), rel)
+
+
+def in_library(rel: str, x: dict | None, m: dict, new: set | None = None) -> bool:
+    return is_set(m) or not on_its_way(rel, new)
 
 
 def _audio_files(root: Path) -> list[Path]:
@@ -398,9 +412,9 @@ def step_of(rel: str, x: dict | None, m: dict) -> tuple[int, str]:
     return 1, "Downloaded"
 
 
-# Andy's words (Dec 23 05:37-05:42): Downloading > Processing > Completed (filed and split) > Ready (scanned: it moves to
-# the Library), and Problem, the same everywhere. Downloads lists the first four, one row per song.
-STATUS = ["Downloading", "Processing", "Completed", "Problem"]
+# Andy's words (Dec 23 05:37-05:42): Downloading > Processing > Problem. Once filed and split a new download moves to
+# the Library (Andy's card 05:25 Dec 24, which dropped the "Completed" rows waiting there for a scan).
+STATUS = ["Downloading", "Processing", "Problem"]
 
 
 
@@ -455,9 +469,9 @@ def _row(kind: str, status: str, name: str, where: str, **kw) -> dict:
     if kw.get("path") and str(where).startswith("Soulseek › "):
         kw.setdefault("from", where.split(" › ", 1)[1])
     artist, title = _split_name(name, kw.pop("folder", ""))
-    parts = Path(kw.get("rel") or "").parts
-    if not artist and len(parts) > 3 and re.match(r"^(\d0's|\d{4}'?s|Unknown)$", parts[0]):
-        artist = parts[2].split(" - ", 1)[0]  # Era/Genre/"Artist - Album (year)"/Song (Andy 08:36 Dec 23), or older Era/Genre/Artist/Album/Song
+    if not artist and kw.get("rel"):  # the artist folder it's filed under (app/layout.py; Garage has none)
+        import layout
+        artist = layout.where(kw["rel"])["artist"] or ""
     return {"kind": kind, "status": status, "artist": artist, "title": title, "where": where, **kw}
 
 
@@ -520,13 +534,12 @@ def _view_now() -> dict:
         for p in _audio_files(sub):
             rec = pr.get(str(p), {})
             rows.append(_row("problem", "Problem", p.name, "Problems › " + sub.name, path=str(p), why=rec.get("why") or sub.name.lower()))
-    for r in E.songs_under(""):
+    for r in sorted(d["songs"]):  # only new downloads: the rest of the library is in the Library tab
+        if r not in sets and not on_its_way(r, d["songs"]):
+            continue  # filed and split: in the Library now (Andy's card 05:25 Dec 24)
         x = tm.get(r)
-        new = r in d["songs"]
-        if md_heard(x):
-            continue  # Ready: in the Library (Andy 05:33 Dec 23)
-        m = {"locked": r in sets}  # every notebook read is slow: the kept list (Dec 23 install: 25-50 s with them)
-        if is_set(m):
+        m = {"locked": r in sets}
+        if is_set(m) or not E.rel_to_path(r).is_file():
             continue
         name = Path(r).name
         where = " › ".join(Path(r).parts[:2]) if len(Path(r).parts) > 2 else Path(r).parts[0]
@@ -534,13 +547,9 @@ def _view_now() -> dict:
             fl = (x.get("flags") or ["failed"])[0]
             rows.append(_row("song", "Problem", name, where, rel=r, why=("damaged" if "decode" in fl or "damaged" in fl else fl)[:80]))
             continue
-        i, word = step_of(r, x, m)
-        if i >= 3:
-            rows.append(_row("song", "Completed", name, where, rel=r, new=new, maybe_mp3=(d["songs"].get(r) or {}).get("maybe_mp3"),
-                             why="scanning" if word == "Scanning" else ("" if new else "waiting for your “scan”")))
-        else:
-            why = "splitting" if word == "Splitting stems" else "filed, splitting next" if new else "waiting for your “scan”"
-            rows.append(_row("song", "Processing", name, where, rel=r, new=new, why=why, maybe_mp3=(d["songs"].get(r) or {}).get("maybe_mp3")))
+        word = step_of(r, x, m)[1]
+        why = "splitting" if word == "Splitting stems" else "filed, splitting next"
+        rows.append(_row("song", "Processing", name, where, rel=r, new=True, why=why, maybe_mp3=(d["songs"].get(r) or {}).get("maybe_mp3")))
     counts = {k: sum(1 for x in rows if x["status"] == k) for k in STATUS}
     out = {"complete": str(dd["complete"]), "incomplete": str(dd["incomplete"]), "found": dd["complete"].is_dir(),
            "rows": rows, "counts": counts, "statuses": STATUS, "auto": auto, "scan": scan_on(),  "skipElectronic": "Electronic" in scan_skip(), "genres": genres(),

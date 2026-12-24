@@ -89,8 +89,9 @@ def year_of_tag(t: dict) -> int | None:
 
 
 def era_of_folder(name: str) -> bool:
-    """True for a top-level era folder of the new layout ("70's", "2000's", "Unknown era")."""
-    return name == "Unknown era" or bool(re.fullmatch(r"\d0's|\d{3}0's", name))
+    """True for a top-level era folder of the new layout ("70's", "2000's", "Unknown era"): app/layout.py."""
+    import layout
+    return layout.is_era(name)
 
 
 def _decade(word: str) -> int | None:
