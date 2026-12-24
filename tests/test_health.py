@@ -31,6 +31,6 @@ def test_view_counts_health_and_problems(monkeypatch):
     v = health.view()
     assert (v["total"], v["healthy"], v["pct"]) == (6, 3, 50)  # b Ready, c Set, d Exported; a waits for Scan, e f are problems
     needs = {r["label"]: (r["n"], r["tab"]) for r in v["needs"]}
-    assert needs == {"Not lossless": (2, "downloads"), "Damaged files": (1, "home"), "Needs a genre": (1, "downloads"), "Scan couldn't finish": (1, "home")}
+    assert needs == {"Not lossless": (2, "downloads"), "Damaged": (1, "home"), "Needs a genre": (1, "downloads"), "Scan couldn't finish": (1, "home")}
     steps = {r["label"]: r["n"] for r in v["steps"]}
-    assert steps["Downloading"] == 1 and steps["Not scanned"] == 1 and steps["Ready to check"] == 1 and steps["Set"] == 1 and steps["Exported"] == 1
+    assert steps["Downloading"] == 1 and steps["Not scanned"] == 1 and steps["Ready"] == 1 and steps["Set"] == 1 and steps["Exported"] == 1
