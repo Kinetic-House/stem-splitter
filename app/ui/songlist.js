@@ -120,8 +120,18 @@ document.addEventListener('contextmenu', (e) => { const h = e.target.closest && 
 const SL_DEG = ['1', 'b2', '2', 'b3', '3', '4', 'b5', '5', 'b6', '6', 'b7', '7'];
 function chordNum(c, key) { const r = /^([A-G][#b]?)/.exec(c || ''), k = /^([A-G][#b]?)/.exec(key || ''); if (!r || !k || SL_PC[r[1]] == null || SL_PC[k[1]] == null) return '';
   return SL_DEG[((SL_PC[r[1]] - SL_PC[k[1]]) % 12 + 12) % 12].replace(/^b/, '\u266D'); }
-function slCardHtml(c) { const cs = String(c.c || '').split(/\s+/).filter(Boolean);
-  return `<div class="cht">${c.n ? `<span${c.t ? ` style="color:${c.t}"` : ''}>${esc(c.n)}</span>` : ''}${c.n && c.k ? ' \u00B7 ' : ''}${c.k ? musicHtml(c.k) : ''}</div><div class="chg">${cs.map((x) => `<span class="chc"><b>${musicHtml(x)}</b><i>${esc(chordNum(x, c.k))}</i></span>`).join('')}</div>`; }
+// a little piano under each chord: its notes lit, root position, two octaves from C (bass of a slash chord lit too)
+const SL_IV = { '': [0, 4, 7], m: [0, 3, 7], dim: [0, 3, 6], aug: [0, 4, 8], sus2: [0, 2, 7], sus4: [0, 5, 7], sus: [0, 5, 7], 6: [0, 4, 7, 9], m6: [0, 3, 7, 9], 7: [0, 4, 7, 10], maj7: [0, 4, 7, 11], m7: [0, 3, 7, 10],
+  mmaj7: [0, 3, 7, 11], m7b5: [0, 3, 6, 10], dim7: [0, 3, 6, 9], '7sus4': [0, 5, 7, 10], 9: [0, 4, 7, 10, 14], maj9: [0, 4, 7, 11, 14], m9: [0, 3, 7, 10, 14], add9: [0, 4, 7, 14] };
+function chordKeys(c) { const m = /^([A-G][#b]?)([^/]*)(?:\/([A-G][#b]?))?$/.exec(c || ''), iv = m && SL_IV[m[2]]; if (!iv || SL_PC[m[1]] == null) return null;
+  const on = new Set(iv.map((i) => { let n = SL_PC[m[1]] + i; return n > 23 ? n - 12 : n; })); if (m[3] && SL_PC[m[3]] != null) on.add(SL_PC[m[3]]); return on; }
+function pianoSvg(on, col) { const W = [0, 2, 4, 5, 7, 9, 11], kw = 6, h = 26; let w = '', k = '';
+  for (let o = 0; o < 2; o++) { W.forEach((pc, i) => { w += `<rect x="${(o * 7 + i) * kw}" y="0" width="${kw}" height="${h}" fill="${on.has(o * 12 + pc) ? col : '#d8d8d8'}" stroke="#555" stroke-width=".5"/>`; });
+    [[1, 0], [3, 1], [6, 3], [8, 4], [10, 5]].forEach(([pc, wi]) => { k += `<rect x="${(o * 7 + wi) * kw + kw * .66}" y="0" width="${kw * .62}" height="${h * .6}" fill="${on.has(o * 12 + pc) ? col : '#1c1c1c'}" stroke="#000" stroke-width=".5"/>`; }); }
+  return `<svg class="chp" width="${14 * kw}" height="${h}" viewBox="0 0 ${14 * kw} ${h}">${w}${k}</svg>`; }
+function slCardHtml(c) { const cs = String(c.c || '').split(/\s+/).filter(Boolean), col = '#f2a948';
+  return `<div class="cht">${c.n ? `<span${c.t ? ` style="color:${c.t}"` : ''}>${esc(c.n)}</span>` : ''}${c.n && c.k ? ' \u00B7 ' : ''}${c.k ? musicHtml(c.k) : ''}</div><div class="chg">${cs.map((x) => { const on = chordKeys(x);
+    return `<span class="chc"><i>${esc(chordNum(x, c.k))}</i><b>${musicHtml(x)}</b>${on ? pianoSvg(on, col) : ''}</span>`; }).join('')}</div>`; }
 let slCard = null;
 function slCardHide() { if (slCard) { slCard.remove(); slCard = null; } }
 document.addEventListener('mouseover', (e) => { const b = e.target.closest && e.target.closest('.c-chords .tg[data-card]'); if (!b) return; if (b.contains(e.relatedTarget)) return; slCardHide();
