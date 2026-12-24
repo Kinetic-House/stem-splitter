@@ -20,7 +20,7 @@ const py = (code, pid) => execFileSync('python3', ['-c', `import sys; sys.path.i
   await p.hover('#hlbtn'); await p.waitForTimeout(600);
   const txt = await p.$eval('#hlpanel', (e) => e.hidden ? '' : e.innerText);
   ok('H4 hover opens the slide-out', !!txt, txt);
-  ok('H5 big number = songs scanned, percent under it', new RegExp(`^${h.healthy}\\s+songs scanned\\n${h.pct}% of ${h.total} songs · no problems`).test(txt), txt.slice(0, 80));
+  ok('H5 big number = songs scanned, percent under it', new RegExp(`^${h.healthy}\\s+songs scanned\\n${h.pct}% of ${h.total} songs`).test(txt), txt.slice(0, 80));
   const order = ['NEEDS YOU', 'RUNNING NOW', 'SONGS BY STEP'].map((w) => txt.toUpperCase().indexOf(w));
   ok('H6 problems first: Needs you > Running now > Songs by step', order[0] > 0 && order[0] < order[1] && order[1] < order[2], order);
   ok('H7 a Downloads problem shows by its plain name', /Needs a genre\n1/.test(txt), txt);
@@ -32,7 +32,7 @@ const py = (code, pid) => execFileSync('python3', ['-c', `import sys; sys.path.i
   py(`jobs.update(${JSON.stringify(jid)}, done=200, song="My Girl")`);
   await p.hover('#hlbtn'); await p.waitForTimeout(1200);
   let t2 = await p.$eval('#hlpanel', (e) => e.innerText);
-  ok('H9 a job outside the app shows under Running now', /Filing Motown 201 of 544 · My Girl/.test(t2) && /Started /.test(t2), t2);
+  ok('H9 a job outside the app shows under Running now', /Filing Motown 201 of 544 · My Girl/.test(t2) && / left|since /.test(t2), t2);
   if (SHOTS) await p.screenshot({ path: SHOTS + '/health-running.png' });
   await p.mouse.move(400, 500); await p.waitForTimeout(400);
   py(`jobs.finish(${JSON.stringify(jid)}, n=544)`); sleeper.kill();

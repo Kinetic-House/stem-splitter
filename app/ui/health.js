@@ -30,14 +30,14 @@ function hlBtnHtml(h) {
 function hlRow(r, cls = '') { return `<button class="hlrow ${cls}" data-hltab="${esc(r.tab)}" data-hlst="${esc(r.status)}" title="Show these songs on ${r.tab === 'home' ? 'the Library' : r.tab === 'downloads' ? 'Downloads' : 'Exports'}"><span>${esc(r.label)}</span><b>${hlNum(r.n)}</b></button>`; }
 function hlPanelHtml(h) {
   if (!h) return '<div class="hlmut">Loading…</div>';
-  const out = [`<div class="hlbig"><span>${hlNum(h.healthy)}</span> songs scanned</div><div class="hlmut">${h.pct}% of ${hlNum(h.total)} songs · no problems</div><div class="hlbar"><i style="width:${h.pct}%"></i></div>`];
+  const out = [`<div class="hlbig"><span>${hlNum(h.healthy)}</span> songs scanned</div><div class="hlmut">${h.pct}% of ${hlNum(h.total)} songs</div>`];
   if ((h.needs || []).length) out.push('<div class="hls">Needs you</div>' + h.needs.map((r) => hlRow(r, 'prob')).join(''));
   out.push('<div class="hls">Running now</div>' + ((h.running || []).length ? h.running.map((r) => {
     const pct = r.total ? Math.round(100 * Math.min(r.done, r.total) / r.total) : 0, of = r.total ? ` ${hlNum(Math.min(r.done + 1, r.total))} of ${hlNum(r.total)}` : '';
-    const more = [r.start ? 'Started ' + hlTime(r.start) : '', hlLeft(r)].filter(Boolean).join(' · ');
+    const more = hlLeft(r) || (r.start ? 'since ' + hlTime(r.start) : '');
     return `<div class="hljob"><div><b>${esc(r.label)}</b>${of}${r.song ? ' · ' + esc(r.song) : ''}</div>${r.total ? `<div class="hlbar run"><i style="width:${pct}%"></i></div>` : ''}${more ? `<div class="hlmut">${esc(more)}</div>` : ''}</div>`; }).join('')
     : '<div class="hlnone">Nothing running</div>'));
-  out.push('<div class="hls">Songs by step</div><div class="hlsteps">' + (h.steps || []).map((r) => hlRow(r)).join('') + '</div>');  // quiet, two columns (Andy 14:49)
+  out.push('<div class="hls">Songs by step</div><div class="hlsteps">' + (h.steps || []).filter((r) => r.n).map((r) => hlRow(r)).join('') + '</div>');  // quiet, two columns (Andy 14:49)
   if ((h.finished || []).length) out.push('<div class="hls">Finished</div>' + h.finished.map((f) =>
     `<div class="hlrow fin ${f.error ? 'prob' : ''}" title="${esc(f.error || '')}"><span>${esc(f.label)}${f.n ? ' · ' + hlNum(f.n) + ' song' + (f.n === 1 ? '' : 's') : ''}${f.error ? ' · ' + esc(f.error) : ''}</span><span class="hlmut">${esc(hlTime(f.end))}</span></div>`).join(''));
   return out.join('');
