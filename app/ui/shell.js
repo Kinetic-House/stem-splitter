@@ -637,3 +637,20 @@ let moreWasOpen = false;  // a second click on ⋯ closes its menu (the pointerd
 document.addEventListener('pointerdown', (e) => { if (e.target.closest && e.target.closest('#rppref')) moreWasOpen = $('#ctx').style.display === 'block'; }, true);
 document.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('#rppref'); if (!b) return; if (moreWasOpen) { moreWasOpen = false; $('#ctx').style.display = 'none'; return; } moreMenu(b); });
 addEventListener('keydown', (e) => { if (e.key === ',' && (e.metaKey || e.ctrlKey) && !e.altKey && typeof COG !== 'undefined') { e.preventDefault(); COG.onclick(); } });
+// The search box sits dead centre of the window (Andy, Dec 24 2026, thread "Balance the app's layout and search bar":
+// he picked the centred mock over lining it up with the Song · Artist column). The top bar starts right of the
+// left panel, so the box is measured against the whole window, and kept clear of the tabs on the left.
+const SEARCH_W = 380;  // app.css #tleft #lsearch width
+let searchAlignQ = 0;
+function alignSearch() {
+  searchAlignQ = 0; const tl = $('#tleft'); if (!tl || !tl.offsetParent) { setTimeout(alignSearchSoon, 200); return; }  // top bar not laid out yet
+  const base = tl.offsetParent.getBoundingClientRect().left, mid = document.documentElement.getBoundingClientRect().width / 2;
+  const sx = Math.round(Math.max(8, mid - SEARCH_W / 2 - base)) + 'px';  // only touch the box when it moves
+  if (!tl.classList.contains('centred')) tl.classList.add('centred');
+  if (tl.style.getPropertyValue('--sx') !== sx) tl.style.setProperty('--sx', sx);
+}
+const alignSearchSoon = () => { if (!searchAlignQ) searchAlignQ = requestAnimationFrame(alignSearch); };
+addEventListener('resize', alignSearchSoon);
+new ResizeObserver(alignSearchSoon).observe(document.body);
+{ const tb = $('#topbar'); if (tb) new ResizeObserver(alignSearchSoon).observe(tb); }  // the top bar moves when the left panel changes width
+alignSearchSoon();

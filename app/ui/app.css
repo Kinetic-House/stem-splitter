@@ -1436,3 +1436,6 @@ body.shell #footbar #probbtn{color:var(--needs-soft)}body.shell #footbar #probbt
 #problist .ua{color:var(--text-quiet)}#problist .ut{min-width:0;text-align:right}#problist .uw[data-prel]{cursor:pointer}#problist .uw[data-prel]:hover{color:var(--grey-0)}
 #undolist .uwarn{color:var(--needs-soft)}
 #undolist .uend,#problist .uend{justify-content:flex-end}
+/* Andy Dec 24: search box dead centre of the window (shell.js alignSearch sets --sx) */
+#tleft.centred{left:var(--sx);max-width:none;width:380px}
+#tleft.centred #lsearch{flex:1 1 auto;width:auto}

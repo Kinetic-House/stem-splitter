@@ -550,6 +550,7 @@ Andy's grill (thread "Unify the app's settings into one menu"). Replaces section
 ## 34. One song list look: Downloads, Library, Exports (Andy's grill, Dec 23 2026)
 
 - Every tab's list: [the tab's own block] | ▶ | Song · Artist | Era | Genre | Date Modified (app/ui/songlist.js).
+- **The search box sits dead centre of the window** (Andy, Dec 24), 380px wide, above the transport (`shell.js alignSearch`).
 - The own block is at the far left, Status first, and adds up to the same width on every tab (`SL_BLOCK_W`), so the song
   name never moves when you switch tabs. It is shaded `--grey-750` on the list's `--grey-800`, with no line or heading.
   Library: Status, BPM, Key, Time, Chords, Drums, Vocals (Instruments on hover of the song). Downloads: Status, Progress,
