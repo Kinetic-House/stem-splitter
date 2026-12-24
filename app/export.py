@@ -134,8 +134,9 @@ def rename_full(song: Path, undo: Path) -> Path | None:
     return _move_song(song, song.with_name(song.stem + E.FUL + song.suffix), undo)
 
 
-def _move_song(song: Path, new: Path, undo: Path) -> Path | None:
-    """Rename a full song and move everything the app keeps under its name (rename_full, and its undo)."""
+def _move_song(song: Path, new: Path, undo: Path, kind: str = "ful", op: str | None = None, diary: bool = True) -> Path | None:
+    """Rename a full song and move everything the app keeps under its name (rename_full, and its undo). Each move is
+    written in the move diary (app/moves.py) under op, so the song's history follows it."""
     if new.exists() or not song.exists():
         E._log(f"skip (name taken or gone): {new.name}")
         return None
@@ -147,6 +148,11 @@ def _move_song(song: Path, new: Path, undo: Path) -> Path | None:
         if a.exists():
             a.rename(b); moved.append([str(a), str(b)])
         log = E._read(undo, []); log += moved; E._write(undo, log)
+        if diary:
+            import moves as diary
+            op = op or diary.new_op(kind)
+            for a2, b2 in moved:
+                diary.note(op, kind, a2, b2, song=not a2.endswith(".asd"))
         E._nb().moved(song, new)  # marks and grid live in the notebook, found by sound: only the index moves
         lf, led = aps._asd_ledger(song.parent)
         if song.name in led:
@@ -386,7 +392,7 @@ def undo_export(stamp: str) -> dict:
         for a, b in reversed(E._read(ful, [])):
             if b.endswith(".asd"):
                 continue
-            if _move_song(Path(b), Path(a), relog):
+            if _move_song(Path(b), Path(a), relog, kind="undone"):
                 back_ful += 1
         ful.rename(ful.with_suffix(".undone"))
     moves = E._read(main, [])

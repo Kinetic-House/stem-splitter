@@ -67,7 +67,9 @@ def rename(song: Path, undo: Path) -> Path | None:
     if not moves or any(new.exists() for _, new in moves):
         return None
     full = next((new for old, new in moves if old == song), None)
-    if full is None or X._move_song(song, full, undo) is None:
+    import moves as diary
+    op = diary.new_op("named")
+    if full is None or X._move_song(song, full, undo, kind="named", op=op) is None:
         return None
     done = [[str(song), str(full)]]
     asd = song.with_name(song.name + ".asd")
@@ -76,6 +78,7 @@ def rename(song: Path, undo: Path) -> Path | None:
             continue
         old.rename(new)
         done.append([str(old), str(new)])
+        diary.note(op, "named", old, new, song=False)
     log = E._read(undo, [])
     log += [m for m in done[1:] if m not in log]
     E._write(undo, log)

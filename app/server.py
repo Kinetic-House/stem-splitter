@@ -125,6 +125,9 @@ class H(BaseHTTPRequestHandler):
                 self._json(train.guess(q["rel"], q.get("source", "adtof"), q.get("drums") == "1"))
             elif u.path == "/api/song/history":  # ADR 0089: every change to a song, newest first
                 self._json(E.song_history(q["rel"]))
+            elif u.path == "/api/song/timeline":  # idea 5 (Andy card 06:05 Dec 24): the song's whole life, one timeline
+                import moves
+                self._json(moves.timeline(q["rel"]))
             elif u.path == "/api/song/version":  # one earlier version, to look at (locked)
                 self._json(E.song_version(q["rel"], int(q["i"])))
             elif u.path == "/api/checksongs":
@@ -219,6 +222,9 @@ class H(BaseHTTPRequestHandler):
             elif u.path == "/api/undo/run":
                 import undolog
                 self._json(undolog.undo(str(body["id"])))
+            elif u.path == "/api/song/moveback":  # Undo on a file step of the song's timeline (move diary, idea 5)
+                import moves
+                self._json(moves.undo_song(str(body["rel"]), str(body["op"])))
             elif u.path == "/api/batch":
                 fo, rels = (body.get("folder") or "").strip("/"), body.get("rels") or []
                 if not fo or not rels or any(not r.startswith(fo + "/") for r in rels):  # Andy 05:23: only the folder open in the library runs

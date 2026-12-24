@@ -494,21 +494,30 @@ addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('#problist')) {
 const undoWhen = (t) => { const d = new Date(t), now = new Date(); if (isNaN(d)) return '';
   return d.toDateString() === now.toDateString() ? d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : d.toLocaleDateString([], { month: 'short', day: 'numeric' }); };
 const verAt = (a) => new Date(String(a || '').replace(' ', 'T'));
-async function undoListOpen() {
+async function undoListOpen(forRel) {
   let el = $('#undolist'); if (!el) { el = document.createElement('div'); el.id = 'undolist'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'History'); document.body.appendChild(el); }
   const ft = $('#footbar') || $('#jobline'); el.style.bottom = (ft ? Math.max(8, innerHeight - ft.getBoundingClientRect().top + 4) : 34) + 'px';
   el.innerHTML = '<div class="unone">Loading…</div>';
-  const rel = S.song, [H, A] = await Promise.all([rel ? api('/api/song/history?rel=' + encodeURIComponent(rel)).catch(() => null) : null, api('/api/undo/list', {}).catch((x) => ({ error: x.message }))]);
+  // Andy card 06:05 Dec 24 (idea 5, "give each song its own history", one timeline): the song's whole life, newest first:
+  // downloaded, filed, split, renamed, Scan's guesses, your edits, Set, sent to Live. A small grey word says what each
+  // line is (You, Scan, File). Saved versions have Go back; moves of its files have Undo (the move diary, app/moves.py).
+  const rel = forRel || S.song, [H, A] = await Promise.all([rel ? api('/api/song/timeline?rel=' + encodeURIComponent(rel)).catch(() => null) : null, api('/api/undo/list', {}).catch((x) => ({ error: x.message }))]);
   if (!$('#undolist')) return;
+  el._rel = rel;
   const row = (when, what, btn, cls, attrs) => `<div class="ur ${cls || ''}"><span class="ut">${esc(when)}</span><span class="uw" ${attrs || ''}>${what}</span>${btn || ''}</div>`;
   let h = '';
   if (rel) {
-    h += `<div class="uh">${esc(shortName(rel))} · ⌘Z steps back</div>`;
-    if (S.dirty || S.tf) h += row('now', 'Not saved yet', '<button class="tb" data-urevert="1" title="Throw away the unsaved changes">Revert</button>', 'chg');
+    const open = rel === S.song;
+    h += `<div class="uh">${esc(shortName(rel))} · its whole life${open ? ' · ⌘Z steps back' : ''}</div>`;
+    if (open && (S.dirty || S.tf)) h += row('now', 'Not saved yet', '<button class="tb" data-urevert="1" title="Throw away the unsaved changes">Revert</button>', 'chg');
     const rows = (H && H.rows) || [];
-    h += rows.length ? rows.slice(0, 12).map((r) => { const now = r.i === H.now, what = `${esc(WHO_WORD[r.by] || r.by || '')}: ${esc((r.what || []).join(', ') || 'changed')}`;
-      return row(undoWhen(verAt(r.at)), now ? `${what} <span class="unow">· now</span>` : what, now ? '' : `<button class="tb" data-uver="${r.i}" title="Make this version the song's current one (later ones stay here)">Go back</button>`, '', now ? '' : `data-look="${r.i}" title="Open this version to look and listen (locked)"`); }).join('')
-      : '<div class="unone">No saved changes yet.</div>';
+    h += rows.length ? rows.slice(0, 16).map((r) => { const what = `<span class="uwho">${esc(r.who || '')}</span> ${esc(r.what || 'changed')}`;
+      if (r.i != null) return row(undoWhen(r.at * 1000), r.now ? `${what} <span class="unow">· now</span>` : what, r.now ? '' : `<button class="tb" data-uver="${r.i}" title="Make this version the song's current one (later ones stay here)">Go back</button>`, '', r.now ? '' : `data-look="${r.i}" title="Open this version to look and listen (locked)"`);
+      if (r.undone) return row(undoWhen(r.at * 1000), `${what} <span class="unow">· undone</span>`, '', 'done');
+      if (r.op && r.undo) return row(undoWhen(r.at * 1000), what, `<button class="tb" data-uop="${esc(r.op)}" data-uwhat="${esc(r.what)}" title="Put its files back as they were before this">Undo</button>`);
+      if (r.uid) return row(undoWhen(r.at * 1000), what, `<button class="tb" data-usent="${esc(r.uid)}" title="Take its rack back out of Live's folder">Undo</button>`);
+      return row(undoWhen(r.at * 1000), what, '', '', r.why ? `title="Can't undo: ${esc(r.why)}"` : ''); }).join('')
+      : '<div class="unone">Nothing has happened to this song yet.</div>';
     h += '<div class="sep"></div>';
   }
   const items = (A && A.items) || [];
@@ -524,17 +533,27 @@ async function undoListOpen() {
   el.innerHTML = h; el._items = items;
 }
 function undoListClose() { const el = $('#undolist'); if (el) el.remove(); }
-function undoListRefresh() { if ($('#undolist')) undoListOpen(); }
+function undoListRefresh() { const el = $('#undolist'); if (el) undoListOpen(el._rel); }
 document.addEventListener('click', async (e) => {
   const el = $('#undolist'); if (!el) return;
   if (!e.target.closest('#undolist')) { if (!e.target.closest('#undolistbtn, #askbox')) undoListClose(); return; }
   if (e.target.closest('#fulllog')) { undoListClose(); return logToggle(true); }
   const rv = e.target.closest('[data-urevert]'); if (rv) { undoListClose(); return revertSong(); }
   const lk = e.target.closest('[data-look]'); if (lk) { undoListClose(); return openVersion(+lk.dataset.look); }
-  const v = e.target.closest('[data-uver]'); if (v) { const rel = S.song; if (!rel) return;
+  const v = e.target.closest('[data-uver]'); if (v) { const rel = el._rel || S.song; if (!rel) return;
     if (!(await askBox(`Go back to this version of ${esc(shortName(rel))}?`, 'Go back', 'Enter', 'It becomes the current one. The later versions stay in this list, so you can come back.'))) return;
-    try { await api('/api/song/version/use', { rel, i: +v.dataset.uver }); S.dirty = false; await openSong(rel, true, true); refreshTray(); status('Went back', 4000); } catch (x) { status(x.message, 5000); }
+    try { await api('/api/song/version/use', { rel, i: +v.dataset.uver }); if (rel === S.song) { S.dirty = false; await openSong(rel, true, true); } refreshTray(); status('Went back', 4000); } catch (x) { status(x.message, 5000); }
     return undoListRefresh(); }
+  const mo = e.target.closest('[data-uop]'); if (mo) { const rel = el._rel; if (!rel) return;
+    if (!(await askBox(`Undo: ${esc(mo.dataset.uwhat)}?`, 'Undo', 'Enter', 'Its files go back to how they were before this. Later moves of this song are taken back first.'))) return;
+    mo.disabled = true;
+    try { const r = await api('/api/song/moveback', { rel, op: mo.dataset.uop }); status(r.said || 'Put back', 5000); listChanged(); await refreshTray();
+      if (rel === S.song) { if (r.rel) openSong(r.rel, true, true); } if (r.rel) return undoListOpen(r.rel); undoListClose(); }
+    catch (y) { status(y.message, 6000); mo.disabled = false; }
+    return; }
+  const sn = e.target.closest('[data-usent]'); if (sn) { if (!(await askBox('Take its rack back out of Live’s folder?', 'Undo', 'Enter', 'The song stays set.'))) return;
+    try { const r = await api('/api/undo/run', { id: sn.dataset.usent }); status(r.said || 'Undone', 5000); } catch (y) { status(y.message, 6000); }
+    return undoListOpen(el._rel); }
   const u = e.target.closest('[data-uid]'); if (!u) return; const x = (el._items || []).find((y) => y.id === u.dataset.uid); if (!x) return;
   if (!(await askBox(`Undo: ${esc(x.what)}?`, 'Undo', 'Enter', esc(x.how || '')))) return;
   u.disabled = true;
