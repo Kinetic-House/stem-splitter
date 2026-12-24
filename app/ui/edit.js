@@ -245,6 +245,25 @@ function tapPopAnswer(yes) { const m = $('#tappop'); if (!m) return; const want 
 addEventListener('keydown', (e) => { const k = $('#keypop'), r = $('#revask'); if ((!k && !r) || !['Enter', 'Escape'].includes(e.key)) return; e.preventDefault(); e.stopImmediatePropagation();
   if (r) r.remove(); if (k) { S.keyOpen = false; S.keyShut = true; buildTrack(); draw(); } }, true);
 addEventListener('keydown', (e) => { if (!$('#tappop') || !['Enter', 'Escape'].includes(e.key)) return; e.preventDefault(); e.stopImmediatePropagation(); tapPopAnswer(e.key === 'Enter'); }, true);
+// Andy 19:01 Dec 24: nudge the tempo 1 BPM, Bar 1 held where it is (dragging the tempo box, below). By hand (Check) the grid moves at once
+// (hand.js handNudge); on any other song it is tried on like a pick from the tempo list: Set keeps it, Revert goes back.
+function tempoNudge(d, first) { if (!S.info || !S.warp) return;
+  if (typeof handOn === 'function' && handOn()) { handNudge(d, first); if (typeof rlBar === 'function' && typeof railsOn === 'function' && railsOn()) rlBar(); return; }
+  const cur = tfCur(), now = tfBpm(cur), want = Math.max(30, Math.min(250, d > 0 ? Math.floor(now + 1e-6) + d : Math.ceil(now - 1e-6) + d));
+  tfPick({ ...cur, mult: want * tfPend() / tfRaw() }); }
+// Andy 19:05 Dec 24 ("do it by clicking and holding tempo box and dragging up or down"): as in Live, press on the tempo
+// box and drag: up = faster, down = slower, 1 BPM every few pixels, Bar 1 held. A press without a drag still opens the list.
+const TF_DRAG_PX = 5;
+let tfDrag = null;
+document.addEventListener('pointerdown', (e) => { const b = e.target.closest('#tfbtn'); if (!b || e.button !== 0 || !S.info || !S.warp) return;
+  tfDrag = { y: e.clientY, n: 0, moved: false, id: e.pointerId }; try { b.setPointerCapture(e.pointerId); } catch (x) { /* fine */ } });
+document.addEventListener('pointermove', (e) => { if (!tfDrag || e.pointerId !== tfDrag.id) return; const dy = tfDrag.y - e.clientY;
+  if (!tfDrag.moved && Math.abs(dy) < TF_DRAG_PX) return; tfDrag.moved = true; document.body.classList.add('tfdragging');
+  const n = Math.trunc(dy / TF_DRAG_PX); while (tfDrag.n !== n) { const d = n > tfDrag.n ? 1 : -1; tfDrag.n += d; tempoNudge(d, !tfDrag.done); tfDrag.done = true; } e.preventDefault(); });
+let tfDragAt = 0;  // when the last drag ended: the click that follows it is not a click on the box
+const tfDragEnd = (e) => { if (!tfDrag || e.pointerId !== tfDrag.id) return; if (tfDrag.moved) tfDragAt = performance.now(); tfDrag = null; document.body.classList.remove('tfdragging'); };
+addEventListener('click', (c) => { if (performance.now() - tfDragAt < 400 && c.target.closest && c.target.closest('#tfbtn')) { c.stopImmediatePropagation(); c.preventDefault(); } }, true);
+document.addEventListener('pointerup', tfDragEnd); document.addEventListener('pointercancel', tfDragEnd);
 addEventListener('keydown', (e) => { if (e.key !== 't' || e.metaKey || e.ctrlKey || e.altKey || !S.info || e.target.matches('input,select,textarea')) return; e.preventDefault(); tfTap(); });
 function revertSong(sure) { if (!S.tf && !S.dirty) return toast('Nothing to revert.'); if (S.tf) { tfClear(); buildTrack(); draw(); updateHdr(); if (typeof PUSH !== 'undefined') PUSH.leds(); return toast('Back to ' + tfLabel(tfBase())); } if (!S.song) return; /* walkthrough: no browser dialog (the Push can't answer it); press Revert again within 3 s to throw the changes away */
   if (sure || $('#revask')) { const q = $('#revask'); if (q) q.remove(); S.dirty = false; openSong(S.song, true); return toast('Changes thrown away.'); }  // Revert again (Push) = yes
@@ -280,7 +299,7 @@ document.addEventListener('click', async (e) => {
   if (S.qLearning || Object.values((S.qs && S.qs.types) || {}).some((y) => y.status === 'learning' || y.status === 'result')) fixWait().then(() => { S.learnKey = null; learnTray(); });  // ADR 0082 item 19: no pop-up while answering; Fix similar songs turns amber
 });
 // ---------- undo / redo: every edit (a drag, a key, a menu pick) is one step; ⌘Z undo, ⇧⌘Z redo ----------
-const snapNow = () => JSON.stringify([S.edit, S.warp, S.dirty]);
+const snapNow = () => JSON.stringify([S.edit, S.warp, S.dirty, S.hand && S.hand.rel === S.song ? S.hand.bpm : undefined]);  // by hand: his tempo too (a tempo drag is undone with the grid, Dec 24)
 let undoPre = null;
 function undoBegin() { if (S.info) undoPre = snapNow(); }
 function undoEnd() { setTimeout(() => { if (typeof warpSnap === 'function' && S.wfMoved && warpSnap()) draw(); if (undoPre == null || !S.info) return; const now = snapNow(); if (now !== undoPre && S.undo[S.undo.length - 1] !== undoPre) { S.undo.push(undoPre); if (S.undo.length > 200) S.undo.shift(); S.redo = []; } undoPre = null; }, 0); }
@@ -296,7 +315,8 @@ function undoStep(back) {
   if (back && S.gridUndo && S.gridUndo === S.song && S.autoUndoAt != null && S.undo.length === S.autoUndoAt && S.undo.length) { S.undo.pop(); S.autoUndoAt = null; S.edit = {}; S.dirty = false; return gridUndo(); }
   if (back && !S.dirty && !S.undo.length && S.gridUndo && S.gridUndo === S.song) return gridUndo();
   const from = back ? S.undo : S.redo, to = back ? S.redo : S.undo; if (!from.length) return toast(back ? 'Nothing to undo' : 'Nothing to redo');
-  to.push(snapNow()); const [ed, w, d] = JSON.parse(from.pop()); S.edit = ed; S.warp = w; S.dirty = d;
+  to.push(snapNow()); const [ed, w, d, hb] = JSON.parse(from.pop()); S.edit = ed; S.warp = w; S.dirty = d;
+  if (hb !== undefined && S.hand && S.hand.rel === S.song && hb !== S.hand.bpm) { S.hand.bpm = hb; if (typeof handBpmKeep === 'function') handBpmKeep(S.song, hb); }
   S.dispPts = null; renderStemCol(); buildTrack(); draw(); updateHdr(); toast(back ? 'Undo' : 'Redo');
 }
 S.undo = []; S.redo = [];
