@@ -17,8 +17,8 @@ const SEARCH = (() => { const w = document.createElement('span'); w.id = 'lsearc
 addEventListener('keydown', (e) => { if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && (e.key === 'f' || e.key === 'F')) { const q = SEARCH.querySelector('input'); if (!q.isConnected) return; e.preventDefault(); e.stopImmediatePropagation(); q.focus(); q.select(); } }, true);
 function libMatch(d, words) { // every word must match somewhere; a key-shaped word (Am, C#m, Bbm) matches the Key exactly or a whole word, any spelling (Andy 01:10 Dec 24: Bbm finds A#m)
   const keys = [d.key].concat(d.keys || []).filter(Boolean).map((k) => keyFold(fold(k))), x = trayOf(d.rel);
-  const hay = fold([d.artist, d.title, (d.tags || []).join(' '), d.chords, d.family, (d.cparts || []).map((p) => p.c).join(' '), d.drums, d.vocals, d.era, FEELS[x && x.feel], x && x.time, (d.inst || []).join(' '), (d.inst_all || []).join(' ')].filter(Boolean).join(' ')), toks = hay.split(/[^a-z0-9#-]+/).map(keyFold);
-  return words.every((w) => /^[a-g][#b]?m?$/.test(w) ? keys.includes(keyFold(w)) || toks.includes(keyFold(w)) : hay.includes(w) || keys.includes(w)); }  // Dec 16: chords, drums, instruments, vocals, era and every key a song uses
+  const hay = fold([d.artist, d.title, (d.tags || []).join(' '), d.chords, d.family, (d.cparts || []).map((p) => p.c).join(' '), d.drums, d.vocals, d.era, FEELS[x && x.feel], x && x.time, (d.inst || []).join(' '), (d.inst_all || []).join(' '), libStatus(d)].filter(Boolean).join(' ')), toks = hay.split(/[^a-z0-9#-]+/).map(keyFold);
+  return words.every((w) => /^[a-g][#b]?m?$/.test(w) ? keys.includes(keyFold(w)) || toks.includes(keyFold(w)) : hay.includes(w) || keys.includes(w)); }  // Dec 16: chords, drums, instruments, vocals, era and every key a song uses; its status word too, now Set/Exported show only an icon (Dec 24)
 const exportOnly = () => S.panel === 'export' && S.tab !== 'learn';  // Andy 06:18 Dec 17: "when export tab open the library shows the songs that are set"
 const plainLib = () => (typeof testsOnly === 'function' && testsOnly()) || exportOnly();  // one plain list, no To check / Ready to export headings
 function libShown() { const words = fold(S.lq).split(/\s+/).filter(Boolean); let lib = S.lib || [];
@@ -112,12 +112,16 @@ const LIB_COLS = ['status', 'scan', 'bpm', 'key', 'chords', 'genre', 'drums', 'f
 // Andy's words (Dec 23 05:37-05:42): a Library song is Ready (scanned with Beat This, ready to check), Set, Exported,
 // or has a Problem
 function libStatus(d) { const k = stepKeyOf(d.rel), x = trayOf(d.rel); return k === 'problems' ? ST.problem : d.locked ? (x && x.exported ? ST.exported : ((S.sentV || {}).queue || []).includes(d.rel) ? ST.exporting : ST.set) : d.oldscan ? ST.oldScan : d.unscanned ? ST.notScanned : ST.ready; }  // Andy's card 17:15 Dec 24: a song with an out-of-date scan says Old scan  // Dec 24: Exporting while it goes to Live; Andy's card 05:25 Dec 24: a song Scan hasn't heard says Not scanned
+// the details under a Library status's hover (Andy 20:11 Dec 24): what changed last and when, tempo and key
+function libStTip(d, st) { const x = trayOf(d.rel) || {};
+  return [st === ST.oldScan ? 'Scanned by an older Scan (undo in History)' : st === ST.notScanned ? 'No tempo, key or Bar 1 guess yet' : '',
+    d.mtime ? [d.mwhy, fmtDate(d.mtime * 1000)].filter(Boolean).join(' ') : '', [d.bpm ? Math.round(+d.bpm) + ' BPM' : '', d.key || x.key || ''].filter(Boolean).join(' · ')]; }
 function libRowHtml(d, tick) { if (d.head) return libHeadHtml(d); const byArtist = S.lsort && S.lsort[0] === 'artist';
   const a = esc(d.artist || ''), t = esc(d.title || d.name), rl = d.relearned ? ` <span class="relrn" title="Redone by Scan\nWhen Scan learned (#${d.relearned})'s markers (see History)">${ic('redo', 11)}</span>` : '';
   const name = byArtist ? `<b>${a}</b>${t ? `<span class="sart"> · ${t}</span>` : ''}` : `<b>${t}</b>${a ? `<span class="sart"> · ${a}</span>` : ''}`;
   const st = libStatus(d);
   return `<div class="lrow ${S.song === d.rel ? 'cur' : ''} ${S.libRel === d.rel ? 'lsel' : ''} ${typeof pvNow === 'function' && pvNow() === d.rel ? 'pvrow' : ''} ${tick.has(d.rel) ? 'picked' : ''}" role="option" aria-selected="${S.libRel === d.rel}" data-rel="${esc(d.rel)}"><span class="pkmark" aria-hidden="true"></span>`
-    + `<span class="c-status st-${st.toLowerCase().replace(/ /g, '-')}"${st === ST.notScanned ? ' title="Not scanned yet\nNo tempo, key or Bar 1 guess"' : st === ST.oldScan ? ' title="Scanned by an older Scan\nThe orange Scan button redoes it (undo in History)"' : ''}>${st}</span>`
+    + stCellHtml('home', st, libStTip(d, st), d.rel)  /* songlist.js: one look per status word (Andy's grill Dec 24 evening) */
     + `<span class="c-scan">${typeof scanCellHtml === 'function' ? scanCellHtml(d.rel) : ''}</span>`
     + `<span class="pvc">${slPlayHtml(d.rel, d.title)}</span>`
     + `<span class="c-song" title="${esc([d.name, (d.inst_all || d.inst || []).length ? 'Instruments: ' + (d.inst_all || d.inst).join(', ') : '', d.vocals ? 'Vocals: ' + d.vocals : ''].filter(Boolean).join('\n'))}">${name}${rl}</span>`  /* Instruments and Vocals on hover of the song */
@@ -437,17 +441,10 @@ function plainLog(line) { const p = logProblem(line); if (p) return `${p.title} 
 // a log line's time today (or yesterday when it reads later than now)
 function logAt(line) { const m = String(line || '').match(/^(\d{1,2}):(\d\d)(?::(\d\d))?/); if (!m) return 0; const d = new Date(); d.setHours(+m[1], +m[2], +(m[3] || 0), 0);
   if (d.getTime() > Date.now() + 60000) d.setDate(d.getDate() - 1); return d.getTime(); }
-// problems Andy hasn't cleared yet (Clear remembers the lines, so a restart doesn't bring them back)
-const PROB_KEY = 'stemapp.probCleared';
-function probCleared() { try { return new Set(JSON.parse(localStorage.getItem(PROB_KEY) || '[]')); } catch (_) { return new Set(); } }
-function problems() { const gone = probCleared(), seen = new Set(), out = [];
-  for (const l of ((S.job || {}).log || [])) { if (gone.has(l)) continue; const p = logProblem(l); if (!p) continue; const k = p.title + '|' + p.why; if (seen.has(k)) continue; seen.add(k); out.push(p); }
-  return out.reverse(); }
-function probClear() { const all = [...probCleared(), ...((S.job || {}).log || []).filter((l) => logProblem(l))]; localStorage.setItem(PROB_KEY, JSON.stringify(all.slice(-500))); }
 const ICX = '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>';
-function footTail() { const n = problems().length;
-  return (n ? `<button class="tb jprob" id="probbtn" title="${n} problem${n === 1 ? '' : 's'}" aria-label="${n} problem${n === 1 ? '' : 's'}" aria-haspopup="dialog">⚠ ${n}</button>` : '')
-    + '<button class="tb" id="undolistbtn" title="History\nWhat the app did, newest first · undo from here" aria-haspopup="dialog">History</button>'; }
+// Andy's card 20:29 Dec 24: no ⚠ N problems button; the health slide-out's Needs you is the one problems list
+function footTail() {
+  return '<button class="tb" id="undolistbtn" title="History\nWhat the app did, newest first · undo from here" aria-haspopup="dialog">History</button>'; }
 let footSeen = null;  // the newest log line already shown as a note
 function renderJob() {
   const j = S.job || {}, log = j.log || [], last = log[log.length - 1] || '';
@@ -458,34 +455,17 @@ function renderJob() {
   const h = `${batt}<div style="flex:1"></div>${footTail()}`;
   if ($('#jobline').dataset.h !== h) { $('#jobline').dataset.h = h; $('#jobline').innerHTML = h; }
   $('#log').textContent = log.join('\n');
-  if ($('#problist')) probListOpen();
   if (typeof stripRender === 'function') stripRender();
 }
 $('#jobline').addEventListener('click', (e) => {
   const t = e.target.closest('button'); if (!t) return;
-  if (t.id === 'probbtn') { undoListClose(); return $('#problist') ? probListClose() : probListOpen(); }
-  if (t.id === 'undolistbtn') { probListClose(); return $('#undolist') ? undoListClose() : undoListOpen(); }
+  if (t.id === 'undolistbtn') { return $('#undolist') ? undoListClose() : undoListOpen(); }
 });
-addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('#log').style.display === 'block' && !$('#undolist') && !$('#problist') && !$('#askbox')) { e.preventDefault(); e.stopImmediatePropagation(); logToggle(false); } }, true);
+addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('#log').style.display === 'block' && !$('#undolist') && !$('#askbox')) { e.preventDefault(); e.stopImmediatePropagation(); logToggle(false); } }, true);
 function logToggle(on) { const l = $('#log'); l.style.display = (on ?? l.style.display !== 'block') ? 'block' : 'none'; l.scrollTop = 1e9; }
 
-// ---------- ⚠ N: songs that went wrong (Andy's cards 20:41-20:55 Dec 23): a small list above the button, song and a plain
-// reason; clicking a song opens it; Clear empties the list (the lines stay in History and Full log).
+// pop-ups that sit just above the footer (History)
 function popBottom(el) { const ft = $('#footbar') || $('#jobline'); el.style.bottom = (ft ? Math.max(8, innerHeight - ft.getBoundingClientRect().top + 4) : 34) + 'px'; }
-function probRel(p) { if (!p.file) return ''; const fn = p.file.split('/').pop(); const x = (S.tray || []).find((y) => y.rel.split('/').pop() === fn) || (S.lib || []).find((y) => y.rel.split('/').pop() === fn); return x ? x.rel : ''; }
-function probListOpen() { const ps = problems(); if (!ps.length) return probListClose();
-  let el = $('#problist'); if (!el) { el = document.createElement('div'); el.id = 'problist'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Problems'); document.body.appendChild(el); }
-  popBottom(el);
-  const h = `<div class="uh">${ps.length} problem${ps.length === 1 ? '' : 's'}</div>` + ps.map((p) => { const rel = probRel(p);
-    return `<div class="ur"><span class="uw" ${rel ? `data-prel="${esc(rel)}" title="Click: open this song"` : ''}>${esc(p.title)}${p.artist ? ` <span class="ua">· ${esc(p.artist)}</span>` : ''}</span><span class="ut" title="${esc(logBody(p.line))}">${esc(p.why)}</span></div>`; }).join('')
-    + '<div class="ur uend"><button class="tb" id="probclear" title="Empty this list (the lines stay in History)">Clear</button></div>';
-  if (el.dataset.h !== h) { el.dataset.h = h; el.innerHTML = h; } }
-function probListClose() { const el = $('#problist'); if (el) el.remove(); }
-document.addEventListener('click', (e) => { const el = $('#problist'); if (!el) return;
-  if (!e.target.closest('#problist')) { if (!e.target.closest('#probbtn')) probListClose(); return; }
-  if (e.target.closest('#probclear')) { probClear(); probListClose(); return renderJob(); }
-  const s = e.target.closest('[data-prel]'); if (s) { probListClose(); return openSong(s.dataset.prel); } });
-addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('#problist')) { e.preventDefault(); e.stopImmediatePropagation(); probListClose(); } }, true);
 
 // ---------- the one Undo list (Andy's card 17:22 Dec 20, thread "Find what in the app could be unified", DESIGN.md §32)
 // Footer > Undo… opens it. Top: the open song (⌘Z still steps back through unsaved edits; Revert; every saved version

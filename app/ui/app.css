@@ -1101,12 +1101,12 @@ body.shell #statusmsg:not(:empty)+#jobline:not(:empty){border-left:1px solid var
 .pactive::after,#wavewrap>#rlhint.bubble,#rlflash{z-index:var(--z-float)}  /* the Check question bubble and its flash */
 body.shell #songbar{z-index:var(--z-bar)}  /* above the ruler + slide-outs so the volume/metronome sliders and key list hang over them */
 #traycol{z-index:var(--z-panel)}  /* the floating Export tray */
-#undolist,#problist,#chglist,.pop,#ctx,#stembox .sset.open,#rlbatch,.lvpop,#cdmenu,#rkstem,#lvlist{z-index:var(--z-pop)}  /* menus and pop-ups */
+#undolist,#chglist,.pop,#ctx,#stembox .sset.open,#rlbatch,.lvpop,#cdmenu,#rkstem,#lvlist{z-index:var(--z-pop)}  /* menus and pop-ups */
 #renbox,#namerow,#rlskipm,#chordbox{z-index:var(--z-pop-2)}  /* opened from another pop-up */
 #toast,.tq:hover::after,.tq:focus::after{z-index:var(--z-note)}  /* notes and hover tips */
 #overlay,#settings,#cdown,#leaveask,#rlpause{z-index:var(--z-window)}#tipbox{z-index:var(--z-window-tip)}  /* windows that grey the app out; Preferences' ⓘ tip sits on its window */
 /* Floating boxes (Andy 01:23 Dec 18): one soft shadow + one dark edge everywhere; one grey-out behind windows */
-#undolist,#problist,#chglist,.pop,#ctx,#stembox .sset.open,.lvpop,#cdmenu,#rkstem,#lvlist,#renbox,#namerow,#rlskipm,#chordbox,#tipbox,.chcard,#leaveask .la-box,.waveask .la-box,#traycol,#wavewrap>#rlhint.bubble,#rlhint.bubble .bfix{border-color:var(--line-float);box-shadow:var(--shadow-pop)}
+#undolist,#chglist,.pop,#ctx,#stembox .sset.open,.lvpop,#cdmenu,#rkstem,#lvlist,#renbox,#namerow,#rlskipm,#chordbox,#tipbox,.chcard,#leaveask .la-box,.waveask .la-box,#traycol,#wavewrap>#rlhint.bubble,#rlhint.bubble .bfix{border-color:var(--line-float);box-shadow:var(--shadow-pop)}
 .tq:hover::after,.tq:focus::after{border:1px solid var(--line-float);box-shadow:var(--shadow-pop)}
 #rlbatch,#wavewrap>#pads,#wavewrap>#drumrows,#toast{box-shadow:var(--shadow-pop)}  /* the Check batch box keeps its orange edge */
 #settings{border-color:var(--line-float);box-shadow:0 0 0 100vmax var(--dim),var(--shadow-pop)}
@@ -1263,19 +1263,19 @@ body.shell #footbar #rpstrip[hidden]{display:none}
 #askbox .ab-in:focus{outline:none;border-color:var(--needs)}
 
 /* the one Undo list (Andy's card 17:22 Dec 20, DESIGN.md §32): opens above the footer's Undo… button */
-#undolist,#problist{position:fixed;right:8px;width:440px;max-height:min(70vh,560px);overflow:auto;background:var(--grey-850);border:1px solid var(--line-float);border-radius:var(--radius);padding:var(--sp-1) 0;font-size:var(--fs-body);color:var(--text)}
-#undolist .uh,#problist .uh{padding:6px 10px 4px;font-size:var(--fs-label);letter-spacing:.06em;text-transform:uppercase;color:var(--text-quiet)}
-#undolist .ur,#problist .ur{display:flex;align-items:center;gap:var(--sp-2);padding:0 10px;min-height:26px}
-#undolist .ur:hover,#problist .ur:hover{background:var(--grey-700)}
-#undolist .ut,#problist .ut{color:var(--text-quiet);min-width:56px;flex:0 0 auto}
-#undolist .uw,#problist .uw{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#undolist .uw[data-look],#problist .uw[data-look]{cursor:pointer}
-#undolist .ur.done,#problist .ur.done{color:var(--text-faint)}#undolist .ur.done .ut{color:var(--text-faint)}
-#undolist .ur .unow,#problist .ur .unow{color:var(--text-quiet)}
+#undolist{position:fixed;right:8px;width:440px;max-height:min(70vh,560px);overflow:auto;background:var(--grey-850);border:1px solid var(--line-float);border-radius:var(--radius);padding:var(--sp-1) 0;font-size:var(--fs-body);color:var(--text)}
+#undolist .uh{padding:6px 10px 4px;font-size:var(--fs-label);letter-spacing:.06em;text-transform:uppercase;color:var(--text-quiet)}
+#undolist .ur{display:flex;align-items:center;gap:var(--sp-2);padding:0 10px;min-height:26px}
+#undolist .ur:hover{background:var(--grey-700)}
+#undolist .ut{color:var(--text-quiet);min-width:56px;flex:0 0 auto}
+#undolist .uw{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#undolist .uw[data-look]{cursor:pointer}
+#undolist .ur.done{color:var(--text-faint)}#undolist .ur.done .ut{color:var(--text-faint)}
+#undolist .ur .unow{color:var(--text-quiet)}
 #undolist .uwho{color:var(--text-quiet)}
-#undolist .ur.chg,#problist .ur.chg{color:var(--needs-soft)}
-#undolist .sep,#problist .sep{height:1px;background:var(--line-row);margin:var(--sp-1) 0}
-#undolist .unone,#problist .unone{padding:4px 10px 6px;color:var(--text-quiet)}
+#undolist .ur.chg{color:var(--needs-soft)}
+#undolist .sep{height:1px;background:var(--line-row);margin:var(--sp-1) 0}
+#undolist .unone{padding:4px 10px 6px;color:var(--text-quiet)}
 /* Andy 21:21 Dec 20: one busy sign while the app loads or works: a turning ring + what it's doing, at the right end of the footer.
    The mouse shows the busy arrow too (it still clicks). */
 #busy{flex:0 0 auto;display:flex;align-items:center;gap:var(--sp-2);margin-left:auto;padding-left:var(--sp-3);color:var(--grey-0);font-size:13px;white-space:nowrap}
@@ -1314,8 +1314,6 @@ body[data-tab=export] #tray,body[data-tab=export] #traycol{display:none!importan
 body[data-tab=export] #xview{display:flex;flex-direction:column;flex:1 1 auto;min-width:0;overflow:hidden;font-size:var(--fs-body)}
 .xvfoot{display:flex;align-items:center;justify-content:space-between;gap:var(--sp-3);padding:10px 12px;border-top:1px solid var(--line-row)}
 /* status words: the same everywhere (Downloading, Processing, Completed, Ready, Set, Exported, Problem) */
-.st-downloading,.st-processing{color:var(--grey-300)}.st-completed,.st-ready{color:var(--grey-150)}
-.st-set{color:var(--lock)}.st-exported{color:var(--lock)}.st-problem{color:var(--bad)}
 #rphd [data-rp="export"].over{outline:1px dashed var(--needs);outline-offset:-2px;color:var(--grey-0)}
 #xview .hnote,#dlview .hnote{padding:10px 12px}
 /* One Settings window (Andy's grill Dec 23, DESIGN.md section 25): App (General), then Process (Downloads, Library,
@@ -1378,10 +1376,8 @@ body.shell #footbar #rpstrip{position:absolute;left:50%;top:0;bottom:0;transform
 #busy{margin-left:0;padding-left:0}
 body.shell #busy:not([hidden])+#statusmsg:not(:empty){border-left:1px solid var(--grey-750);padding-left:var(--sp-3)}
 body.shell #statusmsg:not(:empty)+#jobline:not(:empty){border-left:0;padding-left:0}
-body.shell #footbar #probbtn{color:var(--needs-soft)}body.shell #footbar #probbtn:hover{color:var(--needs)}
-#problist .ua{color:var(--text-quiet)}#problist .ut{min-width:0;text-align:right}#problist .uw[data-prel]{cursor:pointer}#problist .uw[data-prel]:hover{color:var(--grey-0)}
 #undolist .uwarn{color:var(--needs-soft)}
-#undolist .uend,#problist .uend{justify-content:flex-end}
+#undolist .uend{justify-content:flex-end}
 /* Andy Dec 24: search box dead centre of the window (shell.js alignSearch sets --sx) */
 #tleft.centred{left:var(--sx);max-width:none;width:380px}
 #tleft.centred #lsearch{flex:1 1 auto;width:auto}
@@ -1391,8 +1387,19 @@ body.shell #footbar #probbtn{color:var(--needs-soft)}body.shell #footbar #probbt
 @font-face{font-family:'Bravura Text';font-display:swap;src:url(bravura-text.woff2) format('woff2');unicode-range:U+266D-266F}  /* SIL OFL, ui/bravura-OFL.txt: real sharp and flat signs (DM Sans has none) */
 .sg{font-family:'Bravura Text',var(--font);font-size:1.12em;line-height:1;margin:0 1px;vertical-align:-.02em}
 .lrow .c-status{font-size:11.5px;color:var(--text-quiet)}
-.lrow .c-status.st-needs{color:var(--needs)}.lrow .c-status.st-problem:not(.st-needs){color:var(--bad)}
 .lrow.cur .c-status,.lrow.lsel .c-status{color:var(--picked-quiet)}
+/* Status looks, one per word on all three tabs (Andy's grill Dec 24 19:47-20:30, DESIGN.md §37; songlist.js stLook):
+   orange = your move, rose = broken file, green icon only = finished, busy words fill and pulse, the rest one grey */
+.lrow .c-status.st-wait{color:var(--needs)}
+.lrow .c-status.st-bad{color:var(--bad)}
+.lrow .c-status.st-done{color:var(--ring-done);display:flex;align-items:center}
+.c-status .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@property --stp{syntax:'<percentage>';inherits:false;initial-value:0%}
+.lrow .c-status .stfill{background:linear-gradient(90deg,var(--grey-0) var(--stp),var(--grey-500) var(--stp));-webkit-background-clip:text;background-clip:text;color:transparent;animation:stfill var(--stdur,60s) linear forwards,stpulse 1.6s ease-in-out infinite}
+@keyframes stfill{from{--stp:0%}to{--stp:95%}}
+@keyframes stpulse{50%{opacity:.6}}
+@media (prefers-reduced-motion:reduce){.lrow .c-status .stfill{animation:stfill var(--stdur,60s) linear forwards}}
+.rptabs [data-rp]{position:relative}.rptabs .tabdot{position:absolute;top:5px;right:22px;width:7px;height:7px;border-radius:50%;background:var(--needs);pointer-events:none}
 .lrow .c-song b{font-weight:500;color:var(--grey-0)}
 .lrow.cur .c-song b,.lrow.lsel .c-song b{color:var(--picked-ink)}
 .lrow .c-date,.lhead .c-date{justify-self:end;text-align:right}.lrow .c-date{font-size:11.5px;color:var(--text-quiet);font-variant-numeric:tabular-nums;white-space:pre}
@@ -1459,7 +1466,7 @@ body.shell #footbar #probbtn{color:var(--needs-soft)}body.shell #footbar #probbt
 #hlpanel .hls{margin:var(--sp-3) 0 2px;font-size:var(--fs-label);color:var(--text-faint)}
 #hlpanel .hlrow{display:flex;width:100%;justify-content:space-between;gap:var(--sp-2);padding:2px var(--sp-1) 2px var(--sp-2);border:0;border-radius:var(--radius);background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
 #hlpanel button.hlrow:hover{background:var(--grey-800)}#hlpanel .hlrow.fin{cursor:default}
-#hlpanel .hlrow b{font-weight:400;color:var(--grey-0,#fff)}#hlpanel .hlrow.prob,#hlpanel .hlrow.prob b{color:var(--needs)}
+#hlpanel .hlrow b{font-weight:400;color:var(--grey-0,#fff)}#hlpanel .hlrow.prob,#hlpanel .hlrow.prob b{color:var(--needs)}#hlpanel .hlrow.prob.bad,#hlpanel .hlrow.prob.bad b{color:var(--bad)}
 #hlpanel .hlmut{color:var(--text-quiet)}#hlpanel .hlnone{padding:3px var(--sp-2);color:var(--text-faint)}
 #hlpanel .hljob{padding:6px var(--sp-2);background:var(--grey-800);border-radius:var(--radius)}#hlpanel .hljob b{font-weight:400;color:var(--grey-0,#fff)}
 #hlpanel .hlbar{height:3px;margin:var(--sp-1) 0 2px;background:var(--grey-700);border-radius:2px}#hlpanel .hlbar i{display:block;height:3px;border-radius:2px;background:var(--ring-done)}

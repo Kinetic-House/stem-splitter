@@ -24,6 +24,7 @@ node "$HERE/xpsettings.test.js" "http://localhost:$PORT/" || rc=1  # Export tab 
 node "$HERE/rescan.test.js" "http://localhost:$PORT/" || rc=1  # one smart Rescan (Andy 2026-12-20)
 node "$HERE/teach.test.js" "http://localhost:$PORT/" || rc=1  # one way Scan learns (Andy 2026-12-20)
 node "$HERE/bar1one.test.js" "http://localhost:$PORT/" || rc=1  # a new 1 always redraws the grid (Andy 2026-12-20)
+node "$HERE/delwarp.test.js" "http://localhost:$PORT/" || rc=1  # right-click a warp marker > delete all (Andy Dec 24)
 pkill -f sandbox_server.py; sleep 0.5; rm -rf "$SB"; tar xzf "$BASE" -C "$(dirname "$SB")"  # Check by hand needs songs nobody checked yet
 ( export STEMAPP_ROOT="$SB/Music Stems" STEMAPP_STATE="$SB/state" STEMAPP_HOME="$SB/Stem App" STEMAPP_NOTEBOOKS="$SB/nb" STEMAPP_SINGERS=off STEMAPP_PORT=$PORT
   cd "$HERE/../../app" && exec python3 "$HERE/sandbox_server.py" > "$SB/server.log" 2>&1 ) &
@@ -33,7 +34,7 @@ node "$HERE/hand.test.js" "http://localhost:$PORT/" || rc=1  # warp a song by ha
 node "$HERE/nudge.test.js" "http://localhost:$PORT/" "${SHOTS:-$SB/shots}" || rc=1  # drag the tempo box 1 BPM at a time, Bar 1 held (Andy 2026-12-24)
 node "$HERE/allright.test.js" "http://localhost:$PORT/" || rc=1  # Cmd+Enter = Scan right on the rest of a test song (Andy Dec 24)
 node "$HERE/undo.test.js" "http://localhost:$PORT/" || rc=1  # one Undo list in the footer (Andy 2026-12-20)
-node "$HERE/footer.test.js" "http://localhost:$PORT/" "${SHOTS:-$SB/shots}" || rc=1  # the footer: notes left, progress centre, ⚠ N + History right (Andy 2026-12-23)
+node "$HERE/footer.test.js" "http://localhost:$PORT/" "${SHOTS:-$SB/shots}" || rc=1  # the footer: notes left, progress centre, History right, no ⚠ (Andy 2026-12-23/24)
 node "$HERE/busy.test.js" "http://localhost:$PORT/" "${SHOTS:-$SB/shots}" || rc=1  # one busy sign while the app loads or works (Andy 2026-12-20)
 node "$HERE/moving.test.js" "http://localhost:$PORT/" || rc=1  # quick moves: kept folder list, arrows, hover-ready rows (Andy 2026-12-22)
 node "$HERE/playrow.test.js" "http://localhost:$PORT/" || rc=1  # one player: a row plays at once, the waveform takes over (Andy 2026-12-24)
@@ -68,5 +69,6 @@ for i in $(seq 40); do curl -s -o /dev/null "localhost:$PORT/" && break; sleep 0
 node "$HERE/health.test.js" "http://localhost:$PORT/" "${SHOTS:-$SB/shots}" || rc=1  # first, while a Downloads song still needs a genre: the library health button (Andy 2026-12-24)
 node "$HERE/downloads.test.js" "http://localhost:$PORT/" "${SHOTS:-$SB/shots}" || rc=1
 node "$HERE/maingo.test.js" "http://localhost:$PORT/" "${SHOTS:-$SB/shots}" || rc=1  # the main button, top right on every tab (Andy 2026-12-24)
+node "$HERE/statuslook.test.js" "http://localhost:$PORT/" "${SHOTS:-$SB/shots}" || rc=1  # one look per status word, tab dots, Needs you (Andy 2026-12-24; sets a song, so last here)
 node "$HERE/bugscan.test.js" "http://localhost:$PORT/" "${SHOTS:-$SB/shots}" || rc=1  # bug scan Dec 24 evening: name click, hints, a big Rescan asks first
 pkill -f sandbox_server.py; exit $rc

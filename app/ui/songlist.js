@@ -22,6 +22,55 @@ const SL_TIP = { bpm: 'Live tag Tempo', key: 'Live tag Key\nBlue major, red mino
 // The status words of the Library and Exports lists, in one place (Dec 24 architecture review idea 2): libStatus
 // (tray.js), the Exports list (shell.js), the main button (maingo.js) and the status menu all use these.
 const ST = { ready: 'Ready', notScanned: 'Not scanned', oldScan: 'Old scan', set: 'Set', exporting: 'Exporting', exported: 'Exported', problem: 'Problem' };
+// One look per status word, on all three tabs (Andy's grill Dec 24 19:47-20:30, thread "Unify the status words and
+// colours", docs/DESIGN.md §37):
+//   wait = orange: your move, the tab's orange button does it (Filed in R&B, Needs a genre, Not scanned, Set on Exports…)
+//   busy = the app is at work: the word fills grey to white over the step's usual time and pulses (holds at 95%)
+//   done = finished, nothing to do: a green icon and no word (Set ✓, Exported ↑)
+//   bad  = rose: a broken file;   everything else plain grey
+// Hovering says what the song waits on (first line), then its details (Andy 20:11). Clicking a word does nothing:
+// only the orange button runs steps (Andy's card 20:26).
+const ST_BUSY_S = { Downloading: 90, 'Waiting in line': 30, Splitting: 150, Exporting: 20 };  // usual seconds per song
+const ST_DONE_IC = { Set: 'check', Exported: 'exp' };
+const ST_BAD = new Set(['Damaged', 'Couldn’t file', ST.problem]);
+const ST_WAIT = { downloads: ['Filing is off', 'Needs a genre', 'Not lossless'], home: [ST.notScanned, ST.oldScan], export: [ST.set] };
+function stLook(tab, word) { tab = slTab(tab);
+  if (ST_BAD.has(word)) return 'bad';
+  if (ST_WAIT[tab].includes(word) || (tab === 'downloads' && /^Filed\b/.test(word))) return 'wait';
+  if (ST_BUSY_S[word]) return 'busy';
+  if (ST_DONE_IC[word] && !(tab === 'export' && word === ST.set)) return 'done';
+  return 'plain'; }
+// what the song waits on: the first line of its hover
+const ST_SAYS = { Downloading: 'Soulseek is downloading it', 'Waiting in line': 'The app files it next', Splitting: 'The app is splitting it',
+  'Filing is off': 'Waiting for you: turn on File downloads in Settings', 'Needs a genre': 'Waiting for you: pick a genre',
+  'Not lossless': 'Waiting for you: find a lossless copy', Damaged: 'Broken file: get a new copy', 'Couldn’t file': 'Couldn’t file it',
+  [ST.notScanned]: 'Waiting for you: press Scan', [ST.oldScan]: 'Waiting for you: press Rescan', [ST.ready]: 'Scanned · Check it when you like',
+  [ST.exporting]: 'The app is sending it to Live', [ST.exported]: 'Exported · in Live, nothing to do', [ST.problem]: 'Problem: open it to see what’s wrong' };
+function stSays(tab, word) { tab = slTab(tab);
+  if (word === ST.set) return tab === 'export' ? 'Waiting for you: press Export' : 'Set · finished, nothing to do';
+  if (/^Filed\b/.test(word)) return 'Waiting for you: press Split and scan';
+  return ST_SAYS[word] || word; }
+const stSeen = new Map();  // song|word -> when this page first saw it busy: the fill runs from there
+// a fresh row starts its fill where the song really is (set here, not in the row's html, so the lists don't redraw for it)
+function stFillSync() { for (const e of document.querySelectorAll('.stfill:not([data-on])')) { const t = stSeen.get(e.dataset.stk) || Date.now();
+  e.style.animationDelay = `-${((Date.now() - t) / 1000).toFixed(1)}s, 0s`; e.dataset.on = '1'; } }
+// an orange dot on a tab whose list has songs waiting on you (Andy's card 20:24 Dec 24)
+function stTabWaits(tab) {
+  if (tab === 'downloads') return ((S.dl && S.dl.rows) || []).some((r) => typeof dlWord === 'function' && stLook('downloads', dlWord(r)) === 'wait');
+  if (tab === 'home') return (S.lib || []).some((d) => !d.locked && (d.unscanned || d.oldscan) && stLook('home', libStatus(d)) === 'wait');
+  if (tab === 'export') return typeof unsentRels === 'function' && unsentRels().length > 0;
+  return false; }
+function stTabDots() { for (const b of document.querySelectorAll('.rptabs [data-rp]')) { const on = stTabWaits(b.dataset.rp), d = b.querySelector('.tabdot');
+  if (on && !d) b.insertAdjacentHTML('beforeend', '<i class="tabdot" aria-hidden="true"></i>'); else if (!on && d) d.remove();
+  const l = b.getAttribute('aria-label').replace(/ · songs wait for you$/, ''); b.setAttribute('aria-label', on ? `${l} · songs wait for you` : l); } }
+setInterval(stFillSync, 250); setInterval(stTabDots, 2000);
+function stCellHtml(tab, word, details, rel) {
+  const look = stLook(tab, word), tip = [stSays(tab, word), ...(details || [])].filter(Boolean).join('\n');
+  let inner = esc(word);
+  if (look === 'done') inner = `${ic(ST_DONE_IC[word], 16)}<span class="sr">${esc(word)}</span>`;
+  else if (look === 'busy') { const k = `${rel || ''}|${word}`; if (!stSeen.has(k)) stSeen.set(k, Date.now());
+    inner = `<span class="stfill" data-stk="${esc(k)}" style="--stdur:${ST_BUSY_S[word]}s">${esc(word)}</span>`; }
+  return `<span class="c-status st-${word.toLowerCase().replace(/[^a-z]+/g, '-')} st-${look}" title="${esc(tip)}">${inner}</span>`; }
 // process order per tab (Problem last). Downloads' order comes from the server with its rows (downloads.STATUS).
 const SL_ORDER = { home: [ST.ready, ST.notScanned, ST.oldScan, ST.set, ST.exporting, ST.exported, ST.problem], export: [ST.set, ST.exporting, ST.exported] };
 const slOrder = (tab) => tab === 'downloads' ? ((S.dl && S.dl.statuses) || []) : SL_ORDER[tab] || [];
@@ -187,7 +236,7 @@ const slSongHtml = (title, artist, tip) => `<span class="c-song"${tip ? ` title=
 // one whole row for Downloads and Exports (the Library builds its own in tray.js libRowHtml, same cells)
 function slRowHtml(o) {
   return `<div class="lrow ${o.cls || ''} ${o.rel && typeof pvNow === 'function' && pvNow() === o.rel ? 'pvrow' : ''}" ${o.attrs || ''}${o.rel ? ` data-pvrow="${esc(o.rel)}"` : ''}><span class="pkmark" aria-hidden="true"></span>`
-    + `<span class="c-status ${o.stCls || ''}"${o.stTip ? ` title="${esc(o.stTip)}"` : ''}>${esc(o.status)}</span>`
+    + stCellHtml(o.tab, o.status, o.stTip, o.rel).replace('class="c-status ', `class="c-status ${o.stCls || ''} `)
     + `<span class="pvc">${o.play ? slPlayHtml(o.rel, o.title) : ''}</span>${slSongHtml(o.title, o.artist, o.songTip)}${slTagsHtml(o.d, o.rel)}`
     + `<span class="c-spare"></span><span class="c-date"${o.dateTip ? ` title="${esc(o.dateTip)}"` : ''}>${esc(finderDate(o.mtime))}</span></div>`; }
 // the search box searches the tab you're on (Dec 23): every word must be in one of the texts (keys any spelling)

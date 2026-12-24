@@ -600,8 +600,8 @@ colour means something:
 Like Live's status bar. Pictures: `app-mockups/footer-2026-12-23/` in the project files.
 - **Left:** the busy sign ("Loading songs…") then short notes, split by a thin line. Every note fades (8 s, or its own time); a finished run's line ("6 songs scanned") shows once as a note and fades. Nothing lingers.
 - **Centre:** what is running, pinned while it runs: "Scanning 3 of 6 · Getting Older" or "Checking 3 of 36 · AI tools test", the thin orange fill bar under it, and a thin grey ✕ (Lucide x, no box, brighter on hover) to stop a Scan (`shell.js stripHtml`).
-- **Right, never moving:** amber **⚠ N** (only when something failed; tip "N problems") and **History**.
-  - ⚠ N opens a small list above it (same look as History): song · artist and a plain reason ("no beat grid", "damaged file"); clicking a song opens it; Clear empties the list (remembered in `localStorage stemapp.probCleared`; the lines stay in History and Full log).
+- **Right, never moving:** **History**. (The amber ⚠ N problems button is gone, Andy's card 20:29 Dec 24: the health
+  slide-out's Needs you, §36, is the one problems list.)
   - History = the old Undo list plus what the app did, one list newest first: the open song's versions on top (Go back), then "Whole app": undo rows (Undo) mixed with scan started / songs scanned / songs that went wrong (amber) in plain words. **Full log…** at the bottom shows the computer's raw lines (Esc hides them).
 - **Words** (`tray.js logProblem / logHeadline`, every `status()` call):
   - Working now: "Scanning 3 of 6 · song", "Loading songs…" ("…" only on busy signs).
@@ -632,10 +632,12 @@ Pictures: `app-mockups/overview-2026-12-24/` in the project files.
 - **Rest the mouse on it** (or click / focus it) and the slide-out opens under it at the right edge; it closes a beat
   after the mouse leaves both, or on Esc. Top to bottom, problems first:
   - the big number: "1,240 songs scanned", with "31% of 4,000 songs · no problems" and a green bar under it;
-  - **Needs you** (orange, only kinds with songs): Damaged, Not lossless, Needs a genre, Couldn't file, Scan couldn't finish;
+  - **Needs you** (only kinds with songs): every ORANGE status of §37 in orange (Waiting for Split and scan, Filing is
+    off, Needs a genre, Not lossless, Not scanned, Old scan, Set, not exported), broken files in rose first (Damaged,
+    Couldn't file, Scan couldn't finish, No beat found) (Andy's card 20:28 Dec 24);
   - **Running now**: every job, in the app or not ("Scanning 3 of 12 · song", "Filing Motown", "Cloud scan on Modal"),
     with an orange bar, start time and time left; "Nothing running" when quiet;
-  - **Songs by step**: Downloading, Processing, Not scanned, (Old scan), Ready, Set, (Exporting), Exported: the same
+  - **Songs by step**: Downloading, Processing, Ready, (Exporting), Exported: the same
     words as the lists' Status column and Status menus (Andy's card Dec 24 17:15, unify idea 3);
   - **Finished**: the last 5 jobs, newest first, with song count and end time; a job that stopped with an error is orange.
 - Clicking a count opens its tab with those songs on top (the Status menu's pick).
@@ -651,3 +653,21 @@ Pictures: `app-mockups/overview-2026-12-24/` in the project files.
   any more (it still shows the song's steps while checking); ⋯ has no Lab item. §27-§30's "Lab tab" means this pop-up.
 - Jobs outside the app report into `Stem App/Logs/jobs.json` with `jobs.run(kind, label)` (app/jobs.py): catalog
   filing (tools/catalog_move.py), the cloud scan's Mac steps (tools/cloud_scan/mac.py) and `modal run modal_app.py::listen`.
+
+## 37. One look per status word (Andy's grill, Dec 24 2026, thread "Unify the status words and colours")
+Every Status cell on Downloads, Library and Exports is drawn by `songlist.js stCellHtml` (looks in `stLook`).
+Pictures: `app-mockups/status-colour-2026-12-24/` in the project files.
+- **Orange** (`--needs`, `.st-wait`) = your move; the tab's orange button does it. Downloads: Filed in <genre>, Filing
+  is off, Needs a genre, Not lossless. Library: Not scanned, Old scan (Ready stays grey: checking is up to you).
+  Exports: Set (not sent to Live yet).
+- **Finished** (`.st-done`) = a green icon (`--ring-done`) and no word: ✓ (`check`) for Set in the Library, ↑ (`exp`, the
+  Exports tab's icon) for Exported. The word stays for screen readers and search.
+- **Busy** (`.st-busy`) = the app at work (Downloading, Waiting in line, Splitting, Exporting): the word fills grey to
+  white over the step's usual time (`ST_BUSY_S`) and holds at 95% until it's done, with a soft pulse; reduced motion
+  keeps the fill, drops the pulse. No percent number: the app gets no real progress for these yet.
+- **Rose** (`--bad`, `.st-bad`) = a broken file: Damaged, Couldn't file, Problem.
+- **Everything else** one grey (`--text-quiet`). The words themselves are today's words (Andy 20:13).
+- **Hover** (black tip): line 1 says what the song waits on ("Waiting for you: press Split and scan", "Set · finished,
+  nothing to do"), then its details (where it's filed, quality, Soulseek folder, dates, tempo and key, what a click does).
+- Clicking a status word does nothing (Andy's card 20:26): only the orange button runs steps.
+- **Tabs:** a 7px orange dot (`.tabdot`) on a tab icon while its list has orange songs (Andy's card 20:24).
