@@ -80,13 +80,15 @@ def _library_artists() -> dict:
     """{artist (plain words): genre} from the songs already in the library: the new layout's Era/Genre/Artist folders,
     and the old genre folders (Motown, Old R&B...) by the artist in each song's name. Most songs wins."""
     votes = {}
-    for era in (d for d in E.ROOT.iterdir() if d.is_dir() and C.era_of_folder(d.name)):
-        for g in (d for d in era.iterdir() if d.is_dir() and (d.name in C.GENRES or d.name in genre_list() or d.name == "Soul")):
-            for a in (d for d in g.iterdir() if d.is_dir()):
-                name = a.name.split(" - ")[0] if " - " in a.name else a.name  # "Artist - Album (year)"
-                gname = "R&B" if g.name == "Soul" else g.name
-                votes.setdefault(C._norm(name), {}).setdefault(gname, 0)
-                votes[C._norm(name)][gname] += 1
+    import layout
+    ok = set(C.GENRES) | set(genre_list()) | {"Soul"}
+    for _era, gname, a in layout.artist_folders():  # Garage's song folders are not artists
+        if gname not in ok:
+            continue
+        gname = "R&B" if gname == "Soul" else gname
+        name = layout.artist_name(a.name)
+        votes.setdefault(C._norm(name), {}).setdefault(gname, 0)
+        votes[C._norm(name)][gname] += 1
     for rel in E.songs_under(""):
         p = E.rel_to_path(rel)
         if C.era_of_folder(Path(rel).parts[0]):
