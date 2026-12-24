@@ -98,6 +98,9 @@ class H(BaseHTTPRequestHandler):
             elif u.path == "/api/downloads":  # the Downloads tab (Andy's grill Dec 23)
                 import downloads
                 self._json(downloads.view())
+            elif u.path == "/api/health":  # the library health button and its slide-out (Andy's grill Dec 24)
+                import health
+                self._json(health.view())
             elif u.path == "/api/songs-under":
                 self._json({"rels": E.songs_under(q.get("rel", ""))})
             elif u.path == "/api/check-later":  # the songs he flagged "Check later"
@@ -521,6 +524,8 @@ if __name__ == "__main__":
     E.recover()  # songs left mid-run go back to waiting; nothing restarts by itself
     import rack as _RK
     _RK.start_tag_loop()  # racks sent while Live was open get their tags once it's closed
+    import jobs
+    jobs.watch_app()  # the app's own jobs go into the one job log (health button, Andy's grill Dec 24)
     E.start_watch()  # watched folders: new songs join the tray and start by themselves
     import downloads
     downloads.migrate_settings()  # the merged "Split and scan new songs" switch starts Off (Andy, Dec 23)

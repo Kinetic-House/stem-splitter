@@ -502,12 +502,16 @@ def main(argv=None):
     ns = ap.parse_args(argv)
     E._nb()
     C.load_keys(E.app_home())  # Andy's AcoustID key + Discogs token live only on his drive
+    import jobs  # the health button's job log (Andy's grill Dec 24: every job shows, app or not)
     if ns.cmd == "plan":
-        plan(ns.folder, online=not ns.offline)
+        with jobs.run("filing", f"Reading {Path(ns.folder).name} for filing"):
+            plan(ns.folder, online=not ns.offline)
     elif ns.cmd == "apply":
-        apply(Path(ns.plan), ns.force, ns.genre, ns.sure_only, Path(ns.answers) if ns.answers else None)
+        with jobs.run("filing", "Filing " + (ns.genre or "songs")):
+            apply(Path(ns.plan), ns.force, ns.genre, ns.sure_only, Path(ns.answers) if ns.answers else None)
     else:
-        undo(Path(ns.undo), ns.force)
+        with jobs.run("filing", "Undoing a filing"):
+            undo(Path(ns.undo), ns.force)
 
 
 if __name__ == "__main__":

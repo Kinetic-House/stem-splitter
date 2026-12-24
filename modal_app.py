@@ -575,6 +575,16 @@ class Trip:
 
 @app.local_entrypoint()
 def listen(manifest: str, gpus: int = 0, no_voices: bool = False, parts_only: bool = False, no_drums: bool = False):
+    """The catch-up run below, reported in the app's job log so the library health button shows it (Andy's grill
+    Dec 24: every job shows, app or not)."""
+    import sys
+    sys.path.insert(0, str(Path(__file__).resolve().parent / "app"))
+    import jobs
+    with jobs.run("cloud", "Cloud scan on Modal"):
+        _listen(manifest, gpus, no_voices, parts_only, no_drums)
+
+
+def _listen(manifest: str, gpus: int = 0, no_voices: bool = False, parts_only: bool = False, no_drums: bool = False):
     """Catch-up (Andy's grill Q8: the ~3,800 songs split before the one trip): beats, chords and parts for songs that
     already have stems. manifest = tools/cloud_scan/mac.py pick's manifest.json; each song sends its shrunk copies
     (the audio exactly as each model reads it). Results land in <manifest folder>/results/<id>.json; mac.py apply

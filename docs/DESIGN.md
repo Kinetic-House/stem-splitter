@@ -617,3 +617,21 @@ next step for that tab's songs with a count, and the count goes down as songs mo
 - Busy or nothing to do: grey (disabled) with words: "Scanning 2 of 3…", "Nothing to split", "Nothing to export".
 - No keyboard key. One orange button per screen: the old corner lightbulb, the Export arrow, the Exports bottom strip and
   the Lab test box's Check button are gone.
+
+## 36. The library health button (Andy's grill, Dec 24 2026, thread "Design an overview button with a slide-out")
+A percent (`#hlbtn`, app/ui/health.js, numbers from app/health.py) at the top right, just left of the orange main button.
+Pictures: `app-mockups/overview-2026-12-24/` in the project files.
+- **The percent** (green, `--ring-done`): songs Scan has done with no problem mark, of every song in Music Stems.
+- **Orange dot** (`--needs`): something new since he last looked: a job finished, or more problems. Looking clears it
+  (`localStorage stemapp.healthSeen`).
+- **Rest the mouse on it** (or click / focus it) and the slide-out opens under it at the right edge; it closes a beat
+  after the mouse leaves both, or on Esc. Top to bottom, problems first:
+  - the big number: "1,240 songs scanned", with "31% of 4,000 songs · no problems" and a green bar under it;
+  - **Needs you** (orange, only kinds with songs): Damaged files, Not lossless, Needs a genre, Couldn't file, Scan couldn't finish;
+  - **Running now**: every job, in the app or not ("Scanning 3 of 12 · song", "Filing Motown", "Cloud scan on Modal"),
+    with an orange bar, start time and time left; "Nothing running" when quiet;
+  - **Songs by step**: Downloading, Splitting and filing, Not scanned, Ready to check, Set, (Exporting), Exported;
+  - **Finished**: the last 5 jobs, newest first, with song count and end time; a job that stopped with an error is orange.
+- Clicking a count opens its tab with those songs on top (the Status menu's pick).
+- Jobs outside the app report into `Stem App/Logs/jobs.json` with `jobs.run(kind, label)` (app/jobs.py): catalog
+  filing (tools/catalog_move.py), the cloud scan's Mac steps (tools/cloud_scan/mac.py) and `modal run modal_app.py::listen`.
