@@ -301,17 +301,13 @@ function placeLoopsBtn() { // the preview moved to the left (Andy 23:43): the lo
 const dirPre = (f) => (f ? f.replace(/\/?$/, '/') : '');
 const inDir = (x, f) => x.rel.startsWith(dirPre(f));
 function toolCounts(f = S.folder) { const tr = S.tray || [];
-  return { run: !!(S.job && S.job.running), fin: tr.filter((x) => x.st === 'done' && inDir(x, f)).length,
-    unsorted: tr.filter((x) => x.st === 'done' && !x.reviewed && !x.pile && inDir(x, f)).length }; }
+  return { run: !!(S.job && S.job.running), fin: tr.filter((x) => x.st === 'done' && inDir(x, f)).length }; }
 async function checkKeys(f = S.folder) { if (!(await askBox('Check the keys of this folder\'s finished songs?', 'Check keys', 'Enter', 'About 5 s a song. Names change only at Export.'))) return;
   try { const rels = (S.tray || []).filter((x) => x.st === 'done' && inDir(x, f)).map((x) => x.rel); if (!rels.length) return status('No finished songs here');
     const r = await api('/api/keycheck', { rels });  /* audit Dec 15: only this folder (it ran every finished song on the drive) */ status(`Checking ${r.songs} keys…`, 5000); refreshTray(); } catch (x) { status(x.message); } }
-async function sortPiles(f = S.folder) { const n = toolCounts(f).unsorted; if (!(await askBox(`Sort ${n} songs finished before the piles into Easy / Check / Hard?`, 'Sort them', 'Enter', 'Warps and markers don\'t change.'))) return;
-  try { const r = await api('/api/judge-piles', f ? { prefix: dirPre(f) } : {}); status(`Sorting ${r.n} songs…`, 4000); refreshTray(); } catch (x) { status(x.message); } }
 // the Fix songs items for a folder's right-click menu: only the ones with songs to fix, none while a scan runs
 function fixItems(f) { const c = toolCounts(f), pl = (k) => `${k.toLocaleString()} song${k === 1 ? '' : 's'}`; if (c.run) return [];
-  return [c.fin && [`Check keys (${pl(c.fin)})…`, () => checkKeys(f)],
-    c.unsorted && [`Sort ${pl(c.unsorted)} into piles…`, () => sortPiles(f)]].filter(Boolean); }
+  return [c.fin && [`Check keys (${pl(c.fin)})…`, () => checkKeys(f)]].filter(Boolean); }
 document.addEventListener('input', (e) => { const k = e.target.dataset.lv; if (!k) return; S[k] = +e.target.value; localStorage.setItem('stemapp.' + k, S[k]);
   if (k === 'pvVol' && S.pv && S.pv.a.volume > 0) S.pv.a.volume = pvLevel(); });
 tray.addEventListener('change', (e) => {
@@ -668,69 +664,8 @@ function fixMove(c) { const what = c.topic === 'section' ? 'Next part' : 'Bar 1'
   const b = Math.abs(c.bars), n = b < 1 ? 'less than a bar' : `${Math.round(b)} bar${Math.round(b) === 1 ? '' : 's'}`; return `${what} ${n} ${c.bars > 0 ? 'later' : 'earlier'}`; }
 // ADR 0081: the learn tray is always open. Folder status on top; then what to answer next, the type being learned and
 // what it has noticed so far. At 5 answers of a type it becomes the Fix them box (fixBox). Song names open the song.
-// UI audit item 6 (Andy 20:44-20:47): the Tuning tab, every finder's score per kind of song, with Ask 5 more / Reset learnings
-const TUNE_ROWS = [['drop', 'Bar 1'], ['parts', 'Parts (starts and names)'], ['section', 'Next part after Bar 1'], ['intro', 'Intro'], ['fills', 'Fills']];  // no Pickup row (Andy 2026-12-15)
-const kindName = (k) => { const [o, f] = k.split('|'); return `${START_TYPES[o] || (o === 'other' ? 'Other start' : o)} · ${FEELS[f] || f}`; };
+// What Scan learned (the last lessons, for Undo) and the last saved scores; the Tuning tab is gone (Dec 23)
 async function loadTuning() { try { S.tuning = await api('/api/tuning/overview?prefix=' + encodeURIComponent(qPrefix())); } catch (x) { S.tuning = { error: x.message }; } S.learnKey = null; learnTray(); }
-function tuneState(right, of, quiet, need, last) { return quiet ? ['Quiet', 'q'] : of >= last ? ['Asking', 'a'] : ['Learning', 'l']; }
-// one finder's rows (with its kinds of song when open); Process shows them on the Train step they belong to (Andy 2026-12-15)
-function tuneRowsHtml(mks) { const T = S.tuning; if (!T || !T.rows) return ''; let h = '';
-  const bar = (r, o) => `<span class="tubar" title="${r} right of the last ${o} answers"><i style="width:${o ? Math.round(100 * r / o) : 0}%;background:${o >= T.last && r >= T.need ? '#e0e0e0' : o >= T.last ? '#ffa529' : '#8fb4d8'}"></i></span>`;
-  for (const [mk, lab] of TUNE_ROWS.filter((t) => mks.includes(t[0]))) { const rows = T.rows.filter((r) => r.marker === mk && (r.songs || r.of)), r = rows.reduce((a, x) => a + x.right, 0), o = rows.reduce((a, x) => a + x.of, 0);
-    const nq = rows.filter((x) => x.quiet).length, st = !rows.length ? ['No songs yet', 'l'] : nq === rows.length ? ['Quiet', 'q'] : rows.some((x) => x.of >= T.last && !x.quiet) ? ['Asking', 'a'] : ['Learning', 'l'], open = (S.tuneOpen || {})[mk];
-    h += `<div class="turow" data-tmk="${mk}"><span class="tuarr">${rows.length ? ic(open ? 'down' : 'right', 12) : ''}</span><span class="tulab">${lab}</span>${bar(r, o)}<span class="tust ${st[1]}">${st[0]}${rows.length > 1 && nq && nq < rows.length ? ` ${nq}/${rows.length}` : ''}</span></div>`;
-    if (open) h += rows.map((x) => { const s2 = tuneState(x.right, x.of, x.quiet, T.need, T.last);
-      return `<div class="tukind"><div class="tukl"><span title="${x.songs} song${x.songs === 1 ? '' : 's'} of this kind here">${esc(x.label || kindName(x.kind))} <span class="mut">${x.songs}</span></span>${bar(x.right, x.of)}<span class="tust ${s2[1]}">${s2[0]} ${x.of ? x.right + '/' + x.of : ''}</span></div>`
-        + `<div class="tukb">${mk !== 'fills' ? `<button class="tb" data-tuask="${esc(x.kind)}|${mk}" ${x.songs ? '' : 'disabled'} title="Puts 5 songs of this kind at the top of Check, asking about the ${esc(lab)}">Ask 5 more${x.forced ? ` · ${x.forced} waiting` : ''}</button>` : ''}`
-        + `<button class="tb" data-tureset="${esc(x.kind)}|${mk}" ${x.of ? '' : 'disabled'} title="This kind's ${esc(lab)} goes back to Scan's default and its score clears, so it asks again. Set songs never change. You can undo it.">Reset learnings</button></div></div>`; }).join(''); }
-  return h; }
-function tuningHtml() {
-  const T = S.tuning; if (!T) { loadTuning(); return '<div class="trsub">Loading…</div>'; } if (T.error) return `<div class="trsub">Couldn't load the scores: ${esc(T.error)}</div>`;
-  const bar = (r, o) => `<span class="tubar" title="${r} right of the last ${o} answers"><i style="width:${o ? Math.round(100 * r / o) : 0}%;background:${o >= T.last && r >= T.need ? '#e0e0e0' : o >= T.last ? '#ffa529' : '#8fb4d8'}"></i></span>`;
-  let h = boardHtml(T.board) + `<div class="trsub" style="margin-bottom:6px">How often Scan was right on your last ${T.last} songs of each kind. At ${T.need} of ${T.last} it goes Quiet (spot checks only).</div>`;
-  h += tuneRowsHtml(TUNE_ROWS.map((t) => t[0]));
-  h += `<div class="trsub" style="margin-top:8px">Tempo/feel, loops and key have no score yet; they ask when unsure.</div>`;
-  return h;
-}
-// ADR 0089 (Andy 2026-12-14 08:40-09:07): one learner. Every 5 confirmed songs it tries what it can learn and checks
-// each change on the scoreboard: Helping goes in by itself (unconfirmed songs redone, tagged relearned), Neutral and
-// Making it worse are only shown. Each lesson lists the songs it changed and can be undone.
-const BOARD_ORDER = ['one', 'next', 'intro', 'tempo', 'parts', 'fills'];  // no Pickup / loop1-loop2 rows (Andy 2026-12-15)
-function boardHtml(B) {
-  if (!B) return '';
-  const run = B.running;
-  if (run && !S.boardPoll) S.boardPoll = setTimeout(() => { S.boardPoll = null; loadTuning(); }, 5000);
-  const when = B.at ? `last checked ${esc(B.at.slice(5, 16))} on ${B.songs} songs` : 'not checked yet';
-  let h = `<div class="trhead" style="display:flex;align-items:center;gap:8px;margin-bottom:4px"><b>Scoreboard</b><span class="trsub">${run ? `Checking… ${run.n ? run.i + ' of ' + run.n + ' songs' : ''}` : when}</span>`
-    + `<button class="tb" id="bdcheck" style="margin-left:auto" ${run ? 'disabled' : ''} title="Runs Scan again on all your answers (nothing on your songs changes). Takes a while.">${run ? 'Checking…' : 'Check now'}</button></div>`;
-  h += `<div class="trsub" style="margin-bottom:6px">Right = same beat as yours, on songs where you set it.</div>`;
-  for (const mk of BOARD_ORDER) { const x = (B.markers || {})[mk]; if (!x) continue;
-    const open = (S.boardOpen || {})[mk], wrong = x.wrong || [];
-    const nums = x.of ? `${x.right}/${x.of} right · ${x.bar} within a bar${x.extra ? ` · ${x.extra} added you don't have` : ''}` : 'no answers yet';
-    h += `<div class="turow" data-bdmk="${mk}"><span class="tuarr">${wrong.length ? ic(open ? 'down' : 'right', 12) : ''}</span><span class="tulab">${esc(x.name)}</span>`
-      + `<span class="tubar" title="${esc(nums)}"><i style="width:${x.of ? Math.round(100 * x.right / x.of) : 0}%;background:#e0e0e0"></i></span><span class="tust l">${x.of ? x.right + '/' + x.of : '–'}</span></div>`
-      + (x.of ? `<div class="trsub" style="margin:-4px 0 4px 18px">${x.bar} within a bar${x.extra ? ` · ${x.extra} added where you have none` : ''}${x.best && x.best !== 'today' && x.best_right > x.right ? ` · Scan's ${esc(x.best)} way gets ${x.best_right}` : ''}</div>` : '');
-    if (open) h += `<div class="tukind"><div class="trsub">Wrong or added (click to open):</div>` + wrong.map((r) => `<div class="bdsong" data-bdrel="${esc(r)}" style="cursor:pointer;padding:1px 0">${esc(r.split('/').pop().replace(/\.(flac|wav)$/i, ''))}</div>`).join('') + '</div>';
-  }
-  return h + '<div style="height:10px"></div>';
-}
-async function boardClick(e) {
-  const c = e.target.closest('#bdcheck'); if (c) { try { const x = await api('/api/scoreboard/check', {}); status(x.started ? 'Scoring Scan…' : `Not started: ${x.why}`, 5000); } catch (y) { status(y.message); } setTimeout(loadTuning, 1500); return true; }
-  const r = e.target.closest('[data-bdmk]'); if (r) { S.boardOpen = Object.assign({}, S.boardOpen, { [r.dataset.bdmk]: !(S.boardOpen || {})[r.dataset.bdmk] }); S.learnKey = null; learnTray(); return true; }
-  const o = e.target.closest('[data-bdrel]'); if (o) { openSong(o.dataset.bdrel); return true; }
-  return false;
-}
-async function tuneClick(e) {
-  if (await boardClick(e)) return;
-  const r = e.target.closest('.turow'); if (r) { S.tuneOpen = Object.assign({}, S.tuneOpen, { [r.dataset.tmk]: !(S.tuneOpen || {})[r.dataset.tmk] }); S.learnKey = null; return learnTray(); }
-  const a = e.target.closest('[data-tuask]'); if (a) { const [o, f, mk] = a.dataset.tuask.split('|');
-    try { const x = await api('/api/tuning/ask', { prefix: qPrefix(), kind: o + '|' + f, marker: mk }); status(x.songs.length ? `${x.songs.length} song${x.songs.length === 1 ? '' : 's'} added to Check` : 'No unset songs of this kind left', 5000); await refreshQs(); listChanged(); renderTray(); loadTuning(); } catch (y) { status(y.message); } return; }
-  const z = e.target.closest('[data-tureset]'); if (z) { const [o, f, mk] = z.dataset.tureset.split('|'), lab = (TUNE_ROWS.find((t) => t[0] === mk) || [])[1];
-    if (!(await askBox(`Reset what Scan learned about the ${esc(lab)} on <b>${esc(kindName(o + '|' + f))}</b> songs?`, 'Reset', 'Enter', 'Its score and settings go back to default so it asks again. Set songs don\'t change. You can undo it in History.'))) return;
-    try { const x = await api('/api/tuning/reset', { prefix: qPrefix(), kind: o + '|' + f, marker: mk });
-      status(`${lab[0].toUpperCase() + lab.slice(1)} reset · ${kindName(o + '|' + f)}`, 6000); undoListRefresh();
-      loadTuning(); refreshQs(); } catch (y) { status(y.message); } }
-}
 // Andy 2026-12-13 23:03 (library-unify.md): no right panel. One drop-down over the list: Listen (setup questions / progress),
 // Tuning, the lesson list, or a Fix similar box.
 const kindOf = (x) => `${(x && x.opening) || 'other'}|${(x && x.feel) || 'straight'}`;
@@ -750,17 +685,15 @@ function learnTray() {
   if (A.inTray && A.mode === 'start' && $('#trask')) return;  // the before-run questions are on screen: don't redraw under them
   if (!dropOpen()) { if (o.innerHTML) { o.innerHTML = ''; S.learnKey = null; } return; }
   const lib = S.lib || [], run = S.job && S.job.running, D = A.inTray && A.mode === 'start' ? 'listen' : S.drop;
-  const title = { listen: A.inTray && A.mode === 'start' ? 'Scan setup' : 'Listen to the folder', tuning: 'Tuning', lessons: 'Fix similar songs' }[D] || '';
+  const title = { listen: A.inTray && A.mode === 'start' ? 'Scan setup' : 'Listen to the folder', lessons: 'Fix similar songs' }[D] || '';
   let h = `<div class="trtop"><span class="trtitle">${title}</span><button class="tb" id="trclose" title="Close (Esc)" aria-label="Close">${ic('x')}</button></div>`;
-  if (D === 'tuning') h += '<div class="tuning">' + tuningHtml() + '</div>';
-  else if (D === 'listen') h += listenHtml(lib, run);
+  if (D === 'listen') h += listenHtml(lib, run);
   else if (D === 'lessons') { const T = (S.qs && S.qs.types) || {}; h += lessonList(T, null) || '<div class="trsub">Scan hasn’t learned yet: move the same marker on 2 songs of a kind.</div>'; }
   h = `<div class="trwrap">${h}</div>`;
   if (h === S.learnKey) return; S.learnKey = h; o.innerHTML = h;
   if (A.inTray && A.mode === 'start' && $('#trask')) renderAsk();
   o.onclick = async (e) => { if (e.target.closest('#trask')) return askClick(e);
     if (e.target.closest('#trclose')) { if (A.inTray) { A.inTray = false; } return setDrop(null); }
-    if (e.target.closest('.tuning')) return tuneClick(e);
     const a = e.target.closest('.trsong'); if (a) { e.preventDefault(); if (S.pv) pvStop(); setLibSel(a.dataset.rel); return openSong(a.dataset.rel); }
     if (e.target.closest('#trstart')) { S.startList = startRels(); return ask('start'); }
     if (e.target.closest('#trseefix')) { e.preventDefault(); const k = S.fixHidden; S.fixHidden = null; return fixBox(k); } };

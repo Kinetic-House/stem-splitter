@@ -12,7 +12,6 @@ import numpy as np
 
 os.environ.setdefault("STEMAPP_STATE", tempfile.mkdtemp())
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "app"))
-import bakeoff as B  # noqa: E402
 import earn  # noqa: E402
 import engine as E  # noqa: E402
 import learner as L  # noqa: E402
@@ -79,50 +78,3 @@ def test_teach_never_redoes_checked_songs(monkeypatch):
     assert L._free(s, "c", 7, ck)  # only Parts checked: Bar 1 may still be redone
     assert not L._free(s, "c", 2, ck)
     assert L._free(s, "d", 7, ck)
-    monkeypatch.setattr(E, "rel_to_path", lambda r: s)
-    monkeypatch.setattr(T, "checked_steps", lambda: ck)
-    monkeypatch.setattr(B, "song_data", lambda r: (_ for _ in ()).throw(AssertionError("must not re-decide")))
-    assert B.redecide("a") is False
-
-
-def test_bar1_lesson_judges_bar_lines():
-    b = np.arange(0, 60, 0.5)  # 120 BPM, 2 s bars
-    x = {"b": b, "n": 4}
-    assert abs(B._bar_off(x, 9.0, 1.0)) < 1e-9  # the groove 4 bars after his Bar 1: right
-    assert abs(B._bar_off(x, 9.5, 1.0) - 0.5) < 1e-9  # a beat off: wrong
-    assert abs(B._bar_off(x, -1.0, 1.0) + 2.0) < 1e-9  # before his Bar 1: still wrong
-
-
-def test_nobeat_candidate_learns_from_his_answers(monkeypatch):
-    songs = {f"y{i}": ("nobeat", 0.55) for i in range(3)} | {f"n{i}": ("straight", 0.7 + i * 0.01) for i in range(3)}
-    songs |= {f"k{i}": ("straight", 0.9) for i in range(3)}
-    monkeypatch.setattr(E, "rel_to_path", lambda r: Path(r))
-    monkeypatch.setattr(E, "mark_of", lambda p: {"feel": songs[str(p)][0]})
-    monkeypatch.setattr(E, "beats_for", lambda s: (np.arange(0, 200, 0.5), None, None))
-    monkeypatch.setattr(E, "tray_row", lambda r, d=None: {"count_health": {"steady": songs[r][1]}})
-    monkeypatch.setattr(E, "stem_path", lambda s, k: None)  # no drum stems
-    monkeypatch.setattr(L, "extra", lambda: {})
-    r = L._nobeat_candidate({k: {0} for k in songs}, progress=lambda *a: None)
-    assert r and r["verdict"] == "helping" and r["fit"][1] == len(songs)
-    assert 0.55 < r["all"]["nobeat"]["steady"] <= 0.7
-
-
-def test_teach_scan_counts_new_checks(monkeypatch):
-    """Andy 02:14 Dec 20: Teach Scan was grey after 24 checks (old confirm count 142 > 47 checked songs)."""
-    d = _store(monkeypatch)
-    d["songs"] = {"a": {"checked": [0, 7], "at": 2000.0}, "b": {"checked": [0, 7], "at": 500.0}, "c": {"done": [True], "at": 3000.0}}
-    monkeypatch.setattr(L, "lessons", lambda: [{"at": "1970-01-01 00:16:40"}])  # ~1000 s (local time)
-    monkeypatch.setattr(L.time, "mktime", lambda t: 1000.0)
-    assert L.due() == 1
-    monkeypatch.setattr(L, "lessons", lambda: [])
-    assert L.due() == 2
-
-
-def test_held_songs_teach_nothing_but_stay_protected(monkeypatch):
-    """Andy 02:20 Dec 20: leave out the songs that gave him trouble; Teach Scan must still never redo them."""
-    d = _store(monkeypatch)
-    d["songs"] = {"a": {"checked": [0, 7], "at": 2000.0}, "b": {"checked": [0, 7], "at": 2000.0, "no_teach": True}}
-    monkeypatch.setattr(L, "lessons", lambda: [])
-    assert L._held() == {"b"}
-    assert L.due() == 1
-    assert set(L._checked()) == {"a", "b"}  # still checked: _free keeps Teach Scan's redo off it

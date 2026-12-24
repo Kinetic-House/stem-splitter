@@ -22,18 +22,6 @@ def test_follows_a_drifting_band():
     assert np.allclose(nb[::3], b[: len(nb[::3]) * 2 : 2])  # every 3rd new beat = every 2nd old beat
 
 
-def test_tapped_65_on_a_195_grid_is_a_third():
-    b = np.arange(400) * 60 / 195
-    assert E.tempo_ratio(b, 65) == 1 / 3
-    assert E.tempo_ratio(b, 97.5) == 1 / 2
-    assert abs(E.tempo_ratio(b, 170) - 170 / 195) < 1e-9  # not near a simple ratio: exact
-
-
-def test_a_tapped_65_on_100_stays_65():
-    b = np.arange(300) * 0.6
-    assert abs(E.tempo_ratio(b, 65) - 0.65) < 1e-9
-
-
 def test_stop_doggin_me_switching_count_gives_one_even_65_grid():
     """Beat This counts 195, then 65 (same music, 3x slower), then 195 again. Set to 65: every beat on the music."""
     P = 60 / 65

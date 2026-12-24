@@ -151,11 +151,6 @@ def find(song: Path, beats, downs, drop_t, prm=None, part_starts=None, one_per_k
     return sorted(best.values(), key=lambda c: c["t"][0])
 
 
-def lands_on(fills: list, t: float, tol: float) -> bool:
-    """A clear fill lands on this 1 (one more vote for the Drop, item 6)."""
-    return any(abs(float(f["t"][1]) - float(t)) <= tol and not f.get("pickup") for f in fills or [])  # old saved fills may be a pickup
-
-
 def merge(found: list, mine: list) -> list:
     """Andy 08:05 Dec 15: every fill he marks is kept, several of one type too. An app fill goes only when he removed
     it (a removed entry at its spot), one of his overlaps it, or (older saves, his fills without "many") he has a fill

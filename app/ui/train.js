@@ -174,8 +174,7 @@ function tRings(si, r) { if (!r) return '';  /* no song open: no step rings (the
   steps.forEach((i, pos) => { const prevDone = pos === 0 || (r && r.done[steps[pos - 1]]);
     const st = r && i === si ? 'cur' : r && r.done[i] ? 'done' : prevDone && r ? 'later' : 'lock';
     if (pos) h += `<span class="trl ${r && r.done[steps[pos - 1]] ? 'ok' : ''}"></span>`; h += tRing(i, pos, st); });
-  const open = r && (S.psOpen || {})[si] && typeof tuneRowsHtml === 'function' && typeof PMARKERS !== 'undefined' && PMARKERS[si];
-  return `<div class="trings">${h}</div>${open ? (S.tuning ? `<div class="tuning psrows">${tuneRowsHtml(si === 2 ? PMARKERS[2].concat('fills') : PMARKERS[si])}</div>` : (loadTuning(), '<div class="trsub">Loading…</div>')) : ''}`; }
+  return `<div class="trings">${h}</div>`; }
 function tLine([k, txt]) { const hint = THINT[k] || (TROWS.some(([q]) => q === k) ? 'R plays it in; click a box to fix a hit.' : '');
   return `<div class="titem ${tchk(k) ? 'ok' : ''} ${tpre(k) ? 'pre' : ''}" data-tk="${k}" role="checkbox" aria-checked="${!!tchk(k)}" title="${tpre(k) ? 'Pre-ticked: the app has been right on songs like this. Untick it to check it yourself.' : 'Click to tick it (already right) or untick it'}"><span class="tbox">${tchk(k) ? '✓' : ''}</span><span class="ttx">${txt}</span>${hint ? `<span class="tq" tabindex="0" data-tip="${esc(hint)}" aria-label="How: ${esc(hint)}">?</span>` : ''}</div>`; }
 // the step's question + Next / Set this song in the song bar (Andy 09:03-09:04 Dec 15)
@@ -185,8 +184,6 @@ function tBar() { const mid = $('#sbmid'); let el = $('#tqbar'); const on = tSon
   const si = S.tstep || 0, last = tNext(si) == null, q = tRegionsOnly() ? 'Are the fills right?' : (TQUESTION[si] || 'Is this step right?');
   const h = `<span class="tqq">${q}</span><button class="tb go" data-ta="${last ? 'confirm' : 'next'}" title="${last ? 'Set this song: saves everything, closes the padlock, Scan learns from it, opens the next song (Enter)' : 'Next step (Enter)'}">${last ? 'Set this song' : 'Next'} ↵</button>`;
   if (el.innerHTML !== h) el.innerHTML = h; }
-// audit Dec 15: the sureness rows opened under the fold of a short Learn panel (behind Next), so the click looked dead
-function tShowRows(n = 0) { const e = document.querySelector('#trainpanel .psrows'); if (!e || !e.textContent.trim()) { if (n < 10 && (S.psOpen || {})[S.tstep || 0]) setTimeout(() => tShowRows(n + 1), 150); return; } e.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
 function trainPanel() {
   if (!trainOn()) { tBar(); return; } const p = tpanelEl(), rel = S.song, ok = !!(S.info && S.infoRel === rel), r = trec(rel); tBar();
   if (!rel || !ok) { p.dataset.h = ''; p.innerHTML = `${tRings(null, null)}<div class="thint tempty">${rel ? 'Opening ' + esc(rel.split('/').pop().replace(/\.[^.]+$/, '')) + '…' : 'No song open.'}</div>`; return; }
@@ -200,11 +197,9 @@ function trainPanel() {
   if (p.dataset.h !== h) { p.dataset.h = h; p.innerHTML = h; }
 }
 async function trainPanelClick(e) {
-  const ps = e.target.closest('[data-psure]'); if (ps) { const i = ps.dataset.psure; S.psOpen = Object.assign({}, S.psOpen, { [i]: !(S.psOpen || {})[i] }); if (!S.tuning && typeof loadTuning === 'function') loadTuning(); return trainPanel(); }
-  if (e.target.closest('.tuning')) { await tuneClick(e); return trainPanel(); }
   const ck = e.target.closest('[data-tk]'); if (ck) { const k = ck.dataset.tk, v = !tchk(k); ((S.tchk = S.tchk || {})[S.song] = S.tchk[S.song] || {})[k] = v; return trainPanel(); }
   const s = e.target.closest('[data-tstep]'); if (s) return trainGo(+s.dataset.tstep);
-  const rg = e.target.closest('[data-tring]'); if (rg) { const i = +rg.dataset.tring; if (!S.song || !S.info) return; if (rg.classList.contains('lock')) return toast(rg.title, 1800); if (i === (S.tstep || 0)) { S.psOpen = Object.assign({}, S.psOpen, { [i]: !(S.psOpen || {})[i] }); if (!S.tuning && typeof loadTuning === 'function') loadTuning(); trainPanel(); return tShowRows(); } return trainGo(i); }
+  const rg = e.target.closest('[data-tring]'); if (rg) { const i = +rg.dataset.tring; if (!S.song || !S.info) return; if (rg.classList.contains('lock')) return toast(rg.title, 1800); if (i === (S.tstep || 0)) { S.psOpen = Object.assign({}, S.psOpen, { [i]: !(S.psOpen || {})[i] }); if (!S.tuning && typeof loadTuning === 'function') loadTuning(); trainPanel(); return } return trainGo(i); }
   const a = e.target.closest('[data-ta]'); if (!a) return; const k = a.dataset.ta, g = S.tgroove;
   if (k === 'opennext') { const nx = trainNextAfter(null); if (nx) openSong(nx, false, true); else status('No songs to check here', 3000); return; }
   if (k === 'jointiny') return tJoinTiny();

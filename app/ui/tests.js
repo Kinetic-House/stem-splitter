@@ -81,7 +81,7 @@ function testsHtml() {
   const name = !run ? '' : S.tRenaming === run.id ? `<input class="tren" data-tren="${run.id}" value="${esc(run.name)}" maxlength="60" aria-label="Test name" spellcheck="false">`
     : `<button class="tname" data-tmenu aria-haspopup="menu" title="Your tests: switch, rename or make the next one">${esc(run.name)}${ic('down', 10)}</button>${sub ? ' · ' : ''}`;
   return `<div class="rpbody tnew"><div class="tlab" style="margin-top:0">Check</div><div class="tbig"><b>${wait ? '…' : total}</b><span class="of">${total === 1 ? 'song' : 'songs'} to check</span></div><div class="tsub">${name}${sub}</div>${bar}${checkBtnHtml(total)}
-    <div class="tlab tlabrow"><span>Scan right so far</span>${teachLinkHtml()}</div>${lastLessonHtml()}${rows}</div>`;
+    <div class="tlab tlabrow"><span>Scan right so far</span></div>${lastLessonHtml()}${rows}</div>`;
 }
 // the newest test made before this one that scored step k (runs come newest first)
 function testPrev(run, k) { const R = (S.tests && S.tests.runs) || [], i = run ? R.findIndex((r) => r.id === run.id) : -1; if (i < 0) return null;
@@ -95,9 +95,8 @@ function testsMenu(e) { const R = (S.tests && S.tests.runs) || [], run = testsSh
   showCtx(items, e); const m = $('#ctx'); if (m) m.classList.add('tmenu'); }
 const plN = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 // Teach Scan is gone (Andy's card 02:10 Dec 21): his checks only score md_beat_this's tempo and Bar 1.
-function teachLinkHtml() { return ''; }
 // Andy 20:00 Dec 18: click a score bar = what Scan has learned for that step and how its logic works (the order it decides
-// in, what it needs first). Plain words, from engine.place_one / intro / parts / drum code; the learned lines are the real lessons.
+// in, what it needs first). Plain words, from the Scan code; the learned lines are the real lessons.
 const STEP_INFO = {
   beats: { name: 'Beats', after: 'the scan', needs: 'the Full song', marks: ['grid', 'nobeat'],
     steps: [['Track the beats', 'md_beat_this listens to the whole song and marks every beat and every 1.'],
@@ -172,7 +171,6 @@ document.addEventListener('keydown', (e) => { const i = e.target.closest && e.ta
 document.addEventListener('focusout', (e) => { const i = e.target.closest && e.target.closest('.tren'); if (i && S.tRenaming === +i.dataset.tren) testRenameSave(i); });
 document.addEventListener('click', async (e) => {
   const un = e.target.closest('[data-lnundo]'); if (un) return lessonUndo(un.dataset.lnundo);
-  if (e.target.closest('[data-teach]')) { try { const x = await api('/api/learner/start', {}); status(x.started ? 'Scan is learning…' : `Not started: ${x.why}`, 5000); } catch (y) { status(y.message, 4000); } setTimeout(() => loadTuning().then(() => { procRender(true); shellRender(true); }), 1200); return; }
   const st = e.target.closest('[data-step]'); if (st) { S.stepOpen = st.dataset.step || null; shellRender(true); if (typeof rpFit === 'function') rpFit(); return; }
   const tm = e.target.closest('[data-tmenu]'); if (tm) { e.stopPropagation(); const r = tm.getBoundingClientRect(); return testsMenu({ clientX: r.left, clientY: r.bottom + 2 }); } });
 function testsPick(id) { S.testPick = id; S.testTodoKey = null; S.stepOpen = null; listChanged(); renderTray(); shellRender(true); testsOpenRun(); procRender(true); }

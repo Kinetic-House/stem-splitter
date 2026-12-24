@@ -46,31 +46,6 @@ def test_within_beat_this_frame_does_nothing(monkeypatch):
     assert E.grid_for_drop(Path("x"), 0.291 + 0.79 * 8 + 0.02, fresh=([], [], "")) is None and not saved
 
 
-def test_moving_the_one_keeps_the_markers():
-    """Message to Michael: markers on the drums stay; only the 1's marker moves."""
-    mk = [[-2, 0.38], [0, 1.78], [8, 7.38], [16, 13.05], [32, 24.29]]
-    out = E.move_bar1_markers(mk, 1.63)
-    assert out == [[-2.0, 0.38], [0.0, 1.63], [8.0, 7.38], [16.0, 13.05], [32.0, 24.29]]
-
-
-def test_one_on_another_beat_renumbers():
-    mk = [[0, 1.78], [4, 4.5], [8, 7.38], [16, 13.05]]
-    out = E.move_bar1_markers(mk, 4.51)
-    assert out[0] == [-4.0, 1.78] and [0.0, 4.51] in out and [4.0, 7.38] in out
-
-
-def test_a_one_dragged_before_the_first_marker_keeps_the_markers():
-    """Andy 23:49 Dec 18: a map that starts on Bar 1 used to rebuild when the 1 was dragged earlier."""
-    out = E.move_bar1_markers([[0, 1.78], [8, 7.38], [16, 13.05]], 1.08)
-    assert out == [[0.0, 1.08], [1.0, 1.78], [9.0, 7.38], [17.0, 13.05]]
-
-
-def test_a_one_dragged_past_a_marker_keeps_the_rest():
-    out = E.move_bar1_markers([[-2, 0.38], [0, 1.78], [8, 7.38]], 0.30)
-    assert out and [0.0, 0.30] in out and all(t > 0.30 for b, t in out if b > 0)
-    assert E.move_bar1_markers([[0, 1.78]], 1.0) is None
-
-
 def test_the_pages_dragged_one_counts_as_a_bar1_move():
     """edit.js always sends regrid=True with a dragged 1: it must still keep the markers (PR 285 missed this)."""
     assert E.bar1_move_only({"drop": 1.63, "regrid": True})

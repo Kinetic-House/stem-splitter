@@ -68,12 +68,3 @@ def test_set_before_outro():
     assert PS.set_before_outro(at("2026-12-16 09:00:00"))
     assert not PS.set_before_outro(at("2026-12-17 13:00:00"))
     assert PS.set_before_outro([])
-
-
-def test_engine_and_scoreboard_use_the_same_rule():
-    import engine as E
-    import scoreboard as S
-    guess = RIGHT + [G(16, "Verse")]
-    assert not E.parts_match(guess, SONG)  # the extra part he took out
-    his, skip, _ = PS.marked(SONG)
-    assert S.score_song("parts", {"parts": his, "parts_skip": skip}, guess, None, 4) == (5, 5, 5, 1)

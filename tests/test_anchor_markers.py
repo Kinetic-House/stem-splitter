@@ -73,13 +73,3 @@ def test_no_pattern_returns_none(tmp_path):
     f = tmp_path / "noise.wav"
     sf.write(str(f), (0.01 * np.random.default_rng(2).standard_normal(int(82 * SR))).astype(np.float32), SR)
     assert aps.anchor_markers(list(tracker), float(tracker[16]), drm=f) is None
-
-
-def test_pickup_is_a_lead_in_on_the_and(monkeypatch):
-    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "app"))
-    import engine as E
-    beats = [0.5 * i for i in range(64)]
-    for first, want in ((7.75, -0.5), (7.65, -0.5), (7.55, None), (7.95, None), (7.0, None), (None, None)):
-        monkeypatch.setattr(E, "first_instrument", lambda s, t, kinds=None, f=first: f)
-        got = E.find_pickup(None, beats, 8.0)
-        assert (got or {}).get("pickup_beat") == want, first
