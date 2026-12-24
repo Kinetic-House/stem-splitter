@@ -240,32 +240,6 @@ def forced(rel: str) -> list:
     return list((E._read(ASK_FILE, {}) or {}).get(rel) or [])
 
 
-def _kind_rows(prefix: str, kind: str) -> list:
-    out = []
-    for x in E.tray():
-        if x.get("st") != "done" or x.get("reviewed") or x.get("pile") == "nobeat" or (prefix and not x["rel"].startswith(prefix)):
-            continue
-        try:
-            if kind_of(x) == kind:
-                out.append(x)
-        except Exception:  # noqa: BLE001
-            pass
-    return out
-
-
-def ask_more(prefix: str, kind: str, marker: str, n: int = 5) -> dict:
-    """Ask 5 more: 5 unconfirmed songs of this kind go to the top of To answer and ask about this marker, quiet or not."""
-    with _LOCK:
-        d = E._read(ASK_FILE, {}) or {}
-        pool = [x for x in _kind_rows(prefix, kind) if marker not in (d.get(x["rel"]) or [])]
-        pool.sort(key=lambda x: ({"hard": 0, "check": 1}.get(x.get("pile"), 2), x["rel"]))  # the shakiest first
-        picked = [x["rel"] for x in pool[:n]]
-        for r in picked:
-            d.setdefault(r, []).append(marker)
-        E._write(ASK_FILE, d)
-    return {"songs": picked, "left": max(0, len(pool) - len(picked))}
-
-
 def unforce(rel: str):
     with _LOCK:
         d = E._read(ASK_FILE, {}) or {}

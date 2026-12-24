@@ -1,7 +1,7 @@
 """Section finder that learns from where Andy puts the Section (Andy 2026-12-13 12:07 local: "yes" to making the
 Section learn from his fixes like the Drop does).
 
-Today's finder (engine.find_section) picks one of three clues (singer, band, chords) or the earliest. Checked on his
+The old Section finder picked one of three clues (singer, band, chords) or the earliest. Checked on his
 35 answered Sections (12:05) it gets 9 and even the best clue per song would only get 13, because his Section often
 sits where none of the three fire. This one scores EVERY bar 1 after the Drop (bars 1-39) on a handful of clues and
 picks the highest score; the weight of each clue is fitted on his answers. Clues per candidate bar k:
@@ -193,69 +193,7 @@ def current(song: Path) -> dict:
     return w
 
 
-def truth_k(F: dict, sec_t: float, tol: float) -> int | None:
-    """Which candidate bar his Section is on (None when it isn't on a bar 1 we can pick)."""
-    t = np.asarray(F["t"], float)
-    k = int(np.argmin(abs(t - sec_t)))
-    return k if k > 0 and abs(t[k] - sec_t) <= tol else None
-
-
 def score(items: list, w: dict) -> int:
     """items = [(F, k_true)]: how many Sections the weights get on the exact bar."""
     return sum(1 for F, k in items if k is not None and pick(F, w) == k)
 
-
-def fit(items: list, start: dict | None = None, rounds: int = 4, fixed: tuple = ()) -> tuple:
-    """Best weights for his Sections: coordinate search over VALUES per clue, from the start weights and from a few
-    one-clue starts (the best of all wins; ties keep the weights closest to the start). Clues in fixed keep their
-    start weight (e.g. p4/p8 at 0: no preferred bar counts)."""
-    start = json.loads(json.dumps(start or DEFAULT))
-    W0 = np.array([start["w"].get(c, 0.0) for c in CLUES])
-    mats = [(_mat(F), k) for F, k in items if k is not None and F and F["n"] >= 2]
-    if not mats:
-        return start, 0
-
-    K = max(len(M) for M, _ in mats)
-    A = np.zeros((len(mats), K, len(CLUES)))
-    pad = np.zeros((len(mats), K))
-    pad[:, 0] = -np.inf  # never the Drop itself
-    for i, (M, _) in enumerate(mats):
-        A[i, :len(M)] = M
-        pad[i, len(M):] = -np.inf
-    truth = np.array([k for _, k in mats])
-
-    def sc(W):
-        return int((np.argmax(A @ W + pad, axis=1) == truth).sum())
-
-    seeds = [W0.copy()]
-    for i, c in enumerate(CLUES):
-        if c != "early" and c not in fixed:
-            s = np.zeros(len(CLUES))
-            s[i] = 1.0
-            s[CLUES.index("early")] = 0.5
-            for f in fixed:
-                s[CLUES.index(f)] = W0[CLUES.index(f)]
-            seeds.append(s)
-    best_W, best_s = W0.copy(), sc(W0)
-    for W in seeds:
-        W = W.copy()
-        cur = sc(W)
-        for _ in range(rounds):
-            moved = False
-            for i in range(len(CLUES)):
-                if CLUES[i] in fixed:
-                    continue
-                for v in VALUES:
-                    if v == W[i]:
-                        continue
-                    T = W.copy()
-                    T[i] = v
-                    s = sc(T)
-                    if s > cur:
-                        W, cur, moved = T, s, True
-            if not moved:
-                break
-        if cur > best_s or (cur == best_s and np.abs(W - W0).sum() < np.abs(best_W - W0).sum()):
-            best_W, best_s = W, cur
-    out = {"on": 1, "w": {c: float(v) for c, v in zip(CLUES, best_W)}}
-    return out, best_s

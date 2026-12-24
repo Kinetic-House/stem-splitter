@@ -9,7 +9,6 @@ from pathlib import Path
 
 os.environ.setdefault("STEMAPP_STATE", tempfile.mkdtemp())
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "app"))
-import bakeoff as B  # noqa: E402
 import engine as E  # noqa: E402
 import train as T  # noqa: E402
 import tuning as TU  # noqa: E402
@@ -70,7 +69,6 @@ def test_checked_beats_or_bar1_are_kept_by_rescan_start(monkeypatch, tmp_path):
 
 
 def test_old_redo_paths_are_gone():
-    assert not hasattr(B, "replace_unconfirmed")
     assert not hasattr(TU, "preset_rerun") and not hasattr(TU, "rerun_rels")
     assert not hasattr(E, "redo_done")
     assert "keepDone" not in E.DEFAULT_SETTINGS

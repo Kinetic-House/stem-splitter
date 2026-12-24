@@ -6,9 +6,7 @@ removed (its groups.json is still read for the library's behaviour tags). Preset
 Stems and Clips settings."""
 from __future__ import annotations
 
-import hashlib
 import json
-import time
 from pathlib import Path
 
 import numpy as np
@@ -67,74 +65,7 @@ def use(params: dict):
     return current()
 
 
-# ---------- what the app hears on a teaching song ----------
-def _key(song: Path) -> str:
-    return hashlib.sha1(str(song).encode()).hexdigest()[:16]
-
-
 _FCACHE = {}
-
-
-def features(song: Path, refresh=False) -> dict:
-    """Everything the rules look at, kept so scoring new numbers is instant."""
-    f = TEACH / (_key(song) + ".json")
-    if f.exists() and not refresh:
-        if str(f) not in _FCACHE:
-            _FCACHE[str(f)] = json.loads(f.read_text())
-        return _FCACHE[str(f)]
-    _FCACHE.pop(str(f), None)
-    import soundfile as sf
-    aps = E._aps()
-    b, d, _ = E.beats_for(song)
-    b = np.asarray(b, float); d = np.asarray(d, float)
-    out = {"song": str(song), "beats": np.round(b, 4).tolist(), "downs": np.round(d, 4).tolist(), "at": time.time()}
-    if E.stem_path(song, "drm"):
-        bars, P = E._drop_parts(song, b, d)
-        out["drop"] = {"bars": np.round(bars, 4).tolist(), "P": np.round(P, 3).tolist()}
-    y, sr = sf.read(song, always_2d=True)
-    gb, GP, lv, st = aps.bar_patterns(y, sr, b, d)
-    out["intro"] = {"bars": np.round(np.asarray(gb), 4).tolist(), "P": np.round(GP, 4).tolist(),
-                    "loud": np.round(lv, 6).tolist(), "steady": np.round(st, 4).tolist()}
-    first = {}
-    for t in ("drm", "ton", "vox"):
-        p = E.stem_path(song, t)
-        if p and "Silent stems" not in str(p.parent):
-            first[t] = {str(int(l)): aps.stem_first_sound(p, song, l) for l in LEVELS}
-    out["first"] = first
-    drm = E.stem_path(song, "drm")
-    if drm:
-        out["fill"] = _drum16(drm, d)
-    if drm:
-        out["beatfold"] = _beatfold(drm, b)
-    out["rms"] = {"ful": _rms(y)}
-    for t in ("drm", "ton", "vox"):
-        p = E.stem_path(song, t)
-        out["rms"][t] = _rms(sf.read(p, always_2d=True)[0]) if p else 0.0
-    TEACH.mkdir(parents=True, exist_ok=True)
-    f.write_text(json.dumps(out))
-    return out
-
-
-def _beatfold(drm: Path, beats) -> list:
-    """Drum onsets folded into one beat (24 steps): straight 8ths peak at step 12, swung ones near 16."""
-    import soundfile as sf
-    y, sr = sf.read(drm, always_2d=True)
-    m = np.abs(y.mean(axis=1)); hop = int(sr * 0.005)
-    env = np.sqrt(np.convolve(m[: len(m) // hop * hop].reshape(-1, hop).mean(axis=1) ** 2, np.ones(2) / 2, "same"))
-    flux = np.maximum(0, np.diff(env, prepend=env[0]))
-    fold = np.zeros(24); per = []
-    for a, b2 in zip(beats[:-1], beats[1:]):
-        i0, i1 = int(a / 0.005), int(b2 / 0.005)
-        if i1 - i0 < 24 or i1 >= len(flux):
-            per.append(0.0); continue
-        seg = flux[i0:i1]
-        fold += np.array([seg[int(k * len(seg) / 24):int((k + 1) * len(seg) / 24)].sum() for k in range(24)])
-        per.append(float(seg[:max(1, len(seg) // 6)].sum()))  # hit strength on each counted beat
-    return {"fold": np.round(fold / (fold.sum() + 1e-12), 4).tolist(), "per_beat": np.round(np.array(per) / (max(per) or 1), 4).tolist()}
-
-
-def _rms(y) -> float:
-    return round(float(np.sqrt(np.mean(np.asarray(y, float) ** 2))), 6)
 
 
 def _drum16(drm: Path, downs) -> list:

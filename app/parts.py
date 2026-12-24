@@ -34,7 +34,7 @@ _NEW = {"Post-chorus": "Post", "Build-up": "Pre", "Breakdown": "Instrumental", "
 FEAT_DIR = E.STATE / "part-features"
 FEAT_VERSION = 1
 MIN_BARS, MAX_BARS, WINDOW = 4, 32, 16  # Dec 13 lab: 2-bar parts over-cut (88 of 440 parts were 1-3 bars)
-ODD_RULE = True  # an odd part length only where something clearly changes (a bar-count preference; see tools/next_board.py)
+ODD_RULE = True  # an odd part length only where something clearly changes (a bar-count preference)
 SUNG = 0.3   # vocal level (of its own groove level) that counts as singing in a bar
 ALIKE = 0.92  # two parts sound alike at this similarity (drum pattern + chords + level shape)
 # Andy 23:55 Dec 15: the naming numbers, learned from the part names he marks (learner "names"); these are the

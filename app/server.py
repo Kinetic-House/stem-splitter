@@ -348,9 +348,6 @@ class H(BaseHTTPRequestHandler):
                     self.send_error(404)
             elif u.path == "/api/song/version/use":  # ADR 0089: Use this version
                 self._json(E.song_use_version(body["rel"], int(body["i"])))
-            elif u.path == "/api/learner/start":  # ADR 0089: learn now (also starts by itself every 5 Confirms)
-                import learner
-                self._json(learner.start())
             elif u.path == "/api/learner/undo":  # ADR 0089: Undo this lesson
                 import learner
                 self._json(learner.undo(int(body["id"])))
@@ -379,15 +376,6 @@ class H(BaseHTTPRequestHandler):
                 self._json(E.set_part_chords(body["rel"], float(body["b"]), body.get("chords", "")))
             elif u.path == "/api/song/checked":
                 self._json(E.set_checked(body["rel"], body.get("what", "fills"), body.get("on", True)))
-            elif u.path == "/api/scoreboard/check":  # ADR 0087: Check now (its own process; writes nothing to songs)
-                import scoreboard
-                self._json(scoreboard.start_check())
-            elif u.path == "/api/tuning/ask":
-                import earn
-                self._json(earn.ask_more(body.get("prefix", ""), body["kind"], body["marker"], int(body.get("n", 5))))
-            elif u.path == "/api/tuning/reset":
-                import earn
-                self._json(earn.reset(body.get("prefix", ""), body["kind"], body["marker"]))
             elif u.path == "/api/grids-ahead":  # Andy 18:14 Dec 21: the next Check song's beat grid, found before he gets there
                 self._json(E.grids_ahead(body.get("rels", []), first=bool(body.get("first"))))
             elif u.path == "/api/scan-rows":
@@ -409,9 +397,6 @@ class H(BaseHTTPRequestHandler):
                     self._json(getattr(QU, act)(pre, body["key"]))
                 else:
                     self._json({"error": "unknown"})
-            elif u.path == "/api/judge-piles":
-                self._json(E.judge_piles(body.get("rels") or None, prefix=body.get("prefix") or None,
-                                                  force=bool(body.get("force"))))
             elif u.path == "/api/song/type":  # Andy 04:00: he can change a song's type when it's wrong
                 s_ = E.rel_to_path(body["rel"]); t_ = body.get("type") or None
                 if t_ is not None and t_ not in E.OPENINGS:

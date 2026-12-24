@@ -26,30 +26,6 @@ def test_stays_without_a_close_hit_or_any_music():
     assert A.snap_to_hit(MK, lambda k: None) == MK
 
 
-def test_bar1_moves_to_where_the_music_starts_when_nothing_plays_in_it(monkeypatch):
-    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "app"))
-    import engine as E
-    beats = [0.5 * k for k in range(80)]
-    hits = {"drm": [12.02, 12.5, 13.0, 13.5], "ton": [8.0, 8.5, 9.0, 10.0, 11.0]}
-    monkeypatch.setattr(E, "stem_hits", lambda s, tag: hits.get(tag))
-    monkeypatch.setattr(E, "first_instrument", lambda s, until, kinds=None: None)
-    assert E.bar1_on_music(Path("s"), 2.0, beats) == 8.0  # the Tonal starts playing music first, at 8 s
-    hits["ton"] = [8.0, 30.0]  # one stray Tonal hit isn't music: the drums start first
-    assert E.bar1_on_music(Path("s"), 2.0, beats) == 12.0
-    assert E.bar1_on_music(Path("s"), 12.0, beats) == 12.0  # drums play in Bar 1: stays
-    monkeypatch.setattr(E, "stem_hits", lambda s, tag: None)
-    assert E.bar1_on_music(Path("s"), 2.0, beats) == 2.0
-
-
-def test_bar1_stays_when_a_soft_intro_plays_in_it(monkeypatch):
-    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "app"))
-    import engine as E
-    beats = [0.5 * k for k in range(80)]
-    monkeypatch.setattr(E, "stem_hits", lambda s, tag: {"drm": [17.4, 17.9, 18.4]}.get(tag))
-    monkeypatch.setattr(E, "first_instrument", lambda s, until, kinds=None: 0.3)  # a flute, heard by level
-    assert E.bar1_on_music(Path("s"), 1.0, beats) == 1.0
-
-
 def _wave(tmp_path, name="a.wav", at=0.5004, amp=1.0):
     import numpy as np
     import soundfile as sf

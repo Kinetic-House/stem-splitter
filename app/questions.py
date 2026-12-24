@@ -123,10 +123,6 @@ def _save(q: dict):
     E._write(QFILE, q)
 
 
-def _folder_rel(prefix: str) -> str:
-    return prefix.rstrip("/")
-
-
 def learned(prefix: str) -> dict:
     """{opening: {drop, section, feel, key}}: what the one learner keeps for the whole library (ADR 0089; the
     prefix is no longer used: every folder learns from and uses the same answers, per kind of song)."""
@@ -313,11 +309,6 @@ def answer_confirmed(rel: str, prefix: str | None = None, tempo_changed: bool = 
         earn.unforce(rel)  # an Ask 5 more song is answered
     except Exception as e:  # noqa: BLE001
         E._log(f"{s.name}: score not kept ({e})")
-    try:  # ADR 0089: every 5 confirmed songs the one learner tries what it can learn
-        import learner
-        threading.Timer(2.0, learner.on_confirm).start()  # after this Confirm's answer is in the answer key
-    except Exception as e:  # noqa: BLE001
-        E._log(f"learner: {e}")
     # Andy 2026-12-18 20:20: Set never sends to Live; only the Export tab's "Send N set songs" does
     g = m.get("app_guess") or {}
     done, learning = [], None
@@ -412,8 +403,7 @@ def learn(prefix: str, tk: str):
     def go():
         BUSY.update(running=True, step=f"Learning {type_label(tk)}", done=0, total=0, error=None)
         try:
-            res = {"drop": _learn_drop, "section": _learn_section, "tempo": _learn_tempo,
-                   "meter": _learn_meter}[tk.split(":")[1]](prefix, tk)
+            res = {"tempo": _learn_tempo, "meter": _learn_meter}[tk.split(":")[1]](prefix, tk)
         except Exception as e:  # noqa: BLE001
             BUSY["error"] = str(e)
             E._log(f"questions: learning {tk} stopped ({e})")
@@ -437,38 +427,11 @@ def learn(prefix: str, tk: str):
     threading.Thread(target=go, daemon=True).start()
 
 
-DROP_WORDS = {  # (when the number goes down, when it goes up), in plain words
-    "kick_on": ("a softer kick on the 1 is enough", "the kick on the 1 must be louder"),
-    "drums_on": ("lighter drums on the 1 are enough", "the drums on the 1 must be louder"),
-    "p_kick": ("less kick per bar is enough", "every bar needs more kick"),
-    "p_bass": ("less bass per bar is enough", "every bar needs more bass"),
-    "p_other": ("fewer other instruments are enough", "every bar needs more of the other instruments"),
-    "p_drums": ("lighter drums per bar are enough", "every bar needs more drums"),
-    "bars_in": ("fewer of the next 8 bars need the full band", "more of the next 8 bars need the full band"),
-    "kit_up": ("the drums may build up less after it", "the drums may still build up after it"),
-    "snare_up": ("the snare may build up less after it", "the snare may still build up after it"),
-    "dab": ("a bass that only dabs is enough", "the bass must really play"),
-    "bass_late": ("the bass must come in sooner", "the bass may come in later"),
-    "backbeat": ("a lighter backbeat is enough", "the backbeat must be stronger"),
-    "fill": ("a softer hit already counts as a fill", "only a louder hit counts as a fill")}
-
-
 def _said(tk: str, res: dict) -> str:
     """What the app learned, in plain words (ADR 0077 point 5)."""
     op, topic = tk.split(":")
     kind = E.OPENINGS_ALL.get(op, op).lower()
     n = res.get("n", 0)
-    if topic == "drop":
-        cur = {**E.groove_params(), **(res.get("was") or {})}
-        new = res.get("tuning") or {}
-        ch = sorted(((abs(float(new[k]) - float(cur.get(k, new[k]))) / max(abs(float(cur.get(k, 1)) or 1), 1e-6), k)
-                     for k in new if k in DROP_WORDS and abs(float(new[k]) - float(cur.get(k, new[k]))) > 1e-6), reverse=True)
-        bits = [DROP_WORDS[k][float(new[k]) > float(cur[k])] for _, k in ch[:2]]
-        return (f"From your {n} answers, for {kind} songs: " + ", and ".join(bits) + "."
-                if bits else f"From your {n} answers, the Groove finder for {kind} songs gets new settings.")
-    if topic == "section":
-        return (f"From your {n} Sections, the Section finder gets {res.get('new')} on the right bar instead of {res.get('now')}."
-                if res.get("tuning") else f"You put the Section {res.get('clue_name')} most often, so {kind} songs now trust that.")
     if topic == "tempo":
         return f"You heard {res.get('new')} of {n} {kind} songs at the other speed, so the unsure ones get re-gridded at it."
     if topic == "meter":
@@ -497,8 +460,6 @@ def _changes_raw(prefix: str, tk: str, res: dict) -> list:
     op, topic = tk.split(":")
     done = set((((_load().get(prefix) or {}).get(tk) or {}).get("answers") or {}))
     out = []
-    if topic == "drop":
-        return [c for c in res.get("move_list") or [] if c["rel"] not in done]
     for x in E.tray():
         if not _unsure(x, prefix) or x.get("opening") != op or x["rel"] in done or topic not in open_topics(x):
             continue
@@ -510,22 +471,6 @@ def _changes_raw(prefix: str, tk: str, res: dict) -> list:
                 out.append({"rel": x["rel"], "old": round(bpm), "new": round(bpm / 2 if bpm >= 100 else bpm * 2), "unit": "BPM"})
             elif topic == "meter":
                 out.append({"rel": x["rel"], "old": "in 4", "new": f"Triplet at {bpm / 3:.0f}"})
-            elif topic == "section":
-                m = _mark(s)
-                if m.get("drop") is None:
-                    continue
-                if res.get("tuning"):
-                    import section_learn as SL
-                    nw = SL.find(s, b, float(m["drop"]), res["tuning"]["w"])
-                else:
-                    cl = E.section_clues(s, b, d, float(m["drop"]))
-                    E.SECTION_SEEN.pop(str(s), None)
-                    c = [v for v in cl.values() if v is not None]
-                    nw = cl.get(res.get("clue")) if res.get("clue") != "earliest" else (min(c) if c else None)
-                old = m.get("section")
-                old = old[1] if isinstance(old, list) else old
-                if nw is not None and (old is None or abs(float(nw) - float(old)) > 0.2):
-                    out.append({"rel": x["rel"], "old": None if old is None else round(float(old), 2), "new": round(float(nw), 2)})
         except Exception:  # noqa: BLE001
             continue
     return out
@@ -540,108 +485,6 @@ def _type_rels(prefix: str, op: str) -> list:
 def _all_answers(prefix: str, tk: str) -> dict:
     t = (_load().get(prefix) or {}).get(tk) or {}
     return t.get("answers") or {}
-
-
-def _learn_drop(prefix: str, tk: str) -> dict:
-    import bakeoff as B
-    op = tk.split(":")[0]
-    ans = {}
-    for r, a in _all_answers(prefix, tk).items():
-        m = _mark(E.rel_to_path(r))
-        if m.get("drop") is not None:
-            ans[r] = {"drop": float(m["drop"])}  # the Drop as it stands after his answer (or drag)
-    # his other answers on songs of the same opening count too (marked test songs, songs he fixed by hand)
-    tm = E.tray_map()  # read once: the answer key can hold hundreds of songs
-    for r, a in E.answer_key().items():
-        x = tm.get(r)
-        if r not in ans and a.get("drop") is not None and x and x.get("opening") == op:
-            ans[r] = {"drop": float(a["drop"])}
-    BUSY.update(step="Reading what the finders heard", total=len(ans))
-    data = []
-    for r in ans:
-        try:
-            xd = B.song_data(r)
-            if xd:
-                data.append(xd)
-        except Exception as e:  # noqa: BLE001
-            E._log(f"{Path(r).name}: skipped ({e})")
-        BUSY["done"] += 1
-    cur = {**E.groove_params(), **((learned(prefix).get(op) or {}).get("drop") or {})}
-    BUSY.update(step="Trying tunings", done=0, total=0)
-    best, _ = B._search(data, ans, cur)
-    r0, _, p0 = B.score(data, ans, cur)
-    r1, _, p1 = B.score(data, ans, best)
-    worse = [{"rel": r, "name": Path(r).stem} for r in p0 if p0[r][1] and not p1[r][1]]
-    # how many of the type's unconfirmed songs would get another Drop
-    todo = _type_rels(prefix, op)
-    BUSY.update(step="Checking the other songs of this type", done=0, total=len(todo))
-    moved, move_list = [], []
-    for r in todo:
-        try:
-            xd = B.song_data(r)
-            if xd:
-                t0, t1 = B.decide(xd, cur), B.decide(xd, best)
-                if abs(t0 - t1) > B._tol(xd["b"]):
-                    moved.append(r)
-                    move_list.append({"rel": r, "old": round(float(t0), 2), "new": round(float(t1), 2)})
-        except Exception:  # noqa: BLE001
-            pass
-        BUSY["done"] += 1
-    return {"topic": "drop", "n": len(data), "now": r0, "new": r1, "worse": worse, "moved": len(moved),
-            "of": len(todo), "moved_rels": moved, "move_list": move_list, "was": {k: float(v) for k, v in cur.items()},
-            "tuning": {k: float(v) for k, v in best.items()}}
-
-
-def _section_items(prefix: str, tk: str) -> list:
-    """(rel, features, his bar) for every Section he has placed: all his answered songs app-wide (the clues mean the
-    same in every folder) plus this type's Section answers."""
-    import section_learn as SL
-    sec_of = {r: a["section"] for r, a in E.answer_key().items() if a.get("section") is not None and a.get("drop") is not None}
-    for r, a in _all_answers(prefix, tk).items():
-        if a.get("value") not in (None, "A", "B", "C"):
-            sec_of[r] = a["value"]
-        elif r not in sec_of:
-            sec = _mark(E.rel_to_path(r)).get("section")
-            if sec is not None:
-                sec_of[r] = sec[1] if isinstance(sec, list) else sec
-    BUSY.update(step="Reading your Sections", total=len(sec_of), done=0)
-    out = []
-    for r, sec in sec_of.items():
-        BUSY["done"] += 1
-        s = E.rel_to_path(r)
-        m = _mark(s)
-        if m.get("drop") is None or not s.exists():
-            continue
-        try:
-            b, _ = _beats(s)
-            tol = min(0.15, 0.33 * float(np.median(np.diff(b))))
-            F = SL.features(s, b, float(m["drop"]))
-            k = SL.truth_k(F, float(sec), tol) if F else None
-        except Exception as e:  # noqa: BLE001
-            E._log(f"{s.name}: Section not read for learning ({e})")
-            continue
-        if k is not None:
-            out.append((r, F, k))
-    return out
-
-
-def _learn_section(prefix: str, tk: str) -> dict:
-    """Andy 2026-12-13 12:07: the Section learns from where he puts it, like the Drop. Refits the learned finder's clue
-    weights (section_learn.fit) on every Section he has placed; a result only when it gets 2+ more right than now."""
-    import section_learn as SL
-    op = tk.split(":")[0]
-    items = _section_items(prefix, tk)
-    try:
-        cur = SL.current(E.rel_to_path(_folder_rel(prefix) + "/x.flac"))
-    except Exception:  # noqa: BLE001
-        cur = json.loads(json.dumps(SL.DEFAULT))
-    now = SL.score([(F, k) for _, F, k in items], cur["w"])
-    BUSY.update(step="Fitting the Section finder to your answers")
-    best, new = SL.fit([(F, k) for _, F, k in items], cur)
-    if new < now + 2:
-        new = now
-    return {"topic": "section", "n": len(items), "now": now, "new": new, "tuning": best, "worse": [], "moved": None,
-            "of": len(_type_rels(prefix, op))}
 
 
 def _learn_tempo(prefix: str, tk: str) -> dict:
@@ -681,7 +524,6 @@ def use(prefix: str, tk: str) -> dict:
         return {"error": "the one learner does this now (Tuning › Learning)"}
     """Andy tapped Use it: keep what the type learned in the folder preset, then re-place markers on that type's
     unconfirmed songs (old warps kept in asd-history). Confirmed songs never change."""
-    import bakeoff as B
     if E.JOB["running"]:
         return {"error": "a job is running"}
     if tk in (REGION_TK, LOOP_TK):
@@ -699,20 +541,12 @@ def use(prefix: str, tk: str) -> dict:
         return out
     op, topic = tk.split(":")
     res = t["result"]
-    if topic == "drop":
-        save_learned(prefix, op, topic, res["tuning"])
-    elif topic == "section" and res.get("tuning"):
-        _save_tuning_key(prefix, "section_w", res["tuning"])
-    elif topic == "section":
-        save_learned(prefix, op, topic, None if res["clue"] == "earliest" else res["clue"])
-    elif topic == "tempo":
+    if topic == "tempo":
         save_learned(prefix, op, topic, res["feel"])
     elif topic == "meter":
         save_learned(prefix, op, topic, res.get("as"))
     todo = [r for r in _type_rels(prefix, op) if r not in t["answers"]]
-    if topic == "drop":  # only the songs whose Drop the learned numbers move
-        todo = [r for r in res.get("moved_rels") or [] if r not in t["answers"]]
-    elif res.get("new", 0) <= res.get("now", 0):
+    if res.get("new", 0) <= res.get("now", 0):
         todo = []  # nothing better learned: the type is just marked as asked
     if topic in ("tempo", "meter"):  # only the songs unsure about it
         tm = E.tray_map()
@@ -726,11 +560,7 @@ def use(prefix: str, tk: str) -> dict:
             for r in todo:
                 E.JOB.update(song=Path(r).stem)
                 try:
-                    if topic == "drop":
-                        moved += bool(B.redecide(r))
-                    elif topic == "section":
-                        moved += bool(_resection(r))
-                    elif topic == "tempo" and res["feel"] == "alt":
+                    if topic == "tempo" and res["feel"] == "alt":
                         moved += bool(_retempo(r))
                     elif topic == "meter" and res["feel"] == "alt":
                         moved += bool(_remeter(r, res.get("as", "12/8")))
@@ -740,11 +570,6 @@ def use(prefix: str, tk: str) -> dict:
             E._log(f"{type_label(tk)}: {moved} unconfirmed song{'s' if moved != 1 else ''} changed (old warps kept)")
         finally:
             E.JOB.update(running=False, step="", song="")
-        if topic != "drop" and todo:  # re-sort them into piles from the saved listening (the Drop's redecide already does)
-            try:
-                E.judge_piles(rels=set(todo), force=True)
-            except Exception as e:  # noqa: BLE001
-                E._log(f"re-sort after Use it skipped ({e})")
     with QLOCK:
         q = _load()
         t = q[prefix][tk]  # ADR 0077 point 6: every 5 more answers try again (no round cap)
@@ -753,22 +578,6 @@ def use(prefix: str, tk: str) -> dict:
         _save(q)
     threading.Thread(target=go, daemon=True).start()
     return {"n": len(todo)}
-
-
-def _resection(rel: str) -> bool:
-    s = E.rel_to_path(rel)
-    m = _mark(s)
-    if m.get("confirmed") or m.get("locked") or m.get("drop") is None:
-        return False
-    b, d = _beats(s)
-    sec = E.find_section(s, b, d, float(m["drop"]))
-    E.SECTION_SEEN.pop(str(s), None)
-    old = m.get("section")
-    old = old[1] if isinstance(old, list) else old
-    if sec is None or (old is not None and abs(old - sec) < 0.1):
-        return False
-    E._auto_section(s, b, float(m["drop"]), sec)
-    return True
 
 
 def _retempo(rel: str) -> bool:
@@ -874,12 +683,6 @@ def count_regions(rel: str, before: dict, edit: dict):
     if due:
         threading.Thread(target=_learn_fill, args=(prefix,), daemon=True).start()
     del FL
-
-
-def _save_tuning_key(prefix: str, key: str, val):
-    """Learned finder weights go in the one learner's store (ADR 0089), for every folder."""
-    import learner
-    learner.set_extra(key, val)
 
 
 def _fill_score(rels: list, prm: dict) -> int:

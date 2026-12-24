@@ -273,10 +273,6 @@ def stem_path(song: Path, typ: str) -> Path | None:
     return None
 
 
-def pre_name(v):
-    return _nb().pre_name(v)
-
-
 def norm_mark(e: dict) -> dict:
     return _nb().normalize(e)
 
@@ -668,17 +664,6 @@ def tray_row(rel: str, default=None):
     return copy.deepcopy(x) if x is not None else default
 
 
-# ADR 0082 items 12-16: a second label beside the start type. Feel sets up the grid; the start type sets the markers.
-NOBEAT = {"min_s": 45.0, "steady": 0.5}  # beats spanning under 45 s, or no drum stem and an unsteady beat
-
-
-def nobeat_params() -> dict:
-    """NOBEAT, with what Scan learned from his No beat answers (learner._nobeat_candidate, Andy 23:56 Dec 19)."""
-    try:
-        import learner
-        return {**NOBEAT, **((learner.extra().get("nobeat")) or {})}
-    except Exception:  # noqa: BLE001
-        return dict(NOBEAT)
 FEELS = {"straight": "Straight 4", "swung": "Swung", "slow128": "Triplet", "nobeat": "No beat"}  # Andy 02:13 Dec 15: In 3 + Slow 12/8 = one Triplet feel (key kept as slow128)
 # Andy 05:41 Dec 16: Live tempo is its own on/off (mark "live"), on top of the feel; an old feel "live" reads as Straight + Live
 # ADR 0084: more feels. Labels Andy can pick now; each gets its own finder/grid change only after an offline test.
@@ -924,20 +909,6 @@ def drum_hits(song: Path):
 LOW_TONAL = (40, 300, 8)  # the low end of the Tonal stem: bass notes, the bottom of guitar and piano chords
 
 
-def warp_hits(song: Path, drums=None):
-    """The hits the drift markers follow (Andy's warp rule, Dec 18: markers from the Drums or the low end of the Tonal
-    stem). Andy 20:50 Dec 20 (Behind Blue Eyes): "there is no drums for the first 73 bars but it is a musical intro that
-    i want auto warp to work on". Drum hits where the drums play; where they don't, the low Tonal stem's hits."""
-    import warpmap as WM
-    dh = drum_hits(song) if drums is None else drums
-    try:
-        th = stem_hits(song, "ton", band=LOW_TONAL)
-    except Exception as e:  # noqa: BLE001
-        _log(f"{song.name}: low Tonal hits skipped ({e})")
-        th = None
-    return WM.fill_quiet(dh or [], th or [])
-
-
 def fill_half(song: Path, b, d, note):
     """Beat This's beats with any stretch it tracked at half speed filled in (warpmap.fill_half_stretches), checked
     against the Tonal stem's low end. Andy 21:3x Dec 20, Behind Blue Eyes: the acoustic intro came out at 66 BPM in a
@@ -1024,26 +995,12 @@ def read_audio(f):
     return y, sr
 
 
-def _pre_checks(s: Path, b, d, t, need_intro: bool) -> dict:
-    """The parent's per-song checks that only listen (no writing), done in the worker: the groove-intro finder,
-    the drum stem's onset envelope (grid-off-the-drums check) and the stem levels (gain check)."""
+def _pre_checks(s: Path) -> dict:
+    """The parent's per-song checks that only listen (no writing), done in the worker: the drum stem's onset
+    envelope (grid-off-the-drums check) and the stem levels (gain check)."""
     import numpy as np
     out = {}
     aps = _aps()
-    if need_intro:
-        try:
-            b2, d2 = np.asarray(b, float), np.asarray(d, float)
-            sb = straight_before_drop(b2, t)
-            if sb is not None:
-                b2, d2 = sb
-            y, sr = read_audio(s)
-            gb, P, lv, st = aps.bar_patterns(y, sr, b2, d2)
-            import tuning
-            q = tuning.current(s)["intro"]
-            gi, _ = aps.find_groove(gb, P, lv, st, sim_thr=q["sim"], run=int(q["run"]), loud_frac=q["loud"], max_spread=q["spread"])
-            out["intro_g"] = {"t": float(t), "g": None if gi is None else float(gb[gi])}
-        except Exception as e:  # noqa: BLE001
-            out["intro_err"] = str(e)
     drm = stem_path(s, "drm")
     if drm and "Silent stems" not in str(drm.parent):
         try:
@@ -1103,17 +1060,17 @@ class _DecodeCache:
         self.keep.clear()
 
 
-def _analyze_song(sp: str, need_drop: bool, keys_too: bool = True) -> dict:
+def _analyze_song(sp: str, keys_too: bool = True) -> dict:
     import soundfile
     _AUDIO["on"] = True
     try:
         with _DecodeCache(soundfile):
-            return _analyze_song_(sp, need_drop, keys_too)
+            return _analyze_song_(sp, keys_too)
     finally:
         _AUDIO.update(on=False, f=None, data=None)
 
 
-def _analyze_song_(sp: str, need_drop: bool, keys_too: bool = True) -> dict:
+def _analyze_song_(sp: str, keys_too: bool = True) -> dict:
     """Andy 2026-12-12 11:08: the heavy listening for one song, run in a worker process so 3-4 songs go at once.
     Writes nothing: the parent stores the beats, marks and warps from what this returns."""
     import numpy as np
@@ -1138,31 +1095,6 @@ def _analyze_song_(sp: str, need_drop: bool, keys_too: bool = True) -> dict:
     tick("beats")
     if len(b) < 4:  # no beat found at all (voice, ambient, spoken): set aside by _drop_and_clips, nothing to find
         return out
-    if need_drop:
-        t, how, flat = suggest_drop(s, b, d)
-        out.update(t=t, how=how, flat=flat, seen=DROP_SEEN.pop(str(s), {}))
-        tick("drop")
-        try:
-            v = vocal_drop(s, b, d)
-            out["vocal"] = None if v is None else float(v)
-        except Exception:  # noqa: BLE001
-            out["vocal"] = None
-        tick("singer")
-        seen = dict(out["seen"])
-        seen["vocal"] = out["vocal"]
-        out["voted"] = vote_drop(t, seen, b)  # the three finders' vote (Andy 18:49)
-        try:
-            out["sec"] = find_section(s, b, d, out["voted"])
-            out["sec_clues"] = SECTION_SEEN.pop(str(s), {})
-        except Exception as e:  # noqa: BLE001
-            out["sec"], out["sec_err"] = None, str(e)
-        tick("section")
-        try:  # ADR 0076: every fill the drums play, as guesses (one per type); a clear fill votes for the Drop
-            import fills as FL
-            out["fills"] = FL.find(s, b, d, out["voted"])
-        except Exception as e:  # noqa: BLE001
-            out["fills"], out["fills_err"] = [], str(e)
-        tick("fills")
     if not keys_too:  # re-sorting into piles: the key check isn't used (speed review, Andy 19:3x)
         return out
     try:
@@ -1179,7 +1111,7 @@ def _analyze_song_(sp: str, need_drop: bool, keys_too: bool = True) -> dict:
         out["chords_err"] = str(e)[:200]
     tick("chords")
     try:
-        out["pre"] = _pre_checks(s, b, d, out.get("voted"), need_drop and out.get("voted") is not None)
+        out["pre"] = _pre_checks(s)
     except Exception as e:  # noqa: BLE001
         out["pre_err"] = str(e)
     tick("checks")
@@ -1223,17 +1155,6 @@ def tempo_beats(beats, bpm: float, bar1=None):
             out.append(got)
             t = got
     return np.array(walk(-1)[::-1] + [start] + walk(1))
-
-
-def tempo_ratio(beats, bpm: float) -> float:
-    """How many new beats per tracked beat give this BPM: a simple ratio (1/3 ... 4) when within 1.5% (tapping wobbles
-    that much), else the exact one, so a tapped 65 on a 100 grid stays 65 (Andy 21:07 Dec 19)."""
-    import numpy as np
-    now = 60 / float(np.median(np.diff(np.asarray(beats, float))))
-    r = bpm / now
-    simple = [1 / 4, 1 / 3, 1 / 2, 2 / 3, 3 / 4, 1, 4 / 3, 3 / 2, 2, 3, 4]
-    near = min(simple, key=lambda x: abs(np.log(r / x)))
-    return near if abs(np.log(r / near)) <= np.log(1.015) else r
 
 
 def his_tempo_grid(song: Path, bpm: float, fields: dict, before: dict, sb, b1):
@@ -1363,108 +1284,6 @@ def forget_beats(song: Path):
         _nb().forget_grid(song, by=who())
 
 
-def drop_params(song: Path | None = None):
-    """The Drop finder's thresholds (tunable in the Beat finder, per group)."""
-    import tuning
-    return tuning.current(song)["drop"]
-
-
-def _drop_parts(song: Path, beats, downs):
-    """Per-bar levels of the parts the Drop rule listens to, each relative to its own groove level:
-    drums, kick (drm < 150 Hz), bass (ton < 150 Hz), other instruments (ton 150 Hz-8 kHz), vocals."""
-    import numpy as np
-    ph = int(np.argmin(abs(beats - downs[len(downs) // 2]))) % 4 if len(downs) else 0
-    if DROP_PHASE_FIX:
-        ph = _entry_phase(song, beats, ph)
-    bars = beats[ph::4]
-    parts = []
-    for tag, band in (("drm", None), ("drm", (20, 150)), ("ton", (20, 150)), ("ton", (150, 8000)), ("vox", None)):
-        f = stem_path(song, tag)
-        parts.append(np.clip(_hear().levels(f, bars, band), 0, 1) if f else np.zeros(len(bars) - 1))
-    return bars, np.vstack(parts)
-
-
-DROP_PHASE_FIX = False   # Andy 2026-12-12 05:58 (Love and Happiness, Crosscut Saw...): bars counted from the wrong beat
-DROP_STEADY = True      # a steady groove with every part in, however sparse (Dr. Feelgood), is the Drop
-DROP_BUILD = True       # a build-up: the Drop is where the full kit lands, not where the build starts (Can't Get Enough)
-
-
-DROP_REFINE = True      # Andy 2026-12-12 05:58: the Drop is the beat where the kit and bass come in and stay (any beat)
-
-
-def _refine_drop(song, beats, t, reach=4):
-    """The bar finder can count bars from the wrong beat (Crosscut Saw, Love and Happiness: 2 beats off). Within
-    `reach` beats either side of its bar, the Drop is the EARLIEST beat from which the kick and the bass both play
-    on 3 of the next 4 beats at >= half their groove level, with a kick hit on that beat itself. A pickup before it
-    (bass on the up, a drum pickup) doesn't count, since the kick and bass aren't both in and staying yet."""
-    import numpy as np
-    drm, ton = stem_path(song, "drm"), stem_path(song, "ton")
-    if not drm or not ton:
-        return t
-    b = np.asarray(beats, float)
-    i0 = int(np.argmin(abs(b - t)))
-    lo, hi = max(0, i0 - reach), min(len(b) - 6, i0 + reach)
-    if hi <= lo:
-        return t
-    kick = np.clip(_hear().levels(drm, b, (20, 150)), 0, 2)  # per beat
-    bass = np.clip(_hear().levels(ton, b, (20, 150)), 0, 2)
-    for k in range(lo, hi + 1):
-        if kick[k] >= 0.5 and (kick[k:k + 4] >= 0.5).sum() >= 3 and (bass[k:k + 4] >= 0.5).sum() >= 3 \
-                and (k == 0 or kick[k] >= 1.3 * kick[k - 1] or bass[k] >= 1.3 * bass[k - 1]):
-            return float(b[k])
-    return t
-
-
-def _entry_phase(song, beats, ph0):
-    """Which beat is the 1: parts come in and sections change on the 1, so the right phase is where the stems' level
-    steps up the most (summed rises of drums, kick, bass and other from one beat to the next). Ties keep ph0."""
-    import numpy as np
-    rise = np.zeros(4)
-    for tag, band in (("drm", None), ("drm", (20, 150)), ("ton", (20, 150)), ("ton", (150, 8000))):
-        f = stem_path(song, tag)
-        if not f:
-            continue
-        lv = np.clip(_hear().levels(f, beats, band), 0, 2)  # per beat
-        d = np.maximum(np.diff(lv), 0)  # rise into beat k+1
-        for k, v in enumerate(d):
-            rise[(k + 1) % 4] += v
-    best = int(np.argmax(rise))
-    return best if rise[best] > 1.15 * rise[ph0] else ph0
-
-
-def _pick_drop(bars, P, prm):
-    """Andy 2026-12-11 (Superstition 11.2 s): the Drop is the first bar where the kick, the bass and the other
-    instruments are all in (3 of 4 bars). Vocals don't count; a drum intro without kick (handclaps) doesn't either."""
-    import numpy as np
-    dens = P[:4].sum(axis=0)
-    ok = (dens >= prm["dens"] * np.median(dens)) & (P[0] >= prm["drm"]) & (P[1] >= prm["kick"]) & (P[2] >= prm["bass"]) & (P[3] >= prm["other"])
-    i = next((i for i in range(len(ok) - 3) if ok[i] and ok[i:i + 4].sum() >= 3), 0)
-    if DROP_STEADY:  # every part in from early on and steady for 8 bars, however sparse: that groove is the Drop
-        pres = (P[0] >= 0.2) & (P[1] >= 0.25) & (P[2] >= 0.25) & (P[3] >= 0.25)
-        for k in range(0, i):
-            w = slice(k, k + 8)
-            if k + 8 <= len(dens) and pres[w].sum() >= 7 and float(np.std(dens[w])) < 0.25 * float(np.mean(dens[w])) \
-                    and float(np.mean(dens[w])) >= 0.35 * float(np.median(dens)):
-                i = k
-                break
-    if DROP_BUILD:  # a build-up: move on to where the full kit lands (the biggest drum step within 6 bars)
-        best, bj = 0.0, None
-        for j in range(i + 1, min(i + 7, len(dens))):
-            step = float(P[0, j] - P[0, j - 1]) + float(P[1, j] - P[1, j - 1])
-            if P[0, j] >= 0.9 and P[1, j] >= 0.9 and step >= 0.5 and step > best \
-                    and float(np.mean(dens[j:j + 4])) >= float(np.max(dens[i:j])):
-                best, bj = step, j
-        if bj is not None and float(np.mean(dens[i:bj])) < 0.85 * float(np.mean(dens[bj:bj + 4])):
-            i = bj
-    flat = float(np.std(dens[: max(8, len(dens) // 3)])) < 0.15 * max(1e-6, float(np.median(dens)))
-    return i, bool(flat and i <= 1)
-
-
-DROP_CHORD_PHASE = False  # Andy 2026-12-12 06:45/06:53 idea; off: alone it moved 2 right Drops, as a tie-breaker it fixed none and broke Sho' You Right
-DROP_GROOVE = True      # Andy 2026-12-12 06:26: the Drop = the first downbeat where kick, bass and other all come in
-                        # and establish the groove that lasts more than 8 bars (a build-up or a fill bar doesn't count)
-
-
 def _beat_levels(song, beats):
     """Per-beat levels (beat i -> i+1), each relative to its stem's groove level: kick, snare, drums, bass, other."""
     import numpy as np
@@ -1497,7 +1316,6 @@ OPENINGS_MORE = {"leadin": "Pickup", "countin": "Count-in", "acappella": "A capp
                  "djintro": "DJ intro", "build": "Build and drop", "spoken": "Spoken / skit intro", "freetime": "Free-time intro"}
 OPENINGS.update(OPENINGS_MORE)
 OPENINGS_ALL = {**OLD_OPENINGS, **OPENINGS}
-OLD_TYPE_OF = {}  # old lessons don't carry over: quiet->band sent Dr. Feelgood's Drop 16 s late (RC check 04:10)
 
 
 def song_opening(song: Path, beats, drop_t=None, L=None) -> str:
@@ -1533,32 +1351,6 @@ def song_opening(song: Path, beats, drop_t=None, L=None) -> str:
     if float(np.mean(dr[sl])) >= 0.5:
         return "drums"
     return "band" if float(np.mean(bd[sl])) >= 0.5 else "quiet"
-
-
-def learned_for(song: Path) -> dict:
-    """What Andy's answers taught for each song type: {opening: {drop, section, feel}}. Since ADR 0089 one store for
-    the whole library (learner.py), the same for every folder."""
-    import learner
-    lr = learner.kinds()
-    for k, olds in OLD_TYPE_OF.items():  # lessons learned under the old type names still count
-        if k not in lr:
-            got = next((lr[o] for o in olds if o in lr), None)
-            if got:
-                lr[k] = got
-    return lr
-
-
-def groove_for(song: Path, beats, t, L=None) -> dict | None:
-    """The groove finder's numbers Andy's Drop answers taught for this song's type, or None (use the usual ones)."""
-    lr = learned_for(song)
-    if not lr or t is None:
-        return None
-    try:
-        op = song_opening(song, beats, t, L)
-    except Exception:  # noqa: BLE001
-        return None
-    g = (lr.get(op) or {}).get("drop")
-    return {**groove_params(), **g} if g else None
 
 
 def bar_len(song) -> int:
@@ -1640,72 +1432,6 @@ def _groove_drop(beats, downs, L, phase=None, every=False, g=None, n=4):
     return found if every else None
 
 
-def suggest_drop(song: Path, beats, downs):
-    """Density finder on the stems, with thresholds learned from Andy's marks. Returns (time, how, flat)."""
-    if not stem_path(song, "drm") or len(beats) < 24:
-        return float(downs[0] if len(downs) else beats[0]), "first downbeat (no stems yet)", False
-    bars, P = _drop_parts(song, beats, downs)
-    i, flat = _pick_drop(bars, P, drop_params(song))
-    t = float(bars[i])
-    dens = _refine_drop(song, beats, t) if DROP_REFINE else t
-    DROP_SEEN[str(song)] = {"density": float(dens)}
-    if DROP_GROOVE:
-        import numpy as np
-        dph = {int(np.argmin(abs(np.asarray(beats) - x))) % 4 for x in list(downs)[:3]}
-        # Andy 2026-12-12 06:53: chords are one more voice; they only get a say when the bar finder disagrees with itself
-        L = _beat_levels(song, beats)
-        cp = _chord_phase(song, beats) if len(dph) > 1 else None
-        bl = bar_len(song)
-        if bl != 4:
-            cp = None  # the chord phase counts in 4
-        k = _groove_drop(beats, downs, L, cp, n=bl)
-        g = groove_for(song, beats, beats[k] if k is not None else dens, L)  # ADR 0074: this song type's own numbers
-        if g:
-            k = _groove_drop(beats, downs, L, cp, g=g, n=bl)
-        if k is not None:
-            DROP_SEEN[str(song)]["groove"] = float(beats[k])
-            return float(beats[k]), "groove finder", flat
-    return dens, "density finder", flat
-
-
-DROP_SEEN = {}  # song -> what the other Drop finders said (for the Easy / Check / Hard piles)
-
-
-def _same(a, b, tol):
-    return a is not None and b is not None and abs(float(a) - float(b)) <= tol
-
-
-def _later_one(x, t, beats, tol, n=4) -> bool:
-    """x lands on a 1 a whole number of bars (1 or more) after t, counting beats on the song's grid
-    (Andy 2026-12-12 19:05: the singer coming in bars after the band's Drop agrees with it; that's the Section)."""
-    import numpy as np
-    if x is None or t is None or x < t + tol:
-        return False
-    b = np.asarray(beats, float)
-    ix, it = int(np.argmin(abs(b - x))), int(np.argmin(abs(b - t)))
-    return abs(float(b[ix]) - x) <= tol and (ix - it) >= n and (ix - it) % n == 0
-
-
-def vote_drop(t: float, seen: dict, beats) -> float:
-    """Andy 2026-12-12 18:49-18:51: three finders vote on the Drop (groove, band entry = density, singer entry).
-    Where two or more land on the same beat (within half a beat) that spot is the Drop (the groove finder's own
-    time when it is one of them); with no two agreeing the first pick stands."""
-    import numpy as np
-    b = np.asarray(beats, float)
-    tol = 0.5 * float(np.median(np.diff(b))) if len(b) > 2 else 0.25
-    votes = [seen.get(k) for k in ("groove", "density", "vocal")]
-    votes = [float(v) for v in votes if v is not None]
-    best = None
-    for v in votes:
-        n = sum(1 for w in votes if _same(v, w, tol))
-        if n >= 2 and (best is None or n > best[0]):
-            best = (n, v)
-    return best[1] if best else t
-
-
-OLD_DROP_FLAGS = ("finders disagree on the drop", "no clear drop")  # replaced by the vote
-
-
 def count_health(beats, downs, note: str = "", n: int = 4) -> dict:
     """ADR 0075 item 7: is the song's count healthy? Beat This counts it in 4, puts the 1 on the same beat for 85%+
     of bars, 95%+ of beat gaps are within 12% of the median, and the tempo note is "tempo ok". Cheap (beat cache)."""
@@ -1752,7 +1478,7 @@ def _ac(x, lag: int) -> float:
 def bar_count(song: Path, beats, downs=None, t0: float | None = None) -> dict:
     """ADR 0075 item 2: does the drum part repeat in threes (every 3 and 6 beats: a slow 12/8 tracked at the triplet)
     or in fours (every 2 and 4)? From the saved hearing (cheap). Swing (hits on the thirds of a beat) is a label only:
-    a shuffle stays in 4. Prototype: tools/marker_lab/count.py (threes on 6 marked 12/8 songs, fours on all 14 in 4)."""
+    a shuffle stays in 4. (Tried on 6 marked 12/8 songs and 14 in 4.)"""
     import numpy as np
     b = np.asarray(beats, float)
     out = {"count": None, "three": 0.0, "four": 0.0, "swing": 0.0, "bpm": 0.0}
@@ -1796,132 +1522,6 @@ def felt_grid(song: Path, beats, downs, drop_t: float):
     f = b[ph::3]
     j = int(np.argmin(np.abs(f - drop_t)))
     return f, f[j % 4::4], float(f[j])
-
-
-def _save_fill_guesses(song: Path, found):
-    """ADR 0076 item 10: the batch's fill guesses go on the song (Andy's own regions stay as he set them)."""
-    if found is None:
-        return
-    m = mark_of(song)
-    if m.get("confirmed") or m.get("locked"):
-        return
-    mine = [f for f in (m.get("fills") or []) if f.get("by") == "andy"]
-    import fills as FL
-    save_mark(song, fills=FL.merge([dict(f, by="app", src="fills") for f in found], mine))
-
-
-def drop_pile(song: Path, beats, t: float, how: str, flags: list, section) -> dict:
-    """Andy 2026-12-12 08:23-08:28: after the batch each song goes in Easy / Check / Hard by its shakiest call
-    (Drop, Section, tempo, key, stems); the reason names it. Andy 18:49-18:52: the Drop's three finders (groove,
-    band entry, singer entry) vote: all agree = fine, 2 of 3 = Check (the pair's spot is the Drop, the odd one is
-    choice B), all different = Hard. The Section's three clues (singer, band change, chord change) vote the same
-    way: disagreement = Check with Section choices."""
-    import numpy as np
-    b = np.asarray(beats, float)
-    beat = float(np.median(np.diff(b))) if len(b) > 2 else 0.5
-    tol = 0.5 * beat
-    seen = DROP_SEEN.pop(str(song), {})
-    clues = SECTION_SEEN.pop(str(song), {})
-    level, why = 0, []
-    bl = bar_len(song)
-
-    def worse(lv, text):
-        nonlocal level
-        level = max(level, lv)
-        why.append(text)
-    voters = {k: seen.get(k) for k in ("groove", "density", "vocal")}
-    if seen.get("new") is not None and voters["groove"] is None:
-        voters["groove"] = seen["new"]  # an older song: today's groove pick
-    got = {k: float(v) for k, v in voters.items() if v is not None}
-    # the band-entry finder works bar by bar and then nudges to a beat, so a beat away still counts as agreeing
-    agree = sum(1 for k, v in got.items() if _same(v, t, tol) or (k == "density" and _same(v, t, 1.1 * beat))
-                or (k == "vocal" and _later_one(v, t, b, tol, bl)))
-    if seen.get("fills") and 0 < agree < len(got):  # ADR 0076 item 6: a clear fill landing on this 1 is one more vote
-        try:
-            import fills as FL
-            if FL.lands_on(seen["fills"], t, tol):
-                agree += 1
-        except Exception:  # noqa: BLE001
-            pass
-    choices = [round(float(t), 3)]
-    for k, v in got.items():
-        if k == "vocal" and _later_one(v, t, b, tol, bl):
-            continue  # the singer's entry agrees: it's the Section, not a Drop choice
-        try:  # the same one-part pickup rule on every choice (Andy 06:22)
-            lp = lone_pickup(song, b, v)
-            v = lp[0] if lp else v
-        except Exception:  # noqa: BLE001
-            pass
-        if all(abs(v - c) > tol for c in choices):
-            choices.append(round(v, 3))
-    try:
-        cb = _cached_beats(song)
-        health = count_health(b, cb[1] if cb else None, cb[2] if cb else "", bar_len(song))
-    except Exception:  # noqa: BLE001
-        health = {"healthy": False, "why": "Count: not read"}
-    groove_t = voters.get("groove")
-    try:
-        cnt = bar_count(song, b)
-    except Exception:  # noqa: BLE001
-        cnt = {"count": None}
-    try:
-        said = mark_of(song).get("meter")  # Andy already answered "in 4 or 12/8?"
-    except Exception:  # noqa: BLE001
-        said = None
-    if said:
-        cnt = dict(cnt, count="fours", said=said)
-    if cnt.get("count") == "threes":
-        health = dict(health, healthy=False)
-        worse(1, "Count: straight, shuffle or triplet (12/8 / waltz)?")  # ADR 0078 item 2: one question, three answers, any speed
-    if how.startswith("first downbeat"):
-        worse(2, "Groove is a guess (no stems)")
-    elif health["healthy"] and groove_t is not None and _same(float(groove_t), t, tol):
-        pass  # ADR 0075 item 7 (Andy 20:55): a healthy count with the groove finder on this Drop is Easy
-    elif len(got) >= 2 and agree == len(got):
-        if not health["healthy"]:
-            worse(1, health["why"])  # agreement alone can't make an unhealthy count Easy
-    elif agree >= 2:
-        worse(1, f"Groove: {agree} of {len(got)} finders agree")
-    elif len(got) >= 2:
-        worse(2, "Groove: the finders all disagree")
-    else:
-        worse(1, "Groove: only one finder heard it")
-    sec_choices = []
-    if section is None:
-        worse(1, "Section not found")
-    else:
-        sg = [float(v) for v in clues.values() if v is not None]
-        sec_choices = [round(float(section), 3)]
-        for v in sg:
-            if all(abs(v - c) > tol for c in sec_choices):
-                sec_choices.append(round(v, 3))
-        # a clue landing whole bars after the Section agrees with it (the next change in the song)
-        if len(sg) >= 2 and sum(1 for v in sg if _same(v, section, tol) or _later_one(v, section, b, tol, bl)) < 2:
-            worse(1, "Section: clues disagree")
-    for f in flags or []:
-        fl = f.lower()
-        if any(o in fl for o in OLD_DROP_FLAGS):
-            continue
-        if "drop" in fl or fl.startswith("tempo"):
-            worse(2, f)
-        else:
-            worse(1, f)
-    try:
-        opening = song_opening(song, b, t)
-    except Exception:  # noqa: BLE001
-        opening = None
-    try:  # Andy 05:43: a short interlude or a track with no steady beat is set aside with no questions
-        span = float(b[-1] - b[0]) if len(b) > 1 else 0.0
-        no_drums = stem_path(song, "drm") is None or "Silent stems" in str(stem_path(song, "drm").parent)
-        nbp = nobeat_params()
-        if span < nbp["min_s"] or (no_drums and float(health.get("steady") or 0) < nbp["steady"]):
-            return {"pile": "nobeat", "pile_why": [f"No beat: {'only ' + format(span, '.0f') + ' s long' if span < nbp['min_s'] else 'no drums and no steady beat'} (interlude?)"],
-                    "choices": choices[:3], "sec_choices": [], "opening": None, "count_health": health, "bar_count": cnt}
-    except Exception:  # noqa: BLE001
-        pass
-    return {"pile": ["easy", "check", "hard"][level], "pile_why": why, "choices": choices[:3],
-            "sec_choices": sec_choices[:3], "opening": opening, "count_health": health,
-            "bar_count": cnt}
 
 
 # ---------- song view ----------
@@ -2610,9 +2210,6 @@ def clips(song: Path, answers: dict):
     aps.warp_stems(song.parent, files=files, clip_for=lambda typ, base: clip_settings(song.parent, song.stem, typ), start_db=sdb)
 
 
-ANSWERS = STATE / "answer-key.json"
-
-
 def answer_key(all_songs: bool = False) -> dict:
     """Andy 2026-12-12 18:50: the songs whose markers count as correct answers for tuning: only songs he touched
     (moved a marker, tapped a choice, or opened and confirmed one by one), never bulk 'Confirm all Easy' songs,
@@ -2664,11 +2261,6 @@ def record_answer(rel: str, source="touched"):
                   "train": True,
                   "type": m.get("type"), "bpm": bpm,
                   "at": time.strftime("%Y-%m-%d %H:%M")}, by=who())
-
-
-TEST_DROPS = {"Love and Happiness": 35.16, "Crosscut Saw": 0.74, "Nothing Is Everlasting": 0.90,  # v2 folder (05:58)
-              "That's the Way I Like It": 1.16, "Can't Get Enough": 39.37, "Dr. Feelgood": 1.32,
-              "Every Day I Have the Blues": 1.64, "Sweet Little Angel": 1.06}
 
 
 _SAVE_LOCKS: dict = {}
@@ -2741,12 +2333,6 @@ def bar1_move_only(edit: dict, refit=None) -> bool:
     "Regrid from this 1" (right-click the ruler's 1, rebuild=True) do."""
     return ("drop" in edit and edit.get("drop") is not None and not refit
             and not any(edit.get(k) for k in ("markers", "half", "double", "tempo", "anchor", "fit_intro", "rebuild")))
-
-
-def move_bar1_markers(mk, drop: float):
-    """Andy moves the 1 to drop: only the Bar 1 marker moves (bar1.move). Returns the new markers or None."""
-    import bar1
-    return bar1.move(mk, drop)[0]
 
 
 def his_marks(old, new, before, auto=None) -> list:
@@ -3062,8 +2648,6 @@ def fill_span(song: Path, fill):
     return start, end, time_at(start), time_at(end), mk
 
 
-
-
 def cut_predict(rel: str, store: bool = True) -> dict:
     """Cut mode (Andy 2026-12-12 04:27): what the app itself would pick for this song's Fill right now,
     with the current numbers. Nothing is saved; the page shows these as dashed guesses until Andy keeps or moves them."""
@@ -3100,16 +2684,6 @@ def cut_predict(rel: str, store: bool = True) -> dict:
 def _pred_child(rel: str) -> dict:
     """Runs in the guess worker process: works the guesses out, the server stores them."""
     return cut_predict(rel, store=False)
-
-
-def _stem_levels_fn(song: Path):
-    """Per-bar levels of the drum, tonal and vocal stems (each against its own groove level), for the section
-    finder's fallback when the energy is the same all through (Andy 2026-12-12 05:33)."""
-    fs = [f for t in ("drm", "ton", "vox") if (f := stem_path(song, t)) and "Silent stems" not in str(f.parent)]
-    if not fs:
-        return None
-    import numpy as np
-    return lambda bar_t: np.vstack([_hear().levels(f, np.asarray(bar_t, float)) for f in fs])
 
 
 _CHORD_CACHE: dict = {}
@@ -3210,29 +2784,6 @@ def _kept_reading(ton, song=None):
     return None
 
 
-def _chord_phase(song: Path, beats):
-    """Andy 2026-12-12 06:45: chords change on the 1. Which beat of 4 the song's chord changes land on (a change =
-    the beat's chord differs from the beat before and holds on the next beat), when one phase clearly beats the one
-    2 beats away (the beat finder's usual half-bar mistake). None without Essentia, a tonal stem or a clear answer."""
-    import numpy as np
-    ton = stem_path(song, "ton")
-    if not ton or not DROP_CHORD_PHASE:
-        return None
-    try:
-        ch, t = _chord_frames(ton)
-    except Exception:  # noqa: BLE001
-        return None
-    import chords as CH
-    b = np.asarray(beats, float)
-    lab = [CH.triad(CH.chord_at(ch, t, b[i], b[i + 1])) for i in range(len(b) - 1)]  # 7ths count as their triad
-    votes = np.zeros(4)
-    for i in range(1, len(lab) - 1):
-        if lab[i] and lab[i - 1] and lab[i] != lab[i - 1] and lab[i + 1] == lab[i]:
-            votes[i % 4] += 1
-    p = int(np.argmax(votes))
-    return p if votes[p] >= 8 and votes[p] >= 1.4 * votes[(p + 2) % 4] else None
-
-
 def _chords_fn(song: Path):
     """The chord reader on the tonal stem (Andy 2026-12-12 06:37; 7ths reader 2026-12-16): returns bar_t -> (n, 24)
     one-hot of each bar's majority chord (root from A * 2 + minor; 7ths count as their major/minor triad). None when Essentia isn't installed or there's no tonal stem."""
@@ -3297,12 +2848,6 @@ CUT_ON_CONFIRM = False
 
 
 from partscore import dedupe_parts, in_skip, parts_marked  # noqa: E402,F401  (part rules live in partscore.py)
-
-
-def parts_match(guess, answer, old_ending: bool = False) -> bool:
-    """Scan's parts are right when they match every part he marked and he took none out (partscore.compare)."""
-    import partscore
-    return partscore.compare(answer, guess, old_ending)["all_right"]
 
 
 def intro_part_t(song: Path, m: dict | None = None):
@@ -3633,122 +3178,6 @@ def easy_redo(prefix: str = "", dry: bool = False, undo: str | None = None) -> d
             _log(f"{Path(r).name}: not unlocked ({e})")
     _log(f"Sent {len(rels)} Set-all song{'s' if len(rels) != 1 else ''} back to Skim easy (undo {stamp})")
     return {"n": len(rels), "stamp": stamp}
-
-
-def _judge_listen(sp: str) -> dict:
-    """Worker: what today's finders hear on a song that's already done (beats from the cache, nothing written)."""
-    out = _analyze_song(sp, True, keys_too=False)
-    return out
-
-
-def judge_piles(rels=None, par=None, prefix=None, force=False):
-    """Andy 2026-12-12 11:30: put songs finished before the piles existed into Easy / Check / Hard without
-    touching their warps, Drops or Sections. Today's finders listen again; where they'd pick another Drop
-    it becomes a choice to tap. Runs in the background, `parallel` songs at once."""
-    if JOB["running"]:
-        return {"error": "a job is running"}
-    todo = []
-    for x in tray():
-        if x.get("st") != "done" or x.get("reviewed") or (x.get("pile") and not force):
-            continue
-        if rels and x["rel"] not in rels:
-            continue
-        if prefix and not x["rel"].startswith(prefix):
-            continue
-        p = rel_to_path(x["rel"])
-        m = mark_of(p)
-        if m.get("confirmed") or m.get("locked") or m.get("drop") is None or not p.is_file():
-            continue
-        todo.append((x, p, m))
-    if not todo:
-        return {"n": 0}
-    par = par or max(1, min(6, int(settings().get("parallel", 2))))
-    JOB.update(running=True, kind="judge", step="Sorting into piles", song="", done=0, total=len(todo), error=None, stop=False)
-
-    def finish(x, p, m, pre):
-        import numpy as np
-        b = pre["b"] if pre else beats_for(p)[0]
-        sec = m.get("section")
-        sec = sec[1] if isinstance(sec, list) else sec
-        seen = {}
-        # songs from before the piles were found by older finders, so judge them by what TODAY's finders hear:
-        # no groove today -> Hard; today's groove pick elsewhere -> Check with it as choice B
-        how = "groove finder"
-        if pre:
-            seen = dict(pre.get("seen") or {})
-            seen["vocal"] = pre.get("vocal")
-            seen["fills"] = pre.get("fills")
-            _save_fill_guesses(p, pre.get("fills"))
-            how = pre.get("how") or how
-            if how == "groove finder":
-                seen["new"] = float(pre["t"])
-            if sec is None:
-                sec = pre.get("sec")  # older songs never got a Section; judge by whether today's finder hears one
-                SECTION_SEEN[str(p)] = dict(pre.get("sec_clues") or {})
-        DROP_SEEN[str(p)] = seen
-        # Drop flags from the older finders ("no clear 1.1.1", "finders disagree on the 1.1.1") are replaced by today's
-        # finders' verdict above; tempo, key and stem flags still count
-        old = [f for f in (x.get("flags") or []) if "drop" not in f.lower() and "1.1.1" not in f and "the one" not in f.lower() and "groove" not in f.lower()]
-        # Andy 2026-12-12 13:20: judge with TODAY's finders only. The vote's pick is choice A; the saved warp's Drop
-        # (from an older finder) is not a vote. When it sits elsewhere it's shown as a choice and noted.
-        saved = float(m["drop"])
-        t = float(pre.get("voted", pre.get("t", saved))) if pre else saved
-        if pre and pre.get("sec") is not None and m.get("section") is None:
-            sec = pre["sec"]
-        pile = drop_pile(p, np.asarray(b, float), t, how if how != "groove finder" else "groove finder", old, sec)
-        bb = np.asarray(b, float)
-        beat = float(np.median(np.diff(bb))) if len(bb) > 2 else 0.5
-        if abs(saved - t) > 0.5 * beat:
-            if all(abs(saved - c) > 0.5 * beat for c in pile["choices"]):
-                pile["choices"] = (pile["choices"][:2] + [round(saved, 3)])[:3]
-            nb = max(1, round(abs(saved - t) / beat))
-            pile["pile_why"] = list(pile["pile_why"]) + [f"saved warp's Groove is {nb} beat{'s' if nb != 1 else ''} from today's pick"]
-            pile["saved_off"] = round(saved - t, 3)
-            if pile["pile"] == "easy":
-                pile["pile"] = "check"
-        else:
-            pile["saved_off"] = 0.0
-        tray_update(x["rel"], **pile)
-        JOB["done"] += 1
-
-    def run():
-        from concurrent.futures import wait, FIRST_COMPLETED
-        n = {"easy": 0, "check": 0, "hard": 0}
-        try:
-            with _pool(par) as ex:
-                queue_, futs = list(todo), {}
-                while (queue_ and not JOB.get("stop")) or futs:
-                    if JOB.get("stop"):  # stop right away: songs not judged yet keep their old pile
-                        _stop_pool(ex)
-                        futs.clear()
-                        break
-                    while queue_ and not JOB.get("stop") and len(futs) < par and _room_for(len(futs)):
-                        x, p, m = queue_.pop(0)
-                        futs[ex.submit(_judge_listen, str(p))] = (x, p, m)
-                    done, _ = wait(list(futs), timeout=5, return_when=FIRST_COMPLETED)
-                    for fu in done:
-                        x, p, m = futs.pop(fu)
-                        JOB.update(song=p.stem)
-                        try:
-                            pre = fu.result()
-                        except Exception as e:  # noqa: BLE001
-                            _log(f"{p.name}: sort listened badly ({str(e)[:100]}); judged from its flags")
-                            pre = None
-                        try:
-                            finish(x, p, m, pre)
-                        except Exception as e:  # noqa: BLE001
-                            _log(f"{p.name}: not sorted ({e})")
-            for x in tray():
-                if x.get("pile") and any(x["rel"] == t[0]["rel"] for t in todo):
-                    n[x["pile"]] = n.get(x["pile"], 0) + 1
-            _log(f"Sorted {sum(n.values())} earlier songs: {n['easy']} Easy, {n['check']} Check, {n['hard']} Hard")
-        except Exception as e:  # noqa: BLE001
-            JOB["error"] = str(e)
-            _log(f"sorting stopped: {e}")
-        finally:
-            JOB.update(running=False, step="", song="", stop=False)
-    threading.Thread(target=run, daemon=True).start()
-    return {"n": len(todo)}
 
 
 def tray_flags_clear(rel):
@@ -4466,9 +3895,8 @@ def _parallel_listen(folder: Path, pending: list, answers: dict, par: int, split
                 if not song_status(s):
                     tray_update(r, st="failed", flags=[SPLIT_BUSY.get(str(folder)) or "split failed (see Log)"])
                     continue
-                need = False  # Andy Dec 21: Scan no longer runs the Bar 1 finders, section or fill guesses
-                try:
-                    inflight[ex.submit(_analyze_song, str(s), need)] = s
+                try:  # Andy Dec 21: Scan no longer runs the Bar 1 finders, section or fill guesses
+                    inflight[ex.submit(_analyze_song, str(s))] = s
                     names[str(s)] = s.stem
                 except (BrokenProcessPool, RuntimeError) as e:
                     _log(f"listeners stopped ({e}); the rest go one at a time")
@@ -4633,7 +4061,7 @@ def _drop_and_clips(s, r, marks, answers, pre=None, writer=None):
         flags.append(f"beats off the drums by {off:.0f} ms")
     tray_step(r, "drop", "ok")
     t1 = time.time()
-    _after_clips(s, r, answers, pre, flags, b, None, note, t0, t1, 0.0)
+    _after_clips(s, r, answers, pre, flags, b, note, t0, t1, 0.0)
     return None
 
 
@@ -4797,8 +4225,6 @@ def drums_settle(hits, downs, bars: int = 4, per_bar: int = 3):
     return None
 
 
-
-
 def steady_intro(b, hits, start: float, end: float, win: float = 0.05) -> bool:
     """Does a drumless intro keep a steady beat (Andy 09:30 Dec 21: a steady piano or guitar counts as the beat
     starting; a free-time intro doesn't)? Steady = the tracker's beats there stay even (spread under 8%) and, when hits
@@ -4843,53 +4269,7 @@ def beats_off_hits_ms(b, hits, start=None):
     return float(np.median(ds)) * 1000 if len(ds) >= 16 else None
 
 
-def place_one(s, b, d, pre=None) -> dict:
-    """Where the app puts The One today, and what each Drop finder said on the way. Writes nothing (the batch saves
-    it; the scoreboard only reads it). pre: what a worker already heard on this song.
-    Returns {t, how, flat, voted, verse1, seen: {density, groove, vocal, fills}, skipped}."""
-    pre = pre or {}
-    skipped = []
-    if "t" in pre:  # heard in a worker process
-        t, how, flat = float(pre["t"]), pre["how"], pre["flat"]
-        seen = dict(pre.get("seen") or {}, vocal=pre.get("vocal"), fills=pre.get("fills"))
-        t = float(pre.get("voted", t))
-    else:
-        t, how, flat = suggest_drop(s, b, d)
-        seen = dict(DROP_SEEN.pop(str(s), {}))
-        try:  # the singer's entry is the third vote
-            v = vocal_drop(s, b, d)
-        except Exception:  # noqa: BLE001
-            v = None
-        seen["vocal"] = None if v is None else float(v)
-        t = vote_drop(t, seen, b)
-    if how == "groove finder" and not _same(t, seen.get("groove"), 0.05):
-        how = "finders' vote"
-    out = {"voted": float(t), "verse1": None, "seen": seen, "skipped": skipped}
-    try:  # Andy 07:43: a soft verse 1 with a steady groove (or a pulsing instrument) is the Drop
-        v1 = verse1_drop(s, b, d, t)
-        if v1 is not None:
-            out["verse1"] = float(v1)
-            t, how = v1, "verse 1"
-    except Exception as e:  # noqa: BLE001
-        skipped.append(f"verse-1 check skipped ({e})")
-    try:  # Andy 06:54 Dec 18: Bar 1 = the first bar line where the Drums or Tonal stem plays (after the groove is found)
-        m1 = music_bar1(s, b, t, downs=d)
-        if m1 is not None and m1 < t - 0.05:
-            out["groove"] = float(t)
-            t, how = m1, "first bar of music"
-    except Exception as e:  # noqa: BLE001
-        skipped.append(f"music start skipped ({e})")
-    try:
-        out["pickup"] = find_pickup(s, b, t)
-    except Exception as e:  # noqa: BLE001
-        skipped.append(f"pickup skipped ({e})")
-    # The one-part pickup step (lone_pickup moving The One onto where the band lands) is gone from here (scoreboard
-    # 2026-12-14: The One scores the same 23/44 without it).
-    out.update(t=float(t), how=how, flat=flat)
-    return out
-
-
-def _after_clips(s, r, answers, pre, flags, b, pile_in, note, t0, t1, took):
+def _after_clips(s, r, answers, pre, flags, b, note, t0, t1, took):
     """The rest of a song's batch work once its clips are written: stem and key checks, pile, tray."""
     if True:
         t2 = time.time()
@@ -4906,16 +4286,9 @@ def _after_clips(s, r, answers, pre, flags, b, pile_in, note, t0, t1, took):
         except Exception as e:  # noqa: BLE001
             _log(f"{s.name}: key check skipped ({e})")
         tray_step(r, "clips", "ok")
-        pile = {}
-        try:
-            if pile_in and not pile_in[3]:
-                pile = drop_pile(s, b, pile_in[0], pile_in[1], flags, pile_in[2])
-            else:
-                # Andy's grill Dec 21 02:05-02:08: no Easy/Check/Hard piles; every flag is a Problem mark with its reason
-                # (kept as pile "hard" so old lists still sort it first), no flag = no mark
-                pile = {"pile": "hard" if flags else "easy", "pile_why": list(flags), "choices": []}
-        except Exception as e:  # noqa: BLE001
-            _log(f"{s.name}: pile skipped ({e})")
+        # Andy's grill Dec 21 02:05-02:08: no Easy/Check/Hard piles; every flag is a Problem mark with its reason
+        # (kept as pile "hard" so old lists still sort it first), no flag = no mark
+        pile = {"pile": "hard" if flags else "easy", "pile_why": list(flags), "choices": []}
         try:  # the app's own markers, so his Confirm can score them (earn it by score, Andy 18:14)
             import earn
             earn.keep_guess(s)
@@ -4936,79 +4309,6 @@ def _after_clips(s, r, answers, pre, flags, b, pile_in, note, t0, t1, took):
         _log(f"stopwatch {s.name}: " + (f"listening {heard} · " if heard else "")
              + f"warp+flags {t1 - t0:.1f} · clips {took:.1f} · checks+pile {time.time() - t2:.1f} s")
         _log(f"{s.name}: done{' (unsure: ' + '; '.join(flags) + ')' if flags else ''}")
-
-
-def _drop_flags(s, beats, downs, t, how, flat, pc=None):
-    """pc: what the worker already heard (_pre_checks); used when it heard the same Drop."""
-    import numpy as np
-    aps = _aps()
-    pc = pc or {}
-    flags = []
-    if flat:
-        flags.append("no clear Groove")
-    if how.startswith("first downbeat"):
-        flags.append("Groove is a guess")
-    try:
-        ig = pc.get("intro_g")
-        if ig is not None and abs(ig["t"] - float(t)) < 1e-6:
-            g = ig["g"]
-        else:
-            y, sr = read_audio(s)
-            gb, P, lv, st = aps.bar_patterns(y, sr, beats, downs)
-            import tuning
-            q = tuning.current(s)["intro"]
-            gi, _ = aps.find_groove(gb, P, lv, st, sim_thr=q["sim"], run=int(q["run"]), loud_frac=q["loud"], max_spread=q["spread"])
-            g = None if gi is None else float(gb[gi])
-        if g is not None:
-            bar_s = 4 * float(np.median(np.diff(beats)))
-            # Andy 2026-12-11: an intro that already grooves (groove finder earlier than the band entry) becomes the
-            # Intro marker and is not a problem; only a groove point AFTER the Drop is a real disagreement.
-            if g > t + bar_s * 1.1:  # an earlier groove is an intro: the Intro finder below places it (ADR 0083)
-                flags.append("finders disagree on the Groove")
-    except Exception:
-        pass
-    try:
-        _auto_intro(s, beats, t, downs)
-    except Exception as e:  # noqa: BLE001
-        _log(f"{s.name}: intro finder skipped ({e})")
-    # Andy 2026-12-12 (ADR 0071): drift and a tempo change at the Drop aren't flags: the warp markers follow the band
-    # (1.1.1 always has its own marker on the hit). The grid is flagged only when its markers miss the drum hits.
-    off = grid_off_drums_ms(s, pc.get("drm_env"))
-    lim = float(settings(s.parent).get("offDrumsMs", 20))
-    if off is not None and off > lim:
-        try:
-            nudge_grid_to_drums(s)
-            off = grid_off_drums_ms(s)
-        except Exception as e:  # noqa: BLE001
-            _log(f"{s.name}: nudge skipped ({e})")
-        if off is not None and off > lim:  # still off after the nudge: a real grid problem
-            flags.append(f"grid off the drums by {off:.0f} ms")
-    return flags
-
-
-def grid_off_drums_ms(s, pre_env=None):
-    """Median distance (ms) from the full song's warp markers (from the Drop on) to the nearest clear drum hit
-    within 80 ms, from the drum stem. None when there's no drum stem or too few markers with a hit near them."""
-    import numpy as np
-    g, drm = read_asd(s), stem_path(s, "drm")
-    if not g or "markers" not in g or not drm or "Silent stems" in str(drm.parent):
-        return None
-    if pre_env is not None:  # heard in the worker
-        env, dt, lead = pre_env
-    else:
-        y, sr = read_audio(drm)
-        env, dt = _aps().onset_envelope(y, sr)
-        lead = 512 / sr
-    offs = []
-    for b, t in g["markers"]:
-        if b < 0:
-            continue
-        i0, i1 = max(0, int((t - 0.08) / dt)), min(len(env), int((t + 0.08) / dt) + 1)
-        lo, hi = max(0, int((t - 0.4) / dt)), min(len(env), int((t + 0.4) / dt))
-        seg = env[i0:i1]
-        if len(seg) > 2 and seg.max() >= 2.0 * (np.median(env[lo:hi]) + 1e-9):
-            offs.append(abs((i0 + int(np.argmax(seg))) * dt + lead - t))
-    return float(np.median(offs) * 1000) if len(offs) >= 4 else None
 
 
 VOX_TALK_CHECK = True   # Andy 2026-12-12: a spoken intro over the band isn't the vocal coming in (Essentia pitch)
@@ -5146,94 +4446,6 @@ def vocal_drop(s, beats, downs, lead_beats=2.0, after=None):
     return float(dn[j])
 
 
-SECTION_BAND = "stems+chords"   # Andy 2026-12-12 07:47: band change = drum/tonal stem level change ("stems"), plus a NEW
-                        # chord pattern not heard in the 12 bars before ("stems+chords"), or vocal only ("off")
-
-
-def find_section(s, beats, downs, drop_t, max_bars=40):
-    """The Section: the learned finder (section_learn.py, Andy 2026-12-13: learns from where he puts it), else the
-    earliest of its three clues (see section_clues)."""
-    try:
-        import section_learn as SL
-        w = SL.current(s)
-        if w.get("on"):
-            t = SL.find(s, beats, drop_t, w["w"])
-            if t is not None:
-                return t
-    except Exception as e:  # noqa: BLE001
-        _log(f"{Path(s).name}: learned Section finder skipped ({e})")
-    cl = section_clues(s, beats, downs, drop_t, max_bars)
-    c = [v for v in cl.values() if v is not None]
-    try:  # ADR 0074: Andy's Section answers taught which clue to trust for this song type
-        pref = (learned_for(s).get(song_opening(s, beats, drop_t)) or {}).get("section")
-    except Exception:  # noqa: BLE001
-        pref = None
-    if pref and cl.get(pref) is not None:
-        return cl[pref]
-    return min(c) if c else None
-
-
-SECTION_SEEN = {}  # song -> the three Section clues (singer, band, chords), for the vote
-
-
-def section_clues(s, beats, downs, drop_t, max_bars=40):
-    """Andy 2026-12-12 07:47: the Section marker goes on the first 1 after the Drop (bar 5 or later) where the singing
-    comes in (a new sung line after the Drop, not talk) OR the band's part changes: the drum or tonal stem 6 dB up/down
-    over 4 bars (the vocal has its own rule), or (stems+chords) a 4-bar chord pattern not heard in the 12 bars before
-    (an ordinary progression like a blues going to the IV repeats, so it doesn't count).
-    Andy 2026-12-12 18:52: the three clues vote, so each is returned on its own: {singer, band, chords} (time or None)."""
-    import numpy as np
-    bt = np.asarray(beats, float)
-    i0 = int(np.argmin(abs(bt - drop_t)))
-    N = bar_len(s)
-    bars = [float(bt[i0 + N * j]) for j in range(max_bars + 1) if i0 + N * j < len(bt)]
-    out = {"singer": None, "band": None, "chords": None}
-    if len(bars) >= 6:
-        vt = vocal_drop(s, beats, bars, after=bars[4] if len(bars) > 4 else drop_t)  # on the Drop's own bar lines, bar 5 on
-        if vt is not None and vt > drop_t + 1.0:
-            out["singer"] = float(vt)
-    if len(bars) >= 9 and SECTION_BAND != "off":
-        bt_ = np.asarray(bars)
-        fs = [f for t in ("drm", "ton") if (f := stem_path(s, t)) and "Silent stems" not in str(f.parent)]
-        L = 20 * np.log10(np.clip(np.vstack([_hear().levels(f, bt_) for f in fs]), 1e-3, None)) if fs else None
-        C = None
-        if SECTION_BAND == "stems+chords":
-            cf = _chords_fn(s)
-            try:
-                C = np.asarray(cf(bt_), float) if cf else None
-            except Exception:  # noqa: BLE001
-                C = None
-        n = len(bars) - 1
-        for j in range(4, n - 3):  # bar j+1 (1-based); the earliest is bar 5
-            parts = float(np.max(np.abs(L[:, j - 4:j].mean(axis=1) - L[:, j:j + 4].mean(axis=1)))) / 6 if L is not None else 0.0
-            chord = 0.0
-            if C is not None and j >= 8:
-                cb = C[j:j + 4]
-                if cb.sum():  # new pattern: differs from every 4-bar window in the 12 bars before
-                    best = max((float(np.minimum(C[i:i + 4].sum(axis=0), cb.sum(axis=0)).sum()) for i in range(max(0, j - 12), j - 3)), default=0.0)
-                    chord = (4 - best) / 4 / 0.5  # 1.0 = half of the new 4 bars' chords not in any earlier 4 bars
-            if parts >= 1.0 and out["band"] is None:
-                out["band"] = float(bars[j])
-            if chord >= 1.0 and out["chords"] is None:
-                out["chords"] = float(bars[j])
-            if out["band"] is not None and (out["chords"] is not None or C is None):
-                break
-    SECTION_SEEN[str(s)] = dict(out)
-    return out
-
-
-def _auto_section(s, beats, drop_t, sec_t):
-    """Andy 2026-12-12 06:00: where the singing lands (a whole number of bars after the Drop) is the Section marker."""
-    import numpy as np
-    bt = np.asarray(beats, float)
-    kb = int(np.argmin(abs(bt - sec_t))) - int(np.argmin(abs(bt - drop_t)))
-    N = bar_len(s)
-    kb = int(round(kb / N) * N)
-    if kb >= N:
-        save_mark(s, section=[float(kb), round(float(sec_t), 4)])
-        _log(f"{s.name}: Section at the first vocal line ({kb // N} bars after the Drop)")
-
-
 def intro_has_music(song: Path, drop_t: float, gap_db: float = 25.0, share: float = 0.4):
     """Andy 06:30 Dec 18: a non-musical intro is one with no music and no pattern of any kind (talking, rain, noise).
     True when the drum or tonal stem plays in the intro: at least 40% of its 50 ms frames, from the first sound to
@@ -5270,207 +4482,7 @@ def intro_has_music(song: Path, drop_t: float, gap_db: float = 25.0, share: floa
     return False if seen else None
 
 
-def straight_before_drop(beats, drop_t, tol=0.2):
-    """When the beats before the Drop wander (a gap more than tol off the groove's beat, e.g. Love and Happiness at
-    11 s), the intro gets a straight grid at the groove's tempo counted back from the Drop. Returns (beats, downs) or
-    None when the intro already sits on a steady beat."""
-    import numpy as np
-    b = np.asarray(beats, float)
-    i0 = int(np.argmin(abs(b - drop_t)))
-    if i0 < 2 or len(b) - i0 < 9:
-        return None
-    P = float(np.median(np.diff(b[i0:i0 + 17])))
-    g = np.diff(b[:i0 + 1])
-    if not len(g) or float(np.max(np.abs(g / P - 1))) <= tol:
-        return None
-    n = int((b[i0] - max(0.0, b[0] - P)) / P)
-    n = min(n, int(b[i0] / P))
-    pre = b[i0] - P * np.arange(n, 0, -1)
-    nb = np.r_[pre[pre >= 0], b[i0:]]
-    k = int(np.argmin(abs(nb - drop_t)))
-    return nb, nb[k % 4::4]
-
-
-def nudge_grid_to_drums(s, min_ms=8.0):
-    """Andy 2026-12-12 05:39: when the grid sits a little off the drums, the app moves each warp marker (from the Drop
-    on) onto the clear drum hit within 80 ms itself, with no flag. Markers with no clear hit near them stay. Returns
-    how many markers moved."""
-    import numpy as np
-    import soundfile as sf
-    g, drm = read_asd(s), stem_path(s, "drm")
-    if not g or len(g.get("markers") or []) < 2 or not drm or "Silent stems" in str(drm.parent):
-        return 0
-    y, sr = sf.read(str(drm), always_2d=True)
-    env, dt = _aps().onset_envelope(y, sr)
-    lead = 512 / sr
-    mk = [[float(b), float(t)] for b, t in g["markers"]]
-    n = 0
-    for i, (b, t) in enumerate(mk):
-        if b < 0:
-            continue
-        i0, i1 = max(0, int((t - 0.08) / dt)), min(len(env), int((t + 0.08) / dt) + 1)
-        lo, hi = max(0, int((t - 0.4) / dt)), min(len(env), int((t + 0.4) / dt))
-        seg = env[i0:i1]
-        if len(seg) > 2 and seg.max() >= 2.0 * (np.median(env[lo:hi]) + 1e-9):
-            h = (i0 + int(np.argmax(seg))) * dt + lead
-            prev = mk[i - 1][1] if i > 0 else -1e9
-            nxt = mk[i + 1][1] if i < len(mk) - 1 else 1e9
-            if abs(h - t) * 1000 >= min_ms and prev + 0.05 < h < nxt - 0.05:
-                mk[i][1] = round(h, 4)
-                n += 1
-    if n:
-        _fp().write_one(s, mk, "ComplexPro", *ful_range(s, mk), clip=clip_settings(s.parent, s.stem, "ful"))
-        _ledger_mark(s, s.name, s.with_name(s.name + ".asd"))
-        d0 = next((t for b, t in mk if b == 0), None)
-        if d0 is not None and mark_of(s).get("drop") is not None:
-            save_mark(s, drop=d0)
-        _log(f"{s.name}: {n} warp markers nudged onto the drum hits")
-    return n
-
-
 INTRO_KINDS = {"musical": "Musical", "loose": "Loose (no beat)", "odd": "Odd timing", "pickup": "Just a pickup", "none": "No intro"}  # Andy's note per song (06:37)
-LONE = {"kick": 0.4, "bass": 0.4, "other": 0.3, "vox": 0.4, "land": 3, "within": 3}  # marker-lab round 5: 34/41 vs 31/39
-
-
-def _parts_on(s, beats):
-    """Which parts play on each beat (kick, bass, other, vox), each against its stem's own groove level."""
-    import numpy as np
-    bt = np.asarray(beats, float)
-    edges = np.r_[bt, bt[-1] + float(np.median(np.diff(bt)))]
-    out = np.zeros((len(bt), 4), bool)
-    for c, (typ, band, key) in enumerate((("drm", (20, 150), "kick"), ("ton", (20, 150), "bass"), ("ton", (150, 8000), "other"), ("vox", None, "vox"))):
-        f = stem_path(s, typ)
-        if not f or "Silent stems" in str(f.parent):
-            continue
-        lv = _hear().levels(f, edges, band)
-        out[:len(lv), c] = np.asarray(lv) >= LONE[key]
-    return out
-
-
-VERSE1 = {"vox_on": 0.4, "vox_hits": 3, "part_on": 0.4, "steady": 0.75, "bars": 8, "pulse_rise": 1.3, "pulse_share": 0.5}
-VERSE1_IN = None  # every folder (Andy 07:45 card "Every folder"); a tuple of path words would limit it, e.g. ("New R&B", "Hip Hop")
-
-
-def _pulse_share(f, beats, k, n, band):
-    """Share of beats k..k+n where the stem attacks on the beat (level jumps >= pulse_rise over the half-beat before),
-    i.e. strummed / pumping chords, not held chords or a pad (Andy 07:43)."""
-    e = _hear().env(f, band)  # 10 ms frames
-    hits = 0
-    for i in range(k, min(k + n, len(beats) - 1)):
-        f0 = int(round(beats[i] / 0.01)); half = max(2, int(round((beats[i + 1] - beats[i]) / 0.02)))
-        if f0 - half < 0 or f0 + 6 >= len(e):
-            continue
-        before = float(e[f0 - half:f0 - 1].mean()) or 1e-9
-        hits += float(e[f0 - 2:f0 + 6].max()) / before >= VERSE1["pulse_rise"]
-    return hits / max(1, min(n, len(beats) - 1 - k))
-
-
-def verse1_drop(song, beats, downs, t):
-    """Andy 07:43: a soft verse 1 is the Drop when it holds a steady beat/chord pattern for 8+ bars; with no drums the
-    instrument must have a clear pulse. Every folder (Andy 07:45), and only when the pick t is 8+ bars after
-    verse 1's first 1. Returns the new Drop time or None. Lab: 37 -> 39 exact on 67 answered Drops, 0 broken."""
-    import numpy as np
-    if VERSE1_IN and not any(k in str(song) for k in VERSE1_IN):
-        return None
-    vp = stem_path(song, "vox")
-    if not vp:
-        return None
-    b = np.asarray(beats, float); n = len(b) - 1; V = VERSE1; N = 4 * V["bars"]
-    vox = np.clip(_hear().levels(vp, b), 0, 3) >= V["vox_on"]
-    vs = next((k for k in range(n - 4) if vox[k:k + 4].sum() >= V["vox_hits"]), None)  # first sustained sung line
-    if vs is None:
-        return None
-    D = sorted({int(np.argmin(abs(b - x))) for x in downs})
-    v1 = next((j for j in D if j >= vs - 1), None)  # the 1 it lands on (or the next 1)
-    kf = int(np.argmin(abs(b - t)))
-    if v1 is None or kf - v1 < N or v1 + N > n:
-        return None
-    L = _beat_levels(song, b)
-    if (L["kick"][v1:v1 + N] >= V["part_on"]).mean() >= V["steady"]:
-        return float(b[v1])  # steady drums under verse 1
-    for key, tag, band in (("bass", "ton", (20, 150)), ("other", "ton", (150, 8000))):
-        f = stem_path(song, tag)
-        if f and (L[key][v1:v1 + N] >= V["part_on"]).mean() >= V["steady"] and _pulse_share(f, b, v1, N, band) >= V["pulse_share"]:
-            return float(b[v1])  # no drums, but a pulsing instrument holds it
-    return None
-
-
-def lone_pickup(s, beats, t):
-    """Andy 06:22: a pickup is usually ONE part alone (just the drums, the bass or the singer); the Drop is where the
-    band comes in. If only one part plays on the Drop's beat and 3+ parts are in within the next 1-3 beats, returns
-    (the beat where they land, beats moved); else None."""
-    import numpy as np
-    bt = np.asarray(beats, float)
-    i = int(np.argmin(abs(bt - t)))
-    if abs(bt[i] - t) > 0.1 or i + 1 >= len(bt):
-        return None
-    on = _parts_on(s, bt)
-    if int(on[i].sum()) != 1:
-        return None
-    for k in range(1, LONE["within"] + 1):
-        if i + k < len(bt) and int(on[i + k].sum()) >= LONE["land"]:
-            return float(bt[i + k]), k
-    return None
-
-
-INTRO = {"auto": True, "min_bars": 2, "keep": 6, "of": 8, "hit": 1.6, "steady": 0.15, "snap_s": 0.06}  # ADR 0083 finder numbers
-
-
-def _noisy(f, t, secs=1.0, thr=0.35):
-    """A noisy, non-musical sound (crowd, crackle, hiss, a wash of noise): high spectral flatness in the first second."""
-    import numpy as np
-    import soundfile as sf
-    try:
-        sr = sf.info(str(f)).samplerate
-        y, _ = sf.read(str(f), start=int(t * sr), frames=int(secs * sr), always_2d=True)
-    except Exception:  # noqa: BLE001
-        return False
-    y = y.mean(axis=1)
-    if len(y) < 2048:
-        return False
-    fr = np.lib.stride_tricks.sliding_window_view(y, 2048)[::1024] * np.hanning(2048)
-    P = np.abs(np.fft.rfft(fr, axis=1)) ** 2 + 1e-12
-    flat = np.exp(np.mean(np.log(P), axis=1)) / np.mean(P, axis=1)
-    loud = P.sum(axis=1) > 0.1 * P.sum(axis=1).max()
-    return bool(loud.any() and float(np.median(flat[loud])) >= thr)
-
-
-def intro_numbers() -> dict:
-    """INTRO with the learner's numbers on top (min_bars, db = level offset for "an instrument has come in")."""
-    try:
-        import learner
-        return {**INTRO, "db": 0.0, **((learner.extra().get("intro")) or {})}
-    except Exception:  # noqa: BLE001
-        return {**INTRO, "db": 0.0}
-
-
-def first_instrument(s, until_t, kinds=("drm", "ton")):
-    """When the first INSTRUMENT comes in (the Drums or Tonal stem, a pad counts; the vocal stem alone never does;
-    noise such as crowd or crackle is skipped), looking up to until_t. kinds=("drm", "ton", "vox") also counts a
-    voice (a pickup can be sung). Seconds, or None."""
-    aps = _aps()
-    IN = intro_numbers()  # Andy 23:55 Dec 15: learned from the Intros he marks
-    starts = []
-    for typ in kinds:  # instruments only by default: the vocal stem alone never starts an Intro
-        f = stem_path(s, typ)
-        if not f or "Silent stems" in str(f.parent):
-            continue
-        on = _hear().peak50(f) >= 10 ** ((aps.START_DB.get(typ, -40.0) + float(IN.get("db", 0.0))) / 20)
-        k, z = 0, min(len(on), int(until_t / 0.05) + 1)
-        while k < z:
-            if on[k] and on[k:k + 10].sum() >= 3:
-                if not _noisy(f, k * 0.05):
-                    starts.append(k * 0.05 + 0.03)  # 50 ms frames: the hit sits just after the frame start
-                    break
-                k += 20  # noise: look again a second later
-                while k < z and on[k]:
-                    k += 1
-                continue
-            k += 1
-    return min(starts) if starts else None
-
-
-BAR1_MODE = "groove"  # "groove": count back from the groove (27 of 46 set songs); "downbeat": Beat This's bar lines (23 of 46, Dec 18 test)
 
 
 def _grid_back(bt, t_from):
@@ -5519,150 +4531,6 @@ def grid_for_drop(song: Path, drop: float, fresh=None) -> str | None:
     store_beats(song, _grid_back(b + dt, drop - P), _grid_back(d + dt, drop - 4 * P), note)
     _log(f"{song.name}: Bar 1 at {drop:.2f}s sat between the grid's beats: grid moved {dt:+.3f}s onto it")
     return "moved"
-
-
-def music_bar1(s, beats, groove_t, tol=0.12, downs=None, mode=None):
-    """Andy 06:28 + 06:54 Dec 18: Bar 1 goes on the first bar line where the Drums or Tonal stem plays (an intro
-    starting on an upbeat gets the next downbeat). A non-musical intro (no Drums or Tonal before the groove) keeps
-    Bar 1 at the groove. Returns seconds.
-    mode "groove" (default): counts back from the groove in whole bars (the groove stays on a 1), the beat grid
-    carried back to the song's start (Beat This often starts a beat or two after the music).
-    mode "downbeat": the first of Beat This's bar lines at or after the first instrument. Tested Dec 18 on 46 set
-    songs: 23 right vs 27 for "groove" (Beat This's bar lines sit a beat off his bar on songs the groove gets right)."""
-    import numpy as np
-    mode = mode or BAR1_MODE
-    bt = np.asarray(beats, float)
-    if groove_t is None or len(bt) < 8:
-        return groove_t
-    t0 = first_instrument(s, groove_t)
-    if t0 is None:
-        return groove_t
-    if mode == "downbeat" and downs is not None and len(downs) >= 2:
-        dn = _grid_back(np.asarray(downs, float), t0 - 1.0)
-        after = dn[dn >= t0 - tol]
-        if not len(after) or after[0] >= groove_t - tol:
-            return groove_t
-        eb = _grid_back(bt, t0 - 1.0)
-        return float(eb[int(np.argmin(abs(eb - after[0])))])
-    bt = _grid_back(bt, t0 - 1.0)
-    ig = int(np.argmin(abs(bt - groove_t)))
-    k = ig
-    while k - 4 >= 0 and bt[k - 4] >= t0 - tol:
-        k -= 4
-    out = float(bt[k]) if k != ig else groove_t
-    return bar1_on_music(s, out, bt)
-
-
-def _music_start(h, bar, need):
-    """The first hit that has `need` more hits within the next bar (a stem starting to play), or None."""
-    for i in range(len(h) - need):
-        if h[i + need] - h[i] < bar:
-            return float(h[i])
-    return None
-
-
-def bar1_on_music(s, t, beats, w=0.07):
-    """Andy 18:41 + 18:44 Dec 18: Bar 1 should have the Drums or a musical Tonal playing in it. When neither stem plays in
-    the bar from t, Bar 1 moves to whichever starts first after t: where the Drums stem starts, or where the Tonal starts
-    playing music (3+ hits within a bar); on the beat nearest that start. Without hits for either stem, t stays."""
-    import numpy as np
-    bt = np.asarray(beats, float)
-    if t is None or len(bt) < 8:
-        return t
-    i = int(np.argmin(abs(bt - t)))
-    spb = float(np.median(np.diff(bt[max(0, i - 4):i + 5])))
-    bar = 4 * spb
-    try:  # by level: a sustained pad or a soft flute gives few hits, but it is playing (Sledgehammer, dry run 18:5x)
-        fi = first_instrument(s, t + bar)
-    except Exception:  # noqa: BLE001
-        fi = None
-    if fi is not None and fi <= t + bar:
-        return t
-    starts, any_hits = [], False
-    for tag, need in (("drm", 1), ("ton", 2)):
-        try:
-            h = stem_hits(s, tag)
-        except Exception:  # noqa: BLE001
-            h = None
-        if not h:
-            continue
-        any_hits = True
-        h = np.asarray(sorted(h), float)
-        if int(((h >= t - w) & (h < t + bar - w)).sum()) >= 2:
-            return t  # this stem plays in Bar 1: keep it
-        later = h[h >= t + bar - w]
-        st = _music_start(later, bar, need)
-        if st is not None:
-            starts.append(st)
-    if not any_hits or not starts:
-        return t
-    m = min(starts)
-    return float(bt[int(np.argmin(abs(bt - m)))]) if abs(bt - m).min() <= 0.5 * spb else m
-
-
-def find_pickup(s, beats, bar1_t, lo=0.75, hi=0.2):
-    """Andy 08:03 Dec 18: the shortest pickup: one that starts on the "and" just before Bar 1 (a bass going into the 1,
-    or a voice that starts the song). Scan's guess: the first sound on any stem (Drums, Tonal or Vocals) lands
-    between 3/4 and 1/5 of a beat before Bar 1. Returns {pickup_time, pickup_beat: -0.5} or None."""
-    import numpy as np
-    bt = np.asarray(beats, float)
-    if bar1_t is None or len(bt) < 4:
-        return None
-    i = int(np.argmin(abs(bt - bar1_t)))
-    spb = float(np.median(np.diff(bt[i:i + 9]))) if len(bt) > i + 2 else float(np.median(np.diff(bt)))
-    t0 = first_instrument(s, bar1_t, kinds=("drm", "ton", "vox"))
-    if t0 is None or not (bar1_t - lo * spb <= t0 <= bar1_t - hi * spb):
-        return None
-    return {"pickup_time": round(float(t0), 4), "pickup_beat": -0.5}
-
-
-def _intro_spot(s, beats, drop_t, downs=None):
-    """ADR 0083 as Andy refined it (06:54-06:55): the Intro goes where the first INSTRUMENT comes in, any instrument
-    (a pad counts); a voice alone (a cappella) or noisy, non-musical sound (crowd, crackle, noise) doesn't. On its
-    real first hit, snapped to a beat when one is near (not rounded to whole bars). 2+ bars before the Drop, else none.
-    Returns (time, beat from the Drop, how) or None."""
-    import numpy as np
-    bt = np.asarray(beats, float)
-    if len(bt) < 9:
-        return None
-    i0 = int(np.argmin(abs(bt - drop_t)))
-    P = float(np.median(np.diff(bt[i0:i0 + 9]))) if len(bt) > i0 + 2 else float(np.median(np.diff(bt)))
-    IN = intro_numbers()
-    t0 = first_instrument(s, drop_t)
-    if t0 is None:
-        return None
-    if drop_t - t0 < IN["min_bars"] * 4 * P - 0.5 * P:
-        return None
-    j = int(np.argmin(abs(bt - t0)))
-    if abs(bt[j] - t0) <= 0.12 and j < i0:  # on a beat: its real hit, counted in whole beats from the Drop
-        return float(bt[j]), float(j - i0), "first instrument"  # the beat finder sits on the hit (50 ms frames are coarser)
-    b = float(np.interp(t0, bt, np.arange(len(bt)) - i0)) if t0 >= bt[0] else float((t0 - bt[i0]) / P)
-    return float(t0), float(round(b)), "first sound"
-
-
-def _auto_intro(s, beats, drop_t, downs=None):
-    """ADR 0083: place the Intro (a pinned warp marker) unless the song has one already. OFF for now: the offline
-    gate (6e2efbd) put it within half a beat of Andy's Intro on 5 of 25 songs and added one to 15 of 30 he left without."""
-    if not INTRO["auto"]:
-        return
-    m = mark_of(s)
-    if m.get("intro") not in (None, "none") or m.get("intro_time") is not None:
-        return
-    spot = _intro_spot(s, beats, drop_t, downs)
-    if not spot:
-        return
-    t, ib, how = spot
-    if ib >= 0:
-        return
-    save_mark(s, intro="downbeat", intro_time=round(t, 4), intro_beat=ib, intro_how=how)
-    if how != "first sound":  # a loose start isn't pulled onto the grid
-        try:
-            pin_intro(s, float(ib), t)
-        except Exception as e:  # noqa: BLE001
-            _log(f"{s.name}: intro pin skipped ({e})")
-    _log(f"{s.name}: Intro at {t:.2f}s ({ib:+g} beats), {how}")
-
-
 
 
 def _stem_flags(s, levels=None):
