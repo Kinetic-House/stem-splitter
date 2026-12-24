@@ -1637,6 +1637,7 @@ def song_info(rel: str, compute_beats: bool = True):
     if compute_beats:
         out.update(heard(rel))
     log = {e["stem"]: e for e in _read(_aps().undo_dir(song.parent) / "warp-stems.json", [])}
+    quiet = set(silent_stems(song))
     for typ in TYPES:
         f = stem_path(song, typ)
         if not f:
@@ -1646,6 +1647,8 @@ def song_info(rel: str, compute_beats: bool = True):
         out["stems"].append({"tag": typ, "rel": path_to_rel(f), "silent": "Silent stems" in str(f.parent) or app_home() / "Silent stems" in f.parents,
                              "start_beat": (a or {}).get("start"), "markers": (a or {}).get("markers"), "first_sound": e.get("first_sound"),
                              "match": e.get("markers_match")})
+    have = {x["tag"] for x in out["stems"]}
+    out["silent_stems"] = [t for t in ("drm", "ton", "vox") if t in quiet and t not in have]  # deleted for no sound: greyed header (Andy 22:41 Dec 23)
     for x in tray():
         if x["rel"] == rel:
             out["flags"] = x.get("flags", [])
@@ -4071,25 +4074,32 @@ BAR1_GUESS_V = 3  # 3: Bar 1 where the steady beat starts, pickups skipped (Andy
 
 def set_aside_silent(song: Path) -> dict:
     """Each stem's first sound over its level (drums -20 dB, Tonal/Vocals -40 dB); a stem with nothing but bleed is
-    set aside in Stem App/Silent stems for a listen (never deleted), as the clip step did before Scan stopped writing
-    clips. Kept in the folder's warp-stems log (song_info reads first_sound from it). Returns {tag: first sound s}."""
+    DELETED for good (Andy 23:21 UTC Dec 23: no Trash, no Silent stems folder) and its tag saved in the song's
+    "silent_stems" mark, so the stem column greys that header. Kept in the folder's warp-stems log (song_info reads
+    first_sound from it). Returns {tag: first sound s}."""
     aps = _aps()
     import tuning
     tp = tuning.current(song)
     sdb = dict(aps.START_DB)
     sdb.update({k: float(tp["start"][k]) for k in ("drm", "ton", "vox")})
     out, log = {}, []
+    gone = set(silent_stems(song))
     for typ in ("drm", "ton", "vox"):
         f = stem_path(song, typ)
-        if not f or "Silent stems" in str(f.parent):
+        if not f:
             continue
         t0 = aps.stem_first_sound(f, song, float(sdb[typ]))
+        if t0 is not None and "Silent stems" in str(f.parent):  # set aside by the splitter (one -20 dB line) or an old Scan, but it plays
+            home = stems_dir(song)
+            home.mkdir(parents=True, exist_ok=True)
+            f = f.rename(home / f.name)
+            gone.discard(typ)
+            _log(f"{f.name}: has sound after all -> back in {home}")
         if t0 is None:
-            dest = silent_dir(song.parent)
-            dest.mkdir(parents=True, exist_ok=True)
-            f.rename(dest / f.name)
-            _log(f"{f.name}: no sound over {sdb[typ]:g} dB -> {dest}")
-            log.append({"stem": f.name, "silent": True})
+            f.unlink()
+            gone.add(typ)
+            _log(f"{f.name}: no sound over {sdb[typ]:g} dB -> deleted")
+            log.append({"stem": f.name, "silent": True, "deleted": True})
             continue
         out[typ] = float(t0)
         log.append({"stem": f.name, "first_sound": float(t0)})
@@ -4100,7 +4110,22 @@ def set_aside_silent(song: Path) -> dict:
         tmp = lf.with_name(lf.name + f".{threading.get_ident()}.tmp")
         tmp.write_text(json.dumps(list(old.values()), indent=1))
         os.replace(tmp, lf)
+    if gone != set(silent_stems(song)):
+        save_mark(song, silent_stems=sorted(gone))
     return out
+
+
+def silent_stems(song: Path) -> list:
+    """The song's stems that had no sound: deleted by Scan (the "silent_stems" mark), or an old one still waiting in
+    Stem App/Silent stems."""
+    tags = set(mark_of(song).get("silent_stems") or [])
+    for typ in ("drm", "ton", "vox"):
+        f = stem_path(song, typ)
+        if f and "Silent stems" in str(f.parent):
+            tags.add(typ)
+        elif f:
+            tags.discard(typ)  # a new split brought it back
+    return sorted(tags)
 
 
 def scan_bar1(song: Path, b, d, firsts: dict | None = None, hits=None, early: float = 0.12, snap: float = 0.07):
@@ -4535,13 +4560,9 @@ def grid_for_drop(song: Path, drop: float, fresh=None) -> str | None:
 
 def _stem_flags(s, levels=None):
     flags = []
-    for typ in ("drm", "vox", "ton"):
-        f = stem_path(s, typ)
-        if f and "Silent stems" in str(f.parent):
-            if typ == "vox":  # Andy 2026-12-12: a silent vox means an instrumental: tag it, no flag
-                save_mark(s, instrumental=True)
-            else:
-                flags.append(f"silent {typ}")
+    if "vox" in silent_stems(s) and not mark_of(s).get("instrumental"):
+        save_mark(s, instrumental=True)  # Andy 2026-12-12: a silent vox means an instrumental: tag it, no flag
+    # a silent Drums or Tonal stem is no Problem mark (Andy 23:24 Dec 23: marks only for must-fix); its header greys
     flags += gain_flags(s, levels)
     flags += stem_length_flags(s)
     return flags

@@ -336,9 +336,12 @@ function layoutStemCol() { const hd = $('#stemhd'), bx = $('#stembox'), cv = $('
   bx.style.height = Math.max(0, avail - WARP_LANE) + 'px'; [...bx.children].forEach((b) => { b.classList.remove('fold'); b.style.flex = ''; }); bx.classList.remove('folded'); placeStemSet(); }
 function renderStemCol() {
   const i = S.info, m = Object.assign({}, i.mark || {}, S.edit);
-  const rows = [{ tag: 'ful', rel: i.rel }].concat(i.stems.filter((st) => st.tag !== 'fill'));  // Andy 08:03 Dec 18: fills are rack pads cut from the drums, not a stem row
+  const rows = [{ tag: 'ful', rel: i.rel }].concat(i.stems.filter((st) => st.tag !== 'fill'))
+    .concat((i.silent_stems || []).map((tag) => ({ tag, gone: true })))  // Andy 22:41 Dec 23: a stem with no sound is deleted; its header stays, greyed
+    .sort((a, b) => ['ful', 'drm', 'ton', 'vox'].indexOf(a.tag) - ['ful', 'drm', 'ton', 'vox'].indexOf(b.tag));  // Andy 08:03 Dec 18: fills are rack pads cut from the drums, not a stem row
   $('#stemcol').innerHTML = '<div id="stemhd"><div data-b="ruler" title="Click to switch the ruler between bars and minutes:seconds" style="cursor:pointer" onclick="setRulerTime(!rulerTime())">' + (rulerTime() ? 'Time' : 'Bars') + '</div><div data-b="secrow" title="Song parts: click a name to pick the part">Parts</div><div data-b="warplane" title="The warp marker ticks along the top of the waveform">Warp</div></div><div id="stembox">' + rows.map((st) => {
     const show = st.tag === 'ful' ? S.view === 'Full' || S.view === 'Lanes' : S.view !== 'Full';
+    if (st.gone) return `<div class="stem gone" data-gone="${st.tag}" title="${({ drm: 'Drums', ton: 'Tonal', vox: 'Vocals' })[st.tag]}: no sound in this song, so Scan deleted the stem"><div class="h"><b>${STEM_SVG[st.tag] ? `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square" stroke-linejoin="miter">${STEM_SVG[st.tag]}</svg>` : ''}${st.tag}</b></div><div class="ssum">No sound</div></div>`;
     return `<div class="stem ${S.clip === st.tag ? 'on' : ''}" data-clip="${st.tag}" title="${({ ful: 'Full song', drm: 'Drums', ton: 'Tonal', vox: 'Vocals', fill: 'Fills' })[st.tag] || st.tag} · click: show and hear it · right-click: its settings" style="border-left-color:${TAGC[st.tag] || COLORS[st.tag]};opacity:${show ? 1 : .55}">
       <div class="h"><b style="color:${TXTC[st.tag] || TAGC[st.tag] || COLORS[st.tag]};display:inline-flex;align-items:center;gap:4px">${STEM_SVG[st.tag] ? `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="${TAGC[st.tag]}" stroke-width="1.5" stroke-linecap="square" stroke-linejoin="miter" style="color:${TAGC[st.tag]}">${STEM_SVG[st.tag]}</svg>` : ''}${st.tag}</b>${S.clip === st.tag && S.mix === 'solo' && st.tag !== 'ful' ? '<span class="flag" title="Only this stem plays · click it again: the others back at half">solo</span>' : ''}${st.silent ? '<span class="flag" title="Moved to Stem App/Silent stems">silent</span>' : ''}
       ${(i.flags || []).some((f) => f.startsWith(st.tag + ' low')) ? '<span class="flag">' + ic('warn', 12) + ' low</span>' : ''}
@@ -357,11 +360,11 @@ function renderStemCol() {
     if (t.dataset.launch) { S.edit.launch = Object.assign({}, (S.info.mark || {}).launch || {}, S.edit.launch || {}, { [t.dataset.launch]: t.value }); }
     S.dirty = true; updateHdr();
   };
-  $('#stemcol').oncontextmenu = (e) => { const row = e.target.closest('.stem'); if (!row || e.target.closest('.sset')) return; e.preventDefault(); S.stemSet = row.dataset.clip; renderStemCol(); };  // Andy 05:46 Dec 15: icon-only column, settings on right-click
+  $('#stemcol').oncontextmenu = (e) => { const row = e.target.closest('.stem:not(.gone)'); if (!row || e.target.closest('.sset')) return; e.preventDefault(); S.stemSet = row.dataset.clip; renderStemCol(); };  // Andy 05:46 Dec 15: icon-only column, settings on right-click
   $('#stemcol').onclick = (e) => {
     const g = e.target.closest('[data-sset]'); if (g) { S.stemSet = S.stemSet === g.dataset.sset ? null : g.dataset.sset; renderStemCol(); return; }  // Andy 2026-12-15 03:49: settings behind a button
     if (e.target.closest('.sset')) return;
-    const row = e.target.closest('.stem');
+    const row = e.target.closest('.stem:not(.gone)');
     if (row && !e.target.closest('select,button,label') && row.dataset.clip !== 'fill') { mixClick(row.dataset.clip); S.sel = 'start'; renderStemCol(); draw(); if (S.playing) play(null, secAt(S.playBeat)); return; } // switching stems keeps playing from the same spot
   };
 }
