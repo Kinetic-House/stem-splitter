@@ -50,7 +50,7 @@ function shellInit() {
   const rp = document.createElement('aside'); rp.id = 'rpanel'; rp.setAttribute('aria-label', 'Home, Lab, Export and the song rack');
   rp.innerHTML = `<div id="rphd"><span class="rptabs" role="tablist"></span><span style="flex:1"></span><button id="rpgo" class="go"></button></div><div id="rptop"></div><div id="rpbot"></div>`;
   // Andy 19:38 Dec 23: the settings button sits at the very right of the top bar, as a gear (was ⋯ beside the tabs)
-  tb.insertAdjacentHTML('beforeend', `<button id="rppref" class="rpico" title="Settings (⌘,), Refresh folders, Lab" aria-label="Settings" aria-haspopup="menu" aria-expanded="false">${ic('gear', 16)}</button>`);
+  tb.insertAdjacentHTML('beforeend', `<button id="rppref" class="rpico" title="Settings (⌘,), Refresh folders, Lab" aria-label="More: Settings, Refresh folders, Lab" aria-haspopup="menu" aria-expanded="false">${ic('more', 16)}</button>`);
   frame.append(rp, lcol); document.body.classList.toggle('padsfold', S.padsFold); requestAnimationFrame(padsFoldWidth);
   const fb = $('#footbar'); if (fb) { frame.after(fb); const sp = document.createElement('div'); sp.id = 'rpstrip'; sp.hidden = true; fb.prepend(sp); }  /* Andy 20:18 Dec 18: the Checking / Scan strip lives at the far left of the footer */  // Andy 23:44 Dec 17: app-wide notes + scan progress in a thin footer the full width of the window, like Live's status bar
   if (typeof applySizes === 'function') requestAnimationFrame(applySizes);  // Andy 06:37 Dec 16: the lower panel fits the rack's 2 rows (needs the panel's width)
