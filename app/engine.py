@@ -4716,6 +4716,28 @@ def _stem_flags(s, levels=None):
     return flags
 
 
+CLOUD_GPUS = ("T4", "L4", "A10G", "L40S", "A100")
+
+
+def cloud_env() -> dict:
+    """Settings > General "Cloud GPU" (Andy 04:34 UTC Dec 24) for every modal run the app starts: cloudGpu (one of
+    CLOUD_GPUS), cloudMaxGpus (1-20 at once), cloudKeepWarmS (0-300 s a GPU stays up after its last song) and
+    cloudTimeoutMin (5-60 per call). Unset or out of range: stemsplit.toml / modal_app's defaults."""
+    st, env = settings(), {}
+    g = str(st.get("cloudGpu") or "")
+    if g in CLOUD_GPUS:
+        env["STEMAPP_CLOUD_GPU"] = g
+    for key, var, lo, hi in (("cloudMaxGpus", "STEMAPP_CLOUD_MAX_GPUS", 1, 20), ("cloudKeepWarmS", "STEMAPP_CLOUD_KEEP_WARM_S", 0, 300),
+                             ("cloudTimeoutMin", "STEMAPP_CLOUD_TIMEOUT_MIN", 5, 60)):
+        try:
+            v = int(st.get(key))
+        except (TypeError, ValueError):
+            continue
+        if lo <= v <= hi:
+            env[var] = str(v)
+    return env
+
+
 def missing_only_if_sound() -> bool:
     """Setting "missingOnlyIfSound" (on unless Andy turns it off, Problem marks page): Andy 04:21 UTC Dec 24, "only show
     missing stem mark if that stem would of had something on it (not instrumentals with missing vocals) or (ballads with
@@ -4819,7 +4841,7 @@ def _split(folder: Path, songs: list[Path], tries: int = 3):
             (link / (base_name(s) + s.suffix)).symlink_to(s)
         cmd = [MODAL, "run", str(REPO / "modal_app.py") + "::main", "--folder", str(link), "--warp-first", "--fmt", "flac", "--cap", "100000"] + (["--listen"] if one_trip() else [])
         _log(f"split ({len(todo)} songs{', try ' + str(attempt) if attempt > 1 else ''}): " + " ".join(cmd[1:]))
-        env = dict(os.environ, PYTHONUNBUFFERED="1")
+        env = dict(os.environ, PYTHONUNBUFFERED="1", **cloud_env())
         p = subprocess.Popen(cmd, cwd=str(REPO), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=env)
         last = {"t": time.time()}
 
@@ -4875,7 +4897,7 @@ def _split_stream(folder: Path, feed, split_done: set):
            "--cap", "100000", "--stream", "--checked"] + (["--listen"] if one_trip() else [])
     _log("split (streaming): " + " ".join(cmd[1:]))
     p = subprocess.Popen(cmd, cwd=str(REPO), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
-                         env=dict(os.environ, PYTHONUNBUFFERED="1"))
+                         env=dict(os.environ, PYTHONUNBUFFERED="1", **cloud_env()))
     last = {"t": time.time()}
     songs: list = []
     fed = {"end": False}

@@ -16,13 +16,19 @@ from __future__ import annotations
 import dataclasses
 from pathlib import Path
 
+import os
+
 import modal
 
 from stemsplit import config
 
 SETTINGS = config.load()
-GPU = SETTINGS.cost.gpu  # ADR 0018: L4 is cheapest per track
-MAX_GPUS = SETTINGS.cost.max_gpus
+# The app's Settings > General "Cloud GPU" (Andy 04:34 UTC Dec 24) come in as STEMAPP_CLOUD_* (engine.cloud_env);
+# without them stemsplit.toml's [cost] and the defaults below hold.
+GPU = os.environ.get("STEMAPP_CLOUD_GPU") or SETTINGS.cost.gpu  # ADR 0018: L4 is cheapest per track
+MAX_GPUS = int(os.environ.get("STEMAPP_CLOUD_MAX_GPUS") or SETTINGS.cost.max_gpus)
+KEEP_WARM = int(os.environ.get("STEMAPP_CLOUD_KEEP_WARM_S") or 60)  # seconds a GPU stays up after its last song
+TIMEOUT = int(os.environ.get("STEMAPP_CLOUD_TIMEOUT_MIN") or 15) * 60  # per call; the hour-long parts calls keep 60 min
 
 app = modal.App("stem-splitter")
 
@@ -94,9 +100,9 @@ INBOX_DIR = "/inbox"
     image=image,
     gpu=GPU,
     volumes={WEIGHTS_DIR: weights_volume, INBOX_DIR: inbox},
-    timeout=15 * 60,
+    timeout=TIMEOUT,
     max_containers=MAX_GPUS,
-    scaledown_window=60,
+    scaledown_window=KEEP_WARM,
     # L4s get preempted; retry the input instead of losing it (ADR 0022).
     retries=modal.Retries(max_retries=3, initial_delay=1.0, backoff_coefficient=1.0),
 )
@@ -164,9 +170,9 @@ def ton_key(key: str, ext: str = "flac") -> str:
     image=listen_image,
     gpu=GPU,
     volumes={WEIGHTS_DIR: weights_volume, INBOX_DIR: inbox},
-    timeout=15 * 60,
+    timeout=TIMEOUT,
     max_containers=MAX_GPUS,
-    scaledown_window=60,
+    scaledown_window=KEEP_WARM,
     retries=modal.Retries(max_retries=3, initial_delay=1.0, backoff_coefficient=1.0),
 )
 class Listener:
@@ -191,8 +197,8 @@ class Listener:
         return r
 
 
-@app.cls(image=voices_image, gpu=GPU, volumes={WEIGHTS_DIR: weights_volume, INBOX_DIR: inbox}, timeout=15 * 60,
-         max_containers=MAX_GPUS, scaledown_window=60)
+@app.cls(image=voices_image, gpu=GPU, volumes={WEIGHTS_DIR: weights_volume, INBOX_DIR: inbox}, timeout=TIMEOUT,
+         max_containers=MAX_GPUS, scaledown_window=KEEP_WARM)
 class Singers:
     """The lead/backing split of the Vocals stem, for the vocal kind (tools/cloud_scan/voices.py)."""
 
@@ -215,8 +221,8 @@ class Singers:
             return {"error": f"voices: {type(e).__name__}: {e}"[:300]}
 
 
-@app.cls(image=drums_image, gpu=GPU, volumes={WEIGHTS_DIR: weights_volume, INBOX_DIR: inbox}, timeout=15 * 60,
-         max_containers=MAX_GPUS, scaledown_window=60)
+@app.cls(image=drums_image, gpu=GPU, volumes={WEIGHTS_DIR: weights_volume, INBOX_DIR: inbox}, timeout=TIMEOUT,
+         max_containers=MAX_GPUS, scaledown_window=KEEP_WARM)
 class DrumEars:
     @modal.enter()
     def load(self):
