@@ -537,8 +537,8 @@ document.addEventListener('pointerdown', (e) => { if (!tSong() || S.tstep !== 1 
   if (best) { S.tdColQ = [best.q, best.p]; S.tdSel = null; setTimeout(renderDrums, 0); } }, true);
 // right-click a song in the list > Add to training (Andy 23:16)
 document.addEventListener('contextmenu', (e) => { const r = e.target.closest && e.target.closest('#tray .lrow[data-rel]'); if (!r || e.target.closest('input')) return; e.preventDefault(); const rel = r.dataset.rel, x = trec(rel);
-  const many = S.ticked && S.ticked.has(rel) ? [...S.ticked] : [rel], setN = many.filter((r) => ((S.lib || []).find((d) => d.rel === r) || {}).locked).length;  // Andy 01:57 Dec 24: right-click > Send to Export
-  showCtx([setN ? [`Send ${setN > 1 ? setN + ' songs' : ''} to Export`.replace('  ', ' '), () => sendToLive(many)] : [`<span class="mut" title="Set it first">Send to Export</span>`, () => status('Can’t send · Set it first', 4000)], null,
+  // Andy's card 17:15 Dec 24: no "Send to Export" here any more; set songs show on Exports and the orange Export button sends them
+  showCtx([
     [x.added || x.left_open ? 'Scan learns from it again' : 'Scan learns from it', async () => { try { await api('/api/train/add', { rels: [rel], on: true }); trecSet(rel, { added: true, left_open: false, confirmed_at: null }); toast('Added: Scan learns from it.'); listChanged(); renderTray(); } catch (y) { toast(y.message); } }],
     x.added ? ['Scan stops learning from it', async () => { try { await api('/api/train/add', { rels: [rel], on: false }); trecSet(rel, { added: false }); listChanged(); renderTray(); } catch (y) { toast(y.message); } }] : null,
     // Delete (was Remove; Andy 05:42 Dec 18 "delete it from everywhere"): a picked song deletes every picked song, any other just this one

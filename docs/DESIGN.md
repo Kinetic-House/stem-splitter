@@ -563,8 +563,9 @@ Dec 24 (thread "Design a look for Ableton tag values", replaces the Dec 23 own b
   line, Splitting, Filed in R&B, Split · scanning next; orange (`--needs`) "Not lossless" and "Needs a genre". Quality,
   Soulseek folder and where it sits are on hover of the Status. Date Modified is the last thing that happened
   (downloaded, filed, scanned, set, exported); hover says which.
-- **Exports** = the set songs (Set > Exporting > Exported). A song gets there by right-click › Send to Export (first
-  item) or by dragging it onto the Exports tab or the orange Export button.
+- **Exports** = the set songs (Set > Exporting > Exported). Every set song shows there by itself; the orange Export
+  button (it asks first) is the ONE way to send songs to Live (Andy's card Dec 24 17:15: no right-click Send to Export,
+  no dropping songs on the Exports tab).
 - **The ▶** is always there in `--grey-400`, no circle; the row under the mouse lights it (`--grey-600` circle, white
   ▶); the song that is playing shows a white circle with a dark pause sign. Downloads still downloading have none.
 - **The search box sits dead centre of the window** (Andy, Dec 24), 380px wide, with no line between it and the tabs.

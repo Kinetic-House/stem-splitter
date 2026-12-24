@@ -42,11 +42,11 @@ const URL = process.argv[2] || 'http://localhost:8771/', SHOTS = process.argv[3]
   const bb = await p.$$eval('#tray .lrow[data-rel] .c-key', (xs) => xs.map((x) => x.textContent));
   await p.fill('#lsq', ''); await p.waitForTimeout(300);
   ok('T7 typing Bbm finds the A#m songs (b and # both work)', bb.length >= 1 && bb.every((k) => k === 'A\u266Fm'), bb);
-  // right-click: Send to Export (greyed for a song that isn't set)
+  // right-click: no Send to Export (Andy's card Dec 24 17:15: only the orange Export button sends to Live)
   await p.click('#tray .lrow[data-rel] .c-song', { button: 'right' }); await p.waitForTimeout(300);
   const menu = await p.$$eval('#ctx button', (bs) => bs.map((x) => x.textContent.trim()));
   await p.keyboard.press('Escape');
-  ok('T8 right-click a song: Send to Export first', menu[0] === 'Send to Export', menu);
+  ok('T8 right-click a song: no Send to Export item', menu.length > 0 && !menu.some((m) => /Send/.test(m)), menu);
   // no line between the tabs' header and the top bar
   const gap = await p.evaluate(() => { const a = document.querySelector('#rphd').getBoundingClientRect(), t2 = document.querySelector('#topbar').getBoundingClientRect(), s = getComputedStyle(document.querySelector('#topbar')).boxShadow;
     return { gap: t2.left - a.right, shadow: s }; });
