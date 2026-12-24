@@ -184,7 +184,7 @@ async function outlinePlay(tag, at) { const rel = S.song; await pvPlay(rel, tag,
 // the waveform takes over from the quick player P on the same spot, once the song is open, unpacked and its warp copy can play
 function handOver(P, rel, tag) {
   const step = () => { if (S.pv !== P || P.a.ended || S.song !== rel) return;  // stopped, or moved on to another song (paused = not started yet)
-    const a = tag !== 'ful' ? S.stemAudio[tag] : S.full; if (S.infoRel !== rel || !S.info || !a || a.fake || !S.full || S.full.fake || P.a.readyState < 2 || P.a.paused) return setTimeout(step, 60);
+    const a = tag !== 'ful' ? S.stemAudio[tag] : S.full; if (S.infoRel !== rel || !S.info || !hasSamples(a) || !hasSamples(S.full) || P.a.readyState < 2 || P.a.paused) return setTimeout(step, 60);
     const pts = S.warpOff || S.plain ? null : wpPts(), w = pts ? wpGet(a, pts) : null;
     if (w && !wpPlayable(w, P.a.currentTime + 0.1, null)) return setTimeout(step, 60);
     if (tag !== 'ful') { S.clip = tag; S.mix = 'solo'; } else S.clip = 'ful';

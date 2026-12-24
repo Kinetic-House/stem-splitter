@@ -285,13 +285,13 @@ async function trainLeave() { const rel = S.song; if (!rel) return; if (S.tstep 
   const nx = trainNextAfter(rel); listChanged(); renderTray();
   if (nx) { toast(`Left open · next: ${nx.split('/').pop().replace(/\.[^.]+$/, '')}`, 4000); openSong(nx, false, true); } else toast('Left open. No more songs here.', 4000);
 }
-function tZoom(i) { if (!S.info || !S.warp) return; const bl = barLen(), dur = S.full && S.full.ab ? S.full.ab.duration : null, b0s = beatAt(0), b1s = dur ? beatAt(dur) : 64;
+function tZoom(i) { if (!S.info || !S.warp) return; const bl = barLen(), dur = S.full ? S.full.dur : null, b0s = beatAt(0), b1s = dur ? beatAt(dur) : 64;
   if (i === 7) { const ib = introBeat(), first = Math.max(b0s, Math.min(ib ?? 0, tFirstSoundBeat()) - 1); zoomTo(first, Math.max(4 * bl + 2, 4 * bl - first + 1)); S.cursor = Math.min(ib ?? 0, 0); }
   else if (i === 1) { const L0 = tLoop0(); zoomTo(L0 - bl * 0.125, bl * 2.25); S.cursor = L0; S.selRange = [L0, L0 + 2 * bl]; }
   else { const f = Math.max(b0s, tFirstSoundBeat() - 1), l = Math.min(b1s, tLastSoundBeat() + 1); zoomTo(f, Math.max(4 * bl, l - f)); /* Andy 01:11 Dec 15: only where there is sound */ const ps = partsNow(); S.cursor = i === 2 ? (ps[0] ? ps[0].b : 0) : tFirstRegionBeat(); }
   draw(); updateHdr(); }
 function tFirstSoundBeat() { const R = rowInfo[S.song]; if (R && R.pk) { const pk = miniPk(R), hop = R.hop || 0.1; let mx = 0; for (const v of pk) mx = Math.max(mx, v); const k = pk.findIndex((v) => v > mx * 0.12); if (k >= 0) return beatAt(k * hop); } return beatAt(0); }
-function tLastSoundBeat() { const R = rowInfo[S.song], dur = S.full && S.full.ab ? S.full.ab.duration : null; if (R && R.pk) { const pk = miniPk(R), hop = R.hop || 0.1; let mx = 0; for (const v of pk) mx = Math.max(mx, v); for (let k = pk.length - 1; k >= 0; k--) if (pk[k] > mx * 0.12) return beatAt((k + 1) * hop); } return dur ? beatAt(dur) : 64; }
+function tLastSoundBeat() { const R = rowInfo[S.song], dur = S.full ? S.full.dur : null; if (R && R.pk) { const pk = miniPk(R), hop = R.hop || 0.1; let mx = 0; for (const v of pk) mx = Math.max(mx, v); for (let k = pk.length - 1; k >= 0; k--) if (pk[k] > mx * 0.12) return beatAt((k + 1) * hop); } return dur ? beatAt(dur) : 64; }
 // Andy 01:11 Dec 15: S splits the part under the play line there (same name; numbers rename it); Shift+Delete joins the
 // part under the play line (or the picked one) into the part before in one go; the Parts step has "Join tiny parts".
 function tPartAt(b) { const ps = partsNow(); let k = -1; ps.forEach((p, j) => { if (p.b <= b + 0.01) k = j; }); return k; }

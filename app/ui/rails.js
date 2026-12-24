@@ -95,21 +95,21 @@ function rlGo() { const q = rlQ(); if (!q || !railsOn() || S.railsPause) return 
 // where a question sits (beats) and what it loops
 function rlSpotOf(q) { const bl = barLen();
   if (q.k === 'one' || q.k === 'count' || q.k === 'key') return { at: 0, a: -2 * bl, b: 2 * bl };
-  if (q.k === 'end') { const dur = S.full && S.full.ab ? S.full.ab.duration : null, last = typeof tLastSoundBeat === 'function' ? tLastSoundBeat() : (dur ? beatAt(dur) : 16 * bl);
+  if (q.k === 'end') { const dur = S.full ? S.full.dur : null, last = typeof tLastSoundBeat === 'function' ? tLastSoundBeat() : (dur ? beatAt(dur) : 16 * bl);
     const e = Math.floor(last / bl) * bl, a = Math.max(0, e - 4 * bl); return { at: a, a, b: e }; }  // the last 4 bars with sound
   if (q.k === 'intro') { const f = Math.floor(tFirstSoundBeat() / bl) * bl; return { at: introBeat() ?? f, a: f, b: bl }; }  // the opening, up to a bar after Bar 1
   if (q.k === 'lane') return { at: q.b, a: q.b, b: Math.min(q.b1, q.b + 8 * bl) };
   if (q.k === 'pline') return { at: q.b, a: q.b - bl, b: q.b + 3 * bl };  // from a bar before the line (Andy's card 2026-12-22)  // the section from its start, at most 8 bars
   if (q.b != null) return { at: q.b, a: q.b - 2 * bl, b: q.b + 2 * bl };
   return { at: 0, a: -2 * bl, b: 2 * bl }; }
-function rlLoop() { const q = rlQ(); if (!railsOn() || RL.play || !q || !S.full || !S.info) return; if (q.k === 'end' && (typeof handOn === 'function' && handOn())) return;  /* by hand: he plays where he warps */ const s = rlSpotOf(q), dur = S.full.ab ? S.full.ab.duration : 1e9;
+function rlLoop() { const q = rlQ(); if (!railsOn() || RL.play || !q || !S.full || !S.info) return; if (q.k === 'end' && (typeof handOn === 'function' && handOn())) return;  /* by hand: he plays where he warps */ const s = rlSpotOf(q), dur = S.full.dur || 1e9;
   const a = Math.max(0, secAt(s.a)), b = Math.min(dur, secAt(s.b)); if (!(b > a + 0.2)) return;
   zoomTo(s.a - barLen(), (s.b - s.a + 2 * barLen()) / rlRoom()); S.cursor = s.at; RL.sig = rlSig(); RL.loopArr = [a, b]; play(null, a, RL.loopArr); }
 // Andy 23:32 Dec 18: a fix (a warp marker moved, Bar 1 rebuilt) never pulls the playhead or the view back to the question's
 // spot. Playing inside the question's loop: the loop moves onto the new spot and carries on from the beat it was on.
 // Playing anywhere else (he clicked there): nothing changes.
 function rlLoopFollow() { const q = rlQ(); if (!railsOn() || RL.play || !q || !S.full || !S.playing || !RL.loopArr || S.playLoopArg !== RL.loopArr) return;
-  const s = rlSpotOf(q), dur = S.full.ab ? S.full.ab.duration : 1e9, a = Math.max(0, secAt(s.a)), b = Math.min(dur, secAt(s.b)); if (!(b > a + 0.2)) return;
+  const s = rlSpotOf(q), dur = S.full.dur || 1e9, a = Math.max(0, secAt(s.a)), b = Math.min(dur, secAt(s.b)); if (!(b > a + 0.2)) return;
   if (Math.abs(a - RL.loopArr[0]) < 0.002 && Math.abs(b - RL.loopArr[1]) < 0.002) return;
   let t = S.playBeat != null ? secAt(S.playBeat) : a; if (!(t >= a && t < b)) t = a + ((((t - a) % (b - a)) + (b - a)) % (b - a));
   RL.loopArr = [a, b]; play(null, t, RL.loopArr); }
@@ -542,7 +542,7 @@ function railsInit() {
   if (typeof tfPreview === 'function') onAfter('tfPreview', 'rails', 40, () => { if (railsOn() && rlQ() && rlQ().k === 'count') { rlLoop(); rlBar(); } });
   if (typeof tfTap === 'function') onAfter('tfTap', 'rails', 40, () => rlTapCheck());
   onAfter('draw', 'rails', 40, () => { if (railsOn()) { rlKeepLeft(); rlWatch(); rlDrawTicks(); rlDrawStretch(); rlDrawFollow(); } });
-  onAfter('stop', 'rails', 40, () => { if (RL.play && S.playBeat != null && S.full && S.playBeat >= beatAt(S.full.ab.duration) - 0.5) setTimeout(() => { if (RL.play) rlEndPlay(); }, 0); });  // the song ran out: the review starts
+  onAfter('stop', 'rails', 40, () => { if (RL.play && S.playBeat != null && S.full && S.playBeat >= beatAt(S.full.dur) - 0.5) setTimeout(() => { if (RL.play) rlEndPlay(); }, 0); });  // the song ran out: the review starts
   S.railsBoard0 = null; if (typeof loadTuning === 'function' && S.folder) loadTuning().then(() => { S.railsBoard0 = rlBoard(); }).catch(() => {});
   rlBody();
 }
