@@ -279,9 +279,11 @@ document.addEventListener('pointerdown', () => tipHide(), true);  // a click or 
    mouse is on it and this box shows it instead, after a short wait). */
 const TIP_WAIT = 450;
 let tipEl = null, tipTimer = 0;
+let tipMuted = [];  // the hovered tip's parents that have their own title: kept quiet so only ONE hint ever shows (Andy 17:13 Dec 24)
+function tipMute(i) { for (let a = i && i.parentElement; a && a !== document.body; a = a.parentElement) if (a.hasAttribute('title')) { a.dataset.ttl = a.title; a.removeAttribute('title'); if (!tipMuted.includes(a)) tipMuted.push(a); } }
 function tipHide() { clearTimeout(tipTimer); tipTimer = 0; const b = $('#tipbox'); if (b) b.style.display = 'none';
-  if (tipEl && tipEl.dataset.ttl != null && !tipEl.hasAttribute('title')) tipEl.setAttribute('title', tipEl.dataset.ttl);  // put it back so code that reads .title still works
-  if (tipEl) delete tipEl.dataset.ttl; tipEl = null; }
+  for (const a of tipEl ? [tipEl, ...tipMuted] : tipMuted) { if (a.dataset.ttl != null && !a.hasAttribute('title')) a.setAttribute('title', a.dataset.ttl); delete a.dataset.ttl; }  // put them back so code that reads .title still works
+  tipMuted = []; tipEl = null; }
 function tipText(i) { const own = i.classList.contains('tipi') || i.classList.contains('tq'); return i.dataset.gtip || (own ? i.dataset.tip : i.dataset.ttl || i.dataset.tip) || ''; }
 /* one wording format (Andy Dec 24): the first line names the thing (white), each next line is one action or fact (grey),
    actions as "Click: …", "Right-click: …", "Drag: …", the key in brackets, no full stops */
@@ -293,14 +295,14 @@ function tipShow(i, at) { const b = $('#tipbox'), t = tipText(i); if (!b || !t.t
 function tipFind(t) { return t && t.closest ? t.closest('.tipi,[data-gtip],.tq[data-tip],[title]') : null; }
 function tipOver(e) { const i = tipFind(e.target);
   if (i === tipEl) { if (i && i.hasAttribute('title')) { i.dataset.ttl = i.title; i.removeAttribute('title'); if (tipTimer === 0 && $('#tipbox').style.display === 'block') tipShow(i); } return; }  // its title changed while hovered
-  tipHide(); if (!i || i.closest('#tipbox')) return; tipEl = i;
+  tipHide(); if (!i || i.closest('#tipbox')) return; tipEl = i; tipMute(i);
   if (i.hasAttribute('title')) { i.dataset.ttl = i.title; i.removeAttribute('title'); }
   if (i.dataset.card) return;  // the chord card (songlist.js) is its own black box: no second box on top
   const at = i.dataset.gtip ? e.target : i;
   if (i.dataset.gtip || i.classList.contains('tipi') || i.classList.contains('tq')) tipShow(i, at);
   else tipTimer = setTimeout(() => { tipTimer = 0; if (tipEl === i) tipShow(i); }, TIP_WAIT); }
 document.addEventListener('mouseover', tipOver);
-document.addEventListener('mousemove', () => { const i = tipEl; if (i && i.hasAttribute('title')) { i.dataset.ttl = i.title; i.removeAttribute('title'); if (!tipTimer) tipShow(i); } }, { passive: true });  // a title rewritten while hovered (the tempo box) never gets the browser's box
+document.addEventListener('mousemove', () => { const i = tipEl; if (i) tipMute(i); if (i && i.hasAttribute('title')) { i.dataset.ttl = i.title; i.removeAttribute('title'); if (!tipTimer) tipShow(i); } }, { passive: true });  // a title rewritten while hovered (the tempo box) never gets the browser's box
 document.addEventListener('focusin', (e) => { if (e.target.classList && e.target.classList.contains('tq')) { tipHide(); tipEl = e.target; tipShow(e.target); } });
 document.addEventListener('focusout', (e) => { if (e.target === tipEl) tipHide(); });
 document.addEventListener('mouseleave', tipHide); window.addEventListener('blur', tipHide); document.addEventListener('wheel', tipHide, { passive: true });
