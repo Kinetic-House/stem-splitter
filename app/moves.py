@@ -182,12 +182,11 @@ def timeline(rel: str) -> dict:
 
 def _put(cur: Path, to: Path, song: bool):
     """Move one file back. A library song moves through the app's own move path (marks, tray, lists follow)."""
-    import export as X
     import placement as P
     to.parent.mkdir(parents=True, exist_ok=True)
     inside = E.ROOT in to.parents and E.ROOT in cur.parents
     if song and inside and cur.suffix.lower() != ".asd":
-        if X._move_song(cur, to, P.logs_dir() / "moves-undo.json", diary=False) is None:
+        if rename(cur, to, kind="undone", diary=False) is None:  # the diary is the record: no extra undo file
             raise ValueError(f"couldn't move {cur.name} back")
         return
     P.move_file(cur, to)
@@ -273,3 +272,56 @@ def undo_song(rel: str, op: str) -> dict:
     for o in later:
         out = take_back(o)
     return out
+
+
+def rename(song: Path, new: Path, kind: str = "ful", op: str | None = None, undo: Path | None = None, diary: bool = True) -> Path | None:
+    """THE way the app renames or moves a library song (Dec 24 architecture review idea 6): the files (song + .asd),
+    then the move diary line (the one record of the rename, which History and Undo follow), then every store that keys
+    the song by its path catches up: notebook index, .asd ledger, renamed.json, run list, teach list, groups, Check
+    progress and test runs. undo: an older step's own undo file that also wants the pair (export, key names); the
+    diary needs none. diary=False only when the diary itself is putting a song back (take_back)."""
+    if new.exists() or not song.exists():
+        E._log(f"skip (name taken or gone): {new.name}")
+        return None
+    with E.LOCK:
+        import json
+        aps = E._aps()
+        song.rename(new)
+        moved = [[str(song), str(new)]]
+        a, b = song.with_name(song.name + ".asd"), new.with_name(new.name + ".asd")
+        if a.exists():
+            a.rename(b); moved.append([str(a), str(b)])
+        if undo is not None:
+            log = E._read(undo, []); log += moved; E._write(undo, log)
+        if diary:
+            op = op or new_op(kind)
+            for a2, b2 in moved:
+                note(op, kind, a2, b2, song=not a2.endswith(".asd"))
+        E._nb().moved(song, new)  # marks and grid live in the notebook, found by sound: only the index moves
+        lf, led = aps._asd_ledger(song.parent)
+        if song.name in led:
+            led[new.name] = led.pop(song.name); lf.write_text(json.dumps(led, indent=1))
+        rn = E.renamed()
+        if str(song) in rn:
+            rn[str(new)] = rn.pop(str(song)); E._write(E.STATE / "renamed.json", rn)
+        old_rel, new_rel = E.path_to_rel(song), E.path_to_rel(new)
+        t = E.tray()
+        for x in t:
+            if x["rel"] == old_rel:
+                x["rel"], x["name"] = new_rel, new.name
+        E._save_tray(t)
+        st = E.settings()
+        if str(song) in (st.get("teach") or []):
+            E.save_settings({"teach": [str(new) if p == str(song) else p for p in st["teach"]]})
+        g = E._read(E.STATE / "groups.json", {})
+        for v in g.values():
+            if old_rel in v.get("songs", {}):
+                v["songs"][new_rel] = v["songs"].pop(old_rel)
+            for gg in (v.get("groups") or {}).values():
+                gg["recommend"] = [new_rel if r == old_rel else r for r in gg.get("recommend", [])]
+        E._write(E.STATE / "groups.json", g)
+    import testruns
+    import train
+    train.rename(old_rel, new_rel)  # the song's Learn progress and its test-run place follow the new name
+    testruns.rename(old_rel, new_rel)
+    return new

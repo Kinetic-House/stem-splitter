@@ -460,7 +460,7 @@ async function shAct(k) {
   if (k === 'pause') { try { const r = await api('/api/job/stop', {}); if (!r.ok) status(r.why || 'Nothing to stop', 4000); } catch (x) { status(x.message, 4000); } return refreshTray(); }
   if (k === 'learn') return S.panel === 'tests' && typeof testsLearn === 'function' ? testsLearn() : setTab('learn');
   if (k === 'mine') { if (S.panel !== 'tests') setTab('tests'); return checkMine(); }  // Andy 23:32 Dec 18: one Check; his own songs come after the test, on the Lab tab
-  if (k === 'learnoff') { S.checkList = null; S.checkMine = false; localStorage.removeItem('stemapp.checkMine'); if (typeof railsLeave === 'function' && typeof railsOn === 'function' && railsOn()) railsLeave(); return setTab(S.panel); }
+  if (k === 'learnoff') { checkListEnd(); S.checkMine = false; localStorage.removeItem('stemapp.checkMine'); if (typeof railsLeave === 'function' && typeof railsOn === 'function' && railsOn()) railsLeave(); return setTab(S.panel); }
   if (k === 'probs') { S.showProb = !S.showProb; return shellRender(true); }
   if (k === 'xset') { S.rpSetOpen = !S.rpSetOpen; return shellRender(true); }
   if (k === 'sendold') { const rels = unsentRels(); if (!rels.length) return; S.rpSetOpen = false; shellRender(true); try { const r = await api('/api/rack/send', { rels }); status(`Sending ${r.queued} song${r.queued === 1 ? '' : 's'} to Live…`, 3000); } catch (x) { status(x.message, 6000); } return sentLoad(true); }

@@ -134,53 +134,10 @@ def rename_full(song: Path, undo: Path) -> Path | None:
     return _move_song(song, song.with_name(song.stem + E.FUL + song.suffix), undo)
 
 
-def _move_song(song: Path, new: Path, undo: Path, kind: str = "ful", op: str | None = None, diary: bool = True) -> Path | None:
-    """Rename a full song and move everything the app keeps under its name (rename_full, and its undo). Each move is
-    written in the move diary (app/moves.py) under op, so the song's history follows it."""
-    if new.exists() or not song.exists():
-        E._log(f"skip (name taken or gone): {new.name}")
-        return None
-    with E.LOCK:
-        aps = E._aps()
-        song.rename(new)
-        moved = [[str(song), str(new)]]
-        a, b = song.with_name(song.name + ".asd"), new.with_name(new.name + ".asd")
-        if a.exists():
-            a.rename(b); moved.append([str(a), str(b)])
-        log = E._read(undo, []); log += moved; E._write(undo, log)
-        if diary:
-            import moves as diary
-            op = op or diary.new_op(kind)
-            for a2, b2 in moved:
-                diary.note(op, kind, a2, b2, song=not a2.endswith(".asd"))
-        E._nb().moved(song, new)  # marks and grid live in the notebook, found by sound: only the index moves
-        lf, led = aps._asd_ledger(song.parent)
-        if song.name in led:
-            led[new.name] = led.pop(song.name); lf.write_text(json.dumps(led, indent=1))
-        rn = E.renamed()
-        if str(song) in rn:
-            rn[str(new)] = rn.pop(str(song)); E._write(E.STATE / "renamed.json", rn)
-        old_rel, new_rel = E.path_to_rel(song), E.path_to_rel(new)
-        t = E.tray()
-        for x in t:
-            if x["rel"] == old_rel:
-                x["rel"], x["name"] = new_rel, new.name
-        E._save_tray(t)
-        st = E.settings()
-        if str(song) in (st.get("teach") or []):
-            E.save_settings({"teach": [str(new) if p == str(song) else p for p in st["teach"]]})
-        g = E._read(E.STATE / "groups.json", {})
-        for v in g.values():
-            if old_rel in v.get("songs", {}):
-                v["songs"][new_rel] = v["songs"].pop(old_rel)
-            for gg in (v.get("groups") or {}).values():
-                gg["recommend"] = [new_rel if r == old_rel else r for r in gg.get("recommend", [])]
-        E._write(E.STATE / "groups.json", g)
-    import testruns
-    import train
-    train.rename(old_rel, new_rel)  # the song's Learn progress and its test-run place follow the new name
-    testruns.rename(old_rel, new_rel)
-    return new
+def _move_song(song: Path, new: Path, undo: Path | None = None, kind: str = "ful", op: str | None = None, diary: bool = True) -> Path | None:
+    """Kept for callers and tools: the one rename lives in moves.rename (Dec 24 architecture review idea 6)."""
+    import moves
+    return moves.rename(song, new, kind=kind, op=op, undo=undo, diary=diary)
 
 
 def live_running():
