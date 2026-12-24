@@ -9,7 +9,14 @@ const URL = process.argv[2] || 'http://localhost:8771/';
     { id: 'remove:20261220-110500', kind: 'remove', at: now - 60, what: 'Deleted 2 songs (to the Trash)', how: 'The files come back out of the Trash.', undone: false },
     { id: 'rescan:20261219-223000', kind: 'rescan', at: now - 86400, what: 'Rescan R&B (12 songs)', how: 'Every song goes back.', undone: true }] } }));
   await p.route('**/api/undo/run', (r) => { runs.push(JSON.parse(r.request().postData() || '{}')); r.fulfill({ json: { ok: true, said: 'Put back 2 songs' } }); });
-  await p.route('**/api/song/history*', (r) => r.fulfill({ json: { now: 1, rows: [{ i: 1, at: '2026-12-20 11:02:00', by: 'andy', what: ['Bar 1 moved'] }, { i: 0, at: '2026-12-18 04:20:00', by: 'app', what: ['Scan'] }] } }));
+  const moved = [];  // Andy card 06:05 Dec 24 (idea 5): the song's whole life, one timeline (app/moves.py)
+  await p.route('**/api/song/timeline*', (r) => r.fulfill({ json: { now: 1, rows: [
+    { at: now - 100, who: 'You', what: 'Bar 1 moved', i: 1, now: true },
+    { at: now - 3600, who: 'File', what: 'Renamed to “X [Am 124] (ful)”', op: 'named:1', undo: true },
+    { at: now - 7200, who: 'Scan', what: 'Scan', i: 0, now: false },
+    { at: now - 86400, who: 'File', what: 'Filed in 2020’s › Electronic', op: 'filed:1', why: 'it’s split already, so its stems would be left behind' },
+    { at: now - 90000, who: 'File', what: 'Downloaded · complete › X' }] } }));
+  await p.route('**/api/song/moveback', (r) => { moved.push(JSON.parse(r.request().postData() || '{}')); r.fulfill({ json: { ok: true, said: 'Put back', rel: null } }); });
   await p.route('**/api/song/version/use', (r) => { uses.push(JSON.parse(r.request().postData() || '{}')); r.fulfill({ json: { ok: true } }); });
   await p.goto(URL); await p.evaluate(() => localStorage.clear()); await p.reload(); await p.waitForTimeout(3500);
   let pass = 0, fail = 0; const ok = (n, c, x) => { if (c) pass++; else fail++; console.log((c ? 'ok   ' : 'FAIL ') + n + (c ? '' : '  ' + JSON.stringify(x))); };
@@ -32,6 +39,13 @@ const URL = process.argv[2] || 'http://localhost:8771/';
   await p.mouse.click(700, 200); await p.waitForTimeout(300);
   ok('U11 a click outside closes it', !(await p.$('#undolist')));
   await p.waitForTimeout(800); if (await p.$('#rksong .nm, #songbar .nm')) { await p.click('#rksong .nm, #songbar .nm', { button: 'right' }).catch(() => {}); await p.waitForTimeout(400); }  // the name redraws after Go back: click by selector
+  await p.click('#undolistbtn'); await p.waitForTimeout(700);
+  const tl = await p.$eval('#undolist', (e) => e.innerText).catch(() => '');
+  ok('U14 one timeline: downloaded, filed, renamed, Scan and your edits, each with its word', /Downloaded/.test(tl) && /File\s+Filed in/.test(tl) && /You\s+Bar 1 moved/.test(tl) && /its whole life/i.test(tl), tl);
+  ok('U15 a move that can be taken back has Undo; one that cannot says why on hover', (await p.$$('#undolist [data-uop]')).length === 1 && !!(await p.$('#undolist .uw[title*="split already"]')));
+  await p.click('#undolist [data-uop]'); await p.waitForTimeout(400); await p.keyboard.press('Enter'); await p.waitForTimeout(900);
+  ok('U16 Undo on a move asks, then puts that step back', moved.length === 1 && moved[0].op === 'named:1', moved);
+  await p.keyboard.press('Escape'); await p.waitForTimeout(300);
   ok('U12 right-click on the song name no longer opens History', !(await p.$('#histpop')));
   ok('U13 no page errors', errs.length === 0, errs);
   console.log(`${pass}/${pass + fail} one Undo list checks passed`); await b.close(); process.exit(fail ? 1 : 0); })();

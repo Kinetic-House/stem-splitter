@@ -32,7 +32,10 @@ node "$HERE/undo.test.js" "http://localhost:$PORT/" || rc=1  # one Undo list in 
 node "$HERE/footer.test.js" "http://localhost:$PORT/" "${SHOTS:-$SB/shots}" || rc=1  # the footer: notes left, progress centre, ⚠ N + History right (Andy 2026-12-23)
 node "$HERE/busy.test.js" "http://localhost:$PORT/" "${SHOTS:-$SB/shots}" || rc=1  # one busy sign while the app loads or works (Andy 2026-12-20)
 node "$HERE/moving.test.js" "http://localhost:$PORT/" || rc=1  # quick moves: kept folder list, arrows, hover-ready rows (Andy 2026-12-22)
+node "$HERE/playrow.test.js" "http://localhost:$PORT/" || rc=1  # one player: a row plays at once, the waveform takes over (Andy 2026-12-24)
+node "$HERE/outline.test.js" "http://localhost:$PORT/" "${SHOTS:-$SB/shots}" || rc=1  # the whole outline at once while a song unpacks (Andy 2026-12-24)
 node "$HERE/popups.test.js" "http://localhost:$PORT/" || rc=1  # every question in the dark box, no old words (Andy 2026-12-20)
+node "$HERE/libscroll.test.js" "http://localhost:$PORT/" || rc=1  # the Library scrolls smoothly to the bottom (Andy 2026-12-24)
 node "$HERE/tags.test.js" "http://localhost:$PORT/" "${SHOTS:-$SB/shots}" || rc=1  # one song list, Live-tag boxes (Andy 2026-12-24)
 node "$HERE/search.test.js" "http://localhost:$PORT/" "${SHOTS:-$SB/shots}" || rc=1  # search box dead centre of the window (Andy 2026-12-24)
 node "$HERE/settings.test.js" "http://localhost:$PORT/" "${SHOTS:-$SB/shots}" || rc=1  # settings by pipeline step (Andy 2026-12-24)
@@ -54,4 +57,5 @@ python3 "$HERE/seed_downloads.py" "$SB" || rc=1
   cd "$HERE/../../app" && exec python3 "$HERE/sandbox_server.py" > "$SB/server.log" 2>&1 ) &
 for i in $(seq 40); do curl -s -o /dev/null "localhost:$PORT/" && break; sleep 0.5; done; sleep 3
 node "$HERE/downloads.test.js" "http://localhost:$PORT/" "${SHOTS:-$SB/shots}" || rc=1
+node "$HERE/maingo.test.js" "http://localhost:$PORT/" "${SHOTS:-$SB/shots}" || rc=1  # the main button, top right on every tab (Andy 2026-12-24)
 pkill -f sandbox_server.py; exit $rc

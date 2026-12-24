@@ -69,7 +69,7 @@ function testsHtml() {
   const tLeft = cur ? cur.rels.filter((r) => !testDone(r)).length : 0, mine = mineCount(), total = tLeft + (mine || 0);
   const bar = run ? `<div class="tbar" aria-hidden="true"><i style="width:${run.rels.length ? Math.round(100 * run.done.length / run.rels.length) : 0}%"></i></div>` : '';
   if (learn) { const line = S.checkMine ? `Your songs · ${plN(mine || 0, 'song')} left` : run ? `${esc(run.name)} · ${run.done.length} of ${run.rels.length} checked` : '';
-    return `<div class="rpbody tnew tsmall"><div class="tlab" style="margin-top:0">Check</div><div class="tline"><span>${line}</span></div>${S.checkMine ? '' : bar}${checkBtnHtml(total)}</div>`; }  // while checking the song's steps take the room
+    return `<div class="rpbody tnew tsmall"><div class="tlab" style="margin-top:0">Check</div><div class="tline"><span>${line}</span></div>${S.checkMine ? '' : bar}</div>`; }  // while checking the song's steps take the room
   if (S.stepOpen && STEP_INFO[S.stepOpen]) return stepHtml(S.stepOpen, run);  // Andy 20:00 Dec 18: a bar opens its details in this same panel, back arrow on top
   const wait = mine == null, sub = !cur ? `No test yet. Check makes one first: ${T.size} songs with stems, spread across your folders.`
     : tLeft && mine ? `${plN(tLeft, 'test song')} first, then ${mine} of yours` : tLeft ? `${plN(tLeft, 'test song')}${wait ? '' : ', none of yours'}` : mine ? `${plN(mine, 'song')} of yours (the test is done)` : 'All checked. Check makes the next test.';
@@ -80,7 +80,7 @@ function testsHtml() {
     return `<button class="tsrow" data-step="${k}" title="${v[1] ? `Scan was right on ${v[0]} of ${v[1]} songs you checked.` : 'Nothing checked yet.'}${was} Click to see how Scan finds ${l}"><span>${l}</span><span class="tsb"><i class="${c}" style="width:${p || 0}%"></i>${tick}</span><b class="${c}">${p == null ? '–' : p + '%'}</b></button>`; }).join('');
   const name = !run ? '' : S.tRenaming === run.id ? `<input class="tren" data-tren="${run.id}" value="${esc(run.name)}" maxlength="60" aria-label="Test name" spellcheck="false">`
     : `<button class="tname" data-tmenu aria-haspopup="menu" title="Your tests: switch, rename or make the next one">${esc(run.name)}${ic('down', 10)}</button>${sub ? ' · ' : ''}`;
-  return `<div class="rpbody tnew"><div class="tlab" style="margin-top:0">Check</div><div class="tbig"><b>${wait ? '…' : total}</b><span class="of">${total === 1 ? 'song' : 'songs'} to check</span></div><div class="tsub">${name}${sub}</div>${bar}${checkBtnHtml(total)}
+  return `<div class="rpbody tnew"><div class="tlab" style="margin-top:0">Check</div><div class="tbig"><b>${wait ? '…' : total}</b><span class="of">${total === 1 ? 'song' : 'songs'} to check</span></div><div class="tsub">${name}${sub}</div>${bar}
     <div class="tlab tlabrow"><span>Scan right so far</span></div>${lastLessonHtml()}${rows}</div>`;
 }
 // the newest test made before this one that scored step k (runs come newest first)
@@ -123,9 +123,7 @@ const STEP_INFO = {
 // each with Undo. Undo = the lesson's numbers go back and the songs it moved go back (unless he changed them since).
 const VERDICT = { helping: ['Helps', 'var(--done)'], neutral: ['Kept old', 'var(--grey-400)'], worse: ['Making it worse', 'var(--bad-hi)'] };
 const LESSON_WHAT = { one: 'Bar 1', next: 'parts', fills: 'fills' };
-function lessonWhen(at) { const d = (at || '').slice(0, 10), t = (at || '').slice(11, 16); if (!d) return '';
-  const now = new Date(), day = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-  return d === day ? `today ${t}` : `${new Date(d + 'T12:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} ${t}`; }
+function lessonWhen(at) { return at ? fmtDate(String(at).replace(' ', 'T')) : ''; }
 function lessonMoved(ls) { const n = {}; for (const c of ls.changes || []) n[c.marker] = (n[c.marker] || 0) + 1;
   return Object.entries(n).map(([k, v]) => `moved ${LESSON_WHAT[k] || k} on ${plN(v, 'song')}`).join(', '); }
 const lessonUndoable = (ls) => !!ls.applied && !ls.undone && (ls.changed > 0 || (ls.use || []).length > 0);
@@ -183,7 +181,7 @@ function mineRels() { if (S.libLoading || S.libOnly || !(S.lib || []).length) re
   const rows = typeof trainRows === 'function' && S.train ? trainRows(S.lib, 'open').concat(trainRows(S.lib, 'todo')).map((d) => d.rel) : (S.lib || []).filter((d) => songStatus(d.rel).step === 'answer').map((d) => d.rel);
   return rows.filter((r) => !t.has(r) && !testDone(r)); }
 function mineCount() { if (S.checkMine && S.tab === 'learn') return trainRows(S.lib || [], 'open').concat(trainRows(S.lib || [], 'todo')).filter((d) => !testDone(d.rel)).length; const m = mineRels(); return m && m.length; }
-// Andy 01:47 Dec 18: the Check button sits in the test box (was the corner lightbulb), naming the next song
+// Andy 01:47 Dec 18: the Check button sat in the test box; Andy's card 06:33 Dec 24 moved it to the main button (maingo.js). Kept for the smoke tests' names
 function checkBtnHtml(left) {
   const on = S.tab === 'learn', tn = !on && testRun() ? testNextRel(null) : null, nx = on ? null : tn || ((mineRels() || [])[0] || null), ld = nx && (S.lib || []).find((y) => y.rel === nx), nm = nx ? (ld && ld.title) || shortName(nx).split(' – ').pop() : '';
   const make = !on && (!testRun() || (!nx && !(left > 0))), lab = on ? 'Checking' : make ? 'Check: make the next test run' : `Check next song${nm ? ' · ' : ''}<span class="nm">${esc(nm)}</span>`;

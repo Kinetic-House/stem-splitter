@@ -436,7 +436,7 @@ body.rails #sbmid > :not(#tqbar):not(.rlon):not(.rlup){opacity:.3}
 body.rails #songbar #sbmid .rlon{opacity:1;outline:none;box-shadow:inset 0 0 0 1px var(--needs)}  /* Andy 20:45 Dec 19: drawn inside the button, so the bar never clips it */
 #rlhint{flex:0 0 auto;display:flex;align-items:center;justify-content:center;gap:var(--sp-2);height:34px;padding:0 12px;background:var(--needs-wash);border-bottom:1px solid var(--line-panel);border-top:2px solid var(--needs);white-space:nowrap;overflow:hidden}
 body.rlbusy #rlhint{opacity:.55;pointer-events:none;transition:opacity .15s}body.rlbusy #rlhint .tb.go{opacity:1}
-#saveov{position:absolute;inset:0;background:rgba(10,10,10,.55);display:flex;align-items:center;justify-content:center;color:var(--grey-0);font-size:14px;font-weight:400;cursor:progress}/* Andy 06:33 Dec 16: greyed out while saving */
+#saveov{position:absolute;inset:0;background:rgba(10,10,10,.55);display:flex;align-items:center;justify-content:center;color:var(--grey-0);font-size:14px;font-weight:400}/* Andy 06:33 Dec 16: greyed out while saving */
 #rlbatch{position:absolute;top:16px;left:50%;transform:translateX(-50%);display:none;flex-direction:column;gap:var(--sp-3);background:var(--grey-850);border:1.5px solid var(--needs);border-radius:var(--radius-panel);padding:12px 14px;box-shadow:0 8px 26px rgba(0,0,0,.55);color:var(--grey-150)}#rlbatch .bf{display:flex;gap:var(--sp-2)}/* Andy 06:40 Dec 16 */
 #rlhint .rlhq{font-size:14px;color:var(--grey-0);margin-right:8px}#rlhint .rlhq b{color:var(--needs);font-weight:400}
 #rlhint .rlkey{background:var(--grey-800);color:var(--grey-200);border:1px solid var(--line-box);border-radius:var(--radius);padding:1px 8px;margin-left:4px;font-size:12px;cursor:pointer}#rlhint .rlkey.on{background:var(--needs);color:var(--grey-950);border-color:var(--needs)}
@@ -487,7 +487,7 @@ body.rails #tqbar .tb.go{min-width:128px;justify-content:center}body.rails #tfbt
 /* Andy 16:32 Dec 15: Finder-style picking replaces the tick boxes (Shift = range, Cmd = one) */
 .lrow.picked{background:rgba(90,140,220,.16)}
 /* Andy 16:37 Dec 15: row highlights run the whole line; the play + step column has no background of its own */
-.lrow>.pvc,.lrow:hover>.pvc,.lrow.cur>.pvc,.lrow.pvrow>.pvc,.lrow.lsel>.pvc,.lrow.lsel:hover>.pvc{position:static;background:transparent}
+.lrow>.pvc,.lrow:hover>.pvc,.lrow.cur>.pvc,.lrow.pvrow>.pvc,.lrow.lsel>.pvc,.lrow.lsel:hover>.pvc{position:static;background:transparent;padding:0;justify-content:center}  /* Andy 06:10 Dec 24: the ▶ sits in its own column, clear of the song name */
 /* Andy 16:39 Dec 15: part names sit in a full-width bar above the ruler (as before), not on the waveform */
 #wavewrap>#secrow{order:-1;height:18px;flex:0 0 auto;background:var(--grey-850);border-bottom:1px solid var(--line-panel)}
 #wavewrap>#partsband .pt b{height:18px;font:400 12px/18px var(--font)}
@@ -602,7 +602,8 @@ body.shell #tleft #crumbs{border:0;background:none;box-shadow:none;padding:0 4px
 #tright{display:flex;align-items:center;gap:var(--sp-2)}
 #tright .mut{font-size:12px;white-space:nowrap;color:var(--grey-350)}
 #tright #lsearch{flex:0 0 auto;width:270px;height:26px}
-#tray .lbody{scroll-padding-top:24px}
+#tray .lbody{scroll-padding-top:24px;overflow-anchor:none}  /* Dec 24: the browser's scroll anchoring moved the list each time the hidden-row spacers changed, so it leapt ahead by itself */
+#tray .lvrows>.lrow{contain:layout style size;height:var(--row-h)}  /* drawn rows are always one row high (LIB_RH): each lays out on its own, so swapping rows while scrolling stays cheap */
 #tlev .tdiv{width:1px;height:18px;background:var(--grey-650);margin:0 2px}
 
 /* ---------- Andy 2026-12-16 v21 (thread "Export each song as a Drum Rack"): right panel, song rack, stems on the left ---------- */
@@ -811,7 +812,6 @@ body.shell #tleft #crumbs{display:none}
 #tleft #lsearch:focus-within{border-color:var(--grey-0);box-shadow:0 0 0 2px color-mix(in srgb,var(--grey-0) 20%,transparent)}
 
 /* Andy 20:44 Dec 16: the grid is being rebuilt from a moved Groove (background, nothing else waits) */
-body.gridbusy #cv{cursor:progress}
 body.gridbusy #saveov{background:rgba(0,0,0,.88)}  /* Andy 20:50 Dec 16: black while the grid rebuilds */
 #gridwipe{position:absolute;inset:0;background:rgba(0,0,0,.88);pointer-events:none;animation:gridwipe .3s ease-out forwards}
 @keyframes gridwipe{from{clip-path:inset(0 0 0 0)}to{clip-path:inset(0 0 0 100%)}}
@@ -886,7 +886,6 @@ svg.ic{flex:none;display:inline-block;vertical-align:-2px}
 /* Bar 1 (was the Groove, Andy 03:16-03:22 Dec 17): the outlined 1 on the bar numbers is its only handle; drag it */
 #ruler .bar1{position:absolute;top:0;bottom:0;z-index:1;cursor:ew-resize;background:var(--mark-drop);padding:0 5px 0 3px}  /* Andy 03:37 Dec 17: dark box the ruler's full height */
 #ruler .bar1 i{display:none}
-#ruler .tchg{position:absolute;top:0;bottom:0;z-index:1;padding:0 5px;background:var(--grey-750);border-left:2px solid var(--grey-0);color:var(--grey-0);font-size:11px;line-height:15px;white-space:nowrap;pointer-events:auto}  /* Andy 19:01 Dec 21: where the band really changes */
 #ruler .bar1 b{display:block;margin-top:1px;font-size:11px;line-height:13px;font-weight:400;color:var(--grey-0);white-space:nowrap}  /* same size and weight as the other bar numbers */
 #ruler .bar1:hover{background:var(--grey-700)}
 /* Andy 2026-12-17 (UI audit Q3, "tidy all of it"): every click spot at least 24px; underlined words are grey buttons */
@@ -1296,6 +1295,7 @@ body.shell #footbar #rpstrip[hidden]{display:none}
 #undolist .uw[data-look],#problist .uw[data-look]{cursor:pointer}
 #undolist .ur.done,#problist .ur.done{color:var(--text-faint)}#undolist .ur.done .ut{color:var(--text-faint)}
 #undolist .ur .unow,#problist .ur .unow{color:var(--text-quiet)}
+#undolist .uwho{color:var(--text-quiet)}
 #undolist .ur.chg,#problist .ur.chg{color:var(--needs-soft)}
 #undolist .sep,#problist .sep{height:1px;background:var(--line-row);margin:var(--sp-1) 0}
 #undolist .unone,#problist .unone{padding:4px 10px 6px;color:var(--text-quiet)}
@@ -1305,7 +1305,6 @@ body.shell #footbar #rpstrip[hidden]{display:none}
 #busy[hidden]{display:none}
 #busy .bring{width:11px;height:11px;border-radius:50%;border:2px solid var(--grey-600);border-top-color:var(--grey-0);box-sizing:border-box;animation:busyspin .8s linear infinite}
 @keyframes busyspin{to{transform:rotate(360deg)}}
-body.busywait,body.busywait *{cursor:progress!important}
 @media (prefers-reduced-motion:reduce){#busy .bring{animation:none;border-color:var(--grey-0)}}
 /* By hand (Andy's card 23:03 Dec 20): an orange line under each bar number whose hits are still more than 20 ms off the grid */
 #ruler .unsure{position:absolute;top:1px;width:0;height:0;border-left:7px solid var(--needs);border-bottom:5px solid transparent;pointer-events:auto;cursor:help}
@@ -1497,3 +1496,8 @@ body.shell #footbar #probbtn{color:var(--needs-soft)}body.shell #footbar #probbt
 #settings .rkstem .ptog.on{background:#ff9b3d;color:#111}
 #settings .pnav .pnb{min-height:0;padding:4px 14px;line-height:1.35}
 #settings .rkstem label{display:flex;text-align:left;align-items:stretch;font-size:10px;padding:0;grid-template-columns:none}
+/* Andy's grill Dec 24 2026 (DESIGN.md §35): the main button, top right of the top bar just left of ⋯, one per tab */
+#topbar #rpgo{position:absolute;right:calc(var(--sp-2) * 2 + 32px);top:50%;transform:translateY(-50%);height:26px;white-space:nowrap;z-index:1}
+#topbar #rpgo:disabled{cursor:default}
+#mgask{position:fixed;z-index:var(--z-pop);background:var(--grey-850);border:1px solid var(--line-box);border-radius:var(--radius);padding:10px 12px;box-shadow:var(--shadow-pop);font-size:var(--fs-body);color:var(--grey-0)}
+#mgask .mgq{margin-bottom:var(--sp-2)}#mgask .mgb{display:flex;gap:6px;justify-content:flex-end}

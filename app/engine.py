@@ -189,7 +189,8 @@ PRESET_KEYS = ("typeLearned", "answers", "markerEvery", "driftMs", "offDrumsMs",
 def settings(folder: Path | None = None):
     """App settings. With a folder: overlaid with that folder's preset (ADR 0072: a preset is the whole recipe,
     Beat finder numbers plus Grid, Stems and Clips settings; names stay app-wide)."""
-    s = dict(DEFAULT_SETTINGS)
+    import stepset  # every pipeline step's switch and dial, with the default the step itself uses (stepset.TABLE)
+    s = {**stepset.defaults(), **DEFAULT_SETTINGS}
     s.update(_read(STATE / "settings.json", {}))
     if folder is not None:
         try:
@@ -248,7 +249,7 @@ def stems_dir(song: Path) -> Path:
 
 # Andy Dec 23 20:36: set-aside songs (damaged, spare copies) live in Music Stems/"Music Stems (set aside)" in the
 # library's own Era/Genre/... layout; the app never lists, scans or splits them
-SET_ASIDE = "Music Stems (set aside)"
+from layout import SET_ASIDE  # noqa: E402  (app/layout.py reads the library's layout)
 
 
 def set_aside_dir() -> Path:
@@ -263,15 +264,12 @@ def skip_dir(name: str) -> bool:
 
 
 def in_song_folder(song: Path) -> bool:
+    """Era/Genre/Artist/Album (year)/Song/file, Era/Garage/Song/file (app/layout.py)."""
+    import layout
     try:
-        parts = Path(song).relative_to(ROOT).parts
+        return layout.in_song_folder(Path(song).relative_to(ROOT))
     except ValueError:
         return False
-    # Era/Genre/Artist/Album (year)/Song/file (Andy Dec 23 17:57); 5 parts = the earlier "Artist - Album" folders
-    # Garage: Era/Garage/Song/file, song folders with no artist or album level (Andy Dec 23 20:04)
-    if len(parts) == 4 and parts[1] == "Garage":
-        return bool(re.fullmatch(r"\d0's|\d{3}0's", parts[0]))
-    return len(parts) in (5, 6) and (parts[0] == "Unknown era" or bool(re.fullmatch(r"\d0's|\d{3}0's", parts[0])))
 
 
 def renamed() -> dict:
@@ -358,16 +356,13 @@ def tree(max_depth: int = 3, fresh: bool = False):
     if fresh:
         forget_folders()
     out = []
-    # Andy 02:55 Dec 23: the Library's folder counts are the songs it lists (heard by md_beat_this, or set by him);
-    # the rest are on their way, in the Downloads tab
-    tm = tray_map()
-    lib = {r for r, x in tm.items() if x.get("st") == "done" and str(x.get("beats_by") or "").startswith("md")}
-    sets = set_rels()
-
-    shown = lib | sets
+    # the Library's folder counts are the songs it lists: every song but a new download still on its way
+    # (Andy's card 05:25 Dec 24; downloads.on_its_way)
+    import downloads as D
+    sets, new = set_rels(), D.new_rels()
 
     def count(rels) -> int:
-        return sum(1 for r in rels if r in shown)
+        return sum(1 for r in rels if r in sets or not D.on_its_way(r, new))
 
     def walk(d: str, r: str, depth: int):  # the folder walk remembers each folder until it changes (_listing)
         for name in sorted(_listing(d)[1], key=str.lower):
@@ -467,26 +462,9 @@ _LIB_BPM = {}
 
 
 def parse_song_name(stem: str):
-    """Artist, title and key from the file names the library uses: 'Artist - Title - Key (ful)' (Motown),
-    'Key - BPM - Artist - Song' (Mixed In Key) and '118_A#m Artist - Song (ful)' (exports)."""
-    s = re.sub(r"\s*\((ful|drm|vox|ton|loop1|loop2|tonA|tonB|fill)\)$", "", stem).strip()
-    m = re.match(r"^(.+?) - (.+) \[([A-G][#b]?m?) (\d{2,3})\]$", s)  # Andy Dec 23 23:04: "Artist - Song [Key BPM]"
-    if m:
-        return {"artist": m[1], "title": m[2], "key": m[3], "bpm_name": float(m[4])}
-    m = re.match(r"^([A-G][#b]?m?) - (\d+(?:\.\d+)?) - (.+?) - (.+)$", s)
-    if m:
-        return {"artist": m[3], "title": m[4], "key": m[1], "bpm_name": float(m[2])}
-    m = re.match(r"^(\d+(?:\.\d+)?)_([A-G][#b]?m?|x) (.+?) - (.+)$", s)
-    if m:
-        return {"artist": m[3], "title": m[4], "key": "" if m[2] == "x" else m[2], "bpm_name": float(m[1])}
-    m = re.match(r"^x_x (.+?) - (.+)$", s)
-    if m:
-        return {"artist": m[1], "title": m[2], "key": ""}
-    m = re.match(r"^(.+?) - (.+) - ([A-G][#b]?m?)$", s)
-    if m:
-        return {"artist": m[1], "title": m[2], "key": m[3]}
-    a, _, t = s.partition(" - ")
-    return {"artist": a if t else "", "title": t or s, "key": key_of(stem)}
+    """Artist, title and key from a file name, in every style the library has used (app/songname.py)."""
+    import songname
+    return songname.parse(stem)
 
 
 def from_groove(beats, downs=None, drop=None, keep: int = 8):
@@ -598,7 +576,8 @@ def library(rel: str, run: int | None = None):
         tfile = train.FILE
     except Exception:  # noqa: BLE001
         train, tfile = None, None
-    sig = (_nb().stamp(), _mtime(tuning.GROUPS), _mtime(tfile) if tfile else None, tuple(rels), _mtime(STATE / "tray.json") if run is None else None)
+    sig = (_nb().stamp(), _mtime(tuning.GROUPS), _mtime(tfile) if tfile else None, tuple(rels), _mtime(STATE / "tray.json"),
+           _mtime(STATE / "downloads.json") if run is None else None)
     hit = _LIB_ALL.get((rel, run))
     if hit and hit[0] == sig:
         out = hit[1]
@@ -641,10 +620,14 @@ def library(rel: str, run: int | None = None):
         _LIB_ROWS[r] = (rs, row)
         rows[r] = row
     keep = rels
-    if run is None:  # Andy 02:55 Dec 23: the Library tab is every song Scan heard with md_beat_this (and his set songs);
-        tm = tray_map()  # the rest are still on their way and show in the Downloads tab (downloads.py)
-        keep = [r for r in rels if str((tm.get(r) or {}).get("beats_by") or "").startswith("md") and (tm.get(r) or {}).get("st") == "done"
-                or rows[r].get("set")]
+    tm = tray_map()
+    takes = scan_takes(rels)  # Andy's card 05:25 Dec 24: songs Scan would still take say "Not scanned" (one rule with scan_songs)
+    for r in rels:
+        rows[r]["unscanned"] = r in takes or (tm.get(r) or {}).get("st") == "running"
+    if run is None:  # every song but a new download still on its way, which shows in the Downloads tab (downloads.py)
+        import downloads as D
+        new = D.new_rels()
+        keep = [r for r in rels if rows[r].get("set") or not D.on_its_way(r, new)]
     out = {"rel": rel, "songs": [rows[r] for r in keep], "waiting": len(rels) - len(keep)}
     _LIB_ALL[(rel, run)] = (sig, out)
     return {**out, "bytes": folder_bytes(rel) if run is None else None}  # sizing walks the whole folder
@@ -725,7 +708,7 @@ def _missing_again(x: dict) -> dict:
     """Rows scanned before Andy's 04:21 Dec 24 rule still carry "vox stem missing" on instrumentals and "drm stem missing"
     on ballads: those flags are checked again when the list is read (only rows that have one, so the list stays quick)."""
     old = [f for f in x.get("flags") or [] if isinstance(f, str) and MISSING.match(f)]
-    if not old:
+    if not old or not missing_only_if_sound():
         return x
     try:
         now = {f"{t} stem missing" for t in missing_stems(rel_to_path(x["rel"]))}
@@ -755,8 +738,14 @@ def _notes_apart(x: dict) -> dict:
     return x
 
 
+def _set_aside_path(p) -> bool:
+    import layout
+    return layout.is_set_aside(Path(p))
+
+
 def _set_aside_rel(rel) -> bool:
-    return isinstance(rel, str) and (rel == SET_ASIDE or rel.startswith(SET_ASIDE + "/"))
+    import layout
+    return isinstance(rel, str) and layout.is_set_aside(rel)
 
 
 def tray_map() -> dict:
@@ -2207,9 +2196,8 @@ def grids_ahead(rels, first: bool = False):
 
 
 def key_of(stem: str):
-    m = re.match(r"^([A-G][#b]?m?) - ", stem) or re.search(r" - ([A-G][#b]?m?)$", stem) or \
-        re.search(r" \[([A-G][#b]?m?) \d{2,3}\](?: \(ful\))?$", stem) or re.match(r"^\d+(?:\.\d+)?_([A-G][#b]?m?) ", stem)
-    return m[1] if m else ""
+    import songname
+    return songname.key_in(stem)
 
 
 def song_key(song: Path) -> str:
@@ -3708,8 +3696,8 @@ def md_redo_rels() -> list:
     isn't his work (keeps): it is re-tracked with md_beat_this and heard again under the Dec 21 rules."""
     ans, ck = answer_key(), _checked()
     out = []
-    for x in tray():
-        r = x.get("rel") or ""
+    for r, x in tray_map().items():  # the run list read once, like scan_takes
+        r = r or ""
         if x.get("st") != "done" or str(x.get("beats_by") or "").startswith("md") or "/Stems/" in r or r.startswith("@"):
             continue
         p = rel_to_path(r)
@@ -3727,6 +3715,37 @@ def md_redo_start(answers: dict | None = None) -> dict:
     a = answers if answers is not None else {k: v for k, v in _read(STATE / "last-answers.json", {}).items() if k != "from"}
     start_batch(a, rels)
     return {"n": len(rels), "undo": stamp}
+
+
+def scan_takes(rels, with_redo: bool = False):
+    """The one rule for "can Scan still take this song?" (Dec 24 architecture review idea 1). A song is taken when it was
+    never scanned (not in the run list, or waiting / queued / failed) or when the old Beat This heard it and it isn't his
+    work (md_redo_rels: answered, checked or set songs, Stems folders and @ test songs are never redone). The Library's
+    "Not scanned" status and the main button's "Scan N songs" read this, and scan_songs scans exactly these songs, so the
+    button can never offer songs Scan then refuses."""
+    tr = tray_map()
+    redo_ok = set(md_redo_rels())
+    out = {r for r in rels if r in redo_ok or r not in tr or tr[r].get("st") in ("waiting", "queued", "failed")}
+    return (out, redo_ok) if with_redo else out
+
+
+def scan_songs(rels: list) -> dict:
+    """The main button's "Split and scan N songs" (Downloads) and "Scan N songs" (Library), Andy's grill Dec 24 2026:
+    one press, no questions. Songs never scanned are split (if they have no stems) and scanned; songs the old Beat This
+    heard are redone with md_beat_this like the overnight redo (his work is never touched; undo in History)."""
+    if JOB["running"]:
+        raise RuntimeError("a run is already going")
+    want = [r for r in dict.fromkeys(rels or []) if isinstance(r, str) and r and rel_to_path(r).is_file()]
+    takes, redo_ok = scan_takes(want, with_redo=True)
+    fresh = [r for r in want if r in takes and r not in redo_ok]
+    redo = [r for r in want if r in redo_ok]
+    todo = fresh + redo
+    if not todo:
+        return {"n": 0}
+    stamp = rescan_start(redo, md_redo=True) if redo else None
+    a = {k: v for k, v in _read(STATE / "last-answers.json", {}).items() if k != "from"}
+    start_batch(a, todo)
+    return {"n": len(todo), "undo": stamp}
 
 
 def _scan_made(song: Path, asd: Path) -> bool:
@@ -4753,6 +4772,9 @@ def _stem_flags(s, levels=None):
     # a silent Drums or Tonal stem is no Problem mark (Andy 23:24 Dec 23: marks only for must-fix); its header greys.
     # A stem that is simply not there (never split, lost in a move) is one.
     flags += [f"{typ} stem missing" for typ in missing_stems(s)]
+    if not missing_only_if_sound():  # Settings › Problem marks › "Missing stem only if it had sound" Off: a silent one too
+        mk = mark_of(s)
+        flags += [f"{t} stem silent" for t in silent_stems(s) if not (t == "vox" and mk.get("instrumental"))]
     flags += gain_flags(s, levels)
     flags += stem_length_flags(s)
     return flags
@@ -4795,8 +4817,9 @@ def cloud_env() -> dict:
 def missing_only_if_sound() -> bool:
     """Setting "missingOnlyIfSound" (on unless Andy turns it off, Problem marks page): Andy 04:21 UTC Dec 24, "only show
     missing stem mark if that stem would of had something on it (not instrumentals with missing vocals) or (ballads with
-    no drum)". Off: every stem that isn't there is a mark, a silent one too."""
-    return settings().get("missingOnlyIfSound", True) is not False
+    no drum)". Off: a silent stem is a mark too ("drm stem silent", _stem_flags)."""
+    import stepset
+    return stepset.on("missingOnlyIfSound")
 
 
 def missing_stems(s) -> list:
@@ -4805,7 +4828,7 @@ def missing_stems(s) -> list:
     A song never split (or whose stems were all lost) still gets one for each."""
     have = [typ for typ in ("drm", "ton", "vox") if stem_path(s, typ)]
     gone = [typ for typ in ("drm", "ton", "vox") if typ not in have]
-    if not gone or not missing_only_if_sound():
+    if not gone:
         return gone
     quiet, mk = set(silent_stems(s)), mark_of(s)
     return [t for t in gone if t not in quiet and not (t == "vox" and (mk.get("instrumental") or "Instrumental" in s.stem))]

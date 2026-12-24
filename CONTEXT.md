@@ -36,6 +36,9 @@ Architecture decisions live in `docs/adr/`.
 - **Deployment**: The app running on the cloud GPU host, behind a password.
 - **Local run**: The same app running on Andy's Mac for testing.
 - **Job**: One request to separate one mix into stems, from upload to downloadable results.
+- **Placement** (Dec 24 2026): where a song goes in the catalog, `Era / Genre / Artist / Album (year) / Song /`, decided by one rulebook (`app/placement.py`) for both the overnight catalog job and Downloads filing.
+- **Same recording** (Dec 24 2026): two files of one song that only one is kept of (`app/samesong.py`): same artist, title and version words, lengths within 3 s; the better copy stays. A remix, live or acapella is its own song. An Instrumental is not kept when the full version is there (Andy, Dec 24). A take of another length stays.
+- **Song name** (Dec 24 2026): a file's name, read and written in one place (`app/songname.py`): today `Artist - Song [Key BPM] (stem)`, and every older style.
 
 ### Warping
 

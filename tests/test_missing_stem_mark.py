@@ -24,8 +24,7 @@ def test_left_out_stems_are_no_mark_but_unsplit_songs_are(tmp_path, monkeypatch)
     never = _song(root, E, "C - Never Split", [])
     assert E.missing_stems(ballad) == [] and E.missing_stems(inst) == []
     assert E.missing_stems(never) == ["drm", "ton", "vox"]
-    monkeypatch.setattr(E, "settings", lambda: {"missingOnlyIfSound": False})
-    assert E.missing_stems(ballad) == ["drm"] and E.missing_stems(inst) == ["vox"]
+    # the switch Off (tests/test_settings_table.py) adds "stem silent" marks; what is missing stays the same
 
 
 def test_old_rows_lose_the_mark_when_read(tmp_path, monkeypatch):

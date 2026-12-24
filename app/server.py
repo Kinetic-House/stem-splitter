@@ -125,10 +125,16 @@ class H(BaseHTTPRequestHandler):
                 self._json(train.guess(q["rel"], q.get("source", "adtof"), q.get("drums") == "1"))
             elif u.path == "/api/song/history":  # ADR 0089: every change to a song, newest first
                 self._json(E.song_history(q["rel"]))
+            elif u.path == "/api/song/timeline":  # idea 5 (Andy card 06:05 Dec 24): the song's whole life, one timeline
+                import moves
+                self._json(moves.timeline(q["rel"]))
             elif u.path == "/api/song/version":  # one earlier version, to look at (locked)
                 self._json(E.song_version(q["rel"], int(q["i"])))
             elif u.path == "/api/checksongs":
                 self._json({"check": E.check_songs(q.get("folder", ""))})
+            elif u.path == "/api/outline/fine":  # the song view's quick outline while the audio unpacks (Andy Dec 24)
+                import outline as OL
+                self._json(OL.fine(E.rel_to_path(q["rel"])))
             elif u.path == "/api/song/heard":  # what Scan heard (slow part of a song's details)
                 E.page_busy()
                 self._json(E.heard(q["rel"]))
@@ -216,6 +222,9 @@ class H(BaseHTTPRequestHandler):
             elif u.path == "/api/undo/run":
                 import undolog
                 self._json(undolog.undo(str(body["id"])))
+            elif u.path == "/api/song/moveback":  # Undo on a file step of the song's timeline (move diary, idea 5)
+                import moves
+                self._json(moves.undo_song(str(body["rel"]), str(body["op"])))
             elif u.path == "/api/batch":
                 fo, rels = (body.get("folder") or "").strip("/"), body.get("rels") or []
                 if not fo or not rels or any(not r.startswith(fo + "/") for r in rels):  # Andy 05:23: only the folder open in the library runs
@@ -225,6 +234,8 @@ class H(BaseHTTPRequestHandler):
                     ans = {k: v for k, v in E._read(E.STATE / "last-answers.json", {}).items() if k != "from"}
                 E.start_batch(ans, rels, "all" if body.get("rescan") == "all" else bool(body.get("rescan")))
                 self._json({"ok": True})
+            elif u.path == "/api/scan-songs":  # the main button: Split and scan / Scan N songs (Andy's grill Dec 24)
+                self._json(E.scan_songs(body.get("rels") or []))
             elif u.path == "/api/md-redo":  # Andy Dec 21: overnight redo with md_beat_this; runs only when he says go
                 self._json(E.md_redo_start() if body.get("go") else {"n": len(E.md_redo_rels())})
             elif u.path == "/api/rescan/plan":  # Andy 2026-12-16 08:07: right-click a folder > Rescan this folder

@@ -4,6 +4,12 @@
 const whenReady = (fn) => (document.readyState === 'loading' ? addEventListener('DOMContentLoaded', fn) : setTimeout(fn, 0));
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+// Andy Dec 24: ONE date look everywhere, "Dec 23, 2026 at 8:05 PM" (never Today / Yesterday / "5 min ago"). Takes ms, a Date or a date string.
+function fmtDate(x) { const t = x instanceof Date ? x : new Date(x); if (isNaN(t)) return '';
+  return `${FD_DAY.format(t)} at ${FD_TIME.format(t)}`; }
+// one formatter each, made once: toLocale…String with options builds a new one per call (0.13 ms, half of drawing a
+// Library row; Dec 24 "make sure the library can be scrolled through to the bottom smoothly")
+const FD_DAY = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric' }), FD_TIME = new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit' });
 // Andy 06:33 Dec 16: while something saves, the waveform greys out (clicks blocked) and says what's saving; a failure shows briefly
 const SAVING = [];
 function savingSet() { busyPaint(); const ww = document.getElementById('wavewrap'); if (!ww) return; let o = document.getElementById('saveov');
@@ -27,9 +33,9 @@ function busyLabel() { if (SAVING.length) return SAVING[SAVING.length - 1].repla
 function busyPaint() { clearTimeout(busyT); const l = busyLabel();
   if (busyOn) busyT = setTimeout(() => busyShow(busyLabel()), l ? 0 : 150);  // a chain of calls keeps one steady sign
   else if (l) busyT = setTimeout(() => busyShow(busyLabel()), 200); }
-// a label the page can be used through (Play works while the beats are found): the sign shows, the mouse keeps its normal arrow
+// a label the page can be used through (Play works while the beats are found)
 const BUSY_SOFT = 'Finding the beats';
-function busyShow(l) { busyOn = !!l; document.body.classList.toggle('busywait', busyOn && l !== BUSY_SOFT); let b = document.getElementById('busy');
+function busyShow(l) { busyOn = !!l; let b = document.getElementById('busy');
   if (!b) { const fb = document.getElementById('footbar'); if (!fb) return; b = document.createElement('span'); b.id = 'busy'; b.setAttribute('role', 'status'); b.setAttribute('aria-live', 'polite'); b.innerHTML = '<i class="bring" aria-hidden="true"></i><span class="btx"></span>'; fb.insertBefore(b, document.getElementById('statusmsg')); }  /* Andy Dec 23: the busy sign sits at the left with the notes */
   b.hidden = !l; if (l) b.querySelector('.btx').textContent = l + '…'; }
 // what the sign says for a server call; a call the list doesn't know says Loading (asks) or Working (changes)

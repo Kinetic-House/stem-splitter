@@ -8,7 +8,8 @@
   "scan" as before (they are listed here as waiting, never started).
 - The tab lists every song still on its way, in the folders it sits in, with its step:
   Downloading > Downloaded > Renamed > Split > Scanned > Set. A song leaves the list when he sets it.
-- The Library tab lists only the songs Scan heard with md_beat_this, plus anything he set (in_library).
+- The Library tab lists every song except a new download still on its way (on_its_way): Andy's card 05:25 Dec 24,
+  "Library, marked unscanned". Songs Scan hasn't heard with md_beat_this show there as "Not scanned".
 """
 from __future__ import annotations
 
@@ -216,9 +217,22 @@ def is_set(m: dict) -> bool:
     return bool(m.get("locked") or m.get("confirmed"))
 
 
-def in_library(rel: str, x: dict | None, m: dict) -> bool:
-    """Andy 02:55 Dec 23: the Library is every song the app has scanned with (md_)Beat This. A song he set stays too."""
-    return md_heard(x) or is_set(m)
+def new_rels() -> set:
+    """The songs the Downloads filer brought into the library (from Soulseek)."""
+    return set(_read()["songs"])
+
+
+def on_its_way(rel: str, new: set | None = None) -> bool:
+    """A new download stays in the Downloads tab (and out of the Library) until it is filed and split. Every other song
+    is in the Library, scanned or not (Andy's card 05:25 Dec 24, which replaces his 02:55 Dec 23 "Library = songs
+    md_beat_this heard": 2,188 filed and split songs were stuck in Downloads waiting for the held catch-up scan)."""
+    if rel not in (new_rels() if new is None else new):
+        return False
+    return not _split(E.rel_to_path(rel), rel)
+
+
+def in_library(rel: str, x: dict | None, m: dict, new: set | None = None) -> bool:
+    return is_set(m) or not on_its_way(rel, new)
 
 
 def _audio_files(root: Path) -> list[Path]:
@@ -254,11 +268,12 @@ def file_now(paths=None, genres: dict | None = None) -> dict:
     filed, rows = [], []
     online = os.environ.get("STEMAPP_FILING_OFFLINE") != "1"
     import lossless
+    import stepset  # Settings › Lossless check On/Off, and its rule (stepset.TABLE)
     for p in paths:
         p = Path(p)
-        if p.exists() and not os.environ.get("STEMAPP_NO_LOSSLESS") and E.settings().get("losslessCheck") != "Off":
+        if p.exists() and not os.environ.get("STEMAPP_NO_LOSSLESS") and stepset.on("losslessCheck"):
             lc = lossless.check(p)
-            import stepset  # Settings › Lossless check › "Wall and flicker must agree" Off: a wall alone is enough
+            # Settings › Lossless check › "Wall and flicker must agree" Off: a wall alone is enough
             if not lc["ok"] or (not stepset.on("lossBoth") and lc.get("cutoff")):  # a FLAC made from an MP3: its top end cut off like a wall AND flickering under it
                 to_problems(p, "not lossless")
                 rows.append({"old": str(p), "new": None, "skipped": "not lossless", "step": "skipped", "cutoff": lc["cutoff"]})
@@ -283,7 +298,9 @@ def file_now(paths=None, genres: dict | None = None) -> dict:
                 if _wants_scan(row):
                     d["pending"] = sorted(set(d["pending"]) | {rel})
                 filed.append(rel)
-            elif row.get("moved_to"):  # already in the library: filing moved it to Removed songs/Duplicates/Soulseek
+                for was in row.get("replaced") or []:  # a better copy of a library song nobody had worked on
+                    E._log(f"Downloads: {Path(row['new']).name} is a better copy of {was}; that copy is set aside")
+            elif row.get("moved_to"):  # already in the library: filing set it aside (Music Stems (set aside))
                 d["skipped"].pop(row["old"], None)
                 E._log(f"Downloads: {Path(row['old']).name} is already in the library -> {row['moved_to']}")
             elif row["skipped"] in STAY:
@@ -396,31 +413,24 @@ def step_of(rel: str, x: dict | None, m: dict) -> tuple[int, str]:
     return 1, "Downloaded"
 
 
-# Andy's words (Dec 23 05:37-05:42): Downloading > Processing > Completed (filed and split) > Ready (scanned: it moves to
-# the Library), and Problem, the same everywhere. Downloads lists the first four, one row per song.
-STATUS = ["Downloading", "Processing", "Completed", "Problem"]
+# Andy's words (Dec 23 05:37-05:42): Downloading > Processing > Problem. Once filed and split a new download moves to
+# the Library (Andy's card 05:25 Dec 24, which dropped the "Completed" rows waiting there for a scan).
+STATUS = ["Downloading", "Processing", "Problem"]
 
 
-_KEY = r"[A-G][#b]?m?"
 
 
 def _split_name(name: str, folder: str = "") -> tuple[str, str]:
-    """("Artist", "Title") from a file name like "03 - Steely Dan - Peg.flac", "Steely Dan - Peg (ful).flac" or the
-    library's older styles ("Am - 98 - Artist - Song", "118_A#m Artist - Song", "Artist - Song - Am"). With no artist
-    in the name, an album folder named "Artist - Album" gives it."""
+    """("Artist", "Title") from a file name in any style the library or Soulseek uses (app/songname.py). With no
+    artist in the name, an album folder named "Artist - Album" gives it."""
     import re
-    n = re.sub(r"^INCOMPLETE\d*\s*", "", Path(name).stem, flags=re.I)
-    n = re.sub(r"\s*\((?:ful|drm|ton|vox)\)$", "", n)
-    n = re.sub(rf"^\d{{2,3}}_{_KEY}\s+", "", n)
-    n = re.sub(rf"^{_KEY}\s*-\s*\d{{2,3}}(?:\.\d+)?\s*-\s*", "", n)
-    n = re.sub(rf"\s+-\s+{_KEY}$", "", n)
-    n = re.sub(r"^\d{1,3}\s*[-.]?\s+", "", n).strip()
-    if " - " in n:
-        a, t = n.split(" - ", 1)
-        return a.strip(), t.strip()
+    import songname
+    n = songname.parse(Path(name).stem)
+    if n["artist"]:
+        return n["artist"], n["title"]
     if " - " in folder:
-        return re.sub(r"^\d{4}\s*-\s*", "", folder.split(" - ", 1)[0]).strip(), n
-    return "", n
+        return re.sub(r"^\d{4}\s*-\s*", "", folder.split(" - ", 1)[0]).strip(), n["title"]
+    return "", n["title"]
 
 
 _QUAL: dict = {}  # path -> (mtime, "FLAC 24 · 96k"): the header read is quick, but ~2,200 rows on his 4TB add up
@@ -460,9 +470,9 @@ def _row(kind: str, status: str, name: str, where: str, **kw) -> dict:
     if kw.get("path") and str(where).startswith("Soulseek › "):
         kw.setdefault("from", where.split(" › ", 1)[1])
     artist, title = _split_name(name, kw.pop("folder", ""))
-    parts = Path(kw.get("rel") or "").parts
-    if not artist and len(parts) > 3 and re.match(r"^(\d0's|\d{4}'?s|Unknown)$", parts[0]):
-        artist = parts[2].split(" - ", 1)[0]  # Era/Genre/"Artist - Album (year)"/Song (Andy 08:36 Dec 23), or older Era/Genre/Artist/Album/Song
+    if not artist and kw.get("rel"):  # the artist folder it's filed under (app/layout.py; Garage has none)
+        import layout
+        artist = layout.where(kw["rel"])["artist"] or ""
     return {"kind": kind, "status": status, "artist": artist, "title": title, "where": where, **kw}
 
 
@@ -525,13 +535,12 @@ def _view_now() -> dict:
         for p in _audio_files(sub):
             rec = pr.get(str(p), {})
             rows.append(_row("problem", "Problem", p.name, "Problems › " + sub.name, path=str(p), why=rec.get("why") or sub.name.lower()))
-    for r in E.songs_under(""):
+    for r in sorted(d["songs"]):  # only new downloads: the rest of the library is in the Library tab
+        if r not in sets and not on_its_way(r, d["songs"]):
+            continue  # filed and split: in the Library now (Andy's card 05:25 Dec 24)
         x = tm.get(r)
-        new = r in d["songs"]
-        if md_heard(x):
-            continue  # Ready: in the Library (Andy 05:33 Dec 23)
-        m = {"locked": r in sets}  # every notebook read is slow: the kept list (Dec 23 install: 25-50 s with them)
-        if is_set(m):
+        m = {"locked": r in sets}
+        if is_set(m) or not E.rel_to_path(r).is_file():
             continue
         name = Path(r).name
         where = " › ".join(Path(r).parts[:2]) if len(Path(r).parts) > 2 else Path(r).parts[0]
@@ -539,13 +548,13 @@ def _view_now() -> dict:
             fl = (x.get("flags") or ["failed"])[0]
             rows.append(_row("song", "Problem", name, where, rel=r, why=("damaged" if "decode" in fl or "damaged" in fl else fl)[:80]))
             continue
-        i, word = step_of(r, x, m)
-        if i >= 3:
-            rows.append(_row("song", "Completed", name, where, rel=r, new=new, maybe_mp3=(d["songs"].get(r) or {}).get("maybe_mp3"),
-                             why="scanning" if word == "Scanning" else ("" if new else "waiting for your “scan”")))
-        else:
-            why = "splitting" if word == "Splitting stems" else "filed, splitting next" if new else "waiting for your “scan”"
-            rows.append(_row("song", "Processing", name, where, rel=r, new=new, why=why, maybe_mp3=(d["songs"].get(r) or {}).get("maybe_mp3")))
+        word = step_of(r, x, m)[1]
+        splitting = word == "Splitting stems"
+        why = "splitting" if splitting else "filed, splitting next"
+        # next: what the main button does with the row (Dec 24 architecture review idea 2: the page reads this, never
+        # the hover words). "split" = filed, waiting for its split and scan. Rows still downloading, filing, splitting
+        # or needing Andy carry none.
+        rows.append(_row("song", "Processing", name, where, rel=r, new=True, why=why, next=None if splitting else "split", maybe_mp3=(d["songs"].get(r) or {}).get("maybe_mp3")))
     counts = {k: sum(1 for x in rows if x["status"] == k) for k in STATUS}
     out = {"complete": str(dd["complete"]), "incomplete": str(dd["incomplete"]), "found": dd["complete"].is_dir(),
            "rows": rows, "counts": counts, "statuses": STATUS, "auto": auto, "scan": scan_on(),  "skipElectronic": "Electronic" in scan_skip(), "genres": genres(),

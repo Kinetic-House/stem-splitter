@@ -115,39 +115,46 @@ function libHeadHtml(h) { const shut = libFolded().has(h.head);
 const LIB_COLS = ['status', 'scan', 'bpm', 'key', 'chords', 'genre', 'drums', 'feel', 'date'];  // songlist.js: Status | ▶ Song | the tags | Date Modified (Andy's grill Dec 24 00:56-02:16; Era and Vocals stay Live tags, not columns)  // scan: on Tests only (tests.js scanCellHtml)
 // Andy's words (Dec 23 05:37-05:42): a Library song is Ready (scanned with Beat This, ready to check), Set, Exported,
 // or has a Problem
-function libStatus(d) { const k = stepKeyOf(d.rel), x = trayOf(d.rel); return k === 'problems' ? 'Problem' : d.locked ? (x && x.exported ? 'Exported' : ((S.sentV || {}).queue || []).includes(d.rel) ? 'Exporting' : 'Set') : 'Ready'; }  // Dec 24: Exporting while it goes to Live
+function libStatus(d) { const k = stepKeyOf(d.rel), x = trayOf(d.rel); return k === 'problems' ? ST.problem : d.locked ? (x && x.exported ? ST.exported : ((S.sentV || {}).queue || []).includes(d.rel) ? ST.exporting : ST.set) : d.unscanned ? ST.notScanned : ST.ready; }  // Dec 24: Exporting while it goes to Live; Andy's card 05:25 Dec 24: a song Scan hasn't heard says Not scanned
 function libRowHtml(d, tick) { if (d.head) return libHeadHtml(d); const byArtist = S.lsort && S.lsort[0] === 'artist';
   const a = esc(d.artist || ''), t = esc(d.title || d.name), rl = d.relearned ? ` <span class="relrn" title="Redone when Scan learned (#${d.relearned})'s markers (see History)">${ic('redo', 11)}</span>` : '';
   const name = byArtist ? `<b>${a}</b>${t ? `<span class="sart"> · ${t}</span>` : ''}` : `<b>${t}</b>${a ? `<span class="sart"> · ${a}</span>` : ''}`;
   const st = libStatus(d);
-  return `<div class="lrow ${S.song === d.rel ? 'cur' : ''} ${S.libRel === d.rel ? 'lsel' : ''} ${S.pv && S.pv.rel === d.rel && !S.pv.a.ended ? 'pvrow' : ''} ${tick.has(d.rel) ? 'picked' : ''}" role="option" aria-selected="${S.libRel === d.rel}" data-rel="${esc(d.rel)}"><span class="pkmark" aria-hidden="true"></span>`
-    + `<span class="c-status st-${st.toLowerCase()}">${st}</span>`
+  return `<div class="lrow ${S.song === d.rel ? 'cur' : ''} ${S.libRel === d.rel ? 'lsel' : ''} ${typeof pvNow === 'function' && pvNow() === d.rel ? 'pvrow' : ''} ${tick.has(d.rel) ? 'picked' : ''}" role="option" aria-selected="${S.libRel === d.rel}" data-rel="${esc(d.rel)}"><span class="pkmark" aria-hidden="true"></span>`
+    + `<span class="c-status st-${st.toLowerCase().replace(/ /g, '-')}"${st === ST.notScanned ? ' title="Scan hasn’t listened to this song yet: no tempo, key or Bar 1 guess"' : ''}>${st}</span>`
     + `<span class="c-scan">${typeof scanCellHtml === 'function' ? scanCellHtml(d.rel) : ''}</span>`
     + `<span class="pvc">${slPlayHtml(d.rel, d.title)}</span>`
     + `<span class="c-song" title="${esc([d.name, (d.inst_all || d.inst || []).length ? 'Instruments: ' + (d.inst_all || d.inst).join(', ') : '', d.vocals ? 'Vocals: ' + d.vocals : ''].filter(Boolean).join('\n'))}">${name}${rl}</span>`  /* Instruments and Vocals on hover of the song */
     + slTagsHtml(d, d.rel)  /* songlist.js: BPM Key Chords Genre Drums Time, as Live tags (Andy's grill Dec 24) */
-    + `<span class="c-spare"></span><span class="c-date" title="${d.mtime ? esc([d.mwhy, new Date(d.mtime * 1000).toLocaleString()].filter(Boolean).join(' · ')) : ''}">${esc(finderDate(d.mtime))}</span></div>`; }
-// Andy 16:16 Dec 18: "Date Modified" like Finder's: Today / Yesterday with the time, otherwise the date and time.
+    + `<span class="c-spare"></span><span class="c-date" title="${d.mtime ? esc([d.mwhy, fmtDate(d.mtime * 1000)].filter(Boolean).join(' · ')) : ''}">${esc(finderDate(d.mtime))}</span></div>`; }
+// Andy Dec 24: every date uses fmtDate (core.js), "Dec 23, 2026 at 8:05 PM", no Today/Yesterday.
 // Andy 21:35 Dec 19: the date is the song's last scan, Set or change (engine.last_change); hover says what changed
-function finderDate(s, now = new Date()) { if (!s) return ''; const t = new Date(s * 1000), day = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
-  const dd = Math.round((day(now) - day(t)) / 864e5), hm = t.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
-  if (dd === 0) return `Today at ${hm}`; if (dd === 1) return `Yesterday at ${hm}`;
-  return `${t.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })} at ${hm}`; }
+function finderDate(s) { return s ? fmtDate(s * 1000) : ''; }
 function libWindow(n) { const b = tray.querySelector('.lbody'), top = b ? b.scrollTop : (S.vTop || 0), h = b ? b.clientHeight : 800;
   const s0 = Math.max(0, Math.floor(top / LIB_RH) - LIB_BUF); return [s0, Math.min(n, s0 + Math.ceil(h / LIB_RH) + 2 * LIB_BUF)]; }
 function libRowsHtml(rows, tick) { S.rowRels = rows.filter((d) => !d.head).map((d) => d.rel); S.rowData = rows; S.rowTick = tick;
   if (rows.length <= LIB_VIRT) { S.vWin = null; return rows.map((d) => libRowHtml(d, tick)).join(''); }
   const [a, b] = S.vWin = libWindow(rows.length);
   return `<div class="lvpad" style="height:${a * LIB_RH}px"></div><div class="lvrows">${rows.slice(a, b).map((d) => libRowHtml(d, tick)).join('')}</div><div class="lvpad" style="height:${(rows.length - b) * LIB_RH}px"></div>`; }
-// swap the drawn rows when the scroll position leaves the drawn window (or force=true)
+// swap the drawn rows when the scroll position leaves the drawn window (or force=true). Rows still in the new window
+// stay in the page; only the rows that scroll in are built and only the ones that scroll out are dropped, so a shift
+// costs a few rows, not the whole window (Andy Dec 24: "scroll through to the bottom smoothly"; was ~20 ms a shift).
 function libShift(force) { if (!S.vWin || !S.rowData) return; const body = tray.querySelector('.lbody'), box = body && body.querySelector('.lvrows'); if (!box) return;
   const n = S.rowData.length, [a, b] = S.vWin, [a2, b2] = libWindow(n), first = Math.floor(body.scrollTop / LIB_RH), last = first + Math.ceil(body.clientHeight / LIB_RH);
   if (!force && first - a >= 10 && b - last >= 10) return;  // still well inside the drawn rows
-  const oldMini = {}; box.querySelectorAll('canvas.mini').forEach((c) => { oldMini[c.dataset.mini] = c; });
+  if (!force && a2 === a && b2 === b) return;
+  const tick = S.rowTick || new Set(), make = (x, y) => { const t = document.createElement('template'); t.innerHTML = S.rowData.slice(x, y).map((d) => libRowHtml(d, tick)).join(''); return t.content; };
+  const minis = (els) => els.flatMap((e) => [...e.querySelectorAll('canvas.mini')]);
+  if (force || a2 >= b || b2 <= a || box.children.length !== b - a) {  // no overlap: build the whole window, keeping drawn mini waveforms
+    const oldMini = {}; minis([box]).forEach((c) => { oldMini[c.dataset.mini] = c; }); box.replaceChildren(make(a2, b2));
+    minis([box]).forEach((c) => { const o = oldMini[c.dataset.mini]; if (o) { c.replaceWith(o); delete oldMini[c.dataset.mini]; } });
+    for (const k in oldMini) miniIO.unobserve(oldMini[k]); }
+  else { const gone = [];
+    for (let k = a; k < a2; k++) { const e = box.firstElementChild; gone.push(e); e.remove(); }  // rows that scrolled off the top
+    for (let k = b2; k < b; k++) { const e = box.lastElementChild; gone.push(e); e.remove(); }                    // rows that scrolled off the bottom
+    minis(gone).forEach((c) => miniIO.unobserve(c));
+    if (a2 < a) box.prepend(make(a2, a)); if (b2 > b) box.append(make(b, b2)); }
   S.vWin = [a2, b2]; box.previousElementSibling.style.height = a2 * LIB_RH + 'px'; box.nextElementSibling.style.height = (n - b2) * LIB_RH + 'px';
-  box.innerHTML = S.rowData.slice(a2, b2).map((d) => libRowHtml(d, S.rowTick || new Set())).join('');
-  box.querySelectorAll('canvas.mini').forEach((c) => { const o = oldMini[c.dataset.mini]; if (o) { c.replaceWith(o); delete oldMini[c.dataset.mini]; } });
-  for (const k in oldMini) miniIO.unobserve(oldMini[k]);
   S.trayCur = S.song; drawMinis(); scanRows(); }
 // UX audit Dec 15: Tab reaches the song list; with nothing picked yet, the first song is picked (↑ ↓ then move, Enter opens)
 tray.addEventListener('focusin', (e) => { if (!e.target.classList || !e.target.classList.contains('lbody') || (typeof libRel === 'function' && libRel())) return; const f = listRels()[0]; if (f) setLibSel(f); });
@@ -310,7 +317,7 @@ tray.addEventListener('change', (e) => {
 tray.addEventListener('click', async (e) => {
   if (e.target.closest('input')) return;
   const b = e.target.closest('button'), id = b && b.id;
-  if (b && b.dataset.pv) { const row = b.closest('.lrow[data-rel]'); if (S.pv && S.pv.rel === row.dataset.rel && S.pv.tag === b.dataset.pv && !S.pv.a.paused) return pvStop(); return pvPlay(row.dataset.rel, b.dataset.pv); }
+  if (b && b.dataset.pv) { const row = b.closest('.lrow[data-rel]'); if (pvNow() === row.dataset.rel && (S.pv ? S.pv.tag : S.playTag || 'ful') === b.dataset.pv && (S.playing || !S.pv.a.paused)) { pvStop(); stop(); return; } return rowPlay(row.dataset.rel, b.dataset.pv); }
   if (b && b.dataset.f) { S.lfilter = b.dataset.f; listChanged(); return renderTray(); }
   if (e.target.closest('.colgrip') || Date.now() - (S.gripUp || 0) < 300) return;
   { const gh = e.target.closest('.lgh[data-head]'); if (gh) { const f = libFolded(), k = gh.dataset.head; f.has(k) ? f.delete(k) : f.add(k); localStorage.setItem('stemapp.lfold', JSON.stringify([...f])); listChanged(); S.trayKey = null; return renderTray(); } }
@@ -491,24 +498,32 @@ addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('#problist')) {
 // with Go back, its name opens that version locked to listen). Below: everything app-wide that can be taken back
 // (deleted songs, rescans, Teach Scan lessons, racks sent to Live, export renames, Scan resets), newest first, kept
 // until undone. Nothing here vanishes after a few seconds; every Undo asks first in the dark box (askBox).
-const undoWhen = (t) => { const d = new Date(t), now = new Date(); if (isNaN(d)) return '';
-  return d.toDateString() === now.toDateString() ? d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : d.toLocaleDateString([], { month: 'short', day: 'numeric' }); };
+const undoWhen = (t) => fmtDate(t);
 const verAt = (a) => new Date(String(a || '').replace(' ', 'T'));
-async function undoListOpen() {
+async function undoListOpen(forRel) {
   let el = $('#undolist'); if (!el) { el = document.createElement('div'); el.id = 'undolist'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'History'); document.body.appendChild(el); }
   const ft = $('#footbar') || $('#jobline'); el.style.bottom = (ft ? Math.max(8, innerHeight - ft.getBoundingClientRect().top + 4) : 34) + 'px';
   el.innerHTML = '<div class="unone">Loading…</div>';
-  const rel = S.song, [H, A] = await Promise.all([rel ? api('/api/song/history?rel=' + encodeURIComponent(rel)).catch(() => null) : null, api('/api/undo/list', {}).catch((x) => ({ error: x.message }))]);
+  // Andy card 06:05 Dec 24 (idea 5, "give each song its own history", one timeline): the song's whole life, newest first:
+  // downloaded, filed, split, renamed, Scan's guesses, your edits, Set, sent to Live. A small grey word says what each
+  // line is (You, Scan, File). Saved versions have Go back; moves of its files have Undo (the move diary, app/moves.py).
+  const rel = forRel || S.song, [H, A] = await Promise.all([rel ? api('/api/song/timeline?rel=' + encodeURIComponent(rel)).catch(() => null) : null, api('/api/undo/list', {}).catch((x) => ({ error: x.message }))]);
   if (!$('#undolist')) return;
+  el._rel = rel;
   const row = (when, what, btn, cls, attrs) => `<div class="ur ${cls || ''}"><span class="ut">${esc(when)}</span><span class="uw" ${attrs || ''}>${what}</span>${btn || ''}</div>`;
   let h = '';
   if (rel) {
-    h += `<div class="uh">${esc(shortName(rel))} · ⌘Z steps back</div>`;
-    if (S.dirty || S.tf) h += row('now', 'Not saved yet', '<button class="tb" data-urevert="1" title="Throw away the unsaved changes">Revert</button>', 'chg');
+    const open = rel === S.song;
+    h += `<div class="uh">${esc(shortName(rel))} · its whole life${open ? ' · ⌘Z steps back' : ''}</div>`;
+    if (open && (S.dirty || S.tf)) h += row('now', 'Not saved yet', '<button class="tb" data-urevert="1" title="Throw away the unsaved changes">Revert</button>', 'chg');
     const rows = (H && H.rows) || [];
-    h += rows.length ? rows.slice(0, 12).map((r) => { const now = r.i === H.now, what = `${esc(WHO_WORD[r.by] || r.by || '')}: ${esc((r.what || []).join(', ') || 'changed')}`;
-      return row(undoWhen(verAt(r.at)), now ? `${what} <span class="unow">· now</span>` : what, now ? '' : `<button class="tb" data-uver="${r.i}" title="Make this version the song's current one (later ones stay here)">Go back</button>`, '', now ? '' : `data-look="${r.i}" title="Open this version to look and listen (locked)"`); }).join('')
-      : '<div class="unone">No saved changes yet.</div>';
+    h += rows.length ? rows.slice(0, 16).map((r) => { const what = `<span class="uwho">${esc(r.who || '')}</span> ${esc(r.what || 'changed')}`;
+      if (r.i != null) return row(undoWhen(r.at * 1000), r.now ? `${what} <span class="unow">· now</span>` : what, r.now ? '' : `<button class="tb" data-uver="${r.i}" title="Make this version the song's current one (later ones stay here)">Go back</button>`, '', r.now ? '' : `data-look="${r.i}" title="Open this version to look and listen (locked)"`);
+      if (r.undone) return row(undoWhen(r.at * 1000), `${what} <span class="unow">· undone</span>`, '', 'done');
+      if (r.op && r.undo) return row(undoWhen(r.at * 1000), what, `<button class="tb" data-uop="${esc(r.op)}" data-uwhat="${esc(r.what)}" title="Put its files back as they were before this">Undo</button>`);
+      if (r.uid) return row(undoWhen(r.at * 1000), what, `<button class="tb" data-usent="${esc(r.uid)}" title="Take its rack back out of Live's folder">Undo</button>`);
+      return row(undoWhen(r.at * 1000), what, '', '', r.why ? `title="Can't undo: ${esc(r.why)}"` : ''); }).join('')
+      : '<div class="unone">Nothing has happened to this song yet.</div>';
     h += '<div class="sep"></div>';
   }
   const items = (A && A.items) || [];
@@ -524,17 +539,27 @@ async function undoListOpen() {
   el.innerHTML = h; el._items = items;
 }
 function undoListClose() { const el = $('#undolist'); if (el) el.remove(); }
-function undoListRefresh() { if ($('#undolist')) undoListOpen(); }
+function undoListRefresh() { const el = $('#undolist'); if (el) undoListOpen(el._rel); }
 document.addEventListener('click', async (e) => {
   const el = $('#undolist'); if (!el) return;
   if (!e.target.closest('#undolist')) { if (!e.target.closest('#undolistbtn, #askbox')) undoListClose(); return; }
   if (e.target.closest('#fulllog')) { undoListClose(); return logToggle(true); }
   const rv = e.target.closest('[data-urevert]'); if (rv) { undoListClose(); return revertSong(); }
   const lk = e.target.closest('[data-look]'); if (lk) { undoListClose(); return openVersion(+lk.dataset.look); }
-  const v = e.target.closest('[data-uver]'); if (v) { const rel = S.song; if (!rel) return;
+  const v = e.target.closest('[data-uver]'); if (v) { const rel = el._rel || S.song; if (!rel) return;
     if (!(await askBox(`Go back to this version of ${esc(shortName(rel))}?`, 'Go back', 'Enter', 'It becomes the current one. The later versions stay in this list, so you can come back.'))) return;
-    try { await api('/api/song/version/use', { rel, i: +v.dataset.uver }); S.dirty = false; await openSong(rel, true, true); refreshTray(); status('Went back', 4000); } catch (x) { status(x.message, 5000); }
+    try { await api('/api/song/version/use', { rel, i: +v.dataset.uver }); if (rel === S.song) { S.dirty = false; await openSong(rel, true, true); } refreshTray(); status('Went back', 4000); } catch (x) { status(x.message, 5000); }
     return undoListRefresh(); }
+  const mo = e.target.closest('[data-uop]'); if (mo) { const rel = el._rel; if (!rel) return;
+    if (!(await askBox(`Undo: ${esc(mo.dataset.uwhat)}?`, 'Undo', 'Enter', 'Its files go back to how they were before this. Later moves of this song are taken back first.'))) return;
+    mo.disabled = true;
+    try { const r = await api('/api/song/moveback', { rel, op: mo.dataset.uop }); status(r.said || 'Put back', 5000); listChanged(); await refreshTray();
+      if (rel === S.song) { if (r.rel) openSong(r.rel, true, true); } if (r.rel) return undoListOpen(r.rel); undoListClose(); }
+    catch (y) { status(y.message, 6000); mo.disabled = false; }
+    return; }
+  const sn = e.target.closest('[data-usent]'); if (sn) { if (!(await askBox('Take its rack back out of Live’s folder?', 'Undo', 'Enter', 'The song stays set.'))) return;
+    try { const r = await api('/api/undo/run', { id: sn.dataset.usent }); status(r.said || 'Undone', 5000); } catch (y) { status(y.message, 6000); }
+    return undoListOpen(el._rel); }
   const u = e.target.closest('[data-uid]'); if (!u) return; const x = (el._items || []).find((y) => y.id === u.dataset.uid); if (!x) return;
   if (!(await askBox(`Undo: ${esc(x.what)}?`, 'Undo', 'Enter', esc(x.how || '')))) return;
   u.disabled = true;

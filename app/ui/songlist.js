@@ -12,15 +12,19 @@
 // - The Status heading still brings one status to the top per click (Dec 23); every heading sorts and resizes.
 const SL_GAP = 6;        // .lrow column-gap
 const SL_PICK = 6;       // the picked mark at the row's left
-const SL_PLAY_W = 24;    // the ▶ column
+const SL_PLAY_W = 28;    // the ▶ column (its 20 px button centred, clear of the song name: Andy Dec 24)
 const SL_SONG_MIN = 200; // Song · Artist never gets narrower than this
 const SL_LEFT = ['status', 'scan'];  // scan: Lab only (tests.js scanCellHtml)
 const SL_TAGS = ['bpm', 'key', 'chords', 'genre', 'drums', 'feel'];
 const SL_HEAD = { status: 'Status', scan: 'Scan', bpm: 'BPM', key: 'Key', feel: 'Time', chords: 'Chords', drums: 'Drums', genre: 'Genre', date: 'Date Modified' };
-const SL_TIP = { bpm: 'Live tag Tempo', key: 'Live tag Key · blue major, red minor', chords: 'Live tags Chords and Chord names · one box per part, in the part’s colour · hover: the numbers',
+const SL_TIP = { bpm: 'Live tag Tempo', key: 'Live tag Key · blue major, red minor', chords: 'Live tags Chords and Chord names · one box per part, in the part’s colour · hover: numbers, then the specific chords · right-click this heading to switch what the row shows',
   genre: 'Live tag Genre', drums: 'Live tag Groove', feel: 'Live tag Time', date: 'The song’s last change: downloaded, filed, scanned, set or exported (hover a date: which)' };
-// process order per tab (Problem last)
-const SL_ORDER = { home: ['Ready', 'Set', 'Exporting', 'Exported', 'Problem'], downloads: ['Downloading', 'Processing', 'Completed', 'Problem'], export: ['Set', 'Exporting', 'Exported'] };
+// The status words of the Library and Exports lists, in one place (Dec 24 architecture review idea 2): libStatus
+// (tray.js), the Exports list (shell.js), the main button (maingo.js) and the status menu all use these.
+const ST = { ready: 'Ready', notScanned: 'Not scanned', set: 'Set', exporting: 'Exporting', exported: 'Exported', problem: 'Problem' };
+// process order per tab (Problem last). Downloads' order comes from the server with its rows (downloads.STATUS).
+const SL_ORDER = { home: [ST.ready, ST.notScanned, ST.set, ST.exporting, ST.exported, ST.problem], export: [ST.set, ST.exporting, ST.exported] };
+const slOrder = (tab) => tab === 'downloads' ? ((S.dl && S.dl.statuses) || []) : SL_ORDER[tab] || [];
 const slTab = (t) => (t === 'downloads' || t === 'export' ? t : 'home');
 const slShown = (ks, hidden) => ks.filter((k) => !hidden.includes(k));
 // the tag block's width, gaps included
@@ -38,17 +42,33 @@ const SL_NOSCAN = ['scan'];  // Downloads and Exports have no Scan column
 function slVars(tab, c, hidden) { return `--cols:${slCols(tab, c, hidden)};--minw:${slMinW(tab, c, hidden)}px`; }
 // Status heading: "Status" in process order, or "Status: Set" while that status is on top
 S.stTop = JSON.parse(localStorage.getItem('stemapp.stTop') || '{}');
-function slStTop(tab) { const t = S.stTop[slTab(tab)]; return SL_ORDER[slTab(tab)].includes(t) ? t : ''; }
-function slStCycle(tab) { const o = SL_ORDER[slTab(tab)].slice(1), i = o.indexOf(slStTop(tab)); S.stTop[slTab(tab)] = i + 1 < o.length ? o[i + 1] : '';  // the first step is on top already
+function slStTop(tab) { const t = S.stTop[slTab(tab)]; return slOrder(slTab(tab)).includes(t) ? t : ''; }
+function slStCycle(tab) { const o = slOrder(slTab(tab)).slice(1), i = o.indexOf(slStTop(tab)); S.stTop[slTab(tab)] = i + 1 < o.length ? o[i + 1] : '';  // the first step is on top already
   localStorage.setItem('stemapp.stTop', JSON.stringify(S.stTop)); }
+// right-click the Status heading: a menu of every status on this tab; pick one to bring it to the top (Andy Dec 24)
+function slStPick(tab, st) { S.stTop[slTab(tab)] = st; localStorage.setItem('stemapp.stTop', JSON.stringify(S.stTop));
+  if (tab === 'downloads') { S.dlSort = null; return dlRender(); }
+  if (tab === 'export') { S.xSort = null; return xvRender(); }
+  S.lsort = null; S.trayKey = null; listChanged(); renderTray(); }
+function slStMenu(tab, e) { const o = slOrder(tab), top = slStTop(tab), mark = (on) => on ? '✓ ' : '&nbsp;&nbsp;&nbsp;';
+  showCtx([['Statuses · pick one to show first', null], ...o.map((s) => [mark(s === top || (!top && s === o[0])) + esc(s), () => {
+    const t = $('[data-rp="home"]'); if (tab === 'home' && t && !t.classList.contains('on') && S.panel !== 'home') t.click();  // open the Library, then show that status first
+    slStPick(tab, s === o[0] ? '' : s); }])], e); }
+const slTabOf = (h) => h.closest('#dlview') ? 'downloads' : h.closest('#xview') ? 'export' : 'home';
+document.addEventListener('contextmenu', (e) => { const h = e.target.closest && e.target.closest('[data-sthd]'); if (!h) return; e.preventDefault(); e.stopPropagation(); slStMenu(slTabOf(h), e); }, true);
+// rest the mouse on the Library tab for a beat (0.5 s) and the status menu opens; passing over it quickly does nothing (Andy Dec 24)
+let slStTimer = 0;
+document.addEventListener('mouseover', (e) => { const h = e.target.closest && e.target.closest('[data-rp="home"]'); if (!h || h.contains(e.relatedTarget)) return;
+  clearTimeout(slStTimer); slStTimer = setTimeout(() => { if (!h.isConnected || !h.matches(':hover') || $('#ctx').style.display === 'block') return; const r = h.getBoundingClientRect(); slStMenu('home', { clientX: r.left, clientY: r.bottom + 2 }); }, 500); });
+document.addEventListener('mouseout', (e) => { const h = e.target.closest && e.target.closest('[data-rp="home"]'); if (h && !h.contains(e.relatedTarget)) clearTimeout(slStTimer); });
 // rank of a status in the list: the picked status first, then process order
-function slStRank(tab, st) { const o = SL_ORDER[slTab(tab)], top = slStTop(tab), i = o.indexOf(st); return st === top ? -1 : i < 0 ? o.length : i; }
+function slStRank(tab, st) { const o = slOrder(slTab(tab)), top = slStTop(tab), i = o.indexOf(st); return st === top ? -1 : i < 0 ? o.length : i; }
 // header cells: ar(k) = the sort arrow for column k; every column is drawn, a hidden one is hidden by the list's h-<key> class
 function slHeadHtml(tab, ar, hidden = []) {
   const top = slStTop(tab), grip = (k) => `<i class="colgrip" data-col="${k}" title="Drag to resize"></i>`;
   const hd = (k) => k === 'status'
     ? `<span class="c-status sthd" data-sthd="1" style="position:relative" title="${top ? `Status: ${esc(top)} on top. ` : ''}Click: bring the next status to the top (the rest stay in process order)">${top ? `<b>${esc(top)}</b> ${ic('up', 10)}` : 'Status'}${grip('status')}</span>`
-    : `<span class="c-${k}" data-sort="${k}" style="position:relative" title="${esc(SL_TIP[k] || '')}">${SL_HEAD[k]}${ar(k)}${grip(k)}</span>`;
+    : `<span class="c-${k}" data-sort="${k}"${k === 'chords' ? ' data-chhd="1"' : ''} style="position:relative" title="${esc(SL_TIP[k] || '')}">${SL_HEAD[k]}${ar(k)}${grip(k)}</span>`;
   return `<div class="lrow lhead"><span></span>${SL_LEFT.map(hd).join('')}<span class="pvh" title="Play"></span><span class="c-song"><span data-sort="title" class="sh2">Song${ar('title')}</span> · <span data-sort="artist" class="sh2">Artist${ar('artist')}</span></span>${SL_TAGS.map(hd).join('')}<span class="c-spare"></span><span class="c-date" data-sort="date" style="position:relative" title="${esc(SL_TIP.date)}">${SL_HEAD.date}${ar('date')}</span></div>`;
 }
 // a sort arrow like the Library's (Date: first click = newest first)
@@ -75,6 +95,21 @@ function keyFold(w) { const m = /^([a-g])([#b]?)(m?)$/i.exec(String(w || '')); i
 // escaped text with ♯ / ♭ music signs: "A#m" -> A♯m, "Bb" -> B♭, numbers "b6" -> ♭6
 function musicHtml(t) { return esc(String(t || '')).replace(/([A-G])#/g, '$1<span class="sg">\u266F</span>').replace(/([A-G])b(?![a-z])/g, '$1<span class="sg">\u266D</span>')
   .replace(/(^|[\s(-])b(?=\d)/g, '$1<span class="sg">\u266D</span>'); }
+// a part with more than 4 chords folds to its first progression (the loop before it repeats, else the first 4) + "…"; hover keeps the whole list (Andy Dec 24)
+const SL_FOLD = 4;
+function chordCap(t) { const s = String(t || ''), j = /\s/.test(s) ? ' ' : '-', a = s.split(/\s+|-/).filter(Boolean);
+  if (a.length <= SL_FOLD) return s;
+  let n = SL_FOLD; for (let p = 2; p * 2 <= a.length && p <= 8; p++) if (a.slice(0, p).every((c, i) => c === a[p + i])) { n = p; break; }
+  return a.slice(0, n).join(j) + '\u2026'; }
+// what a chord box shows on the row: simple (Cm, D), specific (Cdim, Dsus4, Fmaj7) or numbers (1-b6-b7); right-click the Chords heading to switch (Andy Dec 24)
+const SL_CHMODES = [['simple', 'Simple chords: Cm, D'], ['specific', 'Specific chords: Cdim, Dsus4, Fmaj7'], ['numbers', 'Numbers: 1-\u266D6-\u266D7']];
+S.chMode = localStorage.getItem('stemapp.chordMode') || 'simple'; if (!SL_CHMODES.some((m) => m[0] === S.chMode)) S.chMode = 'simple';
+// "A#m7b5/E" -> "A#m", "Dsus4" -> "D", "Cmaj7" -> "C": root plus m when the triad is minor or smaller
+const chordSimple = (c) => { const m = /^([A-G][#b]?)(.*?)(?:\/[A-G][#b]?)?$/.exec(c); if (!m) return c; return m[1] + (/^(m(?!aj)|dim)/.test(m[2]) ? 'm' : ''); };
+const chordRow = (names, num) => S.chMode === 'numbers' && num ? num : S.chMode === 'simple' ? String(names || '').split(/\s+/).filter(Boolean).map(chordSimple).join(' ') : names;
+function slChMenu(e) { showCtx([['Chords column shows', null], ...SL_CHMODES.map(([k, t]) => [(S.chMode === k ? '\u2713 ' : '&nbsp;&nbsp;&nbsp;') + esc(t), () => { S.chMode = k; localStorage.setItem('stemapp.chordMode', k);
+  S.trayKey = null; if (typeof listChanged === 'function') listChanged(); renderTray(); if (typeof dlRender === 'function') dlRender(); if (typeof xvRender === 'function') xvRender(); }])], e); }
+document.addEventListener('contextmenu', (e) => { const h = e.target.closest && e.target.closest('[data-chhd]'); if (!h) return; e.preventDefault(); e.stopPropagation(); slChMenu(e); }, true);
 // ---------- tag boxes (DESIGN.md §1: --tag-*, --key-*, --genre-*, --part-*) ----------
 const SL_GENRE = [[/garage/, 'garage'], [/r&b|rnb|soul|motown|funk|gospel/, 'rnb'], [/hip ?hop|rap/, 'hiphop'], [/electronic|house|techno|dance|disco/, 'electronic'],
   [/rock|indie|punk|metal/, 'rock'], [/world|reggae|latin|afro|brazil/, 'world'], [/pop/, 'pop']];
@@ -87,8 +122,9 @@ function slTagsHtml(d, rel) { const x = typeof trayOf === 'function' && rel ? tr
   const more = d ? (d.keys || []).filter((k) => k && k !== d.key) : [];
   const key = d && d.key ? tagBox(musicHtml(d.key), /m$/.test(d.key) ? 'var(--key-minor)' : 'var(--key-major)', more.length ? `Changes key: ${[d.key].concat(more).join(' → ')}` : (/m$/.test(d.key) ? 'Minor key' : 'Major key')) : '';
   const parts = d && (d.cparts || []).length ? d.cparts : null;
-  const chords = parts ? parts.map((p) => tagBox(musicHtml(p.c), partTok(p.n), `${p.n ? p.n + ': ' : ''}${p.num || ''}`.replace(/b(?=\d)/g, '\u266D'))).join('')
-    : d && d.chords ? tagBox(musicHtml(d.chords), '', d.family || '') : '';
+  const num = (t) => String(t || '').replace(/b(?=\d)/g, '\u266D');
+  const chords = parts ? parts.map((p) => tagBox(musicHtml(chordCap(chordRow(p.c, p.num))), partTok(p.n), `${p.n || ''}${p.n && p.num ? ' \u00B7 ' : ''}${num(p.num)}\n${p.c || ''}`.trim())).join('')
+    : d && d.chords ? tagBox(musicHtml(chordCap(chordRow(d.chords, ''))), '', `${d.family ? d.family + '\n' : ''}${d.chords}`) : '';
   const time = (x && x.feel === 'nobeat' ? FEELS.nobeat : x && x.time) || '';
   return `<span class="c-bpm">${d && d.bpm ? tagBox(String(Math.round(+d.bpm))) : ''}</span><span class="c-key">${key}</span>`
     + `<span class="c-chords">${chords}</span><span class="c-genre">${g ? tagBox(esc(g), genreTok(g)) : ''}</span>`
@@ -98,7 +134,7 @@ const slPlayHtml = (rel, title) => rel ? `<button class="pvplay" data-pvplay="${
 const slSongHtml = (title, artist, tip) => `<span class="c-song"${tip ? ` title="${esc(tip)}"` : ''}><b>${esc(title || '')}</b>${artist ? `<span class="sart"> · ${esc(artist)}</span>` : ''}</span>`;
 // one whole row for Downloads and Exports (the Library builds its own in tray.js libRowHtml, same cells)
 function slRowHtml(o) {
-  return `<div class="lrow ${o.cls || ''} ${o.rel && S.pv && S.pv.rel === o.rel && !S.pv.a.ended ? 'pvrow' : ''}" ${o.attrs || ''}${o.rel ? ` data-pvrow="${esc(o.rel)}"` : ''}><span class="pkmark" aria-hidden="true"></span>`
+  return `<div class="lrow ${o.cls || ''} ${o.rel && typeof pvNow === 'function' && pvNow() === o.rel ? 'pvrow' : ''}" ${o.attrs || ''}${o.rel ? ` data-pvrow="${esc(o.rel)}"` : ''}><span class="pkmark" aria-hidden="true"></span>`
     + `<span class="c-status ${o.stCls || ''}"${o.stTip ? ` title="${esc(o.stTip)}"` : ''}>${esc(o.status)}</span>`
     + `<span class="pvc">${o.play ? slPlayHtml(o.rel, o.title) : ''}</span>${slSongHtml(o.title, o.artist, o.songTip)}${slTagsHtml(o.d, o.rel)}`
     + `<span class="c-spare"></span><span class="c-date"${o.dateTip ? ` title="${esc(o.dateTip)}"` : ''}>${esc(finderDate(o.mtime))}</span></div>`; }
@@ -121,5 +157,6 @@ function slViewInit(el, tab, rerender) {
   });
   // the ▶ on Downloads and Exports rows (the Library's is in playback.js)
   el.addEventListener('click', (e) => { const b = e.target.closest('.pvplay[data-pvplay]'); if (!b || typeof pvPlay !== 'function') return; e.stopImmediatePropagation(); const rel = b.dataset.pvplay;
-    if (S.pv && S.pv.rel === rel && !S.pv.a.paused) return pvStop(); pvPlay(rel, 'ful'); }, true);
+    if (pvNow() === rel && (S.playing || !S.pv.a.paused)) { pvStop(); stop(); return; } if (tab !== 'downloads') return rowPlay(rel, 'ful');
+    const row = b.closest('[data-dlrel]'); if (row) return rowPlay(rel, 'ful', true); pvPlay(rel, 'ful'); }, true);  // a Downloads song that can't open yet only previews
 }

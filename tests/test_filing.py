@@ -50,7 +50,8 @@ def test_file_and_undo(tmp_path, monkeypatch):
     assert by["Song.flac"]["skipped"] == "still downloading"
     assert by["cover.jpg"]["skipped"] == "not audio"
     new = Path(by["01 - Love and Happiness.flac"]["new"])
-    assert new == root / "70's" / "R&B" / "Al Green" / "I'm Still in Love with You (1972)" / "Love and Happiness" / \
+    # one song of its album: Singles (Andy Dec 23 23:04, an album folder only for 4+ of its songs)
+    assert new == root / "70's" / "R&B" / "Al Green" / "Singles" / "Love and Happiness" / \
         "Al Green - Love and Happiness (ful).flac"
     assert new.exists() and not good.exists()
     from mutagen.flac import FLAC
@@ -176,8 +177,9 @@ def test_settings_renaming_genres_and_lookups(tmp_path, monkeypatch):
         "1972 - Al Green - Love and Happiness (ful).flac"
     assert Path(by["b.flac"]["new"]).relative_to(root).parts[:2] == ("Mbalax", "90's")
     assert by["c.flac"]["skipped"] == "no genre"
-    assert "deezer" in C.LOOKUP_OFF and "discogs" not in C.LOOKUP_OFF
-    assert C.deezer_lookup("Al Green", "Love and Happiness") is None
+    import placement as P
+    names = [n for n, _, _ in P.year_sources(E.settings())]  # Deezer switched off: it's off the year list
+    assert names == ["saved answers", "AcoustID", "Discogs", "MusicBrainz"] and not C.LOOKUP_OFF
     # a second copy gets "Alt 2"
     a2 = dl / "a2.flac"
     _song(a2, artist="Al Green", title="Love and Happiness", album="I'm Still in Love with You", date="1972", genre="Soul")
@@ -206,3 +208,142 @@ def test_a_remix_is_filed_under_the_remixer_in_its_own_year(tmp_path, monkeypatc
     r = F.file_songs([rx], online=False, settings=s)
     new = Path(r["songs"][0]["new"])
     assert new == root / "2010's" / "Electronic" / "Kaytranada" / "Singles" / "Latch" / "Kaytranada - Latch (ful).flac", new
+
+
+def _hi(p: Path, seconds=1, **tags):
+    """A 24-bit FLAC (a better copy than _song's 16-bit one)."""
+    import filing
+    filing._KEPT.clear()
+    p.parent.mkdir(parents=True, exist_ok=True)
+    sf.write(str(p), np.zeros((44100 * seconds, 2), "float32"), 44100, format="FLAC", subtype="PCM_24")
+    from mutagen.flac import FLAC
+    f = FLAC(str(p))
+    for k, v in tags.items():
+        f[k] = v
+    f.save()
+    old = time.time() - 120
+    os.utime(p, (old, old))
+    return p
+
+
+def _lib(tmp_path, monkeypatch):
+    import engine as E
+    root = tmp_path / "Music Stems"
+    monkeypatch.setattr(E, "ROOT", root)
+    monkeypatch.setattr(E, "app_home", lambda: tmp_path / "Stem App")
+    monkeypatch.setattr(E, "STATE", tmp_path / "state")
+    return root, {"downloads": str(tmp_path / "dl")}
+
+
+def test_instrumental_set_aside_when_full_version_is_there(tmp_path, monkeypatch):
+    """Andy Dec 24 04:58 UTC: an Instrumental isn't needed when the full version is in the library."""
+    import filing as F
+    root, st = _lib(tmp_path, monkeypatch)
+    _song(root / "Motown" / "Al Green - Belle (ful).flac", artist="Al Green")
+    a = tmp_path / "dl" / "Belle (Instrumental).flac"
+    _song(a, artist="Al Green", title="Belle (Instrumental)", genre="Soul", date="1977")
+    row = F.file_songs([a], online=False, settings=st)["songs"][0]
+    assert row["skipped"] == "already in the library" and not a.exists()
+
+
+def test_remix_download_is_its_own_song(tmp_path, monkeypatch):
+    """Andy Dec 24 04:58 UTC: remixes are their own song, even with the original in the library."""
+    import filing as F
+    root, st = _lib(tmp_path, monkeypatch)
+    _song(root / "Motown" / "Al Green - Belle (ful).flac", artist="Al Green")
+    a = tmp_path / "dl" / "Belle (Remix).flac"
+    _song(a, artist="Al Green", title="Belle (Remix)", genre="Soul", date="1977")
+    row = F.file_songs([a], online=False, settings=st)["songs"][0]
+    assert row["step"] == "filed", row
+
+
+def test_better_download_replaces_a_bare_library_copy(tmp_path, monkeypatch):
+    """The overnight job's rule: the better copy stays. A library copy nobody has worked on (no stems, no Scan) is
+    set aside for a better download; undo puts both back."""
+    import filing as F
+    root, st = _lib(tmp_path, monkeypatch)
+    old = root / "Motown" / "Al Green - Belle (ful).flac"
+    _song(old, artist="Al Green")
+    a = _hi(tmp_path / "dl" / "Belle.flac", artist="Al Green", title="Belle", genre="Soul", date="1977")
+    r = F.file_songs([a], online=False, settings=st)
+    row = r["songs"][0]
+    assert row["step"] == "filed" and row["replaced"] == ["Motown/Al Green - Belle (ful).flac"]
+    import engine as E
+    assert not old.exists() and (E.set_aside_dir() / "Motown" / old.name).exists()
+    F.undo(r["undo"])
+    assert old.exists() and a.exists()
+
+
+def test_library_copy_with_stems_always_stays(tmp_path, monkeypatch):
+    import filing as F
+    root, st = _lib(tmp_path, monkeypatch)
+    old = root / "Motown" / "Al Green - Belle (ful).flac"
+    _song(old, artist="Al Green")
+    _song(root / "Motown" / "Al Green - Belle (drm).flac")
+    a = _hi(tmp_path / "dl" / "Belle.flac", artist="Al Green", title="Belle", genre="Soul", date="1977")
+    row = F.file_songs([a], online=False, settings=st)["songs"][0]
+    assert row["skipped"] == "already in the library" and old.exists()
+
+
+def test_filing_has_no_copy_of_the_rules():
+    """Downloads filing asks app/placement.py and app/samesong.py, and no longer reaches into the overnight tool."""
+    src = (Path(__file__).resolve().parent.parent / "app" / "filing.py").read_text()
+    assert "catalog_move" not in src and "M._" not in src
+
+
+def test_album_folder_only_for_four_or_more_of_its_songs(tmp_path, monkeypatch):
+    """Andy Dec 23 23:04: "Album (year)" only when more than 3 of the album's songs are in the library, else Singles.
+    A whole album downloaded at once gets its folder from the first song; a 4th song joins an album of 3."""
+    import engine as E
+    import filing as F
+    import placement as P
+    root, home = tmp_path / "Music Stems", tmp_path / "Stem App"
+    root.mkdir()
+    monkeypatch.setattr(E, "ROOT", root)
+    monkeypatch.setattr(E, "app_home", lambda: home)
+    monkeypatch.setattr(E, "STATE", tmp_path / "state")
+    P.KNOWN.clear()
+    dl = tmp_path / "dl" / "complete"
+    s = {"downloads": str(dl)}
+    alb = dict(artist="Bilal", album="Love for Sale", date="2006", genre="Soul")
+    four = [dl / "Love for Sale" / f"0{i} - Song {i}.flac" for i in range(1, 5)]
+    for i, q in enumerate(four, 1):
+        _song(q, title=f"Song {i}", **alb)
+    two = [dl / "Other" / f"0{i} - Tune {i}.flac" for i in range(1, 3)]
+    for i, q in enumerate(two, 1):
+        _song(q, artist="Bilal", title=f"Tune {i}", album="1st Born Second", date="2001", genre="Soul")
+    r = F.file_songs(four + two, online=False, settings=s)
+    parts = {Path(x["old"]).name: Path(x["new"]).relative_to(root).parts for x in r["songs"]}
+    assert all(parts[q.name][3] == "Love for Sale (2006)" for q in four), parts
+    assert all(parts[q.name][3] == "Singles" for q in two), parts
+    # 3 songs of an album already in its folder: a 4th downloaded later joins it
+    for i in range(1, 4):
+        d = root / "70's" / "R&B" / "Al Green" / "Call Me (1973)" / f"Song {i}"
+        d.mkdir(parents=True)
+        (d / f"Al Green - Song {i} (ful).flac").write_bytes(b"x")
+    P.KNOWN.clear()
+    late = dl / "late" / "04 - Have You Been Making Out OK.flac"
+    _song(late, artist="Al Green", title="Have You Been Making Out OK", album="Call Me", date="1973", genre="Soul")
+    r = F.file_songs([late], online=False, settings=s)
+    assert Path(r["songs"][0]["new"]).relative_to(root).parts[3] == "Call Me (1973)"
+
+
+def test_year_sources_are_one_list_walked_in_order(tmp_path):
+    """Architecture review idea 6 (Andy "build 6"): the online year lookups are one ordered list; a test (or a new
+    source) passes its own. The first real answer stops the ones after it."""
+    import placement as P
+    p = tmp_path / "Somebody - Thing.flac"
+    _song(p, artist="Somebody", title="Thing")
+    seen = []
+
+    def first(c):
+        seen.append("first")
+        c["mb"], c["years"]["Fake"] = {"year": 1971, "album": "Fake LP"}, 1971
+
+    def second(c):
+        seen.append("second" if not c["mb"] else "second skipped")
+    f = P.facts(p, True, {}, folder={"genre": "R&B", "styles": [], "decade": None}, prefer_tags=True,
+                sources=[("fake", None, first), ("fake2", None, second)])
+    assert f["year"] == 1971 and f["year_from"] == "Fake" and f["album"] == "Fake LP"
+    assert seen == ["first", "second skipped"]
+    assert [n for n, _, _ in P.year_sources({"lookDiscogs": "Off"})] == ["saved answers", "AcoustID", "Deezer", "MusicBrainz"]

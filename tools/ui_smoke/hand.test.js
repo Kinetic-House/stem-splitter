@@ -14,7 +14,7 @@ const URL = process.argv[2] || 'http://localhost:8771/', SHOTS = process.argv[3]
   const shot = async (n) => { if (SHOTS) { await p.evaluate(() => { const t = document.querySelector('#toast'); if (t) t.style.display = 'none'; }); await p.screenshot({ path: `${SHOTS}/${n}.png` }); } };
   await p.click('#rppref'); await p.click('#ctx button:has-text("Lab")').catch(() => {});  // Lab lives in the ⋯ menu (Andy Dec 23) await p.waitForTimeout(1500);
   await p.evaluate(() => { HAND_SCAN_FIRST = false; });  // these checks walk the from-scratch way (scandone.test.js: test songs open done)
-  const cb = await p.$('.tcheck'); if (cb) { await cb.click(); await p.waitForTimeout(5000); }
+  if (await p.evaluate(() => S.panel === 'tests')) { await p.click('#rpgo'); await p.waitForTimeout(5000); }
   const s0 = await p.evaluate(() => ({ on: handOn(), bpm: S.hand && S.hand.bpm, warpOff: S.warpOff, mine: handMine(S.warp).length, tf: $('#tfbtn').textContent, q: (rlQ() || {}).k, btn: true }));
   ok('H1 Check opens from scratch: by hand, Warp off, tempo empty, only Bar 1', s0.on && s0.bpm == null && s0.warpOff && s0.mine === 1 && s0.tf === '– · 4/4' && s0.q === 'count' && s0.btn, s0);
   await shot('hand-1-opens');
@@ -180,6 +180,6 @@ const URL = process.argv[2] || 'http://localhost:8771/', SHOTS = process.argv[3]
   ch.shown = await p.evaluate(() => { zoomTo(56, 48); S._hch = null; draw(); return document.querySelectorAll('#ruler .tchg').length; });
   await p.evaluate(() => { stop(); zoomTo(56, 48); S._hch = null; draw(); }); await shot('hand-6-changes');
   await p.evaluate(() => { S.info.beats = S._keep.b; S.info.snares = S._keep.s; S._hch = null; draw(); });
-  ok('H17 the ruler labels where the band goes half-time, back, and speeds up', ch.l.includes('Half-time') && ch.l.includes('Normal time') && ch.l.some((x) => /^Speeds up · 12\d/.test(x)) && ch.shown > 0, ch);
+  ok('H17 the waveform bottom line (not the ruler) labels where the band goes half-time, back, and speeds up', ch.l.includes('Half-time') && ch.l.includes('Normal time') && ch.l.some((x) => /^Speeds up · 12\d/.test(x)) && ch.shown === 0 && ch.l.length > 0, ch);
   ok('H16 no page errors', errs.length === 0, errs);
   console.log(`${pass}/${pass + fail} by-hand checks passed`); await b.close(); process.exit(fail ? 1 : 0); })();

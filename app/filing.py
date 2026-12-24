@@ -5,7 +5,7 @@
 
 Runs inside the app (under E.LOCK), so the server keeps running. Each download goes to
 Music Stems / Era / Genre / Artist - Album (year) / Song / "Artist - Song (ful).flac", by the same rules as the
-library move (app/catalog.py, tools/catalog_move.py). Genre comes from the file's genre tag (a download has no
+overnight catalog job: app/placement.py decides where a song goes, app/samesong.py whether it's already there. Genre comes from the file's genre tag (a download has no
 library folder yet). A download that isn't FLAC gets a FLAC copy in the library, and its original goes to
 "Stem App/Originals" (never deleted). Every filing writes an undo list in Stem App/Logs/catalog.
 """
@@ -13,15 +13,15 @@ from __future__ import annotations
 
 import shutil
 import subprocess
-import sys
 import time
 from pathlib import Path
 
 import catalog as C
 import engine as E
-
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
-import catalog_move as M  # noqa: E402
+import moves as diary
+import placement as P
+import samesong as S
+import songname
 
 AUDIO_IN = {".flac", ".wav"} | C.LOSSY
 SETTLE_S = 30  # a file still being written to in the last 30 s counts as still downloading
@@ -81,19 +81,21 @@ def _library_artists() -> dict:
     """{artist (plain words): genre} from the songs already in the library: the new layout's Era/Genre/Artist folders,
     and the old genre folders (Motown, Old R&B...) by the artist in each song's name. Most songs wins."""
     votes = {}
-    for era in (d for d in E.ROOT.iterdir() if d.is_dir() and C.era_of_folder(d.name)):
-        for g in (d for d in era.iterdir() if d.is_dir() and (d.name in C.GENRES or d.name in genre_list() or d.name == "Soul")):
-            for a in (d for d in g.iterdir() if d.is_dir()):
-                name = a.name.split(" - ")[0] if " - " in a.name else a.name  # "Artist - Album (year)"
-                gname = "R&B" if g.name == "Soul" else g.name
-                votes.setdefault(C._norm(name), {}).setdefault(gname, 0)
-                votes[C._norm(name)][gname] += 1
+    import layout
+    ok = set(C.GENRES) | set(genre_list()) | {"Soul"}
+    for _era, gname, a in layout.artist_folders():  # Garage's song folders are not artists
+        if gname not in ok:
+            continue
+        gname = "R&B" if gname == "Soul" else gname
+        name = layout.artist_name(a.name)
+        votes.setdefault(C._norm(name), {}).setdefault(gname, 0)
+        votes[C._norm(name)][gname] += 1
     for rel in E.songs_under(""):
         p = E.rel_to_path(rel)
         if C.era_of_folder(Path(rel).parts[0]):
             continue
         g = C.genre_of(E.path_to_rel(p.parent))["genre"]
-        a = (E.parse_song_name(p.stem).get("artist") or "").strip()
+        a = (songname.parse(p.stem).get("artist") or "").strip()
         if g and a:
             votes.setdefault(C._norm(a), {}).setdefault(g, 0)
             votes[C._norm(a)][g] += 1
@@ -118,13 +120,51 @@ def library_songs() -> dict:
 
 
 def _library_songs() -> dict:
-    """(artist, title) in plain words -> rel, for every full song already in Music Stems."""
+    """samesong.who(artist, title) -> [rel, ...] for every full song already in Music Stems (every version: the
+    Instrumental, the remix, a second take)."""
     out = {}
     for rel in E.songs_under(""):
-        n = E.parse_song_name(Path(rel).stem)
+        n = songname.parse(Path(rel).stem)
         if n.get("artist") and n.get("title"):
-            out.setdefault((C._norm(n["artist"]), C._norm(C.lookup_title(n["title"]))), rel)
+            out.setdefault(S.who(n["artist"], n["title"]), []).append(rel)
     return out
+
+
+def _keeps_his_work(song: Path) -> bool:
+    """A library copy with stems or a Scan never makes way for a better download (his answers live on it)."""
+    try:
+        return bool(E.song_status(song)) or bool(E._nb().grid(song))
+    except Exception:  # noqa: BLE001
+        return True
+
+
+def already_there(p: Path, artist: str, title: str, have: dict) -> dict | None:
+    """Is a download already in the library (samesong's rule)? None = file it. Else {"keeper": rel} (the download
+    is the spare copy) or {"replaces": [rel...]} (the download is the better copy of library songs Andy hasn't
+    worked on: those are set aside instead)."""
+    rels = have.get(S.who(artist, title)) or []
+    if not rels:
+        return None
+    items = []  # library copies first: on a tie the copy already there stays (file size alone is no better copy)
+    for rel in rels:
+        song = E.rel_to_path(rel)
+        if not song.exists():
+            continue
+        n = songname.parse(song.stem)
+        items.append({"item": ("lib", rel), "artist": n["artist"], "title": n["title"], "stem": song.name,
+                      "length": S.length(song), "quality": S.quality(song)[:3]})
+    items.append({"item": ("dl", str(p)), "artist": artist, "title": title, "stem": p.name, "length": S.length(p),
+                  "quality": S.quality(p)[:3]})
+    _kept, dups = S.copies(items)
+    mine = next((kept for (kind, _x), kept in dups if kind == "dl"), None)
+    if mine is not None:
+        return {"keeper": mine[1]} if mine[0] == "lib" else None
+    beaten = [rel for (kind, rel), kept in dups if kind == "lib" and kept[0] == "dl"]
+    if not beaten:
+        return None
+    if any(_keeps_his_work(E.rel_to_path(r)) for r in beaten):  # his work stays: the download is the spare
+        return {"keeper": beaten[0]}
+    return {"replaces": beaten}
 
 
 def genre_list(st: dict | None = None) -> list:
@@ -136,8 +176,8 @@ def genre_list(st: dict | None = None) -> list:
 
 
 def naming_of(st: dict) -> dict:
-    """Settings > Downloads > Renaming, for catalog_move._dest (new downloads only)."""
-    return {"blocks": st.get("fBlocks") or ["Artist", "Song"], "folders": st.get("fFolders") or list(M.FOLDER_BLOCKS),
+    """Settings > Downloads > Renaming, for placement.destination (new downloads only)."""
+    return {"blocks": st.get("fBlocks") or ["Artist", "Song"], "folders": st.get("fFolders") or list(P.FOLDER_BLOCKS),
             "clash": st.get("fClash") or "V2", "plain": str(st.get("fArt") or "").startswith("Plain")}
 
 
@@ -159,23 +199,23 @@ def _guess_genre(t: dict, artist: str, lib: dict, online: bool, cache: dict) -> 
 def file_songs(paths, online: bool = True, settings: dict | None = None, genres: dict | None = None) -> dict:
     """File each finished download. Returns one row per path: its old path, new path (None when skipped), the
     reason it was skipped ("still downloading", "not audio", "damaged", "no genre",
-    "couldn't make a FLAC copy", "already in the library" (that copy is moved to Stem App/Removed songs/Duplicates/
-    Soulseek, its row says where under "moved_to"), "gone"), and its step ("filed" / "skipped"). genres = {path: genre} picked by
+    "couldn't make a FLAC copy", "already in the library" (that copy is moved to Music Stems (set aside), its row
+    says where under "moved_to"), "gone"), and its step ("filed" / "skipped"). A filed download that is a better copy
+    of a library song Andy hasn't worked on says so under "replaced" (the library copy was set aside). genres = {path: genre} picked by
     Andy (right-click "Needs a genre"), which wins over every guess."""
     dirs = C.downloads_dirs(settings if settings is not None else E._read(E.STATE / "settings.json", {}))
     stamp = time.strftime("%Y%m%d-%H%M%S")
-    undo_file = M.logs_dir() / f"filed-{stamp}.json"
+    undo_file = P.logs_dir() / f"filed-{stamp}.json"
     log = {"stamp": stamp, "kind": "downloads", "moves": [], "made": [], "originals": []}
     out, taken = [], set()
     picked = {str(Path(k)): v for k, v in (genres or {}).items()}
     lib, have = None, None
-    cache = E._read(M._mb_cache_file(), {})
+    cache = E._read(P.cache_file(), {})
     C.load_keys(E.app_home())
     st = E.settings()  # Settings > Downloads (Andy's grill Dec 23): genres, lookups, renaming
     allowed = genre_list(st)
     custom = {x.lower(): x for x in allowed if x not in C.GENRES}
-    C.LOOKUP_OFF.clear()
-    C.LOOKUP_OFF.update(k for k, sk in (("discogs", "lookDiscogs"), ("deezer", "lookDeezer")) if st.get(sk) == "Off")
+    sources = P.year_sources(st)  # the year lookups in Andy's order, minus those switched off (idea 6)
     naming = naming_of(st)
     dupes = []
     ready = []  # the slow part (online lookups, FLAC copies) runs without the app's lock, so the app stays quick
@@ -186,7 +226,7 @@ def file_songs(paths, online: bool = True, settings: dict | None = None, genres:
         if row["skipped"]:
             continue
         t = C.tags(p)
-        artist = (t.get("artist") or E.parse_song_name(p.stem).get("artist") or "").strip()
+        artist = (t.get("artist") or songname.parse(p.stem).get("artist") or "").strip()
         if str(p) in picked:
             g, gfrom = {"genre": picked[str(p)], "styles": C.genre_from_tag(t.get("genre", ""))["styles"]}, "you"
         else:
@@ -196,35 +236,26 @@ def file_songs(paths, online: bool = True, settings: dict | None = None, genres:
             tag = str(t.get("genre") or "").strip().lower()
             if tag in custom:  # a genre Andy added: a file whose genre tag says it exactly
                 g, gfrom = {"genre": custom[tag], "styles": g["styles"]}, "file info"
-        title = (t.get("title") or E.parse_song_name(p.stem).get("title") or "").strip()
+        title = (t.get("title") or songname.parse(p.stem).get("title") or "").strip()
         if have is None:
             have = library_songs()
-        if artist and title and (k := (C._norm(artist), C._norm(C.lookup_title(title)))) in have:
+        there = already_there(p, artist, title, have) if artist and title else None
+        if there and there.get("keeper"):
             row["skipped"] = "already in the library"
-            row["keeper"] = have[k] if isinstance(have, dict) else None
-            dupes.append((p, row))  # Andy Dec 23 (card): the Soulseek copy goes to Removed songs, so complete empties
+            row["keeper"] = there["keeper"]
+            dupes.append((p, row))  # Andy Dec 23 (card): the Soulseek copy is set aside, so complete empties
             continue
-        f = M._facts(p, online, cache, folder={**g, "decade": None}, prefer_tags=True)
-        import stepset
-        rx = C.remix_of(f.get("title") or title) if stepset.on("remixRule") else None  # Settings › Rename and file
-        if rx:  # Andy's grill Dec 23: "Remixer - Song", filed under the remixer, Singles, in the remix's own year
-            f["artist"], f["title"], f["album"] = rx[0], rx[1], "Singles"
-            f["year"] = C.year_of_tag(t) or f["year"]
-            f["era"] = C.era_of(f["year"]) or f.get("era")
-            row["remix"] = {"remixer": rx[0], "song": rx[1]}
-        if f["genre"] and f["genre"] not in allowed:  # a genre Andy took off the list: he picks one
-            f["genre"] = None
+        f = P.for_download(p, t, g, online, cache, allowed, sources)
+        if f.get("remix"):
+            row["remix"] = f.pop("remix")
         if not f["genre"]:
             row["skipped"] = "no genre"
             continue
-        if not f["year"] and f["genre"] == "Electronic":  # Andy Dec 23 09:20: SoundCloud-style Electronic -> 2020's
-            f["year"], f["year_from"] = M.NO_YEAR, M.NO_YEAR_FROM
-        elif not f["year"]:
-            f["year_from"] = "none"
-        f["bpm"], f["key"] = t.get("bpm") or t.get("tbpm"), t.get("initialkey") or t.get("key")
+        if there and there.get("replaces"):
+            row["replaces"] = there["replaces"]
         flac = None
         if p.suffix.lower() != ".flac":
-            flac = M.logs_dir() / "making" / f"{stamp}-{len(ready)}.flac"
+            flac = P.logs_dir() / "making" / f"{stamp}-{len(ready)}.flac"
             if not _to_flac(p, flac):
                 row["skipped"] = "couldn't make a FLAC copy"
                 continue
@@ -243,36 +274,65 @@ def file_songs(paths, online: bool = True, settings: dict | None = None, genres:
             if to.exists():
                 continue
             to.parent.mkdir(parents=True, exist_ok=True)
-            M._mv(p, to)
+            P.move_file(p, to)
+            diary.note(diary.new_op("set aside"), "set aside", p, to)
             log["moves"].append([str(p), str(to)])
             row["moved_to"] = str(to)
             E._write(undo_file, log)
+        for p, row, f, gfrom, flac in ready:  # a better download: the bare library copy it beats is set aside first
+            for rel in row.get("replaces") or []:
+                old = E.rel_to_path(rel)
+                if not p.exists() or not old.exists() or _keeps_his_work(old):
+                    continue
+                op = diary.new_op("set aside")
+                for x in E._song_files(old):
+                    to = E.set_aside_dir() / Path(rel).parent / x.name
+                    if to.exists():
+                        continue
+                    to.parent.mkdir(parents=True, exist_ok=True)
+                    P.move_file(x, to)
+                    diary.note(op, "set aside", x, to, song=x == old)
+                    log["moves"].append([str(x), str(to)])
+                    if x == old:
+                        E._nb().moved(old, to)
+                row.setdefault("replaced", []).append(rel)
+                for v in library_songs().values():
+                    if rel in v:
+                        v.remove(rel)
+                E._write(undo_file, log)
         for p, row, f, gfrom, flac in ready:
             if not p.exists():
                 row["skipped"] = "gone"
                 if flac:
                     flac.unlink(missing_ok=True)
                 continue
-            dest, moves = M._dest(p, f, taken, files=[p], join=True, naming=naming)
+            dest, moves = P.destination(p, f, taken, files=[p], join=True, naming=naming)
             new = Path(moves[0][1])
             new.parent.mkdir(parents=True, exist_ok=True)
+            try:
+                got = p.stat().st_mtime  # when the download finished, for the song's history
+            except OSError:
+                got = None
+            op = diary.new_op("filed")
             if flac:
                 new = new.with_suffix(".flac")
-                M._mv(flac, new)
+                P.move_file(flac, new)
                 keep = originals_dir() / dest.relative_to(E.ROOT) / p.name
                 keep.parent.mkdir(parents=True, exist_ok=True)
-                M._mv(p, keep)
+                P.move_file(p, keep)
                 log["made"].append(str(new))
                 log["originals"].append([str(p), str(keep)])
+                diary.note(op, "filed", p, new, got=got, orig=keep)
             else:
-                M._mv(p, new)
+                P.move_file(p, new)
                 log["moves"].append([str(p), str(new)])
-            C.write_info(new, M._info_fields(f))
-            library_songs().setdefault((C._norm(f["artist"]), C._norm(C.lookup_title(f["title"]))), E.path_to_rel(new))
+                diary.note(op, "filed", p, new, got=got)
+            C.write_info(new, P.info_fields(f))
+            library_songs().setdefault(S.who(f["artist"], f["title"]), []).append(E.path_to_rel(new))
             row.update(new=str(new), step="filed", era=f["era"], genre=f["genre"], album=f["album"],
                        year=f["year"], year_from=f["year_from"], genre_from=gfrom)
             E._write(undo_file, log)
-    M.save_cache(cache)
+    P.save_cache(cache)
     filed = sum(1 for r in out if r["step"] == "filed")
     moved = filed + sum(1 for r in out if r.get("moved_to"))
     if moved:
@@ -282,27 +342,34 @@ def file_songs(paths, online: bool = True, settings: dict | None = None, genres:
 
 def undo(stamp: str) -> dict:
     """Put a filing back: each download returns to where it was, the FLAC copies made from MP3s etc. go, and the
-    folders it made are removed when nothing else is in them."""
-    log = E._read(M.logs_dir() / f"filed-{stamp}.json", None)
+    folders it made are removed when nothing else is in them. A song Scan renamed since ([Key BPM]) is followed to
+    its name now through the move diary (architecture review Dec 24, idea 5: this used to do nothing after a rename)."""
+    log = E._read(P.logs_dir() / f"filed-{stamp}.json", None)
     if not log:
         raise FileNotFoundError(f"no filing called {stamp}")
     back, made_dirs = 0, set()
+    rows = diary.lines()
     with E.LOCK:
         for a, b in reversed(log["moves"]):
-            a, b = Path(a), Path(b)
+            op = next((r["op"] for r in rows if r["a"] == a and r["b"] == b), None)
+            a, b = Path(a), diary.where(b, rows)
             if b.exists() and not a.exists():
                 a.parent.mkdir(parents=True, exist_ok=True)
-                M._mv(b, a)
+                P.move_file(b, a)
+                E._nb().moved(b, a)
+                diary.note(diary.new_op("undone"), "undone", b, a, of=op)
                 back += 1
                 made_dirs.add(b.parent)
         for (a, keep), made in zip(reversed(log["originals"]), reversed(log["made"])):
-            a, keep, made = Path(a), Path(keep), Path(made)
+            op = next((r["op"] for r in rows if r["a"] == a and r["b"] == made), None)
+            a, keep, made = Path(a), Path(keep), diary.where(made, rows)
             if keep.exists() and not a.exists():
                 a.parent.mkdir(parents=True, exist_ok=True)
-                M._mv(keep, a)
+                P.move_file(keep, a)
                 back += 1
                 made_dirs |= {keep.parent, made.parent}
                 made.unlink(missing_ok=True)  # the copy we made; the original is back
+                diary.note(diary.new_op("undone"), "undone", made, a, of=op)
         for d in sorted(made_dirs, key=lambda p: -len(p.parts)):
             p = d
             while p not in (E.ROOT, originals_dir(), E.app_home(), E.app_home() / "Removed songs", E.set_aside_dir()) and \

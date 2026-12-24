@@ -50,11 +50,15 @@ def test_files_queues_and_lists(tmp_path, monkeypatch):
     assert r2["filed"] and r2["filed"][0].startswith("70's/Rock/")
 
 
-def test_library_is_md_heard_or_set():
+def test_library_is_every_song_but_a_new_download_on_its_way(monkeypatch):
+    """Andy's card 05:25 Dec 24: filed and split songs are in the Library, scanned or not."""
     import downloads as D
-    assert D.in_library("a", {"st": "done", "beats_by": "md_beat_this"}, {})
-    assert not D.in_library("a", {"st": "done", "beats_by": "beat_this"}, {})
-    assert D.in_library("a", {"st": "waiting"}, {"locked": True})
+    monkeypatch.setattr(D, "_split", lambda p, rel: rel == "new split")
+    new = {"new unsplit", "new split"}
+    assert D.in_library("old, never scanned", {"st": "waiting"}, {}, new)
+    assert D.in_library("new split", None, {}, new)
+    assert not D.in_library("new unsplit", None, {}, new)
+    assert D.in_library("new unsplit", None, {"locked": True}, new)
 
 
 def test_filing_off_lists_soulseek_files(tmp_path, monkeypatch):
