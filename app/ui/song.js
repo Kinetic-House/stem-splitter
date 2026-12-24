@@ -263,7 +263,7 @@ function buildTrack() {
     <div class="mut la-hint" title="${esc(kc.why)} · Keysh ${(+kc.conf).toFixed(2)} sure · ${Math.round(kc.share * 100)}% of the song · feels ${kc.major_p >= 0.5 ? 'major' : 'minor'} ${(+kc.major_p).toFixed(2)}">Space to listen · happy = major, sad = minor · Esc closes</div></div></div>` : '';
   const keybar = '';  // the song's question lives in the footer row (Andy 22:24: no empty strip, no jump)
   $('#track').innerHTML = `${keybar}${keypop}<div id="songbar">
-    <span class="sbside left"><span style="position:relative;display:inline-flex"><button class="settag off" id="lockbtn"></button><div id="chglist"></div></span><span class="nm" title="${esc(i.name)}">${esc(songTitle(i.name).replace(/^.*? - /, ''))}</span><button class="tb" id="nextbtn" title="Set &amp; next: set this song (only this song) and open the next one (Enter)">Set ›</button><span id="trslot" class="grp"></span>
+    <span class="sbside left"><span style="position:relative;display:inline-flex"><button class="settag off" id="lockbtn"></button><div id="chglist"></div></span><span class="nm" title="${esc(i.name)}">${sbNameHtml(i)}</span><button class="tb" id="nextbtn" title="Set &amp; next: set this song (only this song) and open the next one (Enter)">Set ›</button><span id="trslot" class="grp"></span>
     <span class="grp">
       ${i.key ? `<span style="position:relative;display:inline-flex"><button class="tb q ${keyAsk && !S.keyShut ? 'on' : ''}" id="keybtn" title="${kc ? 'Key used in names and tags. Click to see the key check and change it' : 'Key from the file name (Keysh has not read this song yet)'}" ${kc ? '' : 'disabled'}>${esc(i.key)}${mk.key_by_andy ? ' ✓' : ''}</button></span>` : ''}
       <span id="tempotxt" class="mut"></span>
@@ -958,8 +958,13 @@ function barsBeats(n) { // Andy: bars.beats, e.g. 10 beats = "2.2 bars", 64 beat
   const b = Math.max(0, Math.round(n)), br = Math.floor(b / barLen()), bt = b % barLen();
   return `${br}${bt ? '.' + bt : ''} bars`;
 }
+// Andy's card 14:51 Dec 24: the header names the song like a Library row, "Title · Artist" (title white, artist grey);
+// the file name's [Key BPM] tag never shows (key and tempo sit in the middle of the bar)
+function sbNameHtml(i) { const d = typeof libItem === 'function' ? libItem(i.rel) : null, n = songTitle(i.name || ''), cut = n.indexOf(' - ');
+  const a = (d && d.artist) || (cut > 0 ? n.slice(0, cut) : ''), t = (d && d.title) || (cut > 0 ? n.slice(cut + 3) : n);
+  return `<b>${esc(songTitle(t))}</b>${a ? `<span class="sart"> · ${esc(a)}</span>` : ''}`; }
 function songTitle(n) {
-  return n.replace(/\.(flac|wav)$/i, '').replace(/ \(ful\)$/, '').replace(/ - [A-G][#b]?m?$/, '').replace(/^[A-G][#b]?m? - (\d+(\.\d+)? - )?/, '').replace(/^\d+(\.\d+)?_[A-G][#b]?m? /, '');
+  return n.replace(/\.(flac|wav)$/i, '').replace(/ \(ful\)$/, '').replace(/ \[[A-G][#b]?m? \d{2,3}\]$/, '').replace(/ - [A-G][#b]?m?$/, '').replace(/^[A-G][#b]?m? - (\d+(\.\d+)? - )?/, '').replace(/^\d+(\.\d+)?_[A-G][#b]?m? /, '');
 }
 // Andy 01:49: a picked part, loop or fill lights up its stretch of the waveform and shows its length in the header
 function pickedSpan() {

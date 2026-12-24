@@ -91,7 +91,7 @@ function guessLine(g, x, H, name, on, y0) { g.save(); g.strokeStyle = tok('ink')
   g.font = `400 12px ${FONT}`; const tw = Math.ceil(g.measureText(name).width) + 12, top = 26;
   g.strokeStyle = on ? (tok('block-pick') || '#fff') : (tok('block-line') || '#111'); g.lineWidth = on ? 2 : 1;
   if (on) g.strokeRect(x + 1, top + 1, tw - 2, 16); else g.strokeRect(x + 0.5 - (x % 1 ? 0 : 0), top + 0.5, tw - 1, 17);
-  g.fillStyle = tok('guess-text') || '#9e9e9e'; g.textBaseline = 'middle'; g.fillText(name, x + 6, top + 9.5); g.restore(); }
+  g.fillStyle = tok('guess-text') || '#b0b0b0'; g.textBaseline = 'middle'; g.fillText(name, x + 6, top + 9.5); g.restore(); }
 const LABC = { drop: tok('mark-drop'), intro: tok('mark-intro'), section: tok('mark-section') }; // warp marker label colours (Andy 2026-12-11)
 // song parts (Andy 2026-12-13 18:23-18:58): every part start gets a named tab; the part after The One is the Section
 // The part types come from the server's one table (app/parttypes.py), put in the page as PART_TYPES: names in menu order,

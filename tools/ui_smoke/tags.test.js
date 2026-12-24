@@ -25,7 +25,7 @@ const URL = process.argv[2] || 'http://localhost:8771/', SHOTS = process.argv[3]
   ok('T1 columns: Status | Song · Artist | BPM Key Chords Genre Drums Time | Date Modified (no Era, Vocals)', t.head.join('|') === 'Status|Song · Artist|BPM|Key|Chords|Genre|Drums|Time|Date Modified', t.head);
   ok('T2 the tag block sits in the middle of the list, Date Modified at the right edge', Math.abs(t.mid - t.centre) < 12 && t.right - t.date < 20, t);
   ok('T3 keys and chords use real music signs (Bravura Text), stored text keeps #/b', /\u266F/.test(t.key) && /Bravura/.test(t.sgFont) && /\u266D/.test(t.pre), t);
-  ok('T4 minor key = red edge; chords one box per part in its colour (Verse 2 = verse), numbers with ♭ on hover', /inset/.test(t.keyEdge) && t.chords.join('|') === 'A\u266Fm F\u266F G\u266F|A\u266Fm G\u266F' && t.chordTip[0] === 'Chorus \u00B7 1-\u266D6-\u266D7\nA#m F# G#' && t.chordEdge[1] !== t.chordEdge[0] && /inset/.test(t.chordEdge[1]), t);
+  ok('T4 minor key = red edge; chords one box per part in its colour (Verse 2 = verse), numbers with ♭ on hover', /inset/.test(t.keyEdge) && t.chords.join('|') === 'A\u266Fm F\u266F G\u266F|A\u266Fm G\u266F' && t.chordTip.every((x) => !x) && t.chordEdge[1] !== t.chordEdge[0] && /inset/.test(t.chordEdge[1]), t);
   ok('T5 Genre has its edge, BPM and Drums plain boxes, Time plain words', /inset/.test(t.genreEdge) && (t.bpmEdge === 'none' || !/inset/.test(t.bpmEdge)) && t.drums === 'Hip-hop' && t.time && !t.timeBox, t);
   // ▶ always there, lit on hover, pause while playing
   const pl = await p.evaluate(() => { const rows = [...document.querySelectorAll('#tray .lrow[data-rel]')], b = rows[3].querySelector('.pvplay');
@@ -68,6 +68,15 @@ const URL = process.argv[2] || 'http://localhost:8771/', SHOTS = process.argv[3]
   const lb0 = await p.evaluate(() => document.querySelector('#tray .lbody').scrollTop); await p.mouse.wheel(0, 300); await p.waitForTimeout(400);
   const lb1 = await p.evaluate(() => document.querySelector('#tray .lbody').scrollTop);
   ok('T12b up/down over Chords still scrolls the list', lb1 >= lb0 && (lb1 > lb0 || await p.evaluate(() => { const b = document.querySelector('#tray .lbody'); return b.scrollHeight <= b.clientHeight; })), [lb0, lb1]);
+  // T13 hover a chord box: a card with 4 chords to a row and each number under its chord
+  await p.click('[data-rp="home"]'); await p.waitForTimeout(400);
+  await p.evaluate(() => { const l = S.lib[0]; l.key = 'A#m'; l.cparts = [{ n: 'Chorus', c: 'A#m7 A#m7 D#m7 G#maj7 F#7 A#m7', num: '1-4' }]; S.trayKey = null; renderTray(); });
+  await p.waitForTimeout(300); await p.hover('#tray .lrow[data-rel] .c-chords .tg'); await p.waitForTimeout(300);
+  const hv = await p.evaluate(() => { const c = document.querySelector('.chcard'); if (!c) return null; const cs = [...c.querySelectorAll('.chc')];
+    return { n: cs.length, nums: cs.map((x) => x.querySelector('i').textContent), order: cs.every((x) => x.children[0].tagName === 'I' && x.children[1].tagName === 'B' && x.children[2] && x.children[2].tagName === 'svg'), lit: cs[0].querySelectorAll('svg rect.on').length, cols: new Set(cs.map((x) => Math.round(x.getBoundingClientRect().top))).size, head: c.querySelector('.cht').textContent, nameColour: getComputedStyle(c.querySelector('.cht span')).color, keyColour: getComputedStyle(c.querySelector('.cht')).color }; });
+  ok('T13 hover card: chords 4 to a row, number under each chord (key A♯m: A♯m7=i, D♯m7=iv, G♯maj7=♭VII, F♯7=♭VI)', hv && hv.n === 6 && hv.order && hv.lit >= 4 && hv.cols === 2 && hv.nums.join(',') === 'i,i,iv,\u266DVII,\u266DVI,i' && /Chorus/.test(hv.head) && hv.nameColour && hv.nameColour !== hv.keyColour, hv);
+  await p.mouse.move(5, 400); await p.waitForTimeout(200);
+  ok('T13b the card goes when the mouse leaves', await p.evaluate(() => !document.querySelector('.chcard')));
   ok('T11 no page errors', !errs.length, errs);
   console.log(`${pass} passed, ${fail} failed`); await b.close(); process.exit(fail ? 1 : 0);
 })();

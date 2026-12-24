@@ -291,6 +291,7 @@ function tipOver(e) { const i = tipFind(e.target);
   if (i === tipEl) { if (i && i.hasAttribute('title')) { i.dataset.ttl = i.title; i.removeAttribute('title'); if (tipTimer === 0 && $('#tipbox').style.display === 'block') tipShow(i); } return; }  // its title changed while hovered
   tipHide(); if (!i || i.closest('#tipbox')) return; tipEl = i;
   if (i.hasAttribute('title')) { i.dataset.ttl = i.title; i.removeAttribute('title'); }
+  if (i.dataset.card) return;  // the chord card (songlist.js) is its own black box: no second box on top
   const at = i.dataset.gtip ? e.target : i;
   if (i.dataset.gtip || i.classList.contains('tipi') || i.classList.contains('tq')) tipShow(i, at);
   else tipTimer = setTimeout(() => { tipTimer = 0; if (tipEl === i) tipShow(i); }, TIP_WAIT); }
