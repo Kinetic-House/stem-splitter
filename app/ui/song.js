@@ -794,6 +794,12 @@ function onWaveHover(e) {
     && !S.warp.some((m) => Math.abs(m[0] - S.cursor) < 0.05)) g = { t: secAt(S.cursor), plus: true };
   if ((g && g.t) !== (S.ghost && S.ghost.t) || !!(g && g.plus) !== !!(S.ghost && S.ghost.plus)) { S.ghost = g; if (g && g.plus) cv.title = 'Add a warp marker at the play point'; draw(); }
 }
+// Andy 20:41 UTC Dec 24: right-click any warp marker > "Delete all warp markers" (Bar 1 and the last two stay, like deleting one by one; ⌘Z undoes)
+function delAllWarpItem() {
+  if (!S.warp) return null; const n = S.warp.length, keep = (m, i) => m[0] === 0 || i >= n - 2 || handHidden(m), gone = S.warp.filter((m, i) => !keep(m, i)).length;
+  if (!gone) return null;
+  return [`Delete all warp markers (${gone})`, () => { if (isLocked()) return toast(VER_MSG, 3000, VER_TIP); partUndo(); S.warp = S.warp.filter(keep); S.wmulti = []; S.edit.markers = true; S.dirty = true; S.sel = 'drop'; buildTrack(); draw(); updateHdr(); toast(`Deleted ${gone} warp marker${gone > 1 ? 's' : ''}`, 2500, '⌘Z undoes'); }];
+}
 // right-click a warp marker: its label menu; anywhere else on the waveform: the type box
 function onWaveMenu(e) {
   e.preventDefault(); const cv = $('#cv'), r = cv.getBoundingClientRect(), x = e.clientX - r.left;
@@ -806,6 +812,7 @@ function onWaveMenu(e) {
     items.push([dot(null) + sw('#f3b166') + 'None (regular warp marker)', none], [dot('drop') + sw(LABC.drop) + 'Bar 1', () => { set111(k); autoGrid(); }]);
     if (M().intro_time != null && Math.abs(S.warp[k][1] - +M().intro_time) < 0.005 && introOff()) items.push(['↔ Put the Intro on a 1 (⌘Z undoes)', introFix]);
     if (typeof handOn === 'function' && handOn()) items.push([`This is a 1 (the grid fixes from here at ${Math.round(handGridBpm())} BPM)`, () => handThisIsOne(k)]);  // Andy's card 05:28 Dec 21
+    { const d = delAllWarpItem(); if (d) items.push(null, d); }  // Andy Dec 24: right-click any warp marker > delete them all
     return showCtx(items, e);  // Andy 22:17 Dec 17: no notes on warp markers
   }
   // Andy 22:20 Dec 17: no waveform menu. A right-click is the ⌘R type box for the stem's bar under the mouse;
