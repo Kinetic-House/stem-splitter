@@ -32,6 +32,7 @@ node "$HERE/undo.test.js" "http://localhost:$PORT/" || rc=1  # one Undo list in 
 node "$HERE/footer.test.js" "http://localhost:$PORT/" "${SHOTS:-$SB/shots}" || rc=1  # the footer: notes left, progress centre, ⚠ N + History right (Andy 2026-12-23)
 node "$HERE/busy.test.js" "http://localhost:$PORT/" "${SHOTS:-$SB/shots}" || rc=1  # one busy sign while the app loads or works (Andy 2026-12-20)
 node "$HERE/moving.test.js" "http://localhost:$PORT/" || rc=1  # quick moves: kept folder list, arrows, hover-ready rows (Andy 2026-12-22)
+node "$HERE/playrow.test.js" "http://localhost:$PORT/" || rc=1  # one player: a row plays at once, the waveform takes over (Andy 2026-12-24)
 node "$HERE/popups.test.js" "http://localhost:$PORT/" || rc=1  # every question in the dark box, no old words (Andy 2026-12-20)
 node "$HERE/tags.test.js" "http://localhost:$PORT/" "${SHOTS:-$SB/shots}" || rc=1  # one song list, Live-tag boxes (Andy 2026-12-24)
 node "$HERE/search.test.js" "http://localhost:$PORT/" "${SHOTS:-$SB/shots}" || rc=1  # search box dead centre of the window (Andy 2026-12-24)

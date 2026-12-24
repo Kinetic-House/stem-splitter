@@ -98,7 +98,7 @@ const slPlayHtml = (rel, title) => rel ? `<button class="pvplay" data-pvplay="${
 const slSongHtml = (title, artist, tip) => `<span class="c-song"${tip ? ` title="${esc(tip)}"` : ''}><b>${esc(title || '')}</b>${artist ? `<span class="sart"> · ${esc(artist)}</span>` : ''}</span>`;
 // one whole row for Downloads and Exports (the Library builds its own in tray.js libRowHtml, same cells)
 function slRowHtml(o) {
-  return `<div class="lrow ${o.cls || ''} ${o.rel && S.pv && S.pv.rel === o.rel && !S.pv.a.ended ? 'pvrow' : ''}" ${o.attrs || ''}${o.rel ? ` data-pvrow="${esc(o.rel)}"` : ''}><span class="pkmark" aria-hidden="true"></span>`
+  return `<div class="lrow ${o.cls || ''} ${o.rel && typeof pvNow === 'function' && pvNow() === o.rel ? 'pvrow' : ''}" ${o.attrs || ''}${o.rel ? ` data-pvrow="${esc(o.rel)}"` : ''}><span class="pkmark" aria-hidden="true"></span>`
     + `<span class="c-status ${o.stCls || ''}"${o.stTip ? ` title="${esc(o.stTip)}"` : ''}>${esc(o.status)}</span>`
     + `<span class="pvc">${o.play ? slPlayHtml(o.rel, o.title) : ''}</span>${slSongHtml(o.title, o.artist, o.songTip)}${slTagsHtml(o.d, o.rel)}`
     + `<span class="c-spare"></span><span class="c-date"${o.dateTip ? ` title="${esc(o.dateTip)}"` : ''}>${esc(finderDate(o.mtime))}</span></div>`; }
@@ -121,5 +121,6 @@ function slViewInit(el, tab, rerender) {
   });
   // the ▶ on Downloads and Exports rows (the Library's is in playback.js)
   el.addEventListener('click', (e) => { const b = e.target.closest('.pvplay[data-pvplay]'); if (!b || typeof pvPlay !== 'function') return; e.stopImmediatePropagation(); const rel = b.dataset.pvplay;
-    if (S.pv && S.pv.rel === rel && !S.pv.a.paused) return pvStop(); pvPlay(rel, 'ful'); }, true);
+    if (pvNow() === rel && (S.playing || !S.pv.a.paused)) { pvStop(); stop(); return; } if (tab !== 'downloads') return rowPlay(rel, 'ful');
+    const row = b.closest('[data-dlrel]'); if (row) return rowPlay(rel, 'ful', true); pvPlay(rel, 'ful'); }, true);  // a Downloads song that can't open yet only previews
 }
