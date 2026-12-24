@@ -3866,12 +3866,37 @@ def undo_rescan(stamp: str) -> dict:
     return {"n": len(back), "undone": stamp}
 
 
+BATCH_MAX = 40  # songs per batch when they come from song folders (one folder per song)
+
+
+def _batches(rels) -> list:
+    """[(folder, songs)] for a run. Songs in the old layout go by their folder. In the new layout (Era/Genre/.../Song/,
+    one folder per song, Andy Dec 23) that made every batch ONE song, so 4 listeners never had more than one song to
+    hear (Dec 24 overnight Scan: ~10 songs an hour). Those are grouped by Era/Genre instead, up to BATCH_MAX a batch,
+    and two songs with the same name never share one (their split links would clash)."""
+    out, open_ = [], {}
+    for r in rels:
+        p = rel_to_path(r)
+        if not in_song_folder(p):
+            key = p.parent
+        else:
+            parts = r.split("/")
+            key = rel_to_path("/".join(parts[:2])) if len(parts) > 3 else p.parent.parent
+        for b in open_.get(key, []):
+            if len(b[1]) < BATCH_MAX and base_name(p) not in b[2]:
+                break
+        else:
+            b = (key, [], set())
+            open_.setdefault(key, []).append(b)
+            out.append(b)
+        b[1].append(p)
+        b[2].add(base_name(p))
+    return [(k, songs) for k, songs, _ in out]
+
+
 def _run_batch(rels, answers):
     try:
-        by_folder = {}
-        for r in rels:
-            by_folder.setdefault(rel_to_path(r).parent, []).append(rel_to_path(r))
-        for folder, songs in by_folder.items():
+        for folder, songs in _batches(rels):
             if JOB.get("stop"):
                 break
             _batch_folder(folder, songs, answers)
