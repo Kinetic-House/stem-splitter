@@ -12,7 +12,7 @@ async function loadTree(reread) {
     return open;
   }
   const t = await fresh; localStorage.setItem('stemapp.tree', JSON.stringify(t)); treeTake(t);
-  if (!t.online) return;
+  if (!t.online) { S.libLoading = false; S.trayKey = null; renderTray(); return; }
   renderTree(); await openFolder(S.folder);
 }
 function treeTake(t) { S.tree = t.folders; S.online = t.online; S.rootName = t.root;
@@ -59,7 +59,16 @@ async function openFolder(rel) {
   if (kept) setTimeout(openTopSong, 0);
   // Andy 22:33 Dec 22 (speed): the hidden file list (#files, never shown) is no longer read: it held up the song list 0.1-3.3 s a folder
   S.files = []; renderFiles();
-  if (rel != null) { try { await libFetch(rel, () => { if (S.folder === rel && S.libLoading) { S.libLoading = false; listChanged(); renderTray(); } }); } catch (x) { status(x.message); } }
+  // Andy 14:21 Dec 24 ("why isnt my library showing"): one failed read (app busy or restarting) left the list empty for good,
+  // saying "No songs waiting". Now a failed read says so and tries again by itself until it comes (1, 2, 4, 8, then every 15 s).
+  S.libErr = null;
+  if (rel != null) for (let t = 0; S.folder === rel; t++) {
+    try { await libFetch(rel, () => { if (S.folder === rel && S.libLoading) { S.libLoading = false; listChanged(); renderTray(); } }); if (S.folder === rel) S.libErr = null; break; }
+    catch (x) { if (S.folder !== rel) break; const wait = [1, 2, 4, 8, 15][Math.min(t, 4)];
+      S.libErr = `Couldn't read the song list (${x.message || 'no answer'}). Trying again in ${wait} s…`; S.libLoading = false; S.trayKey = null; listChanged(); renderTray();
+      await new Promise((f) => setTimeout(f, wait * 1000)); if (S.folder !== rel) break;
+      S.libErr = null; S.libLoading = !(S.lib || []).length; S.trayKey = null; renderTray(); } }
+  if (S.folder !== rel) return;  // another folder was opened while this one was still trying
   S.libLoading = false; listChanged(); renderTray();
   if (S.folder === rel) setTimeout(openTopSong, 0);  // after the start-up reopen of his last song (shell.js), which wins
   setTimeout(libWarm, 1500);
