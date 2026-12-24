@@ -6,8 +6,8 @@ const URL = process.argv[2] || 'http://localhost:8771/', SHOTS = process.argv[3]
 (async () => { const b = await chromium.launch(), p = await (await b.newContext({ viewport: { width: +(process.env.VW || 1440), height: +(process.env.VH || 780) }, deviceScaleFactor: SHOTS ? 2 : 1 })).newPage(); const errs = []; p.on('pageerror', (e) => errs.push(e.message));
   await p.goto(URL); await p.evaluate(() => localStorage.clear()); await p.reload(); await p.waitForTimeout(3000);
   let pass = 0, fail = 0; const ok = (n, c, x) => { if (c) pass++; else fail++; console.log((c ? 'ok   ' : 'FAIL ') + n + (c ? '' : '  ' + JSON.stringify(x))); };
-  const tabs = await p.$$eval('#rphd [data-rp]', (bs) => bs.map((x) => x.textContent.trim()).join('|'));
-  ok('W1 three word tabs: Downloads | Library | Exports', tabs === 'Downloads|Library|Exports', tabs);
+  const tabs = await p.$$eval('#rphd [data-rp]', (bs) => bs.map((x) => x.getAttribute('aria-label')).join('|'));
+  ok('W1 three icon tabs (word on hover): Downloads | Library | Exports', tabs === 'Downloads|Library|Exports', tabs);
   await p.click('#rphd [data-rp=downloads]'); await p.waitForTimeout(2500);
   // Andy's grill Dec 24 00:56-02:16 (thread "Design a look for Ableton tag values"): the same columns on every tab:
   // Status | ▶ | Song · Artist | BPM Key Chords Genre Drums Time | Date Modified
@@ -67,7 +67,7 @@ const URL = process.argv[2] || 'http://localhost:8771/', SHOTS = process.argv[3]
     S.lib[0].locked = false; window.fetch = was; return { unset, sent, rel }; });
   ok('W14 dropping on the Exports tab sends a set song to Live; an unset one says "Set it first"', !drop.unset.sent && /Set it first/.test(drop.unset.msg) && drop.sent && drop.sent.rels[0] === drop.rel, drop);
   await p.click('#rppref'); await p.waitForTimeout(300); await p.click('#ctx button:has-text("Lab")'); await p.waitForTimeout(1500);
-  const lab = await p.evaluate(() => ({ panel: S.panel, tabs: [...document.querySelectorAll('#rphd [data-rp]')].map((x) => x.textContent.trim()).join('|') }));
+  const lab = await p.evaluate(() => ({ panel: S.panel, tabs: [...document.querySelectorAll('#rphd [data-rp]')].map((x) => x.getAttribute('aria-label')).join('|') }));
   ok('W10 Lab opens from the ⋯ menu and shows as a fourth tab while open', lab.panel === 'tests' && lab.tabs === 'Downloads|Library|Exports|Lab', lab);
   // Andy 04:24 Dec 23: with filing off, a file Soulseek finished stays put and shows as Processing ("filing is off")
   await p.evaluate(() => setTab('downloads')); await p.waitForTimeout(800);

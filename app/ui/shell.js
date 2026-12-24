@@ -284,8 +284,9 @@ function shellRender(force) {
 // the right panel's header and top half (the bottom half is the song rack: rack.js)
 // Andy 02:52 Dec 23: three word tabs, Downloads | Library | Exports; Lab opens from the ⋯ menu and shows as a fourth
 // tab only while it is open
-function rpTabsHtml() { const t = [['downloads', 'Downloads'], ['home', 'Library'], ['export', 'Exports']].concat(S.panel === 'tests' ? [['tests', 'Lab']] : []);
-  return t.map(([k, l]) => `<button data-rp="${k}" role="tab" title="${l}${k === 'tests' ? ' (opened from ⋯)' : ''}">${l}</button>`).join(''); }
+// Andy 14:28 Dec 24: the three tabs are icons (tray-in arrow, shelf, tray-out arrow); the word shows on hover
+function rpTabsHtml() { const t = [['downloads', 'Downloads', 'dl', '⌘1'], ['home', 'Library', 'lib', '⌘2'], ['export', 'Exports', 'exp', '⌘3']].concat(S.panel === 'tests' ? [['tests', 'Lab', 'tests', '']] : []);
+  return t.map(([k, l, i, key]) => `<button data-rp="${k}" role="tab" aria-label="${l}" title="${l}${key ? ' (' + key + ')' : ''}${k === 'tests' ? ' (opened from ⋯)' : ''}">${ic(i, 16)}</button>`).join(''); }
 function rpRender(force) {
   const rp = $('#rpanel'); if (!rp) return; stripRender(); const run = S.job && S.job.running, learn = S.tab === 'learn';
   const tabs = rp.querySelector('.rptabs'), th = rpTabsHtml(); if (tabs && tabs.dataset.h !== th) { tabs.dataset.h = th; tabs.innerHTML = th; }
