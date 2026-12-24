@@ -3656,17 +3656,48 @@ SCAN_VERSION = 2
 SIG_KEYS = ("markerEvery", "driftMs", "offDrumsMs")  # the Preferences > Scan settings that change a scan's result
 
 
-def scan_sig(p: Path) -> str:
-    """The Scan settings a song was scanned with (its folder's preset numbers and Preferences > Scan values)."""
-    import hashlib
-    s = settings(p.parent)
+_SCAN_SIG: dict = {}
+_SETTINGS_RAW: dict = {"k": None, "v": {}}
+
+
+def _settings_stamp():
     try:
-        name = (s.get("folder_tuning") or {}).get(path_to_rel(p.parent))
+        st = (STATE / "settings.json").stat()
+        return (st.st_mtime_ns, st.st_size)
+    except OSError:
+        return None
+
+
+def _settings_raw() -> dict:
+    """settings.json as read, kept until the file changes. READ ONLY: callers must not change what it returns."""
+    k = _settings_stamp()
+    if _SETTINGS_RAW["k"] != k or k is None:
+        _SETTINGS_RAW.update(k=k, v=_read(STATE / "settings.json", {}))
+    return _SETTINGS_RAW["v"]
+
+
+def scan_sig(p: Path) -> str:
+    """The Scan settings a song was scanned with (its folder's preset numbers and Preferences > Scan values).
+    Andy 17:40 Dec 24 (Library list took 2-3 min): the Library asks this for every finished song, and each answer
+    read and parsed the 2.3 MB settings.json twice (77 of 145 s). The answer only changes with settings.json and the
+    folder's preset name, so it is worked out once per preset until the file changes."""
+    import hashlib
+    try:
+        name = (_settings_raw().get("folder_tuning") or {}).get(path_to_rel(p.parent))
     except ValueError:
         name = None
+    key = (_settings_stamp(), name)
+    hit = _SCAN_SIG.get(key)
+    if hit is not None and key[0] is not None:
+        return hit
+    s = settings(p.parent)
     tun = {k: v for k, v in (((s.get("tunings") or {}).get(name) or {}) if name else (s.get("tuning") or {})).items() if k != "settings"}
     blob = json.dumps([groove_params(), tun, {k: s.get(k) for k in SIG_KEYS}], sort_keys=True, default=str)
-    return hashlib.sha1(blob.encode()).hexdigest()[:12]
+    out = hashlib.sha1(blob.encode()).hexdigest()[:12]
+    if len(_SCAN_SIG) > 200:
+        _SCAN_SIG.clear()
+    _SCAN_SIG[key] = out
+    return out
 
 
 def keeps(rel: str, m: dict, x: dict, ans: dict, ck: dict) -> bool:
