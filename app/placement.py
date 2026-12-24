@@ -81,10 +81,98 @@ def _secs(song: Path) -> float | None:
         return None
 
 
-def facts(song: Path, online: bool, cache: dict, folder: dict | None = None, prefer_tags: bool = False) -> dict:
+# ---- year sources (architecture review Dec 24, idea 6; Andy "build 6"). The online lookups, in Andy's Dec 23 order:
+# saved answers > the sound (AcoustID) > Discogs > Deezer > MusicBrainz as a last try. Each one reads and fills the
+# same notes (c: artist, title, album, ay = album's year, mb = a real source's answer, years = every year found).
+# The file's own info and album-mates (before these) need no lookup. Settings › Downloads switches take one off the
+# list; adding a source is one function and one line in YEAR_SOURCES.
+
+def _saved(c: dict):
+    """Answers MusicBrainz gave on an earlier run: free."""
+    hit = C.cached_lookup(c["artist"], C.lookup_title(c["title"]), c["t"].get("musicbrainz_trackid", ""), c["cache"])
+    if hit and hit.get("year"):
+        c["mb"] = hit
+        c["years"]["MusicBrainz"] = hit["year"]
+        if c["album"]:
+            c["ay"] = c["cache"].get(f"album|{C._norm(c['artist'])}|{C._norm(c['album'])}")
+            c["years"]["album's first year"] = c["ay"]
+
+
+def _acoustid(c: dict):
+    """Who the recording is by its sound, and when it first came out (quietly nothing without fpcalc and a key)."""
+    fp = None if c["mb"] else C.fingerprint(c["song"], c["cache"])
+    c["fp"] = fp
+    if not fp:
+        return
+    if c["name_from"] == "file name" or C._norm(fp["artist"]) != C._norm(c["artist"]):
+        if not c["differs"] and c["name_from"] == "file name":
+            c["name_artist"], c["name_title"], c["differs"] = c["artist"], c["title"], True
+        c["artist"], c["title"], c["name_from"] = fp["artist"], fp["title"], "sound (AcoustID)"
+    if fp.get("year"):
+        c["mb"] = {"year": fp["year"], "album": None if fp.get("single") else fp.get("album")}
+    c["years"]["AcoustID"] = fp.get("year")
+    if c["album"] is None and fp.get("album"):
+        c["album"], c["ay"] = fp["album"], fp.get("album_year")
+    elif c["album"] and fp.get("album") and C._norm(fp["album"]) == C._norm(c["album"]):
+        c["ay"] = fp.get("album_year")
+        c["years"]["album's first year"] = c["ay"]
+    elif c["album"] is None and fp.get("single"):
+        c["album"] = "Singles"
+
+
+def _discogs(c: dict):
+    """Original pressings (vinyl-era, white labels); counts as a real source."""
+    if c["mb"]:
+        return
+    dg = C.discogs_lookup(c["artist"], C.lookup_title(c["title"]), c["cache"])
+    if dg:
+        c["years"]["Discogs"] = dg["year"]
+        c["mb"] = {"year": dg["year"], "album": dg["album"]}
+        if c["album"] is None:
+            c["album"] = "Singles" if dg["single"] or not dg["album"] else dg["album"]
+            c["ay"] = None if c["album"] == "Singles" else dg["year"]
+
+
+def _deezer(c: dict):
+    if c["mb"]:
+        return
+    dz = C.deezer_lookup(c["artist"], C.lookup_title(c["title"]), _secs(c["song"]), c["cache"])
+    if dz:
+        c["years"]["Deezer"] = dz["year"]
+        if c["album"] is None:
+            c["album"] = "Singles" if dz["single"] else dz["album"]
+            c["ay"] = None if dz["single"] else dz["year"]
+
+
+def _musicbrainz(c: dict):
+    """Only when nothing but Deezer (or nothing) knew a year (Andy Dec 23 15:48: MusicBrainz is slow)."""
+    if c["mb"] or any(v for k, v in c["years"].items() if k != "Deezer"):
+        return
+    got = C.lookup(c["artist"], C.lookup_title(c["title"]), (c["fp"] or {}).get("mbid") or c["t"].get("musicbrainz_trackid", ""), c["cache"])
+    if got:
+        c["mb"] = got
+        c["years"]["MusicBrainz"] = got.get("year")
+
+
+# (name, Settings switch or None, look): walked top to bottom
+YEAR_SOURCES = [("saved answers", None, _saved), ("AcoustID", None, _acoustid), ("Discogs", "lookDiscogs", _discogs),
+                ("Deezer", "lookDeezer", _deezer), ("MusicBrainz", None, _musicbrainz)]
+
+
+def year_sources(settings: dict | None = None) -> list:
+    """The year sources in order, minus the ones switched Off in Settings › Downloads (settings=None: the tools'
+    own off list, catalog.LOOKUP_OFF)."""
+    if settings is None:
+        return [s for s in YEAR_SOURCES if s[0].lower() not in C.LOOKUP_OFF]
+    return [s for s in YEAR_SOURCES if not (s[1] and settings.get(s[1]) == "Off")]
+
+
+def facts(song: Path, online: bool, cache: dict, folder: dict | None = None, prefer_tags: bool = False,
+          sources: list | None = None) -> dict:
     """Where a song goes. Year = the EARLIEST of every year we can find (the file's original-date tag, the year its
     album first came out, MusicBrainz's first release of the recording, the file's date): a reissue's year is
-    always later than the song's, so the smallest one is the song's own."""
+    always later than the song's, so the smallest one is the song's own. The online lookups are the year sources
+    list (year_sources(), in Andy's order); sources=None walks all of them that aren't switched off."""
     name = E.parse_song_name(song.stem)
     artist, title = (name.get("artist") or "").strip(), (name.get("title") or song.stem).strip()
     t = C.tags(song) if prefer_tags else _song_tags(song)
@@ -104,7 +192,7 @@ def facts(song: Path, online: bool, cache: dict, folder: dict | None = None, pre
     years = {"file info": C.first_year_tag(t)}
     if not comp:
         years["file date"] = C._year(t.get("date") or t.get("year"))
-    mb, ay = None, None
+    ay = None
     # Andy's Q2 rule (Dec 23): the file's ORIGINAL-date tag first, MusicBrainz only when it's missing. Songs whose
     # file already has its original year and album skip the slow lookups (MusicBrainz is 1 request a second).
     known = bool(years["file info"]) and bool(album) and name_from == "file info"
@@ -115,51 +203,14 @@ def facts(song: Path, online: bool, cache: dict, folder: dict | None = None, pre
         ay = cache[akey]
         years["album's first year"] = ay
         known = True
+    c = {"song": song, "t": t, "cache": cache, "artist": artist, "title": title, "name_from": name_from,
+         "name_artist": name_artist, "name_title": name_title, "differs": differs, "album": album, "ay": ay,
+         "mb": None, "fp": None, "years": years}
     if online and not known:
-        # Andy Dec 23 15:42: "can we use something other than musicbrainz?" -> the sound (AcoustID, whose answer has
-        # the release dates) and Deezer first; MusicBrainz only as a quick last try when neither gave a year.
-        hit = C.cached_lookup(artist, C.lookup_title(title), t.get("musicbrainz_trackid", ""), cache)
-        if hit and hit.get("year"):  # answered by MusicBrainz on an earlier run: free
-            mb = hit
-            years["MusicBrainz"] = hit["year"]
-            if album:
-                ay = cache.get(f"album|{C._norm(artist)}|{C._norm(album)}")
-                years["album's first year"] = ay
-        fp = None if mb else C.fingerprint(song, cache)
-        if fp:
-            if name_from == "file name" or C._norm(fp["artist"]) != C._norm(artist):
-                if not differs and name_from == "file name":
-                    name_artist, name_title, differs = artist, title, True
-                artist, title, name_from = fp["artist"], fp["title"], "sound (AcoustID)"
-            if fp.get("year"):
-                mb = {"year": fp["year"], "album": None if fp.get("single") else fp.get("album")}
-            years["AcoustID"] = fp.get("year")
-            if album is None and fp.get("album"):
-                album, ay = fp["album"], fp.get("album_year")
-            elif album and fp.get("album") and C._norm(fp["album"]) == C._norm(album):
-                ay = fp.get("album_year")
-                years["album's first year"] = ay
-            elif album is None and fp.get("single"):
-                album = "Singles"
-        if not mb:  # Discogs: original pressings (vinyl-era, white labels); counts as a real source
-            dg = C.discogs_lookup(artist, C.lookup_title(title), cache)
-            if dg:
-                years["Discogs"] = dg["year"]
-                mb = {"year": dg["year"], "album": dg["album"]}
-                if album is None:
-                    album = "Singles" if dg["single"] or not dg["album"] else dg["album"]
-                    ay = None if album == "Singles" else dg["year"]
-        dz = None if mb else C.deezer_lookup(artist, C.lookup_title(title), _secs(song), cache)
-        if dz:
-            years["Deezer"] = dz["year"]
-            if album is None:
-                album = "Singles" if dz["single"] else dz["album"]
-                ay = None if dz["single"] else dz["year"]
-        if not mb and not any(v for k, v in years.items() if k != "Deezer"):  # nothing but Deezer (or nothing): MusicBrainz
-            got = C.lookup(artist, C.lookup_title(title), (fp or {}).get("mbid") or t.get("musicbrainz_trackid", ""), cache)
-            if got:
-                mb = got
-                years["MusicBrainz"] = got.get("year")
+        for _name, _setting, look in (year_sources() if sources is None else sources):
+            look(c)
+    artist, title, name_from, album, ay, mb = c["artist"], c["title"], c["name_from"], c["album"], c["ay"], c["mb"]
+    name_artist, name_title, differs = c["name_artist"], c["name_title"], c["differs"]
     if akey and ay and not cache.get(akey):
         cache[akey] = ay
     found = {k: v for k, v in years.items() if v}
@@ -378,12 +429,12 @@ def no_year_rule(f: dict, electronic: bool):
     return f
 
 
-def for_download(p: Path, t: dict, genre: dict, online: bool, cache: dict, allowed=None) -> dict:
+def for_download(p: Path, t: dict, genre: dict, online: bool, cache: dict, allowed=None, sources: list | None = None) -> dict:
     """The facts for a new download (Downloads filing), genre already picked ({"genre", "styles"}). Its file info
     wins over its name. Remix: "Remixer - Song", filed under the remixer, Singles, in the remix's own year (Andy's
     grill Dec 23). A genre Andy took off his list leaves "genre" empty (he picks one). Tempo and key come from the
     file info only (a download has no warp yet)."""
-    f = facts(p, online, cache, folder={**genre, "decade": None}, prefer_tags=True)
+    f = facts(p, online, cache, folder={**genre, "decade": None}, prefer_tags=True, sources=sources)
     import stepset
     rx = C.remix_of(f.get("title") or t.get("title") or "") if stepset.on("remixRule") else None  # Settings › Rename and file
     if rx:
