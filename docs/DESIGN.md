@@ -382,7 +382,7 @@ Andy (thread "Tidy the app's lines, edges and order"), one card each:
 
 ## 20. Sleeker edges (2026-12-17)
 Andy (thread "Make the app's panel edges sleeker"), one card each:
-- **Small buttons and fields have no outline:** the gear, folder and Export corner buttons, Preferences dropdowns and fields, the option buttons and help circles are filled cells (`--tool-cell`, hover `--tool-cell-hover`) like the song bar's Live toolbar cells. A field shows a white edge only while you type in it. Menus and pop-ups keep their box edge and shadow (section 8).
+- **Small buttons and fields have no outline:** the ⋯ menu, folder and Export corner buttons, Preferences dropdowns and fields, the option buttons and help circles are filled cells (`--tool-cell`, hover `--tool-cell-hover`) like the song bar's Live toolbar cells. A field shows a white edge only while you type in it. Menus and pop-ups keep their box edge and shadow (section 8).
 - **Folder rows line up with song rows:** a line under the Home / Tests / Export tabs, then a 22px FOLDER · SONGS heading like the song list's, so the first folder row and first song row start at the same height and every row line runs straight across. Folder rows are 30px (`--row-h`).
 - **Empty spots are plain darker boxes** (`--grey-850`, no edge): empty Song rack pads and Export's "Drop songs here" box. The dashed edge shows only while something is dragged over them.
 - The page behind every panel is one grey, `--gap` (the song-list column was darker).
