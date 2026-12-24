@@ -576,7 +576,18 @@ def _row_sig(p: Path, extra) -> tuple:
     return (sid, _mtime(nb._doc_file(sid)) if sid else None, _mtime(p), extra)
 
 
+_LIB_LOCK = threading.Lock()
+
+
 def library(rel: str, run: int | None = None):
+    """One song list (_library). Andy 17:40 Dec 24 ("its still taking long"): the server's start-up warm-up and a
+    reloaded page asked for the same whole-library list at once and both built it from scratch; now the second one
+    waits for the first and gets the kept answer."""
+    with _LIB_LOCK:
+        return _library(rel, run)
+
+
+def _library(rel: str, run: int | None = None):
     """Andy 2026-12-12: one song list per folder (subfolders included) with artist, title, key, BPM and tags.
     run: only that test run's songs (Andy 15:42 Dec 18, "load the 48": Check read all 4,068 to show them).
     Andy 17:54 Dec 20 ("make switching library lists feel faster"): the answer is kept. Nothing written since -> the
