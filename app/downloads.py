@@ -543,13 +543,26 @@ def _view_now() -> dict:
     return out
 
 
+_WAKE = threading.Event()
+
+
+def refresh() -> dict:
+    """Right-click the Downloads tab > Refresh (Andy 22:41 Dec 23): look at Soulseek's folder now, not in 15 s."""
+    _VIEW["at"] = 0.0
+    _WAKE.set()
+    view()
+    return {"ok": True}
+
+
 def start_loop():
-    """Andy 02:48 + 02:58 Dec 23: file on open, then each download about 30 s after Soulseek finishes it."""
+    """Andy 02:48 + 02:58 Dec 23 (again in the pipeline grill, 22:41): look at Soulseek's folder when the app opens,
+    then every EVERY s (a download is filed about 30 s after Soulseek finishes it), or at once on Refresh."""
     move_old_damaged()
     view()  # start working out the Downloads list now, so the tab is ready sooner
 
     def loop():
         while True:
+            _WAKE.clear()
             STATE["busy"] = True
             try:
                 if auto_on():
@@ -559,5 +572,5 @@ def start_loop():
                 STATE["error"] = str(e)
                 E._log(f"Downloads: look failed ({e})")
             STATE.update(busy=False, looked=time.time())
-            time.sleep(EVERY)
+            _WAKE.wait(EVERY)
     threading.Thread(target=loop, daemon=True).start()

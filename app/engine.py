@@ -2581,7 +2581,7 @@ def _save_song(rel: str, edit: dict):
         except Exception as e:  # noqa: BLE001
             _log(f"{song.name}: region learning skipped ({e})")
     ent = tray_row(rel, {})
-    flags_before = ent.get("flags") or []
+    flags_before = (ent.get("flags") or []) + (ent.get("notes") or [])
     if not edit.get("grid_only") and not edit.get("draft"):  # an instant grid rebuild isn't a confirm: the song stays in its pile
         tray_flags_clear(rel)  # audit Dec 15: nor is a Learn draft (Enter on a step, Esc, Skip, Leave open): it marked the song reviewed, so it left Learn for Export
     # Andy 2026-12-12: Save and Confirm change only this song; the Teach button makes it a lesson (tuning.teach)

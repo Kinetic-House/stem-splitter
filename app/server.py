@@ -484,6 +484,9 @@ class H(BaseHTTPRequestHandler):
                 self._json(keys.start(body.get("rels")))
             elif u.path == "/api/export-batch":
                 self._json(E.export_batch(body.get("rels")))
+            elif u.path == "/api/downloads/refresh":  # right-click the Downloads tab > Refresh
+                import downloads
+                self._json(downloads.refresh())
             elif u.path == "/api/downloads/genre":  # right-click a song under "Needs a genre"
                 import downloads
                 self._json(downloads.pick_genre(str(body["path"]), str(body["genre"])))

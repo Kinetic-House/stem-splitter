@@ -36,7 +36,7 @@ def topics_of(x: dict) -> list:
     got = set()
     if x.get("pile") == "nobeat":  # set aside: nothing to ask (Andy 05:43, a 17 s interlude got 4 questions)
         return []
-    for w in (x.get("pile_why") or []) + (x.get("flags") or []):
+    for w in (x.get("pile_why") or []) + (x.get("flags") or []) + (x.get("notes") or []):  # notes: no Problem mark, Check still asks (Dec 23)
         w = w.lower()
         if "12/8" in w or "in 4 or in 3" in w:
             got.add("meter")
@@ -596,7 +596,8 @@ def _retempo(rel: str) -> bool:
         shutil.copy2(asd, bk / f"{s.name}.{int(time.time())}.asd")
     E.write_full_warp(s, float(m["drop"]), half)
     x = E.tray_row(rel, {})
-    E.tray_update(rel, flags=[f for f in x.get("flags") or [] if "tempo" not in f.lower()])
+    E.tray_update(rel, flags=[f for f in x.get("flags") or [] if "tempo" not in f.lower()],
+                  notes=[f for f in x.get("notes") or [] if "tempo" not in f.lower()])
     return True
 
 
