@@ -12,10 +12,10 @@ const URL = process.argv[2] || 'http://localhost:8771/', SHOTS = process.argv[3]
   await p.click('#ctx button:has-text("Exported")'); await p.waitForTimeout(400);
   ok('S2 picking one puts it on top', /exported/i.test(await p.$eval('#tray .sthd', (e) => e.innerText)));
   await p.keyboard.press('Escape'); await p.mouse.click(700, 400); await p.waitForTimeout(200);
-  const hd = await p.$('#tray .sthd'), bx = await hd.boundingBox();
+  const hd = await p.$('[data-rp="home"]'), bx = await hd.boundingBox();
   await p.mouse.move(bx.x + 10, bx.y + 8); await p.waitForTimeout(150); await p.mouse.move(700, 400); await p.waitForTimeout(700);
-  ok('S3 a quick pass over Status opens nothing', await p.$eval('#ctx', (e) => e.style.display !== 'block'));
+  ok('S3 a quick pass over the Library tab opens nothing', await p.$eval('#ctx', (e) => e.style.display !== 'block'));
   await p.mouse.move(bx.x + 10, bx.y + 8); await p.waitForTimeout(800);
-  ok('S4 resting on Status for a beat opens the menu', await p.$eval('#ctx', (e) => e.style.display === 'block' && /Not scanned/.test(e.innerText)));
+  ok('S4 resting on the Library tab for a beat opens the menu', await p.$eval('#ctx', (e) => e.style.display === 'block' && /Not scanned/.test(e.innerText)));
   ok('S5 no page errors', !errs.length, errs);
   await b.close(); process.exit(fail ? 1 : 0); })();
