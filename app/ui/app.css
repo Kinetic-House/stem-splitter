@@ -885,7 +885,6 @@ svg.ic{flex:none;display:inline-block;vertical-align:-2px}
 /* Bar 1 (was the Groove, Andy 03:16-03:22 Dec 17): the outlined 1 on the bar numbers is its only handle; drag it */
 #ruler .bar1{position:absolute;top:0;bottom:0;z-index:1;cursor:ew-resize;background:var(--mark-drop);padding:0 5px 0 3px}  /* Andy 03:37 Dec 17: dark box the ruler's full height */
 #ruler .bar1 i{display:none}
-#ruler .tchg{position:absolute;top:0;bottom:0;z-index:1;padding:0 5px;background:var(--grey-750);border-left:2px solid var(--grey-0);color:var(--grey-0);font-size:11px;line-height:15px;white-space:nowrap;pointer-events:auto}  /* Andy 19:01 Dec 21: where the band really changes */
 #ruler .bar1 b{display:block;margin-top:1px;font-size:11px;line-height:13px;font-weight:400;color:var(--grey-0);white-space:nowrap}  /* same size and weight as the other bar numbers */
 #ruler .bar1:hover{background:var(--grey-700)}
 /* Andy 2026-12-17 (UI audit Q3, "tidy all of it"): every click spot at least 24px; underlined words are grey buttons */
