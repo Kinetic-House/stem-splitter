@@ -858,6 +858,9 @@ svg.ic{flex:none;display:inline-block;vertical-align:-2px}
 .rptabs button:hover{color:var(--grey-0);background:var(--grey-750)}
 .rptabs button.on,.rptabs button.on:hover{color:var(--grey-950);background:var(--grey-150)}
 .rptabs button.on::after{display:none}
+/* Andy 14:41 Dec 24: icons only, on the same size block as the word tabs (lots of room round the icon); the word shows on hover */
+.rptabs button{width:80px;padding:0}
+.rptabs button svg{width:16px;height:16px}
 #topbar,#rphd{background:var(--grey-800);border-bottom:0}
 #topbar{border-bottom:1px solid var(--line-panel)}/* Andy 02:18: the line under search comes back */
 .lhead,.lhead:hover{background:var(--grey-800)}.lhead+.lrow,.lhead+*>.lrow:first-child{border-top-color:transparent}
