@@ -121,7 +121,7 @@ const SL_DEG = ['1', 'b2', '2', 'b3', '3', '4', 'b5', '5', 'b6', '6', 'b7', '7']
 function chordNum(c, key) { const r = /^([A-G][#b]?)/.exec(c || ''), k = /^([A-G][#b]?)/.exec(key || ''); if (!r || !k || SL_PC[r[1]] == null || SL_PC[k[1]] == null) return '';
   return SL_DEG[((SL_PC[r[1]] - SL_PC[k[1]]) % 12 + 12) % 12].replace(/^b/, '\u266D'); }
 function slCardHtml(c) { const cs = String(c.c || '').split(/\s+/).filter(Boolean);
-  return `<div class="cht">${esc(c.n)}${c.n && c.k ? ' \u00B7 ' : ''}${c.k ? musicHtml(c.k) : ''}</div><div class="chg">${cs.map((x) => `<span class="chc"><b>${musicHtml(x)}</b><i>${esc(chordNum(x, c.k))}</i></span>`).join('')}</div>`; }
+  return `<div class="cht">${c.n ? `<span${c.t ? ` style="color:${c.t}"` : ''}>${esc(c.n)}</span>` : ''}${c.n && c.k ? ' \u00B7 ' : ''}${c.k ? musicHtml(c.k) : ''}</div><div class="chg">${cs.map((x) => `<span class="chc"><b>${musicHtml(x)}</b><i>${esc(chordNum(x, c.k))}</i></span>`).join('')}</div>`; }
 let slCard = null;
 function slCardHide() { if (slCard) { slCard.remove(); slCard = null; } }
 document.addEventListener('mouseover', (e) => { const b = e.target.closest && e.target.closest('.c-chords .tg[data-card]'); if (!b) return; if (b.contains(e.relatedTarget)) return; slCardHide();
@@ -144,7 +144,7 @@ function slTagsHtml(d, rel) { const x = typeof trayOf === 'function' && rel ? tr
   const key = d && d.key ? tagBox(musicHtml(d.key), /m$/.test(d.key) ? 'var(--key-minor)' : 'var(--key-major)', more.length ? `Changes key: ${[d.key].concat(more).join(' → ')}` : (/m$/.test(d.key) ? 'Minor key' : 'Major key')) : '';
   const parts = d && (d.cparts || []).length ? d.cparts : null;
   const num = (t) => String(t || '').replace(/b(?=\d)/g, '\u266D');
-  const chords = parts ? parts.map((p) => tagBox(musicHtml(chordCap(chordRow(p.c, p.num))), partTok(p.n), '', { n: p.n || '', c: p.c || '', k: d.key || '' })).join('')
+  const chords = parts ? parts.map((p) => tagBox(musicHtml(chordCap(chordRow(p.c, p.num))), partTok(p.n), '', { n: p.n || '', c: p.c || '', k: d.key || '', t: partTok(p.n) })).join('')
     : d && d.chords ? tagBox(musicHtml(chordCap(chordRow(d.chords, ''))), '', '', { n: d.family || '', c: d.chords, k: d.key || '' }) : '';
   const time = (x && x.feel === 'nobeat' ? FEELS.nobeat : x && x.time) || '';
   return `<span class="c-bpm">${d && d.bpm ? tagBox(String(Math.round(+d.bpm))) : ''}</span><span class="c-key">${key}</span>`
