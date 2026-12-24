@@ -7,18 +7,27 @@ import numpy as np
 
 import engine as E
 
+# his retrained head (tools/drum_model/head.py with his names), else the first one, trained on Google's Groove MIDI
+# Dataset alone (Gillick et al. 2019, CC BY 4.0) on Dec 24: 62% first guess, 81% top 3 on its held-out drummers
 HEAD = E.STATE / "drum-model" / "head.npz"
+FIRST = E.ROOT_REPO / "tools" / "drum_model" / "head-gmd.npz" if hasattr(E, "ROOT_REPO") else \
+    __import__("pathlib").Path(__file__).resolve().parents[1] / "tools" / "drum_model" / "head-gmd.npz"
 _H: dict = {}
 
 
+def _path():
+    return HEAD if HEAD.exists() else FIRST
+
+
 def on() -> bool:
-    return bool(E.settings().get("drumModel")) and HEAD.exists()
+    return bool(E.settings().get("drumModel")) and _path().exists()
 
 
 def head():
-    st = HEAD.stat().st_mtime
+    p = _path()
+    st = (str(p), p.stat().st_mtime)
     if _H.get("t") != st:
-        _H.update(t=st, h=Head(HEAD))
+        _H.update(t=st, h=Head(p))
     return _H["h"]
 
 
