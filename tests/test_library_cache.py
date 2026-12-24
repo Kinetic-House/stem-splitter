@@ -18,7 +18,7 @@ def test_list_kept_until_a_song_changes(drive, monkeypatch, tmp_path):
 
     class Heard(dict):  # every song heard by md_beat_this: the Library lists it (Andy Dec 23)
         def get(self, k, d=None):
-            return {"st": "done", "beats_by": "md_beat_this"}
+            return {"st": "done", "beats_by": "md_beat_this", "scan_v": E.SCAN_VERSION}  # by today's Scan (else: Old scan)
     monkeypatch.setattr(E, "tray_map", lambda: Heard())
     a = write(root / "Motown" / "A - One.flac", song_audio(0))
     b = write(root / "Motown" / "B - Two.flac", song_audio(1))
@@ -72,7 +72,7 @@ def test_library_lists_all_but_new_downloads_on_their_way(drive, monkeypatch):
     write(root / "Soul" / "D - Four.flac", song_audio(3))
     nb.update(c, by="andy", locked=True)
     monkeypatch.setattr(D, "new_rels", lambda: {"Soul/D - Four.flac"})
-    monkeypatch.setattr(E, "tray_map", lambda: {"Soul/A - One.flac": {"st": "done", "beats_by": "md_beat_this"},
+    monkeypatch.setattr(E, "tray_map", lambda: {"Soul/A - One.flac": {"st": "done", "beats_by": "md_beat_this", "scan_v": E.SCAN_VERSION},
                                                  "Soul/B - Two.flac": {"st": "done", "beats_by": "beat_this"}})
     out = E.library("")
     assert [s["name"] for s in out["songs"]] == ["A - One.flac", "B - Two.flac", "C - Three.flac"] and out["waiting"] == 1
@@ -110,3 +110,22 @@ def test_not_scanned_means_scan_will_take_it(drive, monkeypatch):
     every = [s["rel"] for s in out["songs"]]
     assert E.scan_songs(every)["n"] == 3
     assert sorted(picked) == sorted(r for r in every if got[r.split("/")[-1]])  # Scan takes exactly the Not scanned songs
+
+
+def test_old_scan_rows(tmp_path, monkeypatch):
+    """Andy's card Dec 24 17:15 (unify idea 2): a song an older Scan heard says Old scan and Scan takes it; one heard by
+    today's Scan does not; his work never does."""
+    monkeypatch.setattr(E, "md_redo_rels", lambda: [])
+    monkeypatch.setattr(E, "rel_to_path", lambda r: tmp_path / r)
+    for n in ("A - One.flac", "B - Two.flac", "C - Three.flac"):
+        (tmp_path / n).write_bytes(b"x")
+    tr = {"A - One.flac": {"st": "done", "beats_by": "md_beat_this", "scan_v": E.SCAN_VERSION},
+          "B - Two.flac": {"st": "done", "beats_by": "md_beat_this", "scan_v": E.SCAN_VERSION - 1},
+          "C - Three.flac": {"st": "done", "beats_by": "md_beat_this", "scan_v": E.SCAN_VERSION - 1}}
+    monkeypatch.setattr(E, "tray_map", lambda: tr)
+    monkeypatch.setattr(E, "mark_of", lambda p: {"locked": True} if p.name.startswith("C") else {})
+    monkeypatch.setattr(E, "keeps", lambda r, m, x, a, c: bool(m.get("locked")))
+    monkeypatch.setattr(E, "answer_key", lambda: {})
+    monkeypatch.setattr(E, "_checked", lambda: {})
+    takes, old = E.scan_takes(list(tr), with_redo=True)
+    assert old == {"B - Two.flac"} and takes == {"B - Two.flac"}

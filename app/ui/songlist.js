@@ -21,9 +21,9 @@ const SL_TIP = { bpm: 'Live tag Tempo', key: 'Live tag Key\nBlue major, red mino
   genre: 'Live tag Genre', drums: 'Live tag Groove', feel: 'Live tag Time', date: 'Date modified\nThe song’s last change: downloaded, filed, scanned, set or exported\nHover a date: which' };
 // The status words of the Library and Exports lists, in one place (Dec 24 architecture review idea 2): libStatus
 // (tray.js), the Exports list (shell.js), the main button (maingo.js) and the status menu all use these.
-const ST = { ready: 'Ready', notScanned: 'Not scanned', set: 'Set', exporting: 'Exporting', exported: 'Exported', problem: 'Problem' };
+const ST = { ready: 'Ready', notScanned: 'Not scanned', oldScan: 'Old scan', set: 'Set', exporting: 'Exporting', exported: 'Exported', problem: 'Problem' };
 // process order per tab (Problem last). Downloads' order comes from the server with its rows (downloads.STATUS).
-const SL_ORDER = { home: [ST.ready, ST.notScanned, ST.set, ST.exporting, ST.exported, ST.problem], export: [ST.set, ST.exporting, ST.exported] };
+const SL_ORDER = { home: [ST.ready, ST.notScanned, ST.oldScan, ST.set, ST.exporting, ST.exported, ST.problem], export: [ST.set, ST.exporting, ST.exported] };
 const slOrder = (tab) => tab === 'downloads' ? ((S.dl && S.dl.statuses) || []) : SL_ORDER[tab] || [];
 const slTab = (t) => (t === 'downloads' || t === 'export' ? t : 'home');
 const slShown = (ks, hidden) => ks.filter((k) => !hidden.includes(k));

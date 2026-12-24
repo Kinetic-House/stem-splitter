@@ -57,7 +57,7 @@ const URL = process.argv[2] || 'http://localhost:8771/', SHOTS = process.argv[3]
   ok('W18 the song name sits at the same place as on Downloads; Status is the first column; pads back to his pick', Math.abs(lx.x - t.songX) < 2 && lx.first === 'Status' && !lx.pads, { lx, dl: t.songX });
   const st = await p.$$eval('#tray .lrow[data-rel] .c-status', (xs) => xs.map((x) => x.textContent));
   const ns = await p.$$eval('#tray .lrow[data-rel]', (rs) => rs.filter((r) => /When I Think Of You/.test(r.dataset.rel)).map((r) => r.querySelector('.c-status').textContent));
-  ok('W13 Library status words are Ready / Not scanned / Set / Exporting / Exported / Problem; a song only the old Beat This heard says Not scanned', st.length && st.every((x) => ['Ready', 'Not scanned', 'Set', 'Exporting', 'Exported', 'Problem'].includes(x)) && ns[0] === 'Not scanned', { st, ns });
+  ok('W13 Library status words are Ready / Not scanned / Old scan / Set / Exporting / Exported / Problem; a song only the old Beat This heard says Old scan (Andy\'s card Dec 24 17:15)', st.length && st.every((x) => ['Ready', 'Not scanned', 'Old scan', 'Set', 'Exporting', 'Exported', 'Problem'].includes(x)) && ns[0] === 'Old scan', { st, ns });
   // Andy's card Dec 24 17:15: dropping a song on the Exports tab sends nothing (the orange Export button is the one way)
   const drop = await p.evaluate(async () => { const rel = S.lib[0].rel, dt = new DataTransfer(); dt.setData('text/plain', JSON.stringify({ batch: [rel] }));
     let sent = null; const was = window.fetch; window.fetch = async (u, o) => { if (String(u).includes('/api/rack/send')) { sent = JSON.parse(o.body); return new Response(JSON.stringify({ queued: sent.rels.length })); } return was(u, o); };

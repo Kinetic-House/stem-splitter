@@ -559,7 +559,10 @@ Dec 24 (thread "Design a look for Ableton tag values", replaces the Dec 23 own b
 - **Placement:** Status pinned left (11.5px, `--text-quiet`), Song · Artist right after it (title `--grey-0` weight 500,
   artist quiet), the tag block centred on the list (the song column is `max(200px, 50% − left columns − half the tag
   block)`), Date Modified pinned right (quiet, right aligned). Same grey for every row, no shaded block.
-- **Status words:** Library Ready / Set / Exporting / Exported / Problem. Downloads say the step: Downloading, Waiting in
+- **Status words:** Library Not scanned / Old scan / Ready / Set / Exporting / Exported / Problem. Old scan = an
+  older Scan (or other Scan settings, or the old Beat This) heard it; the orange Scan button redoes it with the new
+  songs ("Scan 12 songs · 4 old", or "Rescan 4 songs"), backed up first, undo in History (Andy's card Dec 24 17:15:
+  Rescan's home now that the folder list is gone). Downloads say the step: Downloading, Waiting in
   line, Splitting, Filed in R&B, Split · scanning next; orange (`--needs`) "Not lossless" and "Needs a genre". Quality,
   Soulseek folder and where it sits are on hover of the Status. Date Modified is the last thing that happened
   (downloaded, filed, scanned, set, exported); hover says which.

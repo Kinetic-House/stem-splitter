@@ -638,9 +638,10 @@ def library(rel: str, run: int | None = None):
         rows[r] = row
     keep = rels
     tm = tray_map()
-    takes = scan_takes(rels)  # Andy's card 05:25 Dec 24: songs Scan would still take say "Not scanned" (one rule with scan_songs)
+    takes, old = scan_takes(rels, with_redo=True)  # Andy's card 05:25 Dec 24: songs Scan would still take say "Not scanned" (one rule with scan_songs)
     for r in rels:
         rows[r]["unscanned"] = r in takes or (tm.get(r) or {}).get("st") == "running"
+        rows[r]["oldscan"] = r in old and (tm.get(r) or {}).get("st") != "running"  # Andy's card Dec 24 17:15: "Old scan", not "Not scanned"
     if run is None:  # every song but a new download still on its way, which shows in the Downloads tab (downloads.py)
         import downloads as D
         new = D.new_rels()
@@ -3746,21 +3747,52 @@ def md_redo_start(answers: dict | None = None) -> dict:
     return {"n": len(rels), "undo": stamp}
 
 
+def stale_rels(rels=None, tr: dict | None = None) -> set:
+    """Finished songs md_beat_this heard whose scan is out of date (stale_why: an older Scan, or other Scan settings than
+    the folder has now) and that aren't his work. Andy's card Dec 24 17:15 (unify idea 2): with the folder list gone, the
+    one smart Rescan lives on the orange Scan button; these say "Old scan" and Scan redoes them."""
+    tr = tray_map() if tr is None else tr
+    ans = ck = None
+    sigs, out = {}, set()
+    for r in (tr if rels is None else rels):
+        x = tr.get(r)
+        r = r or ""
+        if not x or x.get("st") != "done" or "/Stems/" in r or r.startswith("@") or not str(x.get("beats_by") or "").startswith("md"):
+            continue  # not finished, or the old Beat This heard it (md_redo_rels takes those)
+        p = rel_to_path(r)
+        if x.get("scan_v") is None and not p.exists():
+            continue
+        try:
+            why = stale_why(x, mark_of(p) if x.get("scan_v") is None else {}, sigs)
+        except Exception:  # noqa: BLE001  (a folder that went away while reading)
+            continue
+        if not why or not p.exists():
+            continue
+        if ans is None:
+            ans, ck = answer_key(), _checked()
+        if not keeps(r, mark_of(p), x, ans, ck):
+            out.add(r)
+    return out
+
+
 def scan_takes(rels, with_redo: bool = False):
     """The one rule for "can Scan still take this song?" (Dec 24 architecture review idea 1). A song is taken when it was
-    never scanned (not in the run list, or waiting / queued / failed) or when the old Beat This heard it and it isn't his
-    work (md_redo_rels: answered, checked or set songs, Stems folders and @ test songs are never redone). The Library's
-    "Not scanned" status and the main button's "Scan N songs" read this, and scan_songs scans exactly these songs, so the
-    button can never offer songs Scan then refuses."""
+    never scanned (not in the run list, or waiting / queued / failed) or when its scan is old and it isn't his work: the
+    old Beat This heard it (md_redo_rels), or an older Scan or other Scan settings did (stale_rels; Andy's card Dec 24
+    17:15). Answered, checked or set songs, Stems folders and @ test songs are never redone. The Library's "Not scanned"
+    and "Old scan" statuses and the main button's "Scan N songs" read this, and scan_songs scans exactly these songs, so
+    the button can never offer songs Scan then refuses. with_redo also returns the old ones (they are backed up first)."""
     tr = tray_map()
-    redo_ok = set(md_redo_rels())
+    rels = list(rels)
+    redo_ok = set(md_redo_rels()) | stale_rels(rels, tr)
     out = {r for r in rels if r in redo_ok or r not in tr or tr[r].get("st") in ("waiting", "queued", "failed")}
     return (out, redo_ok) if with_redo else out
 
 
 def scan_songs(rels: list) -> dict:
     """The main button's "Split and scan N songs" (Downloads) and "Scan N songs" (Library), Andy's grill Dec 24 2026:
-    one press, no questions. Songs never scanned are split (if they have no stems) and scanned; songs the old Beat This
+    one press, no questions. Songs never scanned are split (if they have no stems) and scanned; songs with an old scan
+    (stale_rels, Andy's card Dec 24 17:15) and songs the old Beat This
     heard are redone with md_beat_this like the overnight redo (his work is never touched; undo in History)."""
     if JOB["running"]:
         raise RuntimeError("a run is already going")
