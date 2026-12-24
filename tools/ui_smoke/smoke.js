@@ -29,10 +29,12 @@ const api = (p, path, body) => p.evaluate(([path, body]) => fetch(path, { method
   ok('T0 the main button sits top right on Home, in the top bar (Andy\'s grill Dec 24)', await p.$eval('#rpgo', (e) => !e.hidden && !!e.closest('#topbar')));
   ok('A2 opens on Home', s.tab === 'home', s.tab);
   await shot('a-home');
-  await p.evaluate(() => setTab('tests'));  /* Lab opens from ⋯ (Andy Dec 23) */ await wait(1200);
+  await p.evaluate(() => setTab('tests'));  /* Lab opens from the health pop-up's Lab button (Andy Dec 24) */ await wait(1200);
+  await p.evaluate(() => { hlShow(); S.hlView = 'lab'; S.hlStep = null; $('#hlpanel').dataset.h = ''; hlRender(); }); await wait(300);
   ok('T1 Lab: the main button says Check next test song; no Check button in the test box (Andy\'s card 06:33 Dec 24)', await p.evaluate(() => document.getElementById('rpgo').textContent === 'Check next test song' && !document.querySelector('#rptop .tcheck')));
-  const lab = await p.evaluate(() => ({ btns: document.querySelectorAll('#rptop .tcheck').length, big: !!document.querySelector('#rptop .tbig'), sub: (document.querySelector('#rptop .tsub') || {}).textContent, sc: !!document.querySelector('#rptop .tscores'), teach: !!document.querySelector('#rptop .tlabrow .tteach'), idle: document.getElementById('rpstrip').hidden, live: /goes to Live/.test(document.querySelector('#rptop').textContent) }));
-  ok('A1b Lab tab: ONE Check (the main button, one count, test songs first), no Teach Scan (Andy 02:10 Dec 21), no Scores page button (Andy 04:13 Dec 20), quiet strip (Andy 23:32-23:33 Dec 18)', lab.btns === 0 && lab.big && !!lab.sub && !lab.sc && !lab.teach && lab.idle && !lab.live, lab);
+  const lab = await p.evaluate(() => ({ btns: document.querySelectorAll('#hlpanel .tcheck').length, big: !!document.querySelector('#hlpanel .tbig'), sub: (document.querySelector('#hlpanel .tsub') || {}).textContent, sc: !!document.querySelector('#hlpanel .tscores'), teach: !!document.querySelector('#hlpanel .tlabrow .tteach'), idle: document.getElementById('rpstrip').hidden, live: /goes to Live/.test(document.querySelector('#hlpanel').textContent), left: !!document.querySelector('#rptop .tnew') }));
+  await p.evaluate(() => hlHide(true));
+  ok('A1b Lab (in the health pop-up, none on the left): ONE Check (the main button, one count, test songs first), no Teach Scan (Andy 02:10 Dec 21), no Scores page button (Andy 04:13 Dec 20), quiet strip (Andy 23:32-23:33 Dec 18)', lab.btns === 0 && lab.big && !!lab.sub && !lab.sc && !lab.teach && lab.idle && !lab.live && !lab.left, lab);
   await p.click('#rpgo'); await wait(3000); s = await st();
   ok('A3 the lightbulb starts Learn with a song open', s.tab === 'learn' && !!s.song, s);
   ok('A4 the question bubble shows', !!s.hint, s.hint);
@@ -273,21 +275,25 @@ const api = (p, path, body) => p.evaluate(([path, body]) => fetch(path, { method
     // Andy 01:49 Dec 17: no "Make the next run" button; the lightbulb makes the run when none is open (A3 already did)
     ok('T6 no Make the next run button (the lightbulb does it)', !(await p.$('#rptop [data-ts=next]')));
     const T = await p.evaluate(() => { const r = testRun(); return r && { n: r.rels.length, done: r.done.length, rels: r.rels, top: listRels().slice(0, r.rels.length - r.done.length) }; });
-    ok('T2 Check made a run: big songs done number and 5 score bars (Beats first)', !!T && T.n > 0 && !!(await p.$('#rptop .tnew .tbig')) && (await p.$$('#rptop .tnew .tsrow')).length === 5, T);
+    await p.evaluate(() => { hlShow(); S.hlView = 'lab'; S.hlStep = null; $('#hlpanel').dataset.h = ''; hlRender(); }); await wait(300);
+    ok('T2 Check made a run: big songs done number and 5 score bars (Beats first)', !!T && T.n > 0 && !!(await p.$('#hlpanel .tnew .tbig')) && (await p.$$('#hlpanel .tnew .tsrow')).length === 5, T);
     await shot('t-tests');
     // Andy 20:00 Dec 18: a score bar opens how Scan finds that step in the same left panel; Back returns
-    { await p.click('#rptop .tsrow[data-step=one]'); await wait(400);
-      const o = await p.evaluate(() => ({ back: !!document.querySelector('#rptop .tback'), steps: document.querySelectorAll('#rptop .tstep .stp').length, bars: document.querySelectorAll('#rptop .tsrow').length }));
-      await p.click('#rptop .tback'); await wait(400);
-      const b = await p.evaluate(() => ({ bars: document.querySelectorAll('#rptop .tsrow').length, step: !!document.querySelector('#rptop .tstep') }));
-      ok('T10 clicking Bar 1 opens its steps in the left panel; Back returns to the 5 bars', o.back && o.steps >= 3 && o.bars === 0 && b.bars === 5 && !b.step, { o, b }); }
+    { await p.click('#hlpanel .tsrow[data-hlstep=one]'); await wait(400);
+      const o = await p.evaluate(() => ({ back: !!document.querySelector('#hlpanel [data-hlback=lab]'), steps: document.querySelectorAll('#hlpanel .tstep .stp').length, bars: document.querySelectorAll('#hlpanel .tsrow').length }));
+      await p.click('#hlpanel [data-hlback=lab]'); await wait(400);
+      const b = await p.evaluate(() => ({ bars: document.querySelectorAll('#hlpanel .tsrow').length, step: !!document.querySelector('#hlpanel .tstep') }));
+      await p.evaluate(() => hlHide(true));
+      ok('T10 clicking Bar 1 opens its steps in the pop-up; Back returns to the 5 bars', o.back && o.steps >= 3 && o.bars === 0 && b.bars === 5 && !b.step, { o, b }); }
     if (T && T.n > T.done) {
       const lib = await p.evaluate(() => ({ rels: [...document.querySelectorAll('#tray .lrow[data-rel]')].map((r) => r.dataset.rel), heads: document.querySelectorAll('#tray .lrow.lgh').length }));
       ok('T3 on Tests the library lists the run\'s songs in run order, no To check / Ready to export headings', lib.heads === 0 && JSON.stringify(lib.rels) === JSON.stringify(T.rels), { lib, want: T.rels });
       // Andy 16:59 Dec 17: the song's steps moved to the Results view over the waveform; the panel keeps the test results at its bottom
-      const tp = await p.evaluate(() => { const b = document.querySelector('#rptop .rpbody.tnew'), r = document.querySelector('#resview'), sw = document.querySelector('#wvsw');
+      await p.evaluate(() => { hlShow(); S.hlView = 'lab'; S.hlStep = null; $('#hlpanel').dataset.h = ''; hlRender(); }); await wait(300);
+      const tp = await p.evaluate(() => { const b = document.querySelector('#hlpanel .rpbody.tnew'), r = document.querySelector('#resview'), sw = document.querySelector('#wvsw');
         return { tsongs: document.querySelectorAll('#rptop .tsong').length, steps: document.querySelectorAll('#rptop .scsong').length, bottom: !!b && !!b.querySelector('.tbig'),
           sw: !!sw, res: !!r && !r.hidden }; });
+      await p.evaluate(() => hlHide(true));
       ok('T8 Lab: no songs or steps in the panel, the Check block in it; no Results view or switch, the waveform only (Andy 23:44 Dec 18)', tp.tsongs === 0 && tp.steps === 0 && tp.bottom && !tp.sw && !tp.res, tp);
       const top = await p.evaluate((rels) => rels.find((r) => !(((S.train && S.train.songs[r]) || {}).done || [])[7]) || rels[0], T.rels);  // warp first (Andy 16:33 Dec 18): a song whose Bar 1 he checked waits
       await p.click('#rpgo'); await wait(2500); s = await st();

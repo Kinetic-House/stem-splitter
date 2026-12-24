@@ -541,7 +541,7 @@ A **Warp** toggle sits after Tap in the song strip's tempo group (same `.tb.q` c
 Andy's grill (thread "Unify the app's settings into one menu"). Replaces section 22's page list.
 - **One window, "Settings" (⌘,)**, opened from ⋯ › Settings… or a "Settings › <page>" link. It opens on the page for the tab on screen (Downloads, Library, Exports).
 - **Pages in the order songs travel**, no numbers. App: **General** (Scroll speed; "Runs by itself": File downloads, Split and scan new songs; "Speed": Songs at once, Split as songs land). Process: **Downloads** (Downloading + Completed folders; Filing: Fake FLAC check, Genres, Look up years on Discogs/Deezer, Discogs key; Renaming), **Library** (Music Stems folder, Watched folder), **Scan** (this folder's preset), **Exports** (Racks folder, Live tags, Missing part; Clips, this folder's preset, under a divider).
-- **⋯ menu** keeps only actions: Refresh folders, Lab, Settings….
+- **⋯ menu** keeps only actions: Refresh folders, Settings…. (Lab moved into the health pop-up, §36, Dec 24.)
 - **On/Off** are Live-style two-button switches (`.seg`), the lit one is the setting.
 - **Every page is 760px wide.**
 - **Renaming blocks:** one-line rows of blocks in a dark box (`--grey-900`), drag a block onto another to move it, × on hover takes it out, "+ Block" chips (dashed) under the box add one back. Folders always end in the song's own folder (grey, fixed). Under each row an "EXAMPLE" caption (10px caps) with a wave or folder icon shows Al Green's Love and Happiness as it would be filed. No left edge bar. Applies to new downloads only.
@@ -641,6 +641,16 @@ Pictures: `app-mockups/overview-2026-12-24/` in the project files.
     words as the lists' Status column and Status menus (Andy's card Dec 24 17:15, unify idea 3);
   - **Finished**: the last 5 jobs, newest first, with song count and end time; a job that stopped with an error is orange.
 - Clicking a count opens its tab with those songs on top (the Status menu's pick).
+- **Room and no tip** (Andy's card, Dec 24 20:35 UTC, thread "Find a better place for the Library health button"): it
+  stays top right with ~12 px between it and the orange button, and has no black hover tip (it covered the pop-up).
+- **The Lab lives in this pop-up** (Andy, Dec 24 20:33-20:38 UTC, same thread). The health view gets a **Lab** button
+  (under Needs you: "Lab · 5 to check ›"). Clicking it turns the same pop-up into the Lab: "‹ Library health" on top,
+  then Check (songs to check, the test's name menu: switch / rename / make the next), the last lesson, and "Scan right
+  so far". A score opens "how Scan finds it" in the pop-up ("‹ Lab" back). Going in also lists the test songs (the Lab
+  view: a wide list like the Library, the flask icon shows as a fourth tab while it's open) and the orange button says
+  "Check next test song". **Back to Library health leaves the Lab** (and Check, if he is checking) and puts the list back
+  where it was. While the Lab is in the pop-up it stays open over its own menus and boxes. The left panel has no Lab block
+  any more (it still shows the song's steps while checking); ⋯ has no Lab item. §27-§30's "Lab tab" means this pop-up.
 - Jobs outside the app report into `Stem App/Logs/jobs.json` with `jobs.run(kind, label)` (app/jobs.py): catalog
   filing (tools/catalog_move.py), the cloud scan's Mac steps (tools/cloud_scan/mac.py) and `modal run modal_app.py::listen`.
 

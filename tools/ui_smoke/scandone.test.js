@@ -7,7 +7,7 @@ const URL = process.argv[2] || 'http://localhost:8771/', SHOTS = process.argv[3]
   await p.route('**/api/song/save', (r) => r.fulfill({ json: { ok: true } }));  // nothing saved: the song stays unchecked for hand.test.js
   await p.goto(URL); await p.evaluate(() => localStorage.clear()); await p.reload(); await p.waitForTimeout(3500);
   let pass = 0, fail = 0; const ok = (n, c, x) => { if (c) pass++; else fail++; console.log((c ? 'ok   ' : 'FAIL ') + n + (c ? '' : '  ' + JSON.stringify(x))); };
-  await p.click('#rppref'); await p.click('#ctx button:has-text("Lab")').catch(() => {});  // Lab lives in the ⋯ menu (Andy Dec 23) await p.waitForTimeout(1500);
+  await p.hover('#hlbtn'); await p.waitForTimeout(400); await p.click('#hlpanel [data-hllab]').catch(() => {}); await p.evaluate(() => hlHide(true));  // Lab opens from the health pop-up (Andy Dec 24) await p.waitForTimeout(1500);
   if (await p.evaluate(() => S.panel === 'tests')) { await p.click('#rpgo'); await p.waitForTimeout(5000); }
   await p.waitForFunction(() => S.hand && S.hand.scan, null, { timeout: 15000 }).catch(() => {});
   const s = await p.evaluate(() => { const sg = S.info && S.info.suggested; const b1 = (S.warp.find((m) => m[0] === 0) || [])[1];

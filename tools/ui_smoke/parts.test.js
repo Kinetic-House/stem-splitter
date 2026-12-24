@@ -5,7 +5,7 @@ const URL = process.argv[2] || 'http://localhost:8771/', SHOTS = process.argv[3]
 (async () => { const b = await chromium.launch(), p = await (await b.newContext({ viewport: { width: +(process.env.VW || 1440), height: +(process.env.VH || 780) }, deviceScaleFactor: SHOTS ? 2 : 1 })).newPage(); const errs = []; p.on('pageerror', (e) => errs.push(e.message));
   let pass = 0, fail = 0; const ok = (n, c, x) => { if (c) pass++; else fail++; console.log((c ? 'ok   ' : 'FAIL ') + n + (c ? '' : '  ' + JSON.stringify(x))); };
   await p.goto(URL); await p.evaluate(() => localStorage.clear()); await p.reload(); await p.waitForTimeout(3500);
-  await p.click('#rppref'); await p.click('#ctx button:has-text("Lab")').catch(() => {});  // Lab lives in the ⋯ menu (Andy Dec 23) await p.waitForTimeout(1500);
+  await p.hover('#hlbtn'); await p.waitForTimeout(400); await p.click('#hlpanel [data-hllab]').catch(() => {}); await p.evaluate(() => hlHide(true));  // Lab opens from the health pop-up (Andy Dec 24) await p.waitForTimeout(1500);
   if (await p.evaluate(() => S.panel === 'tests')) { await p.click('#rpgo'); await p.waitForTimeout(5000); }
   await p.waitForFunction(() => S.partsFor === S.song && rlQ() && rlQ().k === 'pline', null, { timeout: 15000 }).catch(() => {});
   const s = await p.evaluate(() => ({ run: (testPartsRun() || {}).name, step: S.tstep, q: (rlQ() || {}).k, n: RL.qs.length, ps: partsNow().map((x) => [x.b, x.name, !!x.unsure]),

@@ -51,7 +51,7 @@ function shellInit() {
   rp.innerHTML = `<div id="rphd"><span class="rptabs" role="tablist"></span><span style="flex:1"></span></div><div id="rptop"></div><div id="rpbot"></div>`;
   // Andy 19:38 Dec 23: the settings button sits at the very right of the top bar, as a gear (was ⋯ beside the tabs)
   tb.insertAdjacentHTML('beforeend', '<button id="rpgo" class="go xp" hidden></button>');  // Andy's grill Dec 24: the main button, top right left of ⋯ (maingo.js)
-  tb.insertAdjacentHTML('beforeend', `<button id="rppref" class="rpico" title="More (⌘,)\nSettings, Refresh folders, Lab" aria-label="More: Settings, Refresh folders, Lab" aria-haspopup="menu" aria-expanded="false">${ic('more', 16)}</button>`);
+  tb.insertAdjacentHTML('beforeend', `<button id="rppref" class="rpico" title="More (⌘,)\nSettings, Refresh folders" aria-label="More: Settings, Refresh folders" aria-haspopup="menu" aria-expanded="false">${ic('more', 16)}</button>`);
   frame.append(rp, lcol); document.body.classList.toggle('padsfold', S.padsFold); requestAnimationFrame(padsFoldWidth);
   const fb = $('#footbar'); if (fb) { frame.after(fb); const sp = document.createElement('div'); sp.id = 'rpstrip'; sp.hidden = true; fb.prepend(sp); }  /* Andy 20:18 Dec 18: the Checking / Scan strip lives at the far left of the footer */  // Andy 23:44 Dec 17: app-wide notes + scan progress in a thin footer the full width of the window, like Live's status bar
   if (typeof applySizes === 'function') requestAnimationFrame(applySizes);  // Andy 06:37 Dec 16: the lower panel fits the rack's 2 rows (needs the panel's width)
@@ -281,7 +281,7 @@ function songBarShape() {
   if (left && mid && mid.parentElement === left) sb.insertBefore(mid, left.nextSibling);
   placeStat();
 }
-const WIDE_TABS = ['downloads', 'home', 'export'];
+const WIDE_TABS = ['downloads', 'home', 'export', 'tests'];  // the Lab too: its numbers live in the health pop-up (Andy Dec 24)
 function placeStat() { const el = S.tstatEl; if (!el) return; const host = $('#songbar'); if (host && el.parentElement !== host) host.append(el); }
 function shellRender(force) {
   if (!$('#topbar')) return;
@@ -292,11 +292,11 @@ function shellRender(force) {
   if (S.panel === 'export' && S.tab === 'export') xvRender();
 }
 // the right panel's header and top half (the bottom half is the song rack: rack.js)
-// Andy 02:52 Dec 23: three word tabs, Downloads | Library | Exports; Lab opens from the ⋯ menu and shows as a fourth
+// Andy 02:52 Dec 23: three word tabs, Downloads | Library | Exports; Lab opens from the health pop-up's Lab button (Dec 24) and shows as a fourth
 // tab only while it is open
 // Andy 14:28 Dec 24: the three tabs are icons (tray-in arrow, shelf, tray-out arrow); the word shows on hover
 function rpTabsHtml() { const t = [['downloads', 'Downloads', 'dl', '⌘1'], ['home', 'Library', 'lib', '⌘2'], ['export', 'Exports', 'exp', '⌘3']].concat(S.panel === 'tests' ? [['tests', 'Lab', 'tests', '']] : []);
-  return t.map(([k, l, i, key]) => `<button data-rp="${k}" role="tab" aria-label="${l}" title="${l}${key ? ' (' + key + ')' : ''}${k === 'tests' ? ' (opened from ⋯)' : ''}">${ic(i, 16)}</button>`).join(''); }
+  return t.map(([k, l, i, key]) => `<button data-rp="${k}" role="tab" aria-label="${l}" title="${l}${key ? ' (' + key + ')' : ''}${k === 'tests' ? ' (opened from Library health)' : ''}">${ic(i, 16)}</button>`).join(''); }
 function rpRender(force) {
   const rp = $('#rpanel'); if (!rp) return; stripRender(); const run = S.job && S.job.running, learn = S.tab === 'learn';
   const tabs = rp.querySelector('.rptabs'), th = rpTabsHtml(); if (tabs && tabs.dataset.h !== th) { tabs.dataset.h = th; tabs.innerHTML = th; if (typeof stTabDots === 'function') stTabDots(); }  // fresh tabs get their orange dots at once
@@ -306,7 +306,7 @@ function rpRender(force) {
   // Andy 16:59 Dec 17: on Tests the song's steps moved to the Results view over the waveform (results.js); the panel
   // keeps the test results, pinned to its bottom. While checking, the steps list stays on top as before.
   const top = $('#rptop'), body = learn ? (S.panel === 'tests' ? testsHtml() + songScoreHtml() : songScoreHtml()) :  // Andy 16:46 Dec 18: the whole test on top, this song (steps + question) at the bottom
-    S.panel === 'tests' ? testsHtml() : S.panel === 'home' ? homeHtml() : S.panel === 'downloads' ? downloadsHtml() : exportHtml();
+    S.panel === 'tests' ? '' : S.panel === 'home' ? homeHtml() : S.panel === 'downloads' ? downloadsHtml() : exportHtml();
   RES.render();
   if (!force && top.dataset.h === body) return; if (top.contains(document.activeElement) && document.activeElement.matches('input')) return;  // not while he types a setting
   const kept = panelBoxesKeep(top); top.dataset.h = body; top.innerHTML = body; panelBoxesBack(kept);
@@ -630,7 +630,6 @@ function moreMenu(btn) {
     [`${tk('')}Settings…<span class="ky">⌘,</span>`, () => { if (!S.settingsOpen && typeof COG !== 'undefined') COG.onclick(); }],
     null,
     [`${tk('')}Refresh folders`, () => rescanDrive()],
-    [`${tk(S.panel === 'tests' ? 'check' : '')}Lab <span class="mut">tests and scores</span>`, () => setTab('tests')],
     [`${tk('')}Check later…`, () => checkLaterMenu(btn)]];
   const r = btn.getBoundingClientRect(), m = $('#ctx'); showCtx(items, { clientX: r.left, clientY: r.bottom + 4 }); m.style.left = Math.max(4, r.right - m.offsetWidth) + 'px';  // opens under ⋯, right edges lined up
 }
