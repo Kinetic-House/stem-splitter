@@ -56,9 +56,10 @@ def test_folder_size_never_waits(monkeypatch, tmp_path):
     assert E.folder_bytes("") == 5
 
 
-def test_library_lists_only_md_heard_or_set(drive, monkeypatch):
-    """Andy 02:55 Dec 23: the Library is the songs Scan heard with md_beat_this (and his set songs); the rest wait in
-    the Downloads tab."""
+def test_library_lists_all_but_new_downloads_on_their_way(drive, monkeypatch):
+    """Andy's card 05:25 Dec 24 ("Library, marked unscanned", replaces 02:55 Dec 23): every song is in the Library,
+    marked Not scanned until md_beat_this hears it, except a new download not split yet (it waits in Downloads)."""
+    import downloads as D
     root, nb = drive
     monkeypatch.setattr(E, "_nb", lambda: nb)
     monkeypatch.setattr(E, "ROOT", root)
@@ -68,8 +69,11 @@ def test_library_lists_only_md_heard_or_set(drive, monkeypatch):
     a = write(root / "Soul" / "A - One.flac", song_audio(0))
     b = write(root / "Soul" / "B - Two.flac", song_audio(1))
     c = write(root / "Soul" / "C - Three.flac", song_audio(2))
+    write(root / "Soul" / "D - Four.flac", song_audio(3))
     nb.update(c, by="andy", locked=True)
+    monkeypatch.setattr(D, "new_rels", lambda: {"Soul/D - Four.flac"})
     monkeypatch.setattr(E, "tray_map", lambda: {"Soul/A - One.flac": {"st": "done", "beats_by": "md_beat_this"},
                                                  "Soul/B - Two.flac": {"st": "done", "beats_by": "beat_this"}})
     out = E.library("")
-    assert [s["name"] for s in out["songs"]] == ["A - One.flac", "C - Three.flac"] and out["waiting"] == 1
+    assert [s["name"] for s in out["songs"]] == ["A - One.flac", "B - Two.flac", "C - Three.flac"] and out["waiting"] == 1
+    assert [s["unscanned"] for s in out["songs"]] == [False, True, True]
