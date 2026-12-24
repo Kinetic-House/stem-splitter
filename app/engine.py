@@ -4717,6 +4717,7 @@ def _stem_flags(s, levels=None):
 
 
 CLOUD_GPUS = ("T4", "L4", "A10G", "L40S", "A100")
+TONAL_PARTS = ("bass", "other", "guitar", "piano")  # the splitter model's parts besides vocals and drums
 
 
 def cloud_env() -> dict:
@@ -4735,6 +4736,17 @@ def cloud_env() -> dict:
             continue
         if lo <= v <= hi:
             env[var] = str(v)
+    try:  # Settings > Split: splitOverlap 1-8 passes (2 = today's)
+        v = int(st.get("splitOverlap"))
+        if 1 <= v <= 8:
+            env["STEMAPP_SPLIT_OVERLAP"] = str(v)
+    except (TypeError, ValueError):
+        pass
+    tonal = st.get("splitTonal")  # the model parts that make Tonal (default bass, other, guitar, piano)
+    if isinstance(tonal, list):
+        parts = [p for p in dict.fromkeys(tonal) if p in TONAL_PARTS]
+        if parts:
+            env["STEMAPP_SPLIT_TONAL"] = ",".join(parts)
     return env
 
 
