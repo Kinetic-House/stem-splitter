@@ -216,7 +216,10 @@ def main():
     for c in ("apply", "compare"):
         sub.add_parser(c).add_argument("out")
     a = ap.parse_args()
-    {"pick": pick, "apply": apply, "compare": compare}[a.cmd](a)
+    import jobs  # the health button's job log (Andy's grill Dec 24: every job shows, app or not)
+    label = {"pick": "Cloud scan · getting songs ready", "apply": "Cloud scan · bringing results in", "compare": "Cloud scan · comparing"}[a.cmd]
+    with jobs.run("cloud", label):
+        {"pick": pick, "apply": apply, "compare": compare}[a.cmd](a)
 
 
 if __name__ == "__main__":

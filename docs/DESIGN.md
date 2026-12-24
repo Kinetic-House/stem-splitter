@@ -105,7 +105,7 @@ There are no green buttons. Every corner has one small rounding of 3 px. Spacing
 - Use **one set of thin line icons**, drawn as white or grey strokes at one size (about 14 px).
 - The set is drawn in **Ableton Live's style** (Andy, 17 Dec 2026, thread "Use Live's icons in the app"): thin 1.5 px lines with square ends and corners, mostly straight lines on a 24 px grid. They are our own drawings, made to sit beside Live 13; never copy Ableton's artwork in. They live in `app/ui/icons.js`; call `ic('name', size)` for an `<svg>`, and use `IC_ATTR` for the stroke on any hand-built `<svg>`. A new icon is drawn there in the same style; never use an emoji. Play, stop and record are filled; the rest are strokes in `currentColor`.
 - Stem icons: ful = an audio clip (box with wave bars), drm = a snare drum, ton = piano keys, vox = a mic.
-- Set = a **floppy disk** (`save`), green (`--lock`) when the song is set, grey when not; it replaced the padlock (and the lock stage icon in the library). Tabs: Home = house, Tests = squared flask (not a tick box: ticks mean Check), Export = square up-arrow. The metronome stays two dots like Live's transport button.
+- Set = a **floppy disk** (`save`), green (`--lock`) when the song is set, grey when not; it replaced the padlock (and the lock stage icon in the library). Tabs (icons, the word on hover; Andy, Dec 24): Downloads = arrow down into a tray, Library = records on a shelf, Exports = arrow up out of a tray, Lab = squared flask (not a tick box: ticks mean Check). The metronome stays two dots like Live's transport button.
 - Keyboard hints (⌘ ⇧ ⌥ ← →) and the · separator stay as text: they are type, not icons.
 - They replace the emoji: 🧠 Tuning, 🗑 bin, 📁 folders, ⚙ settings, ⋯ more, ↻ rescan, ✂ cut, search and pads.
 - Big actions keep their word: Confirm, Fix similar, Use it, Tuning.
@@ -618,3 +618,21 @@ next step for that tab's songs with a count, and the count goes down as songs mo
 - Busy or nothing to do: grey (disabled) with words: "Scanning 2 of 3…", "Nothing to split", "Nothing to export".
 - No keyboard key. One orange button per screen: the old corner lightbulb, the Export arrow, the Exports bottom strip and
   the Lab test box's Check button are gone.
+
+## 36. The library health button (Andy's grill, Dec 24 2026, thread "Design an overview button with a slide-out")
+A percent (`#hlbtn`, app/ui/health.js, numbers from app/health.py) at the top right, just left of the orange main button.
+Pictures: `app-mockups/overview-2026-12-24/` in the project files.
+- **The percent** (green, `--ring-done`): songs Scan has done with no problem mark, of every song in Music Stems.
+- **Orange dot** (`--needs`): something new since he last looked: a job finished, or more problems. Looking clears it
+  (`localStorage stemapp.healthSeen`).
+- **Rest the mouse on it** (or click / focus it) and the slide-out opens under it at the right edge; it closes a beat
+  after the mouse leaves both, or on Esc. Top to bottom, problems first:
+  - the big number: "1,240 songs scanned", with "31% of 4,000 songs · no problems" and a green bar under it;
+  - **Needs you** (orange, only kinds with songs): Damaged files, Not lossless, Needs a genre, Couldn't file, Scan couldn't finish;
+  - **Running now**: every job, in the app or not ("Scanning 3 of 12 · song", "Filing Motown", "Cloud scan on Modal"),
+    with an orange bar, start time and time left; "Nothing running" when quiet;
+  - **Songs by step**: Downloading, Splitting and filing, Not scanned, Ready to check, Set, (Exporting), Exported;
+  - **Finished**: the last 5 jobs, newest first, with song count and end time; a job that stopped with an error is orange.
+- Clicking a count opens its tab with those songs on top (the Status menu's pick).
+- Jobs outside the app report into `Stem App/Logs/jobs.json` with `jobs.run(kind, label)` (app/jobs.py): catalog
+  filing (tools/catalog_move.py), the cloud scan's Mac steps (tools/cloud_scan/mac.py) and `modal run modal_app.py::listen`.

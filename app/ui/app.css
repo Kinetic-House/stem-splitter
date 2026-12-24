@@ -850,6 +850,17 @@ svg.ic{flex:none;display:inline-block;vertical-align:-2px}
    line: they sit in their panel's own colour, and the library's column names have no line under them */
 .rptabs button{display:inline-flex;align-items:center;justify-content:center;padding:0 9px}
 .rptabs button.on::after{left:7px;right:7px}
+/* Andy 2026-12-24 (thread "Make the song panel header stand out first"): the Downloads | Library | Exports tabs are the
+   first thing he sees: title size (14px), brighter words, and the open tab is a light block with dark words
+   (it survives a blurred glance; a thin line under it did not) */
+.rptabs{align-self:center;gap:var(--sp-1)}
+.rptabs button{font-size:var(--fs-title);color:var(--grey-200);height:28px;padding:0 14px;border-radius:var(--radius)}
+.rptabs button:hover{color:var(--grey-0);background:var(--grey-750)}
+.rptabs button.on,.rptabs button.on:hover{color:var(--grey-950);background:var(--grey-150)}
+.rptabs button.on::after{display:none}
+/* Andy 14:41 Dec 24: icons only, on the same size block as the word tabs (lots of room round the icon); the word shows on hover */
+.rptabs button{width:80px;padding:0}
+.rptabs button svg{width:16px;height:16px}
 #topbar,#rphd{background:var(--grey-800);border-bottom:0}
 #topbar{border-bottom:1px solid var(--line-panel)}/* Andy 02:18: the line under search comes back */
 .lhead,.lhead:hover{background:var(--grey-800)}.lhead+.lrow,.lhead+*>.lrow:first-child{border-top-color:transparent}
@@ -1095,7 +1106,7 @@ body.shell #songbar{z-index:var(--z-bar)}  /* above the ruler + slide-outs so th
 #toast,.tq:hover::after,.tq:focus::after{z-index:var(--z-note)}  /* notes and hover tips */
 #overlay,#settings,#cdown,#leaveask,#rlpause{z-index:var(--z-window)}#tipbox{z-index:var(--z-window-tip)}  /* windows that grey the app out; Preferences' ⓘ tip sits on its window */
 /* Floating boxes (Andy 01:23 Dec 18): one soft shadow + one dark edge everywhere; one grey-out behind windows */
-#undolist,#problist,#chglist,.pop,#ctx,#stembox .sset.open,.lvpop,#cdmenu,#rkstem,#lvlist,#renbox,#namerow,#rlskipm,#chordbox,#tipbox,#leaveask .la-box,.waveask .la-box,#traycol,#wavewrap>#rlhint.bubble,#rlhint.bubble .bfix{border-color:var(--line-float);box-shadow:var(--shadow-pop)}
+#undolist,#problist,#chglist,.pop,#ctx,#stembox .sset.open,.lvpop,#cdmenu,#rkstem,#lvlist,#renbox,#namerow,#rlskipm,#chordbox,#tipbox,.chcard,#leaveask .la-box,.waveask .la-box,#traycol,#wavewrap>#rlhint.bubble,#rlhint.bubble .bfix{border-color:var(--line-float);box-shadow:var(--shadow-pop)}
 .tq:hover::after,.tq:focus::after{border:1px solid var(--line-float);box-shadow:var(--shadow-pop)}
 #rlbatch,#wavewrap>#pads,#wavewrap>#drumrows,#toast{box-shadow:var(--shadow-pop)}  /* the Check batch box keeps its orange edge */
 #settings{border-color:var(--line-float);box-shadow:0 0 0 100vmax var(--dim),var(--shadow-pop)}
@@ -1351,6 +1362,7 @@ body[data-tab=export] #xview{display:flex;flex-direction:column;flex:1 1 auto;mi
 .slist{flex:1 1 auto;overflow:auto;min-height:0}
 .slist .lrow.nosong{cursor:default}
 .lhead .sthd{cursor:pointer}.lhead .sthd:hover{color:var(--grey-200)}.lhead .sthd b{font-weight:400;color:var(--grey-150)}
+.dlfoot{padding-right:8px}  /* Dec 24: the song count shares the rows' right padding, so it ends under the Date column at any width */
 .dlfoot .dlwhere{padding:0}
 /* Plain playback (Andy's grill Dec 23 20:01): a download opened from the Downloads tab only plays. No Set, key, tempo,
    parts, loops or Bar 1; the ruler is minutes:seconds */
@@ -1386,7 +1398,7 @@ body.shell #footbar #probbtn{color:var(--needs-soft)}body.shell #footbar #probbt
 .lrow .c-date,.lhead .c-date{justify-self:end;text-align:right}.lrow .c-date{font-size:11.5px;color:var(--text-quiet)}
 .lrow.cur .c-date,.lrow.lsel .c-date{color:var(--picked-quiet)}
 .lrow:not(.lhead) .c-feel{color:var(--tag-text)}.lrow.cur .c-feel,.lrow.lsel .c-feel{color:var(--picked-ink)}
-.lrow>.c-chords{display:flex;gap:var(--sp-1)}
+.lrow>.c-chords{display:flex;gap:var(--sp-1);overflow:auto hidden;scrollbar-width:none;overscroll-behavior-x:contain}.lrow>.c-chords::-webkit-scrollbar{display:none}  /* slides sideways over the mouse (songlist.js) */
 .tg{display:inline-block;background:var(--tag-bg);color:var(--tag-text);border-radius:var(--radius);padding:3px 6px;line-height:14px;font-size:12px;white-space:nowrap;font-variant-numeric:tabular-nums;vertical-align:middle}
 .tg.edge{box-shadow:inset 0 0 0 var(--tag-edge) var(--edge)}
 .lrow.cur .tg,.lrow.lsel .tg{background:var(--picked-box);color:var(--picked-ink)}
@@ -1435,3 +1447,29 @@ body.shell #footbar #probbtn{color:var(--needs-soft)}body.shell #footbar #probbt
 #topbar #rpgo:disabled{cursor:default}
 #mgask{position:fixed;z-index:var(--z-pop);background:var(--grey-850);border:1px solid var(--line-box);border-radius:var(--radius);padding:10px 12px;box-shadow:var(--shadow-pop);font-size:var(--fs-body);color:var(--grey-0)}
 #mgask .mgq{margin-bottom:var(--sp-2)}#mgask .mgb{display:flex;gap:6px;justify-content:flex-end}
+/* the library health button + slide-out (Andy's grill Dec 24, DESIGN.md §36, ui/health.js) */
+#topbar #hlbtn{position:absolute;top:50%;transform:translateY(-50%);z-index:1}
+#hlbtn{height:26px;min-width:36px;padding:0 var(--sp-1);display:inline-flex;align-items:center;justify-content:center;border:0;border-radius:var(--radius);background:none;cursor:pointer}
+#hlbtn:hover,#hlbtn.on{background:var(--btn)}#hlbtn .hlpct{font-size:var(--fs-body);color:var(--ring-done)}
+#hlbtn .hldot{position:absolute;pointer-events:none;top:3px;right:1px;width:7px;height:7px;border-radius:50%;background:var(--needs)}
+#hlbtn .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+#hlpanel{position:fixed;right:0;width:300px;max-height:calc(100vh - 80px);overflow:auto;box-sizing:border-box;padding:var(--sp-2) var(--sp-3) var(--sp-3);background:var(--grey-900);border:1px solid var(--line-box);box-shadow:var(--shadow-pop);z-index:var(--z-pop);font-size:var(--fs-body);color:var(--text)}
+#hlpanel[hidden]{display:none}
+#hlpanel .hlbig{font-size:var(--fs-title);color:var(--ring-done);line-height:1.1}#hlpanel .hlbig span{font-size:34px;font-weight:300;letter-spacing:-.01em;margin-right:2px}
+#hlpanel .hls{margin:var(--sp-3) 0 2px;font-size:var(--fs-label);color:var(--text-faint)}
+#hlpanel .hlrow{display:flex;width:100%;justify-content:space-between;gap:var(--sp-2);padding:2px var(--sp-1) 2px var(--sp-2);border:0;border-radius:var(--radius);background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+#hlpanel button.hlrow:hover{background:var(--grey-800)}#hlpanel .hlrow.fin{cursor:default}
+#hlpanel .hlrow b{font-weight:400;color:var(--grey-0,#fff)}#hlpanel .hlrow.prob,#hlpanel .hlrow.prob b{color:var(--needs)}
+#hlpanel .hlmut{color:var(--text-quiet)}#hlpanel .hlnone{padding:3px var(--sp-2);color:var(--text-faint)}
+#hlpanel .hljob{padding:6px var(--sp-2);background:var(--grey-800);border-radius:var(--radius)}#hlpanel .hljob b{font-weight:400;color:var(--grey-0,#fff)}
+#hlpanel .hlbar{height:3px;margin:var(--sp-1) 0 2px;background:var(--grey-700);border-radius:2px}#hlpanel .hlbar i{display:block;height:3px;border-radius:2px;background:var(--ring-done)}
+#hlpanel .hlbar.run i{background:var(--needs)}
+/* Andy 14:49 Dec 24: songs by step quieter (smaller grey words, two columns) so the panel is shorter */
+#hlpanel .hlsteps{display:grid;grid-template-columns:1fr 1fr;column-gap:var(--sp-3)}
+#hlpanel .hlsteps .hlrow{padding:1px var(--sp-1);font-size:var(--fs-label);color:var(--text-quiet)}#hlpanel .hlsteps .hlrow b{color:var(--text-quiet)}
+#hlpanel .hljob{padding:2px var(--sp-1) 2px var(--sp-2);background:none}
+#hlpanel .hljobt{display:flex;align-items:center;justify-content:space-between;gap:var(--sp-2)}
+#hlpanel .hlstop{display:flex;align-items:center;justify-content:center;flex:0 0 auto;width:18px;height:18px;padding:0;border:0;border-radius:var(--radius);background:transparent;color:var(--grey-500);cursor:pointer}
+#hlpanel .hlstop:hover{color:var(--grey-0);background:var(--grey-750)}#hlpanel .hlstop:focus-visible{outline:1px solid var(--grey-300)}
+
+.chcard{position:fixed;z-index:9000;pointer-events:none;background:var(--grey-950);border:1px solid var(--line-box);border-radius:var(--radius);padding:8px 10px;font:12px var(--font);color:var(--grey-200)}.chcard .cht{color:var(--text-quiet);margin-bottom:6px}.chcard .cht:empty{display:none}.chcard .chg{display:grid;grid-template-columns:repeat(4,minmax(52px,auto));gap:6px 4px}.chcard .chc{display:flex;flex-direction:column;align-items:center;gap:2px;text-align:center;font-variant-numeric:tabular-nums}.chcard .chc b{font-weight:400;color:var(--grey-0)}.chcard .chc i{font-style:normal;color:var(--text-quiet)}  /* chord hover card: 4 chords a row, number under each (songlist.js) */

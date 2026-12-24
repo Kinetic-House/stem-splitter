@@ -354,7 +354,7 @@ const COLORS = { ful: tok('ful-ink'), drm: tok('drm'), ton: tok('ton'), vox: tok
 const TXTC = { ful: tok('ful-text'), drm: tok('drm-text') }; // text tints of the stem colours, 4.5:1 on the dark greys (Impeccable check 2026-12-12)
 const TAGC = { ful: tok('ful'), drm: tok('drm'), ton: tok('ton'), vox: tok('vox') }; // saturated so they read against the greys (Andy 2026-12-11) // stem colours for flags and labels: ful blue, drm red, ton yellow, vox green
 const S = {
-  tree: [], folder: localStorage.getItem('folder') || '', files: [], picked: [], anchor: null,
+  tree: [], folder: localStorage.getItem('folder') || '', libLoading: true, libErr: null, files: [],  // Loading… until the first list read (not "No songs waiting") picked: [], anchor: null,
   tray: [], job: {}, unsureOnly: false, settings: {}, settingsOpen: false,
   song: null, info: null, audio: {}, view: 'Layers', p0: 0, span: 30, sel: 'drop', playing: false,
   edit: {}, warp: null, dirty: false,
