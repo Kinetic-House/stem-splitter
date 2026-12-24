@@ -268,11 +268,12 @@ def file_now(paths=None, genres: dict | None = None) -> dict:
     filed, rows = [], []
     online = os.environ.get("STEMAPP_FILING_OFFLINE") != "1"
     import lossless
+    import stepset  # Settings › Lossless check On/Off, and its rule (stepset.TABLE)
     for p in paths:
         p = Path(p)
-        if p.exists() and not os.environ.get("STEMAPP_NO_LOSSLESS") and E.settings().get("losslessCheck") != "Off":
+        if p.exists() and not os.environ.get("STEMAPP_NO_LOSSLESS") and stepset.on("losslessCheck"):
             lc = lossless.check(p)
-            import stepset  # Settings › Lossless check › "Wall and flicker must agree" Off: a wall alone is enough
+            # Settings › Lossless check › "Wall and flicker must agree" Off: a wall alone is enough
             if not lc["ok"] or (not stepset.on("lossBoth") and lc.get("cutoff")):  # a FLAC made from an MP3: its top end cut off like a wall AND flickering under it
                 to_problems(p, "not lossless")
                 rows.append({"old": str(p), "new": None, "skipped": "not lossless", "step": "skipped", "cutoff": lc["cutoff"]})
