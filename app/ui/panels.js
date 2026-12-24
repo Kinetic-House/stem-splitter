@@ -272,11 +272,33 @@ function rackPage() {
 }
 $('#settings').addEventListener('toggle', (e) => { if (e.target.id === 'finetune') S.fineOpen = e.target.open; }, true);
 document.body.insertAdjacentHTML('beforeend', '<div id="tipbox"></div>');
-document.addEventListener('pointerdown', () => { const b = $('#tipbox'); if (b) b.style.display = 'none'; }, true);  // a click or drag hides it
-/* the same tip box tells what found each of Scan's guess blocks (data-gtip, Andy 05:24 Dec 18), at once, under the block */
-document.addEventListener('mouseover', (e) => { const i = e.target.closest && e.target.closest('.tipi,[data-gtip]'), b = $('#tipbox'); if (!i) { b.style.display = 'none'; return; }
-  b.textContent = i.dataset.gtip || i.dataset.tip; b.style.display = 'block'; const r = (i.dataset.gtip ? e.target : i).getBoundingClientRect(), w = b.offsetWidth, h = b.offsetHeight;
-  b.style.left = Math.max(6, Math.min(innerWidth - w - 6, r.left - 10)) + 'px'; b.style.top = (r.bottom + 6 + h > innerHeight ? r.top - h - 6 : r.bottom + 6) + 'px'; });
+document.addEventListener('pointerdown', () => tipHide(), true);  // a click or drag hides it
+/* ONE black hover box for every tip in the app (Andy Dec 24, "make all hint and hover boxes black"):
+   Preferences' ⓘ (.tipi), Scan's guess blocks (data-gtip, at once), the ? marks (.tq, data-tip) and every
+   plain title="" (the browser's own light box can't be coloured, so the title moves to data-ttl while the
+   mouse is on it and this box shows it instead, after a short wait). */
+const TIP_WAIT = 450;
+let tipEl = null, tipTimer = 0;
+function tipHide() { clearTimeout(tipTimer); tipTimer = 0; const b = $('#tipbox'); if (b) b.style.display = 'none';
+  if (tipEl && tipEl.dataset.ttl != null && !tipEl.hasAttribute('title')) tipEl.setAttribute('title', tipEl.dataset.ttl);  // put it back so code that reads .title still works
+  if (tipEl) delete tipEl.dataset.ttl; tipEl = null; }
+function tipText(i) { const own = i.classList.contains('tipi') || i.classList.contains('tq'); return i.dataset.gtip || (own ? i.dataset.tip : i.dataset.ttl || i.dataset.tip) || ''; }
+function tipShow(i, at) { const b = $('#tipbox'), t = tipText(i); if (!b || !t.trim()) return; b.textContent = t; b.style.display = 'block';
+  const r = (at || i).getBoundingClientRect(), w = b.offsetWidth, h = b.offsetHeight;
+  b.style.left = Math.max(6, Math.min(innerWidth - w - 6, r.left - 10)) + 'px'; b.style.top = (r.bottom + 6 + h > innerHeight ? Math.max(6, r.top - h - 6) : r.bottom + 6) + 'px'; }
+function tipFind(t) { return t && t.closest ? t.closest('.tipi,[data-gtip],.tq[data-tip],[title]') : null; }
+function tipOver(e) { const i = tipFind(e.target);
+  if (i === tipEl) { if (i && i.hasAttribute('title')) { i.dataset.ttl = i.title; i.removeAttribute('title'); if (tipTimer === 0 && $('#tipbox').style.display === 'block') tipShow(i); } return; }  // its title changed while hovered
+  tipHide(); if (!i || i.closest('#tipbox')) return; tipEl = i;
+  if (i.hasAttribute('title')) { i.dataset.ttl = i.title; i.removeAttribute('title'); }
+  const at = i.dataset.gtip ? e.target : i;
+  if (i.dataset.gtip || i.classList.contains('tipi') || i.classList.contains('tq')) tipShow(i, at);
+  else tipTimer = setTimeout(() => { tipTimer = 0; if (tipEl === i) tipShow(i); }, TIP_WAIT); }
+document.addEventListener('mouseover', tipOver);
+document.addEventListener('mousemove', () => { const i = tipEl; if (i && i.hasAttribute('title')) { i.dataset.ttl = i.title; i.removeAttribute('title'); if (!tipTimer) tipShow(i); } }, { passive: true });  // a title rewritten while hovered (the tempo box) never gets the browser's box
+document.addEventListener('focusin', (e) => { if (e.target.classList && e.target.classList.contains('tq')) { tipHide(); tipEl = e.target; tipShow(e.target); } });
+document.addEventListener('focusout', (e) => { if (e.target === tipEl) tipHide(); });
+document.addEventListener('mouseleave', tipHide); window.addEventListener('blur', tipHide); document.addEventListener('wheel', tipHide, { passive: true });
 $('#settings').addEventListener('change', async (e) => {
   const el = e.target;
   if (el.dataset.discogs != null) { const v = el.value.trim(); if (!v) return; try { await api('/api/discogs/key', { key: v }); status('Discogs key saved', 3000); } catch (x) { return status(x.message, 5000); } return prefsLoad(true); }

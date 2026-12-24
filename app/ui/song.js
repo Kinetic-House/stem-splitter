@@ -978,7 +978,7 @@ function updateHdr() {
       if (!h && t && hon) { h = document.createElement('span'); h.id = 'handhint'; t.closest('.seg').after(h); }
       if (h) { h.textContent = hon ? handHint() : ''; h.title = hon ? `The tempo your warp markers add up to, Bar 1 to the last one. The grid stays at ${S.hand.bpm || '–'}.` : ''; } }
     if (t) { t.textContent = (typeof handOn === 'function' && handOn() && !S.hand.bpm ? '–' : wpBpmTxt(tfBpm(o))) + ' · ' + (o.time || '4/4'); t.classList.toggle('on', !!S.tf && !tfSame(o, b0));
-      if (!t.dataset.tip) t.dataset.tip = t.title;  // Andy 05:56 Dec 18: a song that changes tempo lists its tempos on hover
+      if (!t.dataset.tip) t.dataset.tip = t.title || t.dataset.ttl || '';  // Andy 05:56 Dec 18: a song that changes tempo lists its tempos on hover
       const p = mapPts(), main = p.length > 2 ? wpMainTempo(p) : null;
       t.title = main ? `This song changes tempo. It plays at ${Math.round(main)}, the tempo most of it is played at:\n`
         + wpSections(p).filter((x) => x.beats >= 16).map((x) => `Bars ${barNo(x.b0)} to ${barNo(x.b1 - 1e-6)}: ${x.bpm.toFixed(1)}`).join('\n') + '\n\n' + t.dataset.tip : t.dataset.tip; }

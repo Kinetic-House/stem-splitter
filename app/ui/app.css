@@ -1471,3 +1471,10 @@ body.shell #footbar #probbtn{color:var(--needs-soft)}body.shell #footbar #probbt
 #hlpanel .hljobt{display:flex;align-items:center;justify-content:space-between;gap:var(--sp-2)}
 #hlpanel .hlstop{display:flex;align-items:center;justify-content:center;flex:0 0 auto;width:18px;height:18px;padding:0;border:0;border-radius:var(--radius);background:transparent;color:var(--grey-500);cursor:pointer}
 #hlpanel .hlstop:hover{color:var(--grey-0);background:var(--grey-750)}#hlpanel .hlstop:focus-visible{outline:1px solid var(--grey-300)}
+/* ONE black hover box (Andy Dec 24 "make all hint and hover boxes black"): every tip, the ? marks, Check's "how to fix" note,
+   every button's title (shown in #tipbox by panels.js, never the browser's light box) and the waveform pop-up */
+:root{--tip-bg:#000;--tip-text:var(--grey-0);--tip-quiet:var(--grey-300)}
+#tipbox{background:var(--tip-bg);color:var(--tip-text);border:0;border-radius:var(--radius-panel);padding:7px 10px;max-width:320px;font-size:12px;line-height:1.45;box-shadow:0 6px 18px rgba(0,0,0,.55)}
+.tq:hover::after,.tq:focus::after{content:none;display:none}
+#rlhint.bubble .bfix{background:var(--tip-bg);color:var(--tip-text);border:0}
+#toast{background:var(--tip-bg);color:var(--tip-text)}#toast .tip{color:var(--tip-quiet)}
