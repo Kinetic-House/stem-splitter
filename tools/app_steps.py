@@ -10,6 +10,7 @@
   python tools/app_steps.py warp-full FOLDER [DROPS.json] step 4: write each full song's .asd, 1.1.1 on the drop
                                                        (Andy's marked drops override the finder)
 """
+import functools
 import json
 import os
 import struct
@@ -788,7 +789,15 @@ START_DB = {"drm": -20.0, "fill": -20.0, "perc": -20.0, "vox": -40.0, "ton": -40
 
 
 def _peak50(path):
-    y, sr = sf.read(path, always_2d=True)
+    """Each 50 ms frame's peak. Remembered per file (size + mtime): the first-sound check reads the full song once
+    for each of its three stems (Dec 24 overnight Scan: the finish step's slowest part after the hits)."""
+    st = os.stat(path)
+    return _peak50_of(str(path), st.st_size, st.st_mtime_ns)
+
+
+@functools.lru_cache(maxsize=16)
+def _peak50_of(path, size, mtime):
+    y, sr = sf.read(path, always_2d=True, dtype="float32")
     m = np.abs(y).max(axis=1)
     hop = int(0.05 * sr)
     n = len(m) // hop
