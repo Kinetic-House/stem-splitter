@@ -574,14 +574,15 @@ class Trip:
 
 
 @app.local_entrypoint()
-def listen(manifest: str, gpus: int = 0, no_voices: bool = False, parts_only: bool = False):
+def listen(manifest: str, gpus: int = 0, no_voices: bool = False, parts_only: bool = False, no_drums: bool = False):
     """Catch-up (Andy's grill Q8: the ~3,800 songs split before the one trip): beats, chords and parts for songs that
     already have stems. manifest = tools/cloud_scan/mac.py pick's manifest.json; each song sends its shrunk copies
     (the audio exactly as each model reads it). Results land in <manifest folder>/results/<id>.json; mac.py apply
     keeps them. --no-voices leaves out the lead/backing split (Dec 24 catch-up: ~2 min a song on an L4, most of the
     run's time and cost); vocal kind then goes by pitch and the singer's sex, without the BGV tag. --parts-only
     (Andy 13:43 UTC Dec 24, "make the cloud catchup not so heavy"): only SongFormer's parts, one small 24 kHz copy a
-    song; these songs already have the Mac's beats and chords, and the drum ears wait for the drum model."""
+    song; these songs already have the Mac's beats and chords, and the drum ears wait for the drum model. --no-drums
+    leaves out the drum ears only (the drum model is off until it's scored)."""
     import json
 
     m = json.loads(Path(manifest).read_text())
@@ -639,7 +640,7 @@ def listen(manifest: str, gpus: int = 0, no_voices: bool = False, parts_only: bo
         chunk = todo[i:i + Trip.BATCH]
         with inbox.batch_upload(force=True) as b:
             for x in chunk:
-                for part in ("sf_up",) if parts_only else ("ful_up", "ton_up", "sf_up", "drm_up") + (() if no_voices else ("vox_up",)):
+                for part in ("sf_up",) if parts_only else ("ful_up", "ton_up", "sf_up") + (() if no_drums else ("drm_up",)) + (() if no_voices else ("vox_up",)):
                     f = x.get(part) or {"ton_up": x.get("ton"), "vox_up": x.get("vox"), "drm_up": x.get("drm")}.get(part, x["ful"])
                     if not f:
                         continue
