@@ -248,7 +248,7 @@ def stems_dir(song: Path) -> Path:
 
 # Andy Dec 23 20:36: set-aside songs (damaged, spare copies) live in Music Stems/"Music Stems (set aside)" in the
 # library's own Era/Genre/... layout; the app never lists, scans or splits them
-SET_ASIDE = "Music Stems (set aside)"
+from layout import SET_ASIDE  # noqa: E402  (app/layout.py reads the library's layout)
 
 
 def set_aside_dir() -> Path:
@@ -263,15 +263,12 @@ def skip_dir(name: str) -> bool:
 
 
 def in_song_folder(song: Path) -> bool:
+    """Era/Genre/Artist/Album (year)/Song/file, Era/Garage/Song/file (app/layout.py)."""
+    import layout
     try:
-        parts = Path(song).relative_to(ROOT).parts
+        return layout.in_song_folder(Path(song).relative_to(ROOT))
     except ValueError:
         return False
-    # Era/Genre/Artist/Album (year)/Song/file (Andy Dec 23 17:57); 5 parts = the earlier "Artist - Album" folders
-    # Garage: Era/Garage/Song/file, song folders with no artist or album level (Andy Dec 23 20:04)
-    if len(parts) == 4 and parts[1] == "Garage":
-        return bool(re.fullmatch(r"\d0's|\d{3}0's", parts[0]))
-    return len(parts) in (5, 6) and (parts[0] == "Unknown era" or bool(re.fullmatch(r"\d0's|\d{3}0's", parts[0])))
 
 
 def renamed() -> dict:
@@ -713,8 +710,14 @@ def _notes_apart(x: dict) -> dict:
     return x
 
 
+def _set_aside_path(p) -> bool:
+    import layout
+    return layout.is_set_aside(Path(p))
+
+
 def _set_aside_rel(rel) -> bool:
-    return isinstance(rel, str) and (rel == SET_ASIDE or rel.startswith(SET_ASIDE + "/"))
+    import layout
+    return isinstance(rel, str) and layout.is_set_aside(rel)
 
 
 def tray_map() -> dict:

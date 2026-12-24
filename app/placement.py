@@ -240,17 +240,14 @@ def same_album(facts: list):
 
 def album_home(f: dict) -> Path | None:
     """An "Artist/Album (year)" folder already in the library for this album, in any era (new downloads join it)."""
+    import layout
     artist, want = C.clean(f["artist"]).lower(), C.clean(f["album"]).lower()
     try:
-        for era in E.ROOT.iterdir():
-            g = era / f["genre"]
-            if not (C.era_of_folder(era.name) and g.is_dir()):
-                continue
-            for a in g.iterdir():
-                if a.is_dir() and a.name.lower() == artist:
-                    for d in a.iterdir():
-                        if d.is_dir() and re.sub(r" \(\d{4}\)$", "", d.name).lower() == want:
-                            return d
+        for _era, g, a in layout.artist_folders():
+            if g == f["genre"] and a.name.lower() == artist:
+                for d in a.iterdir():
+                    if d.is_dir() and re.sub(r" \(\d{4}\)$", "", d.name).lower() == want:
+                        return d
     except OSError:
         return None
     return None
@@ -262,17 +259,8 @@ KNOWN = {}
 def known_artists() -> frozenset:
     """Artists with a folder of their own in the library (Era/Genre/Artist), lower-cased."""
     if "a" not in KNOWN:
-        names = set()
-        try:
-            for era in E.ROOT.iterdir():
-                if not (era.is_dir() and C.era_of_folder(era.name)):
-                    continue
-                for g in era.iterdir():
-                    if g.is_dir():
-                        names.update(d.name.split(" - ", 1)[0].strip().lower() for d in g.iterdir() if d.is_dir())
-        except OSError:
-            pass
-        KNOWN["a"] = frozenset(names)
+        import layout
+        KNOWN["a"] = frozenset(layout.artist_name(a.name).lower() for _e, _g, a in layout.artist_folders())
     return KNOWN["a"]
 
 
@@ -321,6 +309,9 @@ def destination(song: Path, f: dict, taken: set, files: list | None = None, join
     if top:  # Andy Dec 23 16:43: "anything in 2010's is already the year of the folder name same for 2020's"
         era = top
     folders = [b for b in (naming or {}).get("folders", FOLDER_BLOCKS) if b in FOLDER_BLOCKS]
+    import layout
+    if f["genre"] in layout.FLAT_GENRES:  # Andy Dec 23 20:04: Era / Garage / Song, no artist or album level
+        folders = [b for b in folders if b not in ("Artist", "Album")]
     home = None if single or not join or "Album" not in folders else album_home({**f, "artist": fa})
     # Andy Dec 23 17:57: Era / Genre / Artist / "Album (year)" / Song; songs not on an album: Artist / Singles / Song
     if f["album"] == "Singles":

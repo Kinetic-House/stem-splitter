@@ -455,9 +455,9 @@ def _row(kind: str, status: str, name: str, where: str, **kw) -> dict:
     if kw.get("path") and str(where).startswith("Soulseek › "):
         kw.setdefault("from", where.split(" › ", 1)[1])
     artist, title = _split_name(name, kw.pop("folder", ""))
-    parts = Path(kw.get("rel") or "").parts
-    if not artist and len(parts) > 3 and re.match(r"^(\d0's|\d{4}'?s|Unknown)$", parts[0]):
-        artist = parts[2].split(" - ", 1)[0]  # Era/Genre/"Artist - Album (year)"/Song (Andy 08:36 Dec 23), or older Era/Genre/Artist/Album/Song
+    if not artist and kw.get("rel"):  # the artist folder it's filed under (app/layout.py; Garage has none)
+        import layout
+        artist = layout.where(kw["rel"])["artist"] or ""
     return {"kind": kind, "status": status, "artist": artist, "title": title, "where": where, **kw}
 
 

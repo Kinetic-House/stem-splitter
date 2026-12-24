@@ -25,7 +25,8 @@ import engine as E  # noqa: E402
 import keys  # noqa: E402
 
 WHY = "keysh rekey"
-SET_ASIDE = "Music Stems (set aside)/"
+from layout import SET_ASIDE as _SA  # noqa: E402
+SET_ASIDE = _SA + "/"
 
 
 def undo_dir() -> Path:
