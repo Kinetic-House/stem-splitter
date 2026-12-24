@@ -701,7 +701,32 @@ def split_flags(flags) -> tuple:
     return [f for f in flags if not _is_note(f)], [f for f in flags if _is_note(f)]
 
 
+MISSING = re.compile(r"^(drm|ton|vox) stem missing$")
+
+
+def _missing_again(x: dict) -> dict:
+    """Rows scanned before Andy's 04:21 Dec 24 rule still carry "vox stem missing" on instrumentals and "drm stem missing"
+    on ballads: those flags are checked again when the list is read (only rows that have one, so the list stays quick)."""
+    old = [f for f in x.get("flags") or [] if isinstance(f, str) and MISSING.match(f)]
+    if not old or not missing_only_if_sound():
+        return x
+    try:
+        now = {f"{t} stem missing" for t in missing_stems(rel_to_path(x["rel"]))}
+    except Exception:  # noqa: BLE001
+        return x
+    flags = [f for f in x["flags"] if not (isinstance(f, str) and MISSING.match(f)) or f in now]
+    if len(flags) == len(x["flags"]):
+        return x
+    x = dict(x, flags=flags)
+    if x.get("pile") == "hard":
+        x["pile_why"] = [w for w in x.get("pile_why") or [] if not (isinstance(w, str) and MISSING.match(w)) or w in now]
+        if not any(not _is_note(f) for f in flags if isinstance(f, str)):
+            x["pile"] = "easy"
+    return x
+
+
 def _notes_apart(x: dict) -> dict:
+    x = _missing_again(x)
     if not any(_is_note(f) for f in x.get("flags") or [] if isinstance(f, str)):
         return x
     probs, notes = split_flags(x["flags"])
@@ -3880,13 +3905,6 @@ def damaged_csv() -> str:
     return out.getvalue()
 
 
-def teach_continue():
-    """Andy's 'Continue without teaching' while the batch waits on the Teach step."""
-    JOB["teach_go"] = True
-    _log("Continuing with the current numbers for the groups Scan hasn't learned yet.")
-    return job()
-
-
 def _needs_teach(folder: Path, answers: dict) -> bool:
     """ADR 0089 (Andy 2026-12-14 09:04): the old "teach 5 songs per group first" step is gone; the one learner learns
     from the songs he confirms, so a batch never waits to be taught."""
@@ -4234,7 +4252,6 @@ def _drop_and_clips(s, r, marks, answers, pre=None, writer=None):
 
 
 BAR1_GUESS_HOW = "md_beat_this's first 1 with music"
-BAR1_GUESS_V = 3  # 3: Bar 1 where the steady beat starts, pickups skipped (Andy 09:3x Dec 21). 2: a song that starts without drums: the first note (Andy's card 04:21 UTC Dec 21)  # how Scan's Bar 1 guess is saved (drop_how) since Dec 21
 
 
 def set_aside_silent(song: Path, heard: dict | None = None) -> dict:
@@ -4746,19 +4763,67 @@ def _stem_flags(s, levels=None):
         save_mark(s, instrumental=True)  # Andy 2026-12-12: a silent vox means an instrumental: tag it, no flag
     # a silent Drums or Tonal stem is no Problem mark (Andy 23:24 Dec 23: marks only for must-fix); its header greys.
     # A stem that is simply not there (never split, lost in a move) is one.
-    quiet, mk = set(silent_stems(s)), mark_of(s)
-    import stepset  # Settings › Problem marks › "Missing stem only if it had sound" Off: a silent stem is a mark too
-    loud_only = stepset.on("missingOnlyIfSound")
-    for typ in ("drm", "ton", "vox"):
-        if typ == "vox" and mk.get("instrumental"):
-            continue
-        if typ not in quiet and not stem_path(s, typ):
-            flags.append(f"{typ} stem missing")
-        elif typ in quiet and not loud_only:
-            flags.append(f"{typ} stem silent")
+    flags += [f"{typ} stem missing" for typ in missing_stems(s)]
+    if not missing_only_if_sound():  # Settings › Problem marks › "Missing stem only if it had sound" Off: a silent one too
+        mk = mark_of(s)
+        flags += [f"{t} stem silent" for t in silent_stems(s) if not (t == "vox" and mk.get("instrumental"))]
     flags += gain_flags(s, levels)
     flags += stem_length_flags(s)
     return flags
+
+
+CLOUD_GPUS = ("T4", "L4", "A10G", "L40S", "A100")
+TONAL_PARTS = ("bass", "other", "guitar", "piano")  # the splitter model's parts besides vocals and drums
+
+
+def cloud_env() -> dict:
+    """Settings > General "Cloud GPU" (Andy 04:34 UTC Dec 24) for every modal run the app starts: cloudGpu (one of
+    CLOUD_GPUS), cloudMaxGpus (1-20 at once), cloudKeepWarmS (0-300 s a GPU stays up after its last song) and
+    cloudTimeoutMin (5-60 per call). Unset or out of range: stemsplit.toml / modal_app's defaults."""
+    st, env = settings(), {}
+    g = str(st.get("cloudGpu") or "")
+    if g in CLOUD_GPUS:
+        env["STEMAPP_CLOUD_GPU"] = g
+    for key, var, lo, hi in (("cloudMaxGpus", "STEMAPP_CLOUD_MAX_GPUS", 1, 20), ("cloudKeepWarmS", "STEMAPP_CLOUD_KEEP_WARM_S", 0, 300),
+                             ("cloudTimeoutMin", "STEMAPP_CLOUD_TIMEOUT_MIN", 5, 60)):
+        try:
+            v = int(st.get(key))
+        except (TypeError, ValueError):
+            continue
+        if lo <= v <= hi:
+            env[var] = str(v)
+    try:  # Settings > Split: splitOverlap 1-8 passes (2 = today's)
+        v = int(st.get("splitOverlap"))
+        if 1 <= v <= 8:
+            env["STEMAPP_SPLIT_OVERLAP"] = str(v)
+    except (TypeError, ValueError):
+        pass
+    tonal = st.get("splitTonal")  # the model parts that make Tonal (default bass, other, guitar, piano)
+    if isinstance(tonal, list):
+        parts = [p for p in dict.fromkeys(tonal) if p in TONAL_PARTS]
+        if parts:
+            env["STEMAPP_SPLIT_TONAL"] = ",".join(parts)
+    return env
+
+
+def missing_only_if_sound() -> bool:
+    """Setting "missingOnlyIfSound" (on unless Andy turns it off, Problem marks page): Andy 04:21 UTC Dec 24, "only show
+    missing stem mark if that stem would of had something on it (not instrumentals with missing vocals) or (ballads with
+    no drum)". Off: a silent stem is a mark too ("drm stem silent", _stem_flags)."""
+    import stepset
+    return stepset.on("missingOnlyIfSound")
+
+
+def missing_stems(s) -> list:
+    """The song's stems that are not there and would have had sound: a stem the splitter left out because it was
+    silent (the song has its other stems, or Scan deleted it) or the vocals of an instrumental are no Problem mark.
+    A song never split (or whose stems were all lost) still gets one for each."""
+    have = [typ for typ in ("drm", "ton", "vox") if stem_path(s, typ)]
+    gone = [typ for typ in ("drm", "ton", "vox") if typ not in have]
+    if not gone:
+        return gone
+    quiet, mk = set(silent_stems(s)), mark_of(s)
+    return [t for t in gone if t not in quiet and not (t == "vox" and (mk.get("instrumental") or "Instrumental" in s.stem))]
 
 
 def stem_length_flags(s):
@@ -4845,7 +4910,7 @@ def _split(folder: Path, songs: list[Path], tries: int = 3):
             (link / (base_name(s) + s.suffix)).symlink_to(s)
         cmd = [MODAL, "run", str(REPO / "modal_app.py") + "::main", "--folder", str(link), "--warp-first", "--fmt", "flac", "--cap", "100000"] + (["--listen"] if one_trip() else [])
         _log(f"split ({len(todo)} songs{', try ' + str(attempt) if attempt > 1 else ''}): " + " ".join(cmd[1:]))
-        env = dict(os.environ, PYTHONUNBUFFERED="1")
+        env = dict(os.environ, PYTHONUNBUFFERED="1", **cloud_env())
         p = subprocess.Popen(cmd, cwd=str(REPO), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=env)
         last = {"t": time.time()}
 
@@ -4901,7 +4966,7 @@ def _split_stream(folder: Path, feed, split_done: set):
            "--cap", "100000", "--stream", "--checked"] + (["--listen"] if one_trip() else [])
     _log("split (streaming): " + " ".join(cmd[1:]))
     p = subprocess.Popen(cmd, cwd=str(REPO), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
-                         env=dict(os.environ, PYTHONUNBUFFERED="1"))
+                         env=dict(os.environ, PYTHONUNBUFFERED="1", **cloud_env()))
     last = {"t": time.time()}
     songs: list = []
     fed = {"end": False}

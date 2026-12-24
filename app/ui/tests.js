@@ -7,7 +7,6 @@
 //   songs first, in order; they sit on top of the library with a lightbulb mark.
 // - Test folders (a folder named "Test …", like Test Mixed 4) show only here, not in Home's folder tree.
 S.tests = null;
-const TEST_SCORE = [['one', 'Bar 1'], ['intro', 'Intro'], ['parts', 'Parts'], ['drums', 'Drums']];
 const isTestFolder = (name) => /^Test\b/i.test(String(name || ''));
 function testsLoad(force, quiet) {
   if (S.testsBusy || (!force && S.testsAt && Date.now() - S.testsAt < 4000)) return;
@@ -49,10 +48,6 @@ function testNextRel(cur) { const run = testsShownRun(); if (!run) return null; 
   const left = run.rels.filter((r) => r !== cur && inTestRun(r) && !testDone(r)), sk = (r) => (T[r] || {}).skipped_at || 0;
   return left.find((r) => !sk(r)) || left.sort((a, b) => sk(a) - sk(b))[0] || null; }
 function testPct([r, o]) { return o ? Math.round(100 * r / o) : null; }
-function testScoreHtml(run, big) {
-  const cells = (run.kind === 'parts' ? [['part_lines', 'Parts']] : TEST_SCORE).map(([k, l]) => { const v = run.score[k] || [0, 0], p = testPct(v);
-    return `<span class="tsc" title="${l}: the app's guess was right on ${v[0]} of ${v[1]} songs you set">${l} <b class="${p == null ? 'mut' : p >= 80 ? 'ok' : 'need'}">${p == null ? '–' : p + '%'}</b>${big && v[1] ? `<small>${v[0]}/${v[1]}</small>` : ''}</span>`; }).join('');
-  return `<div class="tscore ${big ? 'big' : ''}">${cells}</div>`; }
 // Andy 02:29-03:05 Dec 18 (redesign, "concise and large"): the test's name (click: the past tests), a big "2 of 36 songs
 // done", one score (Bar 1 · Intro · Parts · Drums as bars), Check under it. Dec 20: the Scan page is gone; past tests
 // are the test name's menu (testsMenu), Fix songs the folder right-click.
@@ -182,10 +177,6 @@ function mineRels() { if (S.libLoading || S.libOnly || !(S.lib || []).length) re
   return rows.filter((r) => !t.has(r) && !testDone(r)); }
 function mineCount() { if (S.checkMine && S.tab === 'learn') return trainRows(S.lib || [], 'open').concat(trainRows(S.lib || [], 'todo')).filter((d) => !testDone(d.rel)).length; const m = mineRels(); return m && m.length; }
 // Andy 01:47 Dec 18: the Check button sat in the test box; Andy's card 06:33 Dec 24 moved it to the main button (maingo.js). Kept for the smoke tests' names
-function checkBtnHtml(left) {
-  const on = S.tab === 'learn', tn = !on && testRun() ? testNextRel(null) : null, nx = on ? null : tn || ((mineRels() || [])[0] || null), ld = nx && (S.lib || []).find((y) => y.rel === nx), nm = nx ? (ld && ld.title) || shortName(nx).split(' – ').pop() : '';
-  const make = !on && (!testRun() || (!nx && !(left > 0))), lab = on ? 'Checking' : make ? 'Check: make the next test run' : `Check next song${nm ? ' · ' : ''}<span class="nm">${esc(nm)}</span>`;
-  return `<button class="tcheck ${on ? 'lit' : ''}" data-sh="${on ? 'learnoff' : 'learn'}" aria-pressed="${on}" title="${on ? 'Click to stop checking (Esc)' : make ? 'Make the next test run and start it' : 'Open the next song to check: tempo, Bar 1, then the end of the song'}">${ICON.bulb}<span class="nm">${lab}</span>${on ? '<span class="n">Esc to stop</span>' : !make && left ? `<span class="n">${left} left</span>` : ''}</button>`; }
 // Andy 01:52 Dec 18: "make what scan actually got right a column in the library": on Tests, each set test song shows
 // 4 lines (Bar 1 · Intro · Parts · Drums): green Scan right, orange Scan missed, grey not scored. Server: testruns._marks.
 const SCAN_KEYS = [['beats', 'Beats'], ['one', 'Bar 1'], ['intro', 'Intro'], ['parts', 'Parts'], ['drums', 'Drums']];

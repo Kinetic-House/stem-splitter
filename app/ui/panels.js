@@ -76,33 +76,11 @@ async function askClick(e) {
 }
 
 // ---------- settings (⚙) ----------
-const NAME_Q = [
-  ['nOrder', 'Order', ['Artist - Song (tag)', 'BPM_Key Artist - Song (tag)', 'Key_BPM Artist - Song (tag)', 'Artist - Song - BPM_Key (tag)', 'Artist - Song - Key_BPM (tag)', 'Artist - Song - Key (tag)']],
-  ['nKey', 'Key style', ['A#m', 'A#min', 'Bbm', 'Camelot (3A)']], ['nBpm', 'BPM', ['Whole (118)', '2 decimals (117.86)']],
-  ['nOff', 'Beat offset', ['On (+1)', 'Off']], ['nClash', 'Duplicates', ['V2', 'Alt 2', '(2)']],
-  ['nArt', 'Artist names', ['Plain (no apostrophes/accents)', 'Keep as tagged']]];
-function nameExample(s) {
-  const key = s.nKey === 'A#min' ? 'A#min' : s.nKey === 'Bbm' ? 'Bbm' : s.nKey.startsWith('Camelot') ? '3A' : 'A#m';
-  const b = (s.nBpm || '').startsWith('2') ? '117.86' : '118', a = (s.nArt || '').startsWith('Plain') ? 'Dangelo' : "D'Angelo";
-  const one = (tag, x) => { const o = s.nOrder || ''; const body = a + ' - Brown Sugar';
-    const extra = x; if (o === 'Artist - Song (tag)') return `${body}${extra} (${tag})`; if (o.startsWith('BPM_Key')) return `${b}_${key} ${body}${extra} (${tag})`; if (o.startsWith('Key_BPM')) return `${key}_${b} ${body}${extra} (${tag})`;
-    if (o === 'Artist - Song - BPM_Key (tag)') return `${body} - ${b}_${key}${extra} (${tag})`; if (o === 'Artist - Song - Key_BPM (tag)') return `${body} - ${key}_${b}${extra} (${tag})`; return `${body} - ${key}${extra} (${tag})`; };
-  const clash = s.nClash === '(2)' ? ' (2)' : ' ' + s.nClash;
-  return [one('drm', ''), one('vox', (s.nOff || '').startsWith('On') ? ' +1' : ''), one('ton', ''), one('ton', clash)].join('\n');
-}
 // ---------- Beat finder: tunable numbers, scored live against the songs Andy teaches it with ----------
-const TUNE_LABELS = { drop: ['Bar 1', { kick: 'Kick', bass: 'Bass', other: 'Keys, guitars, horns', drm: 'Whole kit', dens: 'Whole band' }],
-  intro: ['Intro', { sim: 'Sounds like the main part', run: 'Lasts at least', loud: 'Loud enough', spread: 'Tempo steady within' }],
-  fill: ['Drum fill', { on: 'Find drum fills', ratio: 'Busier than a normal bar by', shortest: 'Fill is at least', longest: 'Fill is at most' }] };
-const TUNE_HINTS = { drop: 'Where the whole band kicks in (vocals ignored): each part\'s level vs the main part. Bar 1 too early? Turn up. Too late? Turn down.',
-  intro: 'A grooving intro (drum break, bass riff) gets an Intro marker. Turn up for fewer Intros.',
-  fill: 'The fill into Bar 1 (or the strongest later one) gets its own (fill) clip. False fills? Turn "busier by" up. Missed fills? Turn it down.' };
 // how a Beat finder number reads to a musician: % of the groove, bars, or ± tempo
-const tuneFmt = (fam, k, v) => fam === 'fill' && (k === 'shortest' || k === 'longest') ? `${v} beat${v == 1 ? '' : 's'}` : k === 'run' ? `${Math.round(v)} bars` : k === 'spread' ? `±${Math.round(v * 100)}%` : `${Math.round(v * 100)}%`;
 // ADR 0089: the old teach-5-songs-per-group tuner panel (openTuner, spot checks, Apply to a group) was removed; the one learner learns from Confirms.
 // ---------- one settings panel (ADR 0072): the shown preset's Scan's beat numbers + Grid, Stems, Clips; Names app-wide ----------
 // the folder the settings are for: Learn = the open song's folder; Home and Export = the folder on screen (Home says "<folder> settings")
-const curFolder = () => (S.song && S.tab === 'learn' ? S.song.split('/').slice(0, -1).join('/') : S.folder) || '';
 async function openPanel() {  // one set of settings for every song (Andy's grill Dec 24): no folder preset to fetch
   try { S.settings = await api('/api/settings'); } catch (x) { /* keep what we have */ } S.labSc = undefined; renderSettings();
 }

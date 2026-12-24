@@ -19,7 +19,6 @@
 // Loaded BEFORE train.js so its keys come first; it hooks the other screens once they have all loaded.
 
 const RL = { qs: [], i: 0, step: null, rel: null, review: null, play: null, sig: null, sigT: 0, chord: null, keyPick: null, setN: 0 };
-const RL_FEELS = [['straight', 'Straight'], ['swung', 'Shuffle'], ['slow128', 'Triplet']];  // Andy 08:27 Dec 18: the Live tempo switch is gone
 const rlName = (rel) => String(rel || '').split('/').pop().replace(/\.(flac|wav)$/i, '').replace(/ \(ful\)$/, '');
 function railsOn() { return learnActive() && !S.railsOff && tScanned(S.song); }
 function rlSet(k, dflt) { const v = (S.settings || {})[k]; return v == null ? dflt : v === true || v === 'On'; }

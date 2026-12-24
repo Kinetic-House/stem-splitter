@@ -23,7 +23,6 @@ import engine as E
 
 FILE = E.STATE / "downloads.json"
 EVERY = 15  # seconds between looks at Soulseek's folder
-STEPS = ["Downloading", "Downloaded", "Renamed", "Split", "Scanned", "Set"]
 def genres() -> list:
     """Settings > Downloads > Genres (the catalog's list until Andy edits it)."""
     import filing
@@ -394,7 +393,7 @@ def pick_folder(which: str = "complete") -> dict:
 
 
 def step_of(rel: str, x: dict | None, m: dict) -> tuple[int, str]:
-    """(step index into STEPS, its word) for a song already in the library."""
+    """(step index 0 Downloading .. 5 Set, its word) for a song already in the library."""
     import catalog as C
     if is_set(m):
         return 5, "Set"
@@ -423,7 +422,6 @@ STATUS = ["Downloading", "Processing", "Problem"]
 def _split_name(name: str, folder: str = "") -> tuple[str, str]:
     """("Artist", "Title") from a file name in any style the library or Soulseek uses (app/songname.py). With no
     artist in the name, an album folder named "Artist - Album" gives it."""
-    import re
     import songname
     n = songname.parse(Path(name).stem)
     if n["artist"]:

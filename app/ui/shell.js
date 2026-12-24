@@ -358,7 +358,6 @@ function batchDrop(e) {
 function batchNames() {  // what each song's rack will be called (Preferences > Names, the stems' rule)
   const rels = S.batch.slice(0, 60), key = JSON.stringify([rels, S.settings && [S.settings.nOrder, S.settings.nKey, S.settings.nBpm, S.settings.nOff, S.settings.nClash, S.settings.nArt]]); if (S.namesKey === key) return; S.namesKey = key; if (!rels.length) return;
   api('/api/rack/names', { rels }).then((r) => { S.names = r.names || {}; shellRender(true); }).catch(() => { S.names = {}; }); }
-function nameOf(rel) { const n = (S.names || {})[rel]; return n ? String(n).split('/').pop() : ''; }
 function rkExpLoad() { if (S.rkExp) return; S.rkExp = {}; api('/api/rack', {}).then((r) => { S.rkExp = r.export || {}; S.namesKey = null; shellRender(true); }).catch(() => {}); }
 // Andy 02:56 Dec 18 (thread "Merge the app's steps into fewer"): Set sends the song to Live. No tray and no Export
 // press: this tab lists the racks that went (newest first), with Undo, and sends set songs from before this change.
@@ -429,7 +428,6 @@ function xvRender() {
 const ERA_RX = /^(\d0'?s|\d{4}'?s|Unknown( era)?)$/i;
 function libEra(rel) { const p = String(rel).split('/'); return p.slice(0, 2).find((x, i) => i < p.length - 1 && ERA_RX.test(x)) || ''; }
 function libGenre(rel) { const p = String(rel).split('/'); if (p.length < 2) return ''; const e = libEra(rel); if (!e) return p[0]; const i = p.indexOf(e); return i === 0 ? (p.length > 2 ? p[1] : '') : p[0]; }
-function libWhere(rel) { return [libEra(rel), libGenre(rel)].filter(Boolean).join(' › '); }
 async function sendToLive(rels) {
   const lib = S.lib || [], set = rels.filter((r) => (lib.find((d) => d.rel === r) || {}).locked);
   if (!set.length) return status(rels.length === 1 ? 'Can’t send · Set it first' : 'Can’t send · Set them first', 4000);
