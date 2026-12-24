@@ -574,11 +574,12 @@ class Trip:
 
 
 @app.local_entrypoint()
-def listen(manifest: str, gpus: int = 0):
+def listen(manifest: str, gpus: int = 0, no_voices: bool = False):
     """Catch-up (Andy's grill Q8: the ~3,800 songs split before the one trip): beats, chords and parts for songs that
     already have stems. manifest = tools/cloud_scan/mac.py pick's manifest.json; each song sends its shrunk copies
     (the audio exactly as each model reads it). Results land in <manifest folder>/results/<id>.json; mac.py apply
-    keeps them."""
+    keeps them. --no-voices leaves out the lead/backing split (Dec 24 catch-up: ~2 min a song on an L4, most of the
+    run's time and cost); vocal kind then goes by pitch and the singer's sex, without the BGV tag."""
     import json
 
     m = json.loads(Path(manifest).read_text())
@@ -636,7 +637,7 @@ def listen(manifest: str, gpus: int = 0):
         chunk = todo[i:i + Trip.BATCH]
         with inbox.batch_upload(force=True) as b:
             for x in chunk:
-                for part in ("ful_up", "ton_up", "sf_up", "vox_up", "drm_up"):
+                for part in ("ful_up", "ton_up", "sf_up", "drm_up") + (() if no_voices else ("vox_up",)):
                     f = x.get(part) or {"ton_up": x.get("ton"), "vox_up": x.get("vox"), "drm_up": x.get("drm")}.get(part, x["ful"])
                     if not f:
                         continue
