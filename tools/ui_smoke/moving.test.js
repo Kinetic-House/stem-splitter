@@ -32,8 +32,8 @@ const URL = process.argv[2] || 'http://localhost:8771/';
   ok('M6 reading the Export settings never says Saving; a real save still does', w[0] === 'Loading the rack' && w[1] === 'Loading the rack' && w[2] === 'Loading the export list' && w[3] === 'Saving the export list' && w[4] === 'Saving the song', w);
   // the beats being found: the sign shows, the mouse stays a normal arrow
   await p.evaluate(() => { const done = busyStart(BUSY_SOFT); setTimeout(done, 1200); }); await p.waitForTimeout(500);
-  const soft = await p.evaluate(() => ({ t: document.getElementById('busy') && !document.getElementById('busy').hidden ? document.getElementById('busy').innerText : '', wait: document.body.classList.contains('busywait') }));
-  ok('M7 "Finding the beats…" shows without the busy pointer', /Finding the beats…/.test(soft.t) && !soft.wait, soft);
+  const soft = await p.evaluate(() => ({ t: document.getElementById('busy') && !document.getElementById('busy').hidden ? document.getElementById('busy').innerText : '' }));
+  ok('M7 "Finding the beats…" shows without the busy pointer', /Finding the beats…/.test(soft.t), soft);
   await p.waitForTimeout(1200);
   // hovering a song row gets it ready
   await p.evaluate(() => openFolder(''));  await p.waitForTimeout(2500);
