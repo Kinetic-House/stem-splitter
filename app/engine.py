@@ -4192,7 +4192,7 @@ def set_aside_silent(song: Path, heard: dict | None = None) -> dict:
         tmp = lf.with_name(lf.name + f".{threading.get_ident()}.tmp")
         tmp.write_text(json.dumps(list(old.values()), indent=1))
         os.replace(tmp, lf)
-    if gone != set(silent_stems(song)):
+    if gone != set(mark_of(song).get("silent_stems") or []):
         save_mark(song, silent_stems=sorted(gone))
     return out
 
@@ -4201,12 +4201,15 @@ def silent_stems(song: Path) -> list:
     """The song's stems that had no sound: deleted by Scan (the "silent_stems" mark), or an old one still waiting in
     Stem App/Silent stems."""
     tags = set(mark_of(song).get("silent_stems") or [])
-    for typ in ("drm", "ton", "vox"):
-        f = stem_path(song, typ)
+    have = {typ: stem_path(song, typ) for typ in ("drm", "ton", "vox")}
+    split = any(f and "Silent stems" not in str(f.parent) for f in have.values())
+    for typ, f in have.items():
         if f and "Silent stems" in str(f.parent):
             tags.add(typ)
         elif f:
             tags.discard(typ)  # a new split brought it back
+        elif split:  # the splitter writes only the stems over its level (Dec 24 split: "2 stems (no vocals above
+            tags.add(typ)  # threshold)"), so a song with stems and none of this kind has a silent one
     return sorted(tags)
 
 

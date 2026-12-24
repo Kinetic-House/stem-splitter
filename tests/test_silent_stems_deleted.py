@@ -102,3 +102,12 @@ def test_the_worker_hears_first_sounds_and_the_parent_uses_them(tmp_path, monkey
     monkeypatch.setattr(aps, "stem_first_sound", lambda *a: (_ for _ in ()).throw(AssertionError("listened again")))
     firsts = E.set_aside_silent(song, out["firsts"])
     assert set(firsts) == {"ton", "vox"} and E.silent_stems(song) == ["drm"]
+
+
+def test_a_stem_the_splitter_never_wrote_is_silent(tmp_path, monkeypatch):
+    """Dec 24 split: the splitter writes only stems over its level ("2 stems (no vocals above threshold)")."""
+    root, E, *_ = _world(tmp_path, monkeypatch)
+    song = _song(root, E)
+    E.stem_path(song, "vox").unlink()
+    assert E.silent_stems(song) == ["vox"]
+    assert E._stem_flags(song) == [] and E.mark_of(song).get("instrumental")
