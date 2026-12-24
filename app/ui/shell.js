@@ -225,6 +225,11 @@ document.addEventListener('click', (e) => { const b = e.target.closest('#cdropbt
 // Home and Export: the same bar, playing the picked row (Home: finished songs, Export: the batch).
 // Andy 16:43 Dec 17: the Song rack and waveform share one header bar; the song's save icon (padlock / Set tag) and its
 // name sit on its left end, over the pads. Kept by reference: rkRender rebuilds the rack's strip, buildTrack the song bar.
+// Andy 17:35 Dec 24: clicking the song's name in the waveform header jumps the Library list to that song's row
+document.addEventListener('click', (e) => { const n = e.target.closest && e.target.closest('#rksong .nm, #songbar .nm'); if (!n || !S.song) return;
+  if (S.tab === 'downloads' || S.tab === 'export') setTab('home');
+  const go = (k = 0) => { const row = rowEl(S.song); if (row) { row.scrollIntoView({ block: 'center' }); row.classList.remove('lflash'); void row.offsetWidth; row.classList.add('lflash'); setTimeout(() => row.classList.remove('lflash'), 1400); } else if (k < 10) setTimeout(() => go(k + 1), 120); };
+  go(); });
 function sbIntoRack() {
   const sb = $('#songbar'), lk = sb && sb.querySelector('#lockbtn'), nm = sb && sb.querySelector('.nm');
   if (lk && nm) S.sbEls = [padsFoldBtn(), lk.parentElement, nm]; else if (!sb) S.sbEls = null;
