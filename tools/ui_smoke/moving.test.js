@@ -18,6 +18,11 @@ const URL = process.argv[2] || 'http://localhost:8771/';
   calls.length = 0; const f = await p.evaluate(() => (S.tree || []).map((t) => t.rel).find((r) => r && r !== S.folder));
   await p.evaluate((r) => openFolder(r), f); await p.waitForTimeout(1500);
   ok('M3 opening a folder no longer reads the hidden file list', !calls.some((c) => c.includes('/api/ls')), calls);
+  // read-only calls' words
+  const w = await p.evaluate(() => [busyWords('/api/preset', { folder: '' }), busyWords('/api/rack/sent', {}), busyWords('/api/export-batch', {}), busyWords('/api/export-batch', { rels: [] }), busyWords('/api/song/save', {})]);
+  ok('M6 reading the Export settings never says Saving; a real save still does', w[0] === 'Loading the rack' && w[1] === 'Loading the rack' && w[2] === 'Loading the export list' && w[3] === 'Saving the export list' && w[4] === 'Saving the song', w);
+  const lw = await p.evaluate(() => [busyWords('/api/tests/next', {}), busyWords('/api/tests/rename', { id: 1, name: 'x' }), busyWords('/api/tests')]);
+  ok('M6b Lab buttons say what they do, not a bare Saving', lw[0] === 'Making the test' && lw[1] === 'Renaming the test' && lw[2] === 'Loading the Lab', lw);
   // the Folders arrow
   await p.evaluate(() => { if (typeof setTab === 'function') setTab('home'); S.panel = 'home'; shellRender(true); }); await p.waitForTimeout(400);
   const ar = await p.$('#rptop [data-tx][data-o="0"], [data-tx][data-o="0"]');
@@ -27,9 +32,6 @@ const URL = process.argv[2] || 'http://localhost:8771/';
     ok('M4 the arrow shows the subfolders without opening the folder', n1 > n0 && after === before && !calls.some((c) => c.includes('/api/library')), { n0, n1, before, after, calls });
     const ar2 = await p.$('[data-tx][data-o="1"]'); if (ar2) { await ar2.click(); await p.waitForTimeout(400); } ok('M5 the arrow hides them again', (await p.$$eval('.rptr[data-open]', (x) => x.length)) <= n1);
   } else { ok('M4 the arrow shows the subfolders without opening the folder', false, 'no closed arrow'); ok('M5 the arrow hides them again', false, 'no arrow'); }
-  // read-only calls' words
-  const w = await p.evaluate(() => [busyWords('/api/preset', { folder: '' }), busyWords('/api/rack/sent', {}), busyWords('/api/export-batch', {}), busyWords('/api/export-batch', { rels: [] }), busyWords('/api/song/save', {})]);
-  ok('M6 reading the Export settings never says Saving; a real save still does', w[0] === 'Loading the rack' && w[1] === 'Loading the rack' && w[2] === 'Loading the export list' && w[3] === 'Saving the export list' && w[4] === 'Saving the song', w);
   // the beats being found: the sign shows, the mouse stays a normal arrow
   await p.evaluate(() => { const done = busyStart(BUSY_SOFT); setTimeout(done, 1200); }); await p.waitForTimeout(500);
   const soft = await p.evaluate(() => ({ t: document.getElementById('busy') && !document.getElementById('busy').hidden ? document.getElementById('busy').innerText : '' }));
