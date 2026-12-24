@@ -602,7 +602,8 @@ body.shell #tleft #crumbs{border:0;background:none;box-shadow:none;padding:0 4px
 #tright{display:flex;align-items:center;gap:var(--sp-2)}
 #tright .mut{font-size:12px;white-space:nowrap;color:var(--grey-350)}
 #tright #lsearch{flex:0 0 auto;width:270px;height:26px}
-#tray .lbody{scroll-padding-top:24px}
+#tray .lbody{scroll-padding-top:24px;overflow-anchor:none}  /* Dec 24: the browser's scroll anchoring moved the list each time the hidden-row spacers changed, so it leapt ahead by itself */
+#tray .lvrows>.lrow{contain:layout style size;height:var(--row-h)}  /* drawn rows are always one row high (LIB_RH): each lays out on its own, so swapping rows while scrolling stays cheap */
 #tlev .tdiv{width:1px;height:18px;background:var(--grey-650);margin:0 2px}
 
 /* ---------- Andy 2026-12-16 v21 (thread "Export each song as a Drum Rack"): right panel, song rack, stems on the left ---------- */
