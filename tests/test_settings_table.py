@@ -53,8 +53,8 @@ def test_every_row_is_read_by_the_module_it_names():
 
 
 def test_switches_nobody_reads_yet_are_listed():
-    # drawn in Settings, read only by the overnight pipeline work (draft PR 484). Wire one up: change its row.
-    assert sorted(stepset.waiting()) == ["cloudGpu", "cloudKeepWarmS", "cloudMaxGpus", "cloudTimeoutMin", "splitOverlap", "splitTonal"]
+    # drawn in Settings but read by no step yet. Wire one up: change its row.
+    assert sorted(stepset.waiting()) == []
 
 
 def test_the_page_gets_the_steps_defaults(tmp_path, monkeypatch):

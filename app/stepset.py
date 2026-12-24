@@ -18,10 +18,10 @@ TABLE = {
     # Lossless check, Rename and file
     "losslessCheck": (True, "downloads"), "lossBoth": (True, "downloads"), "remixRule": (True, "placement"),
     # Split
-    "splitOverlap": (2, "waits: overnight pipeline PR 484"), "splitTonal": (["bass", "other", "guitar", "piano"], "waits: overnight pipeline PR 484"),
+    "splitOverlap": (2, "engine"), "splitTonal": (["bass", "other", "guitar", "piano"], "engine"),
     # General › Cloud GPU
-    "cloudGpu": ("L4", "waits: overnight pipeline PR 484"), "cloudMaxGpus": (4, "waits: overnight pipeline PR 484"),
-    "cloudKeepWarmS": (60, "waits: overnight pipeline PR 484"), "cloudTimeoutMin": (15, "waits: overnight pipeline PR 484"),
+    "cloudGpu": ("L4", "engine"), "cloudMaxGpus": (4, "engine"),
+    "cloudKeepWarmS": (60, "engine"), "cloudTimeoutMin": (15, "engine"),
     # Beats and tempo, Bar 1, Hits, Key
     "mdModels": (1, "tools/format_proof"), "mdSteps": (8, "tools/format_proof"),
     "bar1SkipPickup": (True, "engine"), "bar1Snap": (True, "engine"), "pickupBars": (2, "pickup"),
