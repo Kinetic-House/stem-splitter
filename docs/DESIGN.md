@@ -632,10 +632,11 @@ Pictures: `app-mockups/overview-2026-12-24/` in the project files.
 - **Rest the mouse on it** (or click / focus it) and the slide-out opens under it at the right edge; it closes a beat
   after the mouse leaves both, or on Esc. Top to bottom, problems first:
   - the big number: "1,240 songs scanned", with "31% of 4,000 songs · no problems" and a green bar under it;
-  - **Needs you** (orange, only kinds with songs): Damaged files, Not lossless, Needs a genre, Couldn't file, Scan couldn't finish;
+  - **Needs you** (orange, only kinds with songs): Damaged, Not lossless, Needs a genre, Couldn't file, Scan couldn't finish;
   - **Running now**: every job, in the app or not ("Scanning 3 of 12 · song", "Filing Motown", "Cloud scan on Modal"),
     with an orange bar, start time and time left; "Nothing running" when quiet;
-  - **Songs by step**: Downloading, Splitting and filing, Not scanned, Ready to check, Set, (Exporting), Exported;
+  - **Songs by step**: Downloading, Processing, Not scanned, (Old scan), Ready, Set, (Exporting), Exported: the same
+    words as the lists' Status column and Status menus (Andy's card Dec 24 17:15, unify idea 3);
   - **Finished**: the last 5 jobs, newest first, with song count and end time; a job that stopped with an error is orange.
 - Clicking a count opens its tab with those songs on top (the Status menu's pick).
 - Jobs outside the app report into `Stem App/Logs/jobs.json` with `jobs.run(kind, label)` (app/jobs.py): catalog
