@@ -74,7 +74,6 @@ function toast(msg, ms = 4000, tip = '') { if (S.partNo && !/^Intro is always/.t
 let statusT = 0;
 function status(msg, ms) { const s = $('#statusmsg'); if (!s) return toast(msg, ms); const t = String(msg).replace(/(?<!\.)\.$/, ''); s.textContent = t; statusShow();
   clearTimeout(statusT); statusT = setTimeout(function clear() { if (s.textContent !== t) return; if (s.matches(':hover')) { statusT = setTimeout(clear, 1500); return; } s.textContent = ''; }, Math.max(2500, ms || 8000)); }  /* one footer style: no full stop at the end (Andy 00:04 Dec 18: shorter footer words) */
-function statusHtml(html) { const s = $('#statusmsg'); s.innerHTML = html; statusShow(); return s; }
 function statusShow() { const s = $('#statusmsg'); s.classList.remove('fresh'); void s.offsetWidth; s.classList.add('fresh'); document.body.classList.add('stat'); }
 
 // One colour table (DESIGN.md section 1): every stem, part and marker colour is a token in the :root block of app.css.

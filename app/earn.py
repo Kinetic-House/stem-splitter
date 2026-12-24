@@ -221,15 +221,6 @@ def score_fills(x: dict, song, beat: float) -> bool | None:
     return r
 
 
-def table(prefix: str = "") -> list:
-    """Per kind and marker: right of the last answers, and whether it still asks (for the Analyze tray)."""
-    out = []
-    for kind, mk in sorted(_load().items()):
-        for marker, h in mk.items():
-            out.append({"kind": kind, "marker": marker, "right": sum(h[-LAST:]), "of": len(h[-LAST:]), "quiet": quiet(kind, marker)})
-    return out
-
-
 # ---------- the Tuning tab (UI audit 2026-12-13 items 6-8) ----------
 ASK_FILE = E.STATE / "earn-ask.json"
 UNDO_DIR = E.STATE / "undo" / "tuning-reset"

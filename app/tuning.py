@@ -27,8 +27,6 @@ RANGES = {  # slider ranges and fit grids
     "start": {"drm": [-15.0, -20.0, -25.0, -30.0], "ton": [-30.0, -35.0, -40.0, -45.0, -50.0], "vox": [-30.0, -35.0, -40.0, -45.0, -50.0]},
     "fill": {"ratio": [0.3, 0.4, 0.5, 0.6, 0.8, 1.0, 1.2, 1.5, 2.0], "longest": [1, 2, 4], "shortest": [1, 2, 4]},
 }
-LEVELS = [-15.0, -20.0, -25.0, -30.0, -35.0, -40.0, -45.0, -50.0]
-TEACH = E.STATE / "teach"
 
 
 def current(song: Path | None = None) -> dict:
@@ -57,12 +55,6 @@ def save_preset(name: str, params: dict):
     t[name] = params
     E.save_settings({"tunings": t})
     return t
-
-
-def use(params: dict):
-    """Make these the numbers the batch uses (and keep the start levels in the app's start_db setting)."""
-    E.save_settings({"tuning": params, "startDb": {k: params["start"][k] for k in ("drm", "ton", "vox")}})
-    return current()
 
 
 _FCACHE = {}
@@ -184,16 +176,6 @@ def preset_save(name: str, params: dict, folder_rel: str | None = None) -> dict:
     return preset_get(folder_rel, name=name or "")
 
 
-def preset_save_as(new: str, params: dict, folder_rel: str | None = None) -> dict:
-    """Andy 2026-12-12: keep the panel's settings as a named preset (e.g. "Motown soul") anyone can start from."""
-    new = (new or "").strip()
-    if not new or new.startswith("Folder: ") or new.lower().startswith("default"):
-        raise ValueError("pick another name")
-    p = json.loads(json.dumps(params))
-    save_preset(new, p)
-    return preset_get(folder_rel, name=new)
-
-
 def preset_use(name: str, folder_rel: str) -> dict:
     """Use a saved preset for the open folder: the folder's own copy is replaced by a copy of it (it keeps learning
     separately; the saved preset doesn't change). Songs already done keep their Drops until re-run."""
@@ -204,13 +186,4 @@ def preset_use(name: str, folder_rel: str) -> dict:
     ft[folder_rel] = own
     E.save_settings({"folder_tuning": ft})
     return preset_get(folder_rel, name=own)
-
-
-def preset_delete(name: str, folder_rel: str | None = None) -> dict:
-    if not name or name.startswith("Folder: "):
-        raise ValueError("only presets you saved by name can be deleted")
-    t = presets(); t.pop(name, None)
-    E.save_settings({"tunings": t})
-    return preset_get(folder_rel)
-
 

@@ -21,11 +21,6 @@ function procInit() {
 }
 
 // ---------- how sure the app is, per Train step (Tuning, unified in: Andy 03:30) ----------
-const PMARKERS = { 0: ['drop', 'intro'], 2: ['parts', 'section'], 3: ['fills'] };
-function pSure(i) {  // [right, of] over the step's finders, from the scoreboard (Drums: the training score)
-  if (i === 1) { const v = ((S.train && S.train.score) || {}).drums; return v || [0, 0]; }
-  const T = S.tuning, mks = PMARKERS[i]; if (!T || !T.rows || !mks) return [0, 0];
-  const rows = T.rows.filter((r) => mks.includes(r.marker)); return [rows.reduce((a, x) => a + x.right, 0), rows.reduce((a, x) => a + x.of, 0)]; }
 
 // the step the panel shows (Andy 04:03: steps are tabs across the top; the panel is the whole step; opens on the step you're on)
 function pCur() { const ok = PSTEPS.map((p) => p[0]).concat('problems');

@@ -808,7 +808,6 @@ def set_chord(rel: str, b0: float, chord: str | None, b1: float | None = None, d
 
 
 # ---------- the score: this song (top right) and every training song (Scores rows) ----------
-STEPS = [(0, "Beats"), (7, "Bar 1"), (2, "Parts"), (1, "Drums"), (4, "Chords + key"), (5, "Vocals")]  # Andy 05:04 Dec 18 (was Start, Parts, Drums, Chords, Vocals)
 LANE_OF = {1: "drm", 4: "ton", 5: "vox"}
 WORD = {"drm": "Drums", "ton": "Chord", "vox": "Vocal"}
 
@@ -905,34 +904,6 @@ def song_score(rel: str, parts: list | None = None) -> dict:
         b = _lane_boxes(rel, stem, drafts=True) if has else []
         steps.append({"step": i, "name": "Chords + key" if i == 4 else nm, "boxes": b, "done": w.ticked({1: "drums", 4: "chords", 5: "vocals"}[i]), "none": not b})
     return {"rel": rel, "steps": steps, "set": is_set, "train": is_set}
-
-
-def _training_rels(stem: str) -> list:
-    out = []
-    for rel in E.answer_key():
-        try:
-            m = E.mark_of(E.rel_to_path(rel))
-        except Exception:  # noqa: BLE001
-            continue
-        if (m.get("lane_ok") or {}).get(stem):
-            out.append(rel)
-    return out
-
-
-def scores() -> dict:
-    """Scores rows per Lane (Andy 21:42): right N of M over the training songs' finished sections."""
-    out = {}
-    for name, stem in STEM_OF.items():
-        r = n = 0
-        rels = _training_rels(stem)
-        for rel in rels:
-            for b in _lane_boxes(rel, stem):
-                if b["s"] == "todo":
-                    continue
-                n += 1
-                r += b["s"] == "ok"
-        out[name] = {"right": r, "of": n, "songs": len(rels), "learned": bool(learned().get(name))}
-    return out
 
 
 # ---------- What the old Lane Learn buttons kept (Dec 20: buttons gone; Teach Scan is the one way Scan learns) ----------

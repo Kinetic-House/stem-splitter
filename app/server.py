@@ -305,12 +305,8 @@ class H(BaseHTTPRequestHandler):
                 self._json(TU.preset_get(body.get("folder"), body.get("name")))
             elif u.path == "/api/preset/save":
                 self._json(TU.preset_save(body.get("name") or "", body["params"], body.get("folder")))
-            elif u.path == "/api/preset/saveas":
-                self._json(TU.preset_save_as(body.get("new") or "", body.get("params") or {}, body.get("folder")))
             elif u.path == "/api/preset/use":
                 self._json(TU.preset_use(body.get("name") or "", body["folder"]))
-            elif u.path == "/api/preset/delete":
-                self._json(TU.preset_delete(body.get("name") or "", body.get("folder")))
             elif u.path == "/api/batch/preview":
                 self._json(E.batch_preview(body.get("rels") or [], bool(body.get("rescan"))))
             elif u.path == "/api/song/lock":  # ADR 0089: the padlock is Confirm (closed = confirmed)
@@ -378,14 +374,9 @@ class H(BaseHTTPRequestHandler):
             elif u.path == "/api/song/lane-commit":  # the step is saved: drafts become his answers
                 import lanes
                 self._json(lanes.commit(body["rel"], body["stem"]))
-            elif u.path == "/api/lanes/scores":  # Scores: a row per Lane (Andy 21:42)
-                import lanes
-                self._json(lanes.scores())
             elif u.path == "/api/song/score":  # the selected song's score, top right (Andy 21:44-21:51)
                 import lanes
                 self._json(lanes.song_score(body["rel"], body.get("parts")))
-            elif u.path == "/api/song/train":  # the library's lightbulb: this set song trains the app or not (Andy 22:04)
-                self._json(E.set_train(body["rel"], bool(body.get("on", True))))
             elif u.path == "/api/song/part-chords":  # Andy 19:38 Dec 16: right-click a part, type its chords
                 self._json(E.set_part_chords(body["rel"], float(body["b"]), body.get("chords", "")))
             elif u.path == "/api/song/checked":
@@ -504,9 +495,6 @@ class H(BaseHTTPRequestHandler):
             elif u.path == "/api/downloads/auto":  # ⋯ > File downloads by themselves
                 import downloads
                 self._json(downloads.set_auto(bool(body.get("on"))))
-            elif u.path == "/api/downloads/scan":  # ⋯ > Split and scan downloads by themselves / Skip Electronic
-                import downloads
-                self._json(downloads.set_scan(body.get("on"), body.get("skipElectronic")))
             elif u.path == "/api/downloads/folder":  # Settings > Downloads > Completed / Downloading folder
                 import downloads
                 self._json(downloads.pick_folder(str(body.get("which") or "complete")))
@@ -523,8 +511,6 @@ class H(BaseHTTPRequestHandler):
                 self._json(E.pick_home())
             elif u.path == "/api/reveal":
                 self._json(E.reveal(body["rel"]))
-            elif u.path == "/api/batch/continue":
-                self._json(E.teach_continue())
             else:
                 self.send_error(404)
         except Exception as e:  # noqa: BLE001

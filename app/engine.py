@@ -3879,13 +3879,6 @@ def damaged_csv() -> str:
     return out.getvalue()
 
 
-def teach_continue():
-    """Andy's 'Continue without teaching' while the batch waits on the Teach step."""
-    JOB["teach_go"] = True
-    _log("Continuing with the current numbers for the groups Scan hasn't learned yet.")
-    return job()
-
-
 def _needs_teach(folder: Path, answers: dict) -> bool:
     """ADR 0089 (Andy 2026-12-14 09:04): the old "teach 5 songs per group first" step is gone; the one learner learns
     from the songs he confirms, so a batch never waits to be taught."""
@@ -4233,7 +4226,6 @@ def _drop_and_clips(s, r, marks, answers, pre=None, writer=None):
 
 
 BAR1_GUESS_HOW = "md_beat_this's first 1 with music"
-BAR1_GUESS_V = 3  # 3: Bar 1 where the steady beat starts, pickups skipped (Andy 09:3x Dec 21). 2: a song that starts without drums: the first note (Andy's card 04:21 UTC Dec 21)  # how Scan's Bar 1 guess is saved (drop_how) since Dec 21
 
 
 def set_aside_silent(song: Path, heard: dict | None = None) -> dict:
