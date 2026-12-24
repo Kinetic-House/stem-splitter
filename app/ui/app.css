@@ -1106,7 +1106,7 @@ body.shell #songbar{z-index:var(--z-bar)}  /* above the ruler + slide-outs so th
 #toast,.tq:hover::after,.tq:focus::after{z-index:var(--z-note)}  /* notes and hover tips */
 #overlay,#settings,#cdown,#leaveask,#rlpause{z-index:var(--z-window)}#tipbox{z-index:var(--z-window-tip)}  /* windows that grey the app out; Preferences' ⓘ tip sits on its window */
 /* Floating boxes (Andy 01:23 Dec 18): one soft shadow + one dark edge everywhere; one grey-out behind windows */
-#undolist,#problist,#chglist,.pop,#ctx,#stembox .sset.open,.lvpop,#cdmenu,#rkstem,#lvlist,#renbox,#namerow,#rlskipm,#chordbox,#tipbox,#leaveask .la-box,.waveask .la-box,#traycol,#wavewrap>#rlhint.bubble,#rlhint.bubble .bfix{border-color:var(--line-float);box-shadow:var(--shadow-pop)}
+#undolist,#problist,#chglist,.pop,#ctx,#stembox .sset.open,.lvpop,#cdmenu,#rkstem,#lvlist,#renbox,#namerow,#rlskipm,#chordbox,#tipbox,.chcard,#leaveask .la-box,.waveask .la-box,#traycol,#wavewrap>#rlhint.bubble,#rlhint.bubble .bfix{border-color:var(--line-float);box-shadow:var(--shadow-pop)}
 .tq:hover::after,.tq:focus::after{border:1px solid var(--line-float);box-shadow:var(--shadow-pop)}
 #rlbatch,#wavewrap>#pads,#wavewrap>#drumrows,#toast{box-shadow:var(--shadow-pop)}  /* the Check batch box keeps its orange edge */
 #settings{border-color:var(--line-float);box-shadow:0 0 0 100vmax var(--dim),var(--shadow-pop)}
@@ -1471,3 +1471,5 @@ body.shell #footbar #probbtn{color:var(--needs-soft)}body.shell #footbar #probbt
 #hlpanel .hljobt{display:flex;align-items:center;justify-content:space-between;gap:var(--sp-2)}
 #hlpanel .hlstop{display:flex;align-items:center;justify-content:center;flex:0 0 auto;width:18px;height:18px;padding:0;border:0;border-radius:var(--radius);background:transparent;color:var(--grey-500);cursor:pointer}
 #hlpanel .hlstop:hover{color:var(--grey-0);background:var(--grey-750)}#hlpanel .hlstop:focus-visible{outline:1px solid var(--grey-300)}
+
+.chcard{position:fixed;z-index:9000;pointer-events:none;background:var(--grey-950);border:1px solid var(--line-box);border-radius:var(--radius);padding:8px 10px;font:12px var(--font);color:var(--grey-200)}.chcard .cht{color:var(--text-quiet);margin-bottom:6px}.chcard .cht:empty{display:none}.chcard .chg{display:grid;grid-template-columns:repeat(4,minmax(52px,auto));gap:6px 4px}.chcard .chc{display:flex;flex-direction:column;align-items:center;gap:2px;text-align:center;font-variant-numeric:tabular-nums}.chcard .chc b{font-weight:400;color:var(--grey-0)}.chcard .chc i{font-style:normal;color:var(--text-quiet)}  /* chord hover card: 4 chords a row, number under each (songlist.js) */
