@@ -7,6 +7,9 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 // Andy Dec 24: ONE date look everywhere, "Dec 23, 2026 at 8:05 PM" (never Today / Yesterday / "5 min ago"). Takes ms, a Date or a date string.
 function fmtDate(x) { const t = x instanceof Date ? x : new Date(x); if (isNaN(t)) return '';
   return `${FD_DAY.format(t)} at ${FD_TIME.format(t)}`; }
+// Date column (Library/Downloads/Exports rows): same words as fmtDate, but day and hour padded with figure spaces (same width as a digit) so every row lines up
+function fmtDateCol(x) { const t = x instanceof Date ? x : new Date(x); if (isNaN(t)) return '';
+  const pad = (s, n) => s.padStart(n, '\u2007'); return `${FD_DAY.format(t).replace(/^(\w+) (\d+),/, (_, m, d) => `${m} ${pad(d, 2)},`)} at ${pad(FD_TIME.format(t), 8)}`; }
 // one formatter each, made once: toLocale…String with options builds a new one per call (0.13 ms, half of drawing a
 // Library row; Dec 24 "make sure the library can be scrolled through to the bottom smoothly")
 const FD_DAY = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric' }), FD_TIME = new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit' });
