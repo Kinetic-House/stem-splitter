@@ -53,8 +53,11 @@ def pick(args) -> dict:
         ton = E.stem_path(p, "ton")
         ton = ton if ton and ton.exists() and "Silent stems" not in str(ton.parent) else None
         sid = hashlib.sha1(str(p).encode()).hexdigest()[:16]
+        vox = E.stem_path(p, "vox")
+        vox = vox if vox and vox.exists() and "Silent stems" not in str(vox.parent) else None
         x = {"id": sid, "rel": r, "ful": str(p), "ful_sig": cloud.sig(p),
-             "ton": str(ton) if ton else None, "ton_sig": cloud.sig(ton) if ton else None}
+             "ton": str(ton) if ton else None, "ton_sig": cloud.sig(ton) if ton else None,
+             "vox": str(vox) if vox else None, "vox_sig": cloud.sig(vox) if vox else None}  # sent as it is (44.1k stereo)
         if not args.full_size:
             x["ful_up"] = shrink(p, out / "audio" / f"{sid}.ful.flac", "md")
             x["ton_up"] = shrink(ton, out / "audio" / f"{sid}.ton.flac", "lv") if ton else None
@@ -108,6 +111,8 @@ def apply(args):
             cloud.put(s["ful"], "md_beats", r["md_beats"], s["ful_sig"])
             if s["ton"] and r.get("lv_segs"):
                 cloud.put(s["ton"], "lv_segs", r["lv_segs"], s["ton_sig"])
+            if s.get("vox") and r.get("voices"):  # the lead/backing split (vocal kind)
+                cloud.put(s["vox"], "voices", r["voices"], s["vox_sig"])
             if r.get("songformer"):  # the one-trip catch-up (modal_app.py::listen) also finds the parts
                 import songformer as SF
                 SF.save(s["rel"], r["songformer"], model="SongFormer (Modal)")

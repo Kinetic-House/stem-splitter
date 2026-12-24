@@ -4408,6 +4408,11 @@ def _after_clips(s, r, answers, pre, flags, b, note, t0, t1, took):
             sig = None
         tray_update(r, st="done", flags=flags, reviewed=False, done_at=time.time(), scan_v=SCAN_VERSION, scan_sig=sig, saved_off=0.0, **pile)
         JOB["done"] += 1
+        try:  # Andy's grill Q11: the main artist's sex backs the vocal kind; looked up once per artist (singers.py)
+            import singers
+            singers.sex_of(singers.song_artist(s))
+        except Exception as e:  # noqa: BLE001
+            _log(f"{s.name}: singer lookup skipped ({e})")
         try:  # Andy Dec 23 23:04-23:05: a scanned song is named "Artist - Song [Key BPM] (stem)"
             import keyname
             keyname.after_scan(s)

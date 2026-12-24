@@ -51,6 +51,12 @@ listen_image = (
     .add_local_file(str(REPO / "tools" / "format_proof.py"), "/root/code/format_proof.py")
     .add_local_file(str(REPO / "tools" / "cloud_scan" / "listen.py"), "/root/code/listen.py")
 )
+voices_image = (
+    modal.Image.debian_slim(python_version="3.12")
+    .apt_install("ffmpeg", "libsndfile1")
+    .pip_install("audio-separator[gpu]==0.49.2", "librosa==1.0.1")
+    .add_local_file(str(REPO / "tools" / "cloud_scan" / "voices.py"), "/root/code/voices.py")
+)
 # SongFormer's own pinned stack (torch 2.4), as songformer-batch/modal/sf_modal.py ran it on Dec 22: its code,
 # checkpoints and MuQ live on the "songformer" Volume that run made (run_sf.py, SongFormer/, hf/).
 sf_image = (
@@ -127,17 +133,22 @@ class Splitter:
             inbox.reload()
             audio = (Path(INBOX_DIR) / key).read_bytes()
             result = process_track(self.separator, audio, threshold_db, fmt, suffix, recipes, fade_ms, True, trim=False)
-            ton = result.audio.get("tonal")
-            if listen and ton is not None:  # for the Listener's chords, on the same Volume (no second upload)
-                (Path(INBOX_DIR) / ton_key(key, result.ext)).write_bytes(ton)
+            if listen:  # the Tonal stem for the Listener's chords, the Vocals stem for the lead/backing split: on
+                for lab, tag in (("tonal", "ton"), ("vocals", "vox")):  # the same Volume (no second upload)
+                    if result.audio.get(lab) is not None:
+                        (Path(INBOX_DIR) / stem_key(key, tag, result.ext)).write_bytes(result.audio[lab])
                 inbox.commit()
             return index, result
         except Exception as e:
             return index, f"{type(e).__name__}: {e}"
 
 
+def stem_key(key: str, tag: str, ext: str = "flac") -> str:
+    return f"{key}.{tag}.{ext}"
+
+
 def ton_key(key: str, ext: str = "flac") -> str:
-    return f"{key}.ton.{ext}"
+    return stem_key(key, "ton", ext)
 
 
 @app.cls(
@@ -169,6 +180,30 @@ class Listener:
         r = self.ears.hear(str(Path(INBOX_DIR) / key), str(t) if t and t.exists() else None)
         r["key"], r["ears"] = key, self.ears.info
         return r
+
+
+@app.cls(image=voices_image, gpu=GPU, volumes={WEIGHTS_DIR: weights_volume, INBOX_DIR: inbox}, timeout=15 * 60,
+         max_containers=MAX_GPUS, scaledown_window=60)
+class Singers:
+    """The lead/backing split of the Vocals stem, for the vocal kind (tools/cloud_scan/voices.py)."""
+
+    @modal.enter()
+    def load(self):
+        import sys
+
+        sys.path.insert(0, "/root/code")
+        from voices import Voices
+
+        self.v = Voices(f"{WEIGHTS_DIR}/karaoke")
+        weights_volume.commit()
+
+    @modal.method()
+    def hear(self, key: str) -> dict:
+        inbox.reload()
+        try:
+            return self.v.hear(str(Path(INBOX_DIR) / key))
+        except Exception as e:  # noqa: BLE001
+            return {"error": f"voices: {type(e).__name__}: {e}"[:300]}
 
 
 @app.function(image=sf_image, gpu=GPU, volumes={"/vol": sf_volume, INBOX_DIR: inbox}, timeout=60 * 60, max_containers=MAX_GPUS)
@@ -256,7 +291,7 @@ def main(
             i, result = out
             if not isinstance(result, str):
                 if trip:  # the same upload goes on to the Listener and SongFormer; the Volume is freed when they're done
-                    trip.start(ts[i], inbox_key(ts[i]), ton_key(inbox_key(ts[i]), result.ext) if "tonal" in result.audio else None)
+                    trip.start(ts[i], inbox_key(ts[i]), result)
                 else:
                     try:
                         inbox.remove_file(inbox_key(ts[i]))  # stems are back: free the Volume
@@ -375,13 +410,16 @@ class Trip:
     def __init__(self, folder: Path):
         self.out = folder / ".listen"
         self.out.mkdir(exist_ok=True)
-        self.ears, self.sf, self.wait_sf, self.songs = {}, [], [], {}
+        self.ears, self.voices, self.sf, self.wait_sf, self.songs = {}, {}, [], [], {}
 
-    def start(self, track: Path, key: str, ton: str | None):
+    def start(self, track: Path, key: str, result):
         st = track.stat()
+        ton = stem_key(key, "ton", result.ext) if "tonal" in result.audio else None
+        vox = stem_key(key, "vox", result.ext) if "vocals" in result.audio else None
         self.songs[key] = {"full": str(track), "name": track.name, "sig": {"size": int(st.st_size), "mtime": int(st.st_mtime)},
-                           "ton": ton, "t0": __import__("time").time()}
+                           "ton": ton, "vox": vox, "t0": __import__("time").time()}
         self.ears[key] = Listener().hear.spawn(key, ton)
+        self.voices[key] = Singers().hear.spawn(vox) if vox else None
         self.wait_sf.append(key)
         if len(self.wait_sf) >= self.BATCH:
             self._sf_go()
@@ -402,6 +440,17 @@ class Trip:
             except Exception as e:  # noqa: BLE001
                 self.songs[key]["ears"] = {"error": f"{type(e).__name__}: {e}"[:300]}
             del self.ears[key]
+        for key, fc in list(self.voices.items()):
+            if fc is None:
+                self.songs[key]["voices"] = None
+            else:
+                try:
+                    self.songs[key]["voices"] = fc.get(timeout=None if block else 0)
+                except TimeoutError:
+                    continue
+                except Exception as e:  # noqa: BLE001
+                    self.songs[key]["voices"] = {"error": f"voices: {type(e).__name__}: {e}"[:300]}
+            del self.voices[key]
         for item in list(self.sf):
             keys, fc = item
             try:
@@ -414,17 +463,19 @@ class Trip:
                 self.songs[k]["songformer"] = got.get(k, "SongFormer: no answer")
             self.sf.remove(item)
         for key, x in list(self.songs.items()):
-            if "ears" not in x or "songformer" not in x:
+            if "ears" not in x or "songformer" not in x or "voices" not in x:
                 continue
             e = x["ears"]
             sfr = x["songformer"]
+            vo = x["voices"] or {}
             row = {"full": x["full"], "sig": x["sig"], "md_beats": e.get("md_beats"), "lv_segs": e.get("lv_segs"),
                    "songformer": sfr if isinstance(sfr, list) else None, "secs": e.get("secs"), "ears": e.get("ears"),
-                   "errors": [m for m in (e.get("error"), None if isinstance(sfr, list) else sfr) if m]}
+                   "voices": None if vo.get("error") or not vo else vo,
+                   "errors": [m for m in (e.get("error"), None if isinstance(sfr, list) else sfr, vo.get("error")) if m]}
             f = self.out / f"{x['name']}.json"
             f.with_suffix(".tmp").write_text(json.dumps(row))
             f.with_suffix(".tmp").replace(f)
-            for k in (key, x["ton"]):
+            for k in (key, x["ton"], x["vox"]):
                 if k:
                     try:
                         inbox.remove_file(k)
@@ -454,6 +505,7 @@ def listen(manifest: str, gpus: int = 0):
     have = {e.path.rsplit("/", 1)[-1] for e in inbox.listdir("/")}
     print(f"listen: {len(todo)} of {len(m['songs'])} songs to hear")
     ears = Listener.with_options(max_containers=gpus)() if gpus else Listener()
+    singers = Singers.with_options(max_containers=gpus)() if gpus else Singers()
     pending = []  # [(chunk, {id: listener call}, SongFormer call)]: chunks keep uploading while earlier ones are heard
 
     def collect(block: bool):
@@ -466,16 +518,22 @@ def listen(manifest: str, gpus: int = 0):
             except Exception as e:  # noqa: BLE001
                 got = {x["sf_up_key"]: f"SongFormer: {type(e).__name__}: {e}"[:300] for x in chunk}
             for x in chunk:
+                ec, vc = calls[x["id"]]
                 try:
-                    e = calls[x["id"]].get()
+                    e = ec.get()
                 except Exception as err:  # noqa: BLE001
                     e = {"error": f"{type(err).__name__}: {err}"[:300]}
+                try:
+                    vo = vc.get() if vc else {}
+                except Exception as err:  # noqa: BLE001
+                    vo = {"error": f"voices: {type(err).__name__}: {err}"[:300]}
                 sfr = got.get(x["sf_up_key"])
                 row = {"id": x["id"], "md_beats": e.get("md_beats"), "lv_segs": e.get("lv_segs"), "secs": e.get("secs"),
                        "songformer": sfr if isinstance(sfr, list) else None,
-                       "errors": [m_ for m_ in (e.get("error"), None if isinstance(sfr, list) else sfr) if m_]}
+                       "voices": vo if vo and not vo.get("error") else None,
+                       "errors": [m_ for m_ in (e.get("error"), None if isinstance(sfr, list) else sfr, vo.get("error")) if m_]}
                 (res / f"{x['id']}.json").write_text(json.dumps(row))
-                for part in ("ful_up_key", "ton_up_key", "sf_up_key"):
+                for part in ("ful_up_key", "ton_up_key", "sf_up_key", "vox_up_key"):
                     if x.get(part):
                         try:
                             inbox.remove_file(x[part])
@@ -488,15 +546,16 @@ def listen(manifest: str, gpus: int = 0):
         chunk = todo[i:i + Trip.BATCH]
         with inbox.batch_upload(force=True) as b:
             for x in chunk:
-                for part in ("ful_up", "ton_up", "sf_up"):
-                    f = x.get(part) or (x["ful"] if part != "ton_up" else x.get("ton"))
+                for part in ("ful_up", "ton_up", "sf_up", "vox_up"):
+                    f = x.get(part) or {"ton_up": x.get("ton"), "vox_up": x.get("vox")}.get(part, x["ful"])
                     if not f:
                         continue
                     k = f"cu-{x['id']}.{part}{Path(f).suffix}"
                     x[part + "_key"] = k
                     if k not in have:
                         b.put_file(str(f), "/" + k)
-        calls = {x["id"]: ears.hear.spawn(x["ful_up_key"], x.get("ton_up_key")) for x in chunk}
+        calls = {x["id"]: (ears.hear.spawn(x["ful_up_key"], x.get("ton_up_key")),
+                           singers.hear.spawn(x["vox_up_key"]) if x.get("vox_up_key") else None) for x in chunk}
         pending.append((chunk, calls, parts.spawn([x["sf_up_key"] for x in chunk])))
         print(f"  sent {min(i + Trip.BATCH, len(todo))}/{len(todo)}", flush=True)
         collect(False)
@@ -609,7 +668,7 @@ def _stream(src: Path, out_dir: Path, fmt, recipes, threshold_db, fade_ms, setti
                 del calls[k]
                 if not isinstance(result, str):
                     if trip:
-                        trip.start(t, key, ton_key(key, result.ext) if "tonal" in result.audio else None)
+                        trip.start(t, key, result)
                     else:
                         try:
                             inbox.remove_file(key)

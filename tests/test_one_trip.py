@@ -28,7 +28,8 @@ def trip(tmp_path, monkeypatch):
     (link / full.name).symlink_to(full)
     row = {"full": str(link / full.name), "sig": cloud.sig(full),
            "md_beats": {"beats": [0.5, 1.0], "downs": [0.5], "model": "md_beat_this cuda"},
-           "lv_segs": {"segs": [[0.0, 2.0, "A:min"]]}, "songformer": [[0.0, 10.0, "intro"]], "errors": []}
+           "lv_segs": {"segs": [[0.0, 2.0, "A:min"]]}, "songformer": [[0.0, 10.0, "intro"]], "errors": [],
+           "voices": {"hop": 0.05, "lead_db": [-10.0], "back_db": [-80.0], "f0": [220.0], "poly": [1]}}
     (link / ".listen" / f"{full.name}.json").write_text(json.dumps(row))
     monkeypatch.setattr(E, "path_to_rel", lambda p: p.name)
     return link, full, folder
@@ -45,8 +46,11 @@ def test_keeps_beats_chords_and_parts(trip, monkeypatch):
     link, full, folder = trip
     ton = folder / "Artist - Song (ton).flac"
     ton.write_bytes(b"t" * 50)
-    monkeypatch.setattr(E, "stem_path", lambda song, typ: ton)
+    vox = folder / "Artist - Song (vox).flac"
+    vox.write_bytes(b"v" * 60)
+    monkeypatch.setattr(E, "stem_path", lambda song, typ: {"ton": ton, "vox": vox}.get(typ))
     assert cloud.take_split(link) == 1
+    assert cloud.get(vox, "voices")["f0"] == [220.0]
     assert cloud.beats(full) == ([0.5, 1.0], [0.5], "md_beat_this cuda")
     assert cloud.segs(ton) == [(0.0, 2.0, "A:min")]
     assert SF.load(full.name) and not list((link / ".listen").glob("*.json"))
