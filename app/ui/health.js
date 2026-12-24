@@ -69,8 +69,9 @@ function hlInit() {
   go.insertAdjacentHTML('beforebegin', '<button id="hlbtn" class="rpico" aria-haspopup="dialog" aria-expanded="false" aria-label="Library health"></button>');
   document.body.insertAdjacentHTML('beforeend', '<div id="hlpanel" role="dialog" aria-label="Library health" hidden></div>');
   const b = $('#hlbtn'), p = $('#hlpanel');
-  for (const el of [b, p]) { el.addEventListener('mouseenter', hlShow); el.addEventListener('mouseleave', () => hlHide()); }
-  b.addEventListener('click', () => (hlOpen() ? hlHide(true) : hlShow()));  // a click (or the keyboard) opens it too
+  let hovAt = 0;  // when the mouse opened it: a click right after (the natural move) keeps it open (walkthrough Dec 24 #1)
+  for (const el of [b, p]) { el.addEventListener('mouseenter', () => { if (!hlOpen()) hovAt = Date.now(); hlShow(); }); el.addEventListener('mouseleave', () => hlHide()); }
+  b.addEventListener('click', () => (hlOpen() && Date.now() - hovAt > 1500 ? hlHide(true) : hlShow()));  // a click (or the keyboard) opens it too; a later click closes it
   b.addEventListener('focus', hlShow);
   p.addEventListener('click', async (e) => { const s = e.target.closest('[data-hlstop]'); if (!s) return; e.stopPropagation();  // the ✕ stops that job (Andy 14:57)
     s.replaceWith(Object.assign(document.createElement('span'), { className: 'hlmut', textContent: 'Stopping…' }));

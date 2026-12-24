@@ -100,7 +100,8 @@ function keyFold(w) { const m = /^([a-g])([#b]?)(m?)$/i.exec(String(w || '')); i
   const pc = SL_PC[m[1].toUpperCase() + m[2]]; return pc == null ? String(w).toLowerCase() : ['c', 'c#', 'd', 'd#', 'e', 'f', 'f#', 'g', 'g#', 'a', 'a#', 'b'][pc] + m[3].toLowerCase(); }
 // escaped text with ♯ / ♭ music signs: "A#m" -> A♯m, "Bb" -> B♭, numbers "b6" -> ♭6
 function musicHtml(t) { return esc(String(t || '')).replace(/([A-G])#/g, '$1<span class="sg">\u266F</span>').replace(/([A-G])b(?![a-z])/g, '$1<span class="sg">\u266D</span>')
-  .replace(/(^|[\s(-])b(?=\d)/g, '$1<span class="sg">\u266D</span>'); }
+  .replace(/(^|[\s(-])b(?=\d)/g, '$1<span class="sg">\u266D</span>')
+  .replace(/(\d)b(?=\d)/g, '$1<span class="sg">\u266D</span>').replace(/#(?=\d)/g, '<span class="sg">\u266F</span>'); }  // 7b9, 7#9 inside a chord (Dec 24)
 // a part with more than 4 chords folds to its first progression (the loop before it repeats, else the first 4) + "…"; hover keeps the whole list (Andy Dec 24)
 const SL_FOLD = 4;
 function chordCap(t) { const s = String(t || ''), j = /\s/.test(s) ? ' ' : '-', a = s.split(/\s+|-/).filter(Boolean);
@@ -123,7 +124,21 @@ function chordNum(c, key) { const r = /^([A-G][#b]?)/.exec(c || ''), k = /^([A-G
 // a little piano under each chord: its notes lit, root position, two octaves from C (bass of a slash chord lit too)
 const SL_IV = { '': [0, 4, 7], m: [0, 3, 7], dim: [0, 3, 6], aug: [0, 4, 8], sus2: [0, 2, 7], sus4: [0, 5, 7], sus: [0, 5, 7], 6: [0, 4, 7, 9], m6: [0, 3, 7, 9], 7: [0, 4, 7, 10], maj7: [0, 4, 7, 11], m7: [0, 3, 7, 10],
   mmaj7: [0, 3, 7, 11], m7b5: [0, 3, 6, 10], dim7: [0, 3, 6, 9], '7sus4': [0, 5, 7, 10], 9: [0, 4, 7, 10, 14], maj9: [0, 4, 7, 11, 14], m9: [0, 3, 7, 10, 14], add9: [0, 4, 7, 14] };
-function chordKeys(c) { const m = /^([A-G][#b]?)([^/]*)(?:\/([A-G][#b]?))?$/.exec(c || ''), iv = m && SL_IV[m[2]]; if (!iv || SL_PC[m[1]] == null) return null;
+// any other chord spelled out: 9ths, 11ths, 13ths, altered notes (7#9, 7b9, 7#11, 7b13), add9/add11, 6/9 (walkthrough Dec 24 #5)
+function chordIv(q) { if (SL_IV[q]) return SL_IV[q]; let r = String(q || '');
+  const iv = new Set([0]), minor = /^(m(?!aj)|min|-)/.test(r), dim = /^dim|^°/.test(r), aug = /^(aug|\+)/.test(r);
+  r = r.replace(/^(min|m(?!aj)|-|dim|°|aug|\+)/, '');
+  const sus = /sus2/.test(r) ? 2 : /sus4?/.test(r) ? 5 : 0;
+  if (sus) iv.add(sus); else iv.add(minor || dim ? 3 : 4);
+  iv.add(dim || /b5/.test(r) ? 6 : aug || /#5/.test(r) ? 8 : 7);
+  const ext = (r.match(/(?:maj|M|Δ)?(13|11|9|7)/) || [])[1], maj7 = /(maj|M|Δ)(7|9|11|13)/.test(r);
+  if (ext && !/add/.test(r.slice(0, r.indexOf(ext))) && !/6\/?9/.test(r)) { iv.add(dim && ext === '7' ? 9 : maj7 ? 11 : 10); if (+ext >= 9) iv.add(14); if (ext === '11' || (ext === '13' && minor)) iv.add(17); if (+ext >= 13) iv.add(21); }  // a 13th leaves the 11th out (it clashes with the 3rd)
+  if (/6/.test(r) && !/13|b6|#6/.test(r)) iv.add(9);
+  if (/add9|6\/?9/.test(r)) iv.add(14); if (/add11|add4/.test(r)) iv.add(17);
+  for (const [alt, n] of [['b9', 13], ['#9', 15], ['#11', 18], ['b13', 20]]) if (r.includes(alt)) { iv.add(n); if (alt.endsWith('9')) iv.delete(14); if (alt.endsWith('11')) iv.delete(17); if (alt.endsWith('13')) iv.delete(21); }
+  if (/^5$/.test(r)) { iv.delete(3); iv.delete(4); }
+  return /^[0-9a-zA-Z#b+°Δ\-/]*$/.test(q) ? [...iv] : null; }
+function chordKeys(c) { const m = /^([A-G][#b]?)([^/]*)(?:\/([A-G][#b]?))?$/.exec(c || ''), iv = m && chordIv(m[2]); if (!iv || SL_PC[m[1]] == null) return null;
   const on = new Set(iv.map((i) => { let n = SL_PC[m[1]] + i; return n > 23 ? n - 12 : n; })); if (m[3] && SL_PC[m[3]] != null) on.add(SL_PC[m[3]]); return on; }
 function pianoSvg(on) { const W = [0, 2, 4, 5, 7, 9, 11], kw = 6, h = 26; let w = '', k = '';
   for (let o = 0; o < 2; o++) { W.forEach((pc, i) => { w += `<rect class="${on.has(o * 12 + pc) ? 'on' : 'wk'}" x="${(o * 7 + i) * kw}" y="0" width="${kw}" height="${h}"/>`; });

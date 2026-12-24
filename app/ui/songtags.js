@@ -19,7 +19,7 @@ async function stOpen() {
   S.stOpen = true; b.classList.add('on'); await stWordsLoad();
   const p = document.createElement('div'); p.id = 'stpop'; p.setAttribute('role', 'dialog'); p.setAttribute('aria-label', 'Song tags'); document.body.append(p); stRender();
   const r = b.getBoundingClientRect(); p.style.top = (r.bottom + 4) + 'px'; p.style.left = Math.max(8, Math.min(r.right - p.offsetWidth, innerWidth - p.offsetWidth - 8)) + 'px';
-  const f = p.querySelector('.st-in'); if (f) f.focus(); }
+  const f = p.querySelector('.st-in'); if (f) { S.stQuiet = true; f.focus(); S.stQuiet = false; } }  // ready to type, but no list over the other rows until he types, clicks or presses ↓ (walkthrough Dec 24)
 async function stSave(kind, vals) {
   if (typeof isLocked === 'function' && isLocked()) return toast(VER_MSG, 3000, VER_TIP);
   try { const r = await api0('/api/song/tags', { rel: S.song, kind, vals }); S.info.mark = r.mark; S.tagWords = r.words;
@@ -43,7 +43,8 @@ document.addEventListener('click', (e) => {
   const x = e.target.closest('.st-x'); if (x) { const k = x.closest('.st-row').dataset.kind; stSave(k, stWords((S.info.mark || {})[k]).filter((w) => w !== x.dataset.x)); return; }
   const sb = e.target.closest('.st-sug button'); if (sb) { stAdd(sb.parentElement.dataset.kind, sb.dataset.w); return; }
 }, true);
-document.addEventListener('focusin', (e) => { if (e.target.closest && e.target.closest('#stpop .st-in')) stShowSug(e.target); });
+document.addEventListener('focusin', (e) => { if (!S.stQuiet && e.target.closest && e.target.closest('#stpop .st-in')) stShowSug(e.target); });
+document.addEventListener('mousedown', (e) => { const i = e.target.closest && e.target.closest('#stpop .st-in'); if (i && document.activeElement === i) stShowSug(i); });  // a click on the box already in focus opens its list
 document.addEventListener('input', (e) => { if (e.target.closest && e.target.closest('#stpop .st-in')) stShowSug(e.target); });
 document.addEventListener('keydown', (e) => {
   const p = $('#stpop'); if (!p) return;
@@ -51,6 +52,7 @@ document.addEventListener('keydown', (e) => {
   const inp = e.target.closest && e.target.closest('#stpop .st-in'); if (!inp) return;
   e.stopPropagation();  // typing in the box never plays, moves or sets the song
   const s = p.querySelector('.st-sug'), bs = s && !s.hidden ? [...s.querySelectorAll('button')] : [];
+  if (e.key === 'ArrowDown' && !bs.length) { e.preventDefault(); stShowSug(inp); return; }
   if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && bs.length) { e.preventDefault(); S.stHi = (S.stHi + (e.key === 'ArrowDown' ? 1 : -1) + bs.length) % bs.length; bs.forEach((b, i) => b.classList.toggle('hi', i === S.stHi)); return; }
   if (e.key === 'Enter') { e.preventDefault(); const pick = bs[S.stHi] ? bs[S.stHi].dataset.w : inp.value.trim(); stAdd(inp.dataset.kind, pick); return; }
   if (e.key === 'Backspace' && !inp.value) { const cur = stWords((S.info.mark || {})[inp.dataset.kind]); if (cur.length) { e.preventDefault(); stSave(inp.dataset.kind, cur.slice(0, -1)); } }

@@ -100,6 +100,9 @@ const PART_NAMES = PART_TYPES.map((t) => t.name);
 const PART_TYPE = Object.fromEntries(PART_TYPES.map((t) => [t.name, t]));
 const partForKey = (k) => (PART_TYPES.find((t) => t.key === k) || {}).name;
 const PARTC = Object.fromEntries(PART_NAMES.map((n) => [n, tok('part-' + n.toLowerCase())]));  /* Andy 07:23 Dec 15: neighbours far apart (Verse cyan / Pre violet, Chorus magenta / Post orange, Instrumental pale lavender / Break grey) */  // DESIGN.md §1 (ADR 0085): all read with black text, none next to a stem colour  /* Andy 08:13 Dec 16: Intro is tan (was white) so it never looks like the white picked edge */
+// one colour per pad/part everywhere: pads, Settings › Drum rack, the part menu and the chord card (walkthrough Dec 24 #4);
+// a fill pad takes the waveform's fill colour
+const padColour = (name) => PARTC[name] || (/^Fill/.test(name || '') ? tok('fill-label') : '');
 const inkOn = (hex) => { const n = parseInt(String(hex || '#888').slice(1), 16), l = 0.299 * ((n >> 16) & 255) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255); return l < 110 ? '#fff' : '#111'; };
 function partMenuItems(at, e) { return barMenuItems(BAR_FUL, at, e); }  // one menu for every bar (bars.js, Andy 2:37 PM Dec 17)
 // ---- chords on each part (Andy 19:34-19:38 Dec 16: letters in the app, a part in another key shows its key) ----

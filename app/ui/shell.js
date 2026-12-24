@@ -264,6 +264,9 @@ function sbCentre() {
   const pad = parseFloat(getComputedStyle(sb).paddingLeft) || 0;
   let dx = innerWidth / 2 - (a.left + a.width / 2); dx = Math.max(dx, r.left + pad - m.left); dx = Math.min(dx, r.right - pad - m.right);
   if (Math.abs(dx) >= 1) mid.style.transform = `translateX(${Math.round(dx)}px)`;
+  // the Tags side follows when the moved group would run into it (pads folded: "100 · 4/4Tags", walkthrough Dec 24 #3)
+  const rs = sb.querySelector('.sbside.right'); if (rs) { rs.style.transform = ''; const gap = parseFloat(getComputedStyle(mid).gap) || 6, over = mid.getBoundingClientRect().right + gap - rs.getBoundingClientRect().left;
+    if (over >= 1) rs.style.transform = `translateX(${Math.ceil(over)}px)`; }
 }
 function songBarShape() {
   const sb = $('#songbar'); if (!sb) return; sb.classList.add('ubar');
