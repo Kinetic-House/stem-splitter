@@ -27,9 +27,9 @@ function busyLabel() { if (SAVING.length) return SAVING[SAVING.length - 1].repla
 function busyPaint() { clearTimeout(busyT); const l = busyLabel();
   if (busyOn) busyT = setTimeout(() => busyShow(busyLabel()), l ? 0 : 150);  // a chain of calls keeps one steady sign
   else if (l) busyT = setTimeout(() => busyShow(busyLabel()), 200); }
-// a label the page can be used through (Play works while the beats are found): the sign shows, the mouse keeps its normal arrow
+// a label the page can be used through (Play works while the beats are found)
 const BUSY_SOFT = 'Finding the beats';
-function busyShow(l) { busyOn = !!l; document.body.classList.toggle('busywait', busyOn && l !== BUSY_SOFT); let b = document.getElementById('busy');
+function busyShow(l) { busyOn = !!l; let b = document.getElementById('busy');
   if (!b) { const fb = document.getElementById('footbar'); if (!fb) return; b = document.createElement('span'); b.id = 'busy'; b.setAttribute('role', 'status'); b.setAttribute('aria-live', 'polite'); b.innerHTML = '<i class="bring" aria-hidden="true"></i><span class="btx"></span>'; fb.insertBefore(b, document.getElementById('statusmsg')); }  /* Andy Dec 23: the busy sign sits at the left with the notes */
   b.hidden = !l; if (l) b.querySelector('.btx').textContent = l + '…'; }
 // what the sign says for a server call; a call the list doesn't know says Loading (asks) or Working (changes)
