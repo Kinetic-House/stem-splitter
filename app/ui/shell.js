@@ -440,7 +440,7 @@ const ERA_RX = /^(\d0'?s|\d{4}'?s|Unknown( era)?)$/i;
 function libEra(rel) { const p = String(rel).split('/'); return p.slice(0, 2).find((x, i) => i < p.length - 1 && ERA_RX.test(x)) || ''; }
 function libGenre(rel) { const p = String(rel).split('/'); if (p.length < 2) return ''; const e = libEra(rel); if (!e) return p[0]; const i = p.indexOf(e); return i === 0 ? (p.length > 2 ? p[1] : '') : p[0]; }
 async function sendToLive(rels) {
-  const lib = S.lib || [], set = rels.filter((r) => (lib.find((d) => d.rel === r) || {}).locked);
+  const set = rels.filter((r) => (libItem(r) || {}).locked);
   if (!set.length) return status(rels.length === 1 ? 'Can’t send · Set it first' : 'Can’t send · Set them first', 4000);
   try { const r = await api('/api/rack/send', { rels: set }); status(`Sending ${r.queued} song${r.queued === 1 ? '' : 's'} to Live…${set.length < rels.length ? ` · ${rels.length - set.length} not set, left out` : ''}`, 5000); } catch (x) { status(x.message, 6000); }
   sentLoad(true);
@@ -586,7 +586,7 @@ async function rescanFolder(rel, name, plan) {
   el.onclick = (e) => { const b = e.target.closest('button'); if (b && b.id === 'rs-go') run(); else if ((b && b.id === 'rs-no') || e.target === el) close(); };
   el.dataset.keys = ''; el._keys = (e) => { if (e.key === 'Escape') { e.preventDefault(); close(); } else if (e.key === 'Enter' && !e.repeat) { e.preventDefault(); e.target.id === 'rs-no' ? close() : run(); } }; }  // hooks.js: no app shortcut under it
 async function rescanSongs(rels) { if (S.job && S.job.running) return status('Can’t rescan · pause the scan first', 2500); rels = rels.filter((r) => { const x = trayOf(r); return !x || !['running', 'queued'].includes(x.st); }); if (!rels.length) return;
-  const set = rels.filter((r) => ((S.lib || []).find((d) => d.rel === r) || {}).locked).length, one = rels.length === 1 ? shortName(rels[0]) : `${rels.length} songs`;
+  const set = rels.filter((r) => (libItem(r) || {}).locked).length, one = rels.length === 1 ? shortName(rels[0]) : `${rels.length} songs`;
   if (!(await askBox(`Rescan ${esc(one)} from scratch?`, 'Rescan', 'Enter', `Grid, warp and markers are done again. Stems are reused (no splitting).${set ? `\n\n${set === rels.length && set === 1 ? 'This song is set' : `${set} of them are set`}: your markers on ${set === 1 ? 'it' : 'them'} are done again too (your answers stay saved).` : ''}\n\nYou can undo it in History.`))) return;
   if (railsOn && typeof railsOn === 'function' && railsOn() && rels.includes(S.song)) railsLeave();
   const dirs = rels.map((r) => r.split('/').slice(0, -1)); let cd = dirs[0] || []; dirs.forEach((d) => { let i = 0; while (i < cd.length && cd[i] === d[i]) i++; cd = cd.slice(0, i); });

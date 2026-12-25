@@ -130,12 +130,13 @@ function slHeadHtml(tab, ar, hidden = []) {
 function slArrow(sort) { return (k) => sort && sort[0] === k ? ((sort[1] > 0) !== (k === 'date') ? ' ' + ic('up', 10) : ' ' + ic('down', 10)) : ''; }
 function slSortNext(sort, k) { return sort && sort[0] === k ? (sort[1] > 0 ? [k, -1] : null) : [k, 1]; }
 // sort rows: a picked column wins; otherwise status (picked one on top, then process order), list order kept within
+// Sort index (Andy Dec 25 "add indexes ... every column we sort by"): each row's sort value is worked out ONCE per sort
+// and kept beside the row, instead of again inside every comparison (~50,000 for 4,000 songs). Ties keep list order.
+function slCmp(va, vb) { return typeof va === 'number' && typeof vb === 'number' ? va - vb : String(va).localeCompare(String(vb)); }
+function slKeyed(rows, val, dir = 1) { return rows.map((r, i) => [val(r), i, r]).sort((a, b) => slCmp(a[0], b[0]) * dir || a[1] - b[1]).map((p) => p[2]); }
 function slSort(tab, rows, sort, val, status) {
-  const ix = rows.map((r, i) => [r, i]);
-  if (sort) { const [k, dir] = sort; ix.sort((a, b) => { const va = val(a[0], k), vb = val(b[0], k);
-    return ((typeof va === 'number' && typeof vb === 'number' ? va - vb : String(va).localeCompare(String(vb))) * dir) || a[1] - b[1]; }); }
-  else ix.sort((a, b) => slStRank(tab, status(a[0])) - slStRank(tab, status(b[0])) || a[1] - b[1]);
-  return ix.map((p) => p[0]);
+  if (sort) { const [k, dir] = sort; return slKeyed(rows, (r) => val(r, k), dir); }
+  return slKeyed(rows, (r) => slStRank(tab, status(r)));
 }
 // a tag column's sort value from a Library song (d) or just its place in Music Stems (rel)
 function slTagVal(d, rel, k) { const x = typeof trayOf === 'function' ? trayOf(rel) : null;

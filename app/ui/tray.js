@@ -61,7 +61,7 @@ function stageMark(d) { const k = stepKeyOf(d.rel), x = trayOf(d.rel);
   if (k === 'listen') return ['wait', 'off', 'Waiting for the scan'];
   if (typeof testDone === 'function' && testDone(d.rel)) return ['tick', 'on', 'Checked: Beats and Bar 1 · not set (Scan can still improve the rest)'];  // Andy 23:41 Dec 18: a yellow tick = checked, not set
   return ['bulb', 'off', 'To check\nClick: Check just this song']; }
-async function stageClick(rel) { const d = (S.lib || []).find((y) => y.rel === rel); if (!d) return; const [ic, st] = stageMark(d);
+async function stageClick(rel) { const d = libItem(rel); if (!d) return; const [ic, st] = stageMark(d);
   if (st === 'off' && ic === 'bulb') { S.learnOnly = rel; return openInLearn(rel); }  // Andy 22:17: a grey bulb = Learn just this song
   if (d.locked) { setLibSel(rel); openSong(rel); } }  // a set song: just open it (no training switch since Andy 03:01 Dec 18)
 addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('[data-stage]'); if (!b) return; e.preventDefault(); e.stopPropagation(); stageClick(b.dataset.stage); }, true);
@@ -95,7 +95,7 @@ function libHeadHtml(h) { const shut = libFolded().has(h.head);
 const LIB_COLS = ['status', 'scan', 'bpm', 'key', 'chords', 'genre', 'drums', 'feel', 'date'];  // songlist.js: Status | ▶ Song | the tags | Date Modified (Andy's grill Dec 24 00:56-02:16; Era and Vocals stay Live tags, not columns)  // scan: on Tests only (tests.js scanCellHtml)
 // Andy's words (Dec 23 05:37-05:42): a Library song is Ready (scanned with Beat This, ready to check), Set, Exported,
 // or has a Problem
-function libStatus(d) { const k = stepKeyOf(d.rel), x = trayOf(d.rel); return k === 'problems' ? ST.problem : d.locked ? (x && x.exported ? ST.exported : ((S.sentV || {}).queue || []).includes(d.rel) ? ST.exporting : ST.set) : d.oldscan ? ST.oldScan : d.unscanned ? ST.notScanned : ST.ready; }  // Andy's card 17:15 Dec 24: a song with an out-of-date scan says Old scan  // Dec 24: Exporting while it goes to Live; Andy's card 05:25 Dec 24: a song Scan hasn't heard says Not scanned
+function libStatus(d) { const k = stepKeyOf(d.rel), x = trayOf(d.rel); return k === 'problems' ? ST.problem : d.locked ? (x && x.exported ? ST.exported : inSendQueue(d.rel) ? ST.exporting : ST.set) : d.oldscan ? ST.oldScan : d.unscanned ? ST.notScanned : ST.ready; }  // Andy's card 17:15 Dec 24: a song with an out-of-date scan says Old scan  // Dec 24: Exporting while it goes to Live; Andy's card 05:25 Dec 24: a song Scan hasn't heard says Not scanned
 // the details under a Library status's hover (Andy 20:11 Dec 24): what changed last and when, tempo and key
 function libStTip(d, st) { const x = trayOf(d.rel) || {};
   return [st === ST.oldScan ? 'Scanned by an older Scan (undo in History)' : st === ST.notScanned ? 'No tempo, key or Bar 1 guess yet' : '',
@@ -172,7 +172,7 @@ function renderTray() {
   S.inStep = new Set(topR.map((d) => d.rel)); S.stepTop = topR.length ? topR[0].rel : null;
   let rows = topR.concat(rest);
   const pileRank = (d) => { const x = trayOf(d.rel), p = pileOf(x); return p === 'hard' ? 0 : p === 'check' ? 1 : p === 'easy' ? 2 : x && x.reviewed ? 3 : 4; };  // Andy 2026-12-12 11:19: sort by pile
-  if (S.lsort) { const [k, dir] = S.lsort; const srt = (a, b) => { const sv = (d) => k === 'step' ? STEP_RANK[SK[d.rel]] : k === 'pile' ? pileRank(d) : k === 'feel' ? (trayOf(d.rel) || {}).time || '~' : k === 'bpm' ? (d.bpm ? +d.bpm : 1e9) : k === 'date' ? -(d.mtime || 0) : k === 'scan' ? scanRank(d.rel) : k === 'inst' ? (d.inst || []).join(' ') || '~' : k === 'title' ? fold(d.title || d.name) : k === 'artist' ? fold(d.artist) || '~' : k === 'genre' ? libGenre(d.rel) || '~' : k === 'era' ? d.era || libEra(d.rel) || '~' : k === 'status' ? libStatus(d) : k === 'chords' ? d.chords || ((d.cparts || [])[0] || {}).c || '~' : d[k] ?? '~', va = sv(a), vb = sv(b); return (typeof va === 'number' && typeof vb === 'number' ? va - vb : String(va).localeCompare(String(vb))) * dir; }; rows = plainLib() ? lib.slice().sort(srt) : topR.slice().sort(srt).concat(rest.slice().sort(srt)); }  // a header sort sorts within: the picked step's songs stay on top
+  if (S.lsort) { const [k, dir] = S.lsort; const sv = (d) => k === 'step' ? STEP_RANK[SK[d.rel]] : k === 'pile' ? pileRank(d) : k === 'feel' ? (trayOf(d.rel) || {}).time || '~' : k === 'bpm' ? (d.bpm ? +d.bpm : 1e9) : k === 'date' ? -(d.mtime || 0) : k === 'scan' ? scanRank(d.rel) : k === 'inst' ? (d.inst || []).join(' ') || '~' : k === 'title' ? fold(d.title || d.name) : k === 'artist' ? fold(d.artist) || '~' : k === 'genre' ? libGenre(d.rel) || '~' : k === 'era' ? d.era || libEra(d.rel) || '~' : k === 'status' ? libStatus(d) : k === 'chords' ? d.chords || ((d.cparts || [])[0] || {}).c || '~' : d[k] ?? '~'; rows = plainLib() ? slKeyed(lib, sv, dir) : slKeyed(topR, sv, dir).concat(slKeyed(rest, sv, dir)); }  // a header sort sorts within: the picked step's songs stay on top
   const plainTests = plainLib();  // Andy 06:01 Dec 17: on Tests the run's songs are one plain list in run order, no To check / Ready to export headings
   if (plainTests) { if (!S.lsort) rows = lib.slice(); }
   else { const by = {}; for (const d of rows) (by[libGroupOf(d.rel)] = by[libGroupOf(d.rel)] || []).push(d);
@@ -555,7 +555,7 @@ function openTopics(x) { // same reading as the server's topics_of, minus what h
 }
 function qText(x) { // the Question column: the song's first open question in plain words, "+N" for the rest
   const ts = openTopics(x); if (!ts.length) return pileWhy(x);
-  const t = ts[0], d = (S.lib || []).find((y) => y.rel === x.rel) || {}, bpm = +d.bpm || 0;  // ADR 0081: the same words as the song view's strip
+  const t = ts[0], d = libItem(x.rel) || {}, bpm = +d.bpm || 0;  // ADR 0081: the same words as the song view's strip
   const txt = t === 'meter' ? 'Feel: straight, shuffle, 12/8 or 3?'
     : t === 'tempo' ? (bpm ? `Tempo: ${Math.round(bpm)} or ${Math.round(bpm >= 100 ? bpm / 2 : bpm * 2)}?` : 'Tempo?')
     : t === 'drop' ? 'Bar 1?' : t === 'section' ? 'Next part?' : t === 'intro' ? 'Intro?' : 'Key?';
@@ -582,7 +582,7 @@ async function qPlaceGuess() { // ADR 0081 item 6: a Section question opens with
   const v = +q.opts[0], d = dropTime(), kb = Math.round((beatAt(v) - beatAt(d)) / barLen()) * barLen(); if (!(kb >= barLen())) return;
   S.edit.section = S.qGuessSec = [kb, v]; draw(); updateHdr(); } // the guess itself isn't a change to save; Confirm keeps it
 function qMarkT(q) { if (q.topic === 'drop') return dropTime(); const sec = (S.edit && S.edit.section) || M().section || (S.info && S.info.mark && S.info.mark.section); return secTime(sec); }
-const isCheckSong = (rel) => !!(S.checks || []).find((c) => c.rel === rel && c.status === 'todo');  // ADR 0082 item 13
+const isCheckSong = (rel) => checkTodo(rel);  // ADR 0082 item 13
 function qBarHtml() {
   const q = S.q;
   if ((!q || q.rel !== S.song) && isCheckSong(S.song)) return `<span class="qask" title="Check song\nTests the default for its type\nPlay it with the click, fix what's wrong, then Enter"><b>Check:</b><span class="mut">Bar 1, parts and tempo right? Drag what's wrong, then Set</span></span>`;
