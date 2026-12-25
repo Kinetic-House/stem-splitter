@@ -414,7 +414,7 @@ function xvHtml() {
     .concat((V.sent || []).map((x) => ({ rel: x.rel, st: ST.exported, at: x.at, x })), un.map((r) => ({ rel: r, st: ST.set, at: (libItem(r) || {}).mtime })));
   S.xCount = all.length; xvNames(all.map((r) => r.rel));
   const val = (r, k) => { const [t, a] = nm(r.rel); return k === 'title' ? fold(t) : k === 'artist' ? fold(a) || '~' : k === 'date' ? -(r.at || 0) : slTagVal(libItem(r.rel), r.rel, k); };
-  const rows = slSort('export', all.filter((r) => slMatch(...nm(r.rel), r.st, S.xnames[r.rel], r.rel, ...slWords(libItem(r.rel)))), S.xSort, val, (r) => r.st).map((r) => { const [t, a] = nm(r.rel);
+  const rows = slSort('export', all.filter((r) => srMatch(libItem(r.rel), { rel: r.rel, texts: [...nm(r.rel), r.st, S.xnames[r.rel]] })), S.xSort, val, (r) => r.st).map((r) => { const [t, a] = nm(r.rel);
     return slRowHtml({ cls: `song ${S.song === r.rel ? 'cur' : ''}`, attrs: `data-brel="${esc(r.rel)}"`, tab: 'export', status: r.st,
       stTip: [r.st === ST.exported ? `Sent to Live ${sentAgo(r.at)}` : r.st === ST.set && r.at ? `Set ${fmtDate(r.at * 1000)}` : '', S.xnames[r.rel] ? `Rack in Live: ${S.xnames[r.rel]}` : '', tags(r.x)],
       rel: r.rel, play: true, title: t, artist: a, songTip: `${r.rel}\nClick: open it below`, d: libItem(r.rel), mtime: r.at,
@@ -646,14 +646,15 @@ addEventListener('keydown', (e) => { if (e.key === ',' && (e.metaKey || e.ctrlKe
 // The search box sits dead centre of the window (Andy, Dec 24 2026, thread "Balance the app's layout and search bar":
 // he picked the centred mock over lining it up with the Song · Artist column). The top bar starts right of the
 // left panel, so the box is measured against the whole window, and kept clear of the tabs on the left.
-const SEARCH_W = 380;  // app.css #tleft #lsearch width
+const SEARCH_W = 380, SEARCH_W_CHIPS = 560;  // app.css #tleft #lsearch width; wider while it holds chips, still centred (search.js, Dec 25)
 let searchAlignQ = 0;
 function alignSearch() {
   searchAlignQ = 0; const tl = $('#tleft'); if (!tl || !tl.offsetParent) { setTimeout(alignSearchSoon, 200); return; }  // top bar not laid out yet
   const base = tl.offsetParent.getBoundingClientRect().left, mid = document.documentElement.getBoundingClientRect().width / 2;
-  const sx = Math.round(Math.max(8, mid - SEARCH_W / 2 - base)) + 'px';  // only touch the box when it moves
+  const w = S.lchips && S.lchips.length ? SEARCH_W_CHIPS : SEARCH_W, sx = Math.round(Math.max(8, mid - w / 2 - base)) + 'px';  // only touch the box when it moves
   if (!tl.classList.contains('centred')) tl.classList.add('centred');
   if (tl.style.getPropertyValue('--sx') !== sx) tl.style.setProperty('--sx', sx);
+  if (tl.style.getPropertyValue('--sw') !== w + 'px') tl.style.setProperty('--sw', w + 'px');
 }
 const alignSearchSoon = () => { if (!searchAlignQ) searchAlignQ = requestAnimationFrame(alignSearch); };
 addEventListener('resize', alignSearchSoon);

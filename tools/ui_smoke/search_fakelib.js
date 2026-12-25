@@ -1,0 +1,32 @@
+// A pretend 27-song library (real-looking tags) for search.test.js and searchchips.test.js; injected into the page, nothing saved.
+// fake library rows for search mockups
+module.exports = () => { const L = [];
+ const add = (era, genre, artist, album, title, key, bpm, o = {}) => L.push(Object.assign({ rel: `${era}/${genre}/${artist}/${album}/${artist} - ${title}/${artist} - ${title} (ful).flac`, name: title, artist, title, key, bpm, mtime: 1798163276 - L.length * 86400, tags: [], era: era.replace("'", ''), chords: null, family: null, cparts: [], keys: [], vocals: null, mood: [], drums: null, inst: [], inst_all: [], set: false, unscanned: false }, o));
+ add("70's","Motown","Marvin Gaye","What's Going On (1971)","Inner City Blues","Ebm",90,{drums:'Funk',inst:['Strings','Percussion'],vocals:'Male',mood:['Dark'],chords:'i iv',family:'minor'});
+ add("70's","Motown","Marvin Gaye","Let's Get It On (1973)","Let's Get It On","Eb",82,{drums:'Half-time shuffle',inst:['Guitar','Strings'],vocals:'Male',mood:['Warm']});
+ add("70's","Motown","Stevie Wonder","Innervisions (1973)","Higher Ground","Ebm",126,{drums:'Funk',inst:['Clavinet','Synth bass'],vocals:'Male'});
+ add("70's","Motown","Stevie Wonder","Talking Book (1972)","Superstition","Ebm",100,{drums:'Funk',inst:['Clavinet','Horns'],vocals:'Male',mood:['Gritty']});
+ add("70's","Funk","James Brown","The Payback (1973)","The Payback","Bbm",92,{drums:'Funk',inst:['Horns','Guitar'],vocals:'Male',mood:['Gritty']});
+ add("70's","Funk","James Brown","Hell (1974)","Funky President","Ab",91,{drums:'Funk',inst:['Horns','Bass'],vocals:'Male'});
+ add("70's","Funk","The Meters","Rejuvenation (1974)","Just Kissed My Baby","Dm",89,{drums:'Second line',inst:['Guitar','Organ'],vocals:'Group'});
+ add("70's","Funk","Kool & The Gang","Wild and Peaceful (1973)","Jungle Boogie","Eb",104,{drums:'Funk',inst:['Horns'],vocals:'Group'});
+ add("80's","R&B","Sade","Diamond Life (1984)","Smooth Operator","Fm",120,{drums:'Rock',inst:['Sax','Synth'],vocals:'Female',mood:['Smooth']});
+ add("80's","R&B","Sade","Promise (1985)","The Sweetest Taboo","Bbm",92,{drums:'Bossa nova',inst:['Sax','Percussion'],vocals:'Female',mood:['Smooth']});
+ add("80's","R&B","Midnight Star","No Parking on the Dance Floor (1983)","Midas Touch","Gm",118,{drums:'Four on the floor',inst:['Synth bass'],vocals:'Group'});
+ add("80's","R&B","Janet Jackson","Control (1986)","When I Think of You","C",112,{drums:'Funk',inst:['Synth','Horns'],vocals:'Female'});
+ add("60's","Motown","The Temptations","My Girl (1965)","My Girl","C",104,{drums:'Motown',inst:['Guitar','Strings'],vocals:'Group',mood:['Warm']});
+ add("60's","Motown","Marvin Gaye","In the Groove (1968)","I Heard It Through the Grapevine","Ebm",118,{drums:'Motown',inst:['Piano','Percussion'],vocals:'Male',mood:['Dark']});
+ add("60's","Soul","Otis Redding","Otis Blue (1965)","Respect","C",114,{drums:'Motown',inst:['Horns','Guitar'],vocals:'Male'});
+ add("60's","Soul","Sam Cooke","Ain't That Good News (1964)","A Change Is Gonna Come","Bb",86,{drums:'Swing',inst:['Strings','Horns'],vocals:'Male',mood:['Sad']});
+ add("90's","Hip Hop","A Tribe Called Quest","The Low End Theory (1991)","Check the Rhime","Bbm",93,{drums:'Hip-hop',inst:['Bass','Horns'],vocals:'Group'});
+ add("90's","Hip Hop","Pete Rock & C.L. Smooth","Mecca and the Soul Brother (1992)","They Reminisce Over You","Eb",95,{drums:'Hip-hop',inst:['Sax','Horns'],vocals:'Male',mood:['Warm']});
+ add("90's","R&B","D'Angelo","Brown Sugar (1995)","Brown Sugar","Am",88,{drums:'Half-time',inst:['Organ','Bass'],vocals:'Male',mood:['Smooth']});
+ add("70's","Classic Rock & Pop","Steely Dan","Aja (1977)","Peg","G",128,{drums:'Rock',inst:['Horns','Guitar'],vocals:'Male'});
+ add("70's","Classic Rock & Pop","Fleetwood Mac","Rumours (1977)","Dreams","Am",120,{drums:'Rock',inst:['Guitar'],vocals:'Female',mood:['Dreamy']});
+ add("70's","Funk","Bill Withers","Still Bill (1972)","Use Me","Am",77,{drums:'Funk',inst:['Clavinet'],vocals:'Male',mood:['Gritty']});
+ add("70's","Funk","Curtis Mayfield","Super Fly (1972)","Pusherman","Ebm",88,{drums:'Funk',inst:['Percussion','Horns','Guitar'],vocals:'Male',mood:['Dark']});
+ add("70's","Funk","Curtis Mayfield","Super Fly (1972)","Superfly","E",104,{drums:'Funk',inst:['Horns','Strings'],vocals:'Male'});
+ add("80's","Funk","Zapp","Zapp (1980)","More Bounce to the Ounce","Cm",98,{drums:'Funk',inst:['Talk box','Synth bass'],vocals:'Group'});
+ add("70's","Funk","Ohio Players","Fire (1974)","Fire","Am",90,{drums:'Funk',inst:['Horns','Clavinet'],vocals:'Group'});
+ add("50's","Rock","Little Richard","Here's Little Richard (1957)","Tutti Frutti","F",184,{drums:"Rock",inst:["Sax","Piano"],vocals:"Male"});
+ for (const d of L) d.inst_all = d.inst; return L; };

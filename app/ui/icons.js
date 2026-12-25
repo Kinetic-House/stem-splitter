@@ -54,6 +54,7 @@ const IC = {
   scissors: '<circle cx="6" cy="6" r="2.5" /><circle cx="6" cy="18" r="2.5" /><path d="M8 7.5 20 18M8 16.5 20 6" />',
   undo: '<path d="M9 14 4 9l5-5" /><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" />',
   plus: '<path d="M5 12h14M12 5v14" />',
+  filter: '<path d="M3 6h18M7 12h10M10 18h4" />',  // Filters in the search box (Lucide list-filter, Andy 02:06 Dec 25)
   list: '<path d="M4 6h2M9 6h11M4 12h2M9 12h11M4 18h2M9 18h11" />',  // scan results: Live-style list rows, one per step (Andy 17:36 Dec 17)
   wave: '<path d="M3 12h1M7 9v6M10 5v14M13 8v8M16 10v4M19 7v10M21 12h0" />',  // waveform view: Live's clip waveform, open bars, no box (Andy 17:36 Dec 17)
 };

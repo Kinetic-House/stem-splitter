@@ -1379,7 +1379,7 @@ body.shell #statusmsg:not(:empty)+#jobline:not(:empty){border-left:0;padding-lef
 #undolist .uwarn{color:var(--needs-soft)}
 #undolist .uend{justify-content:flex-end}
 /* Andy Dec 24: search box dead centre of the window (shell.js alignSearch sets --sx) */
-#tleft.centred{left:var(--sx);max-width:none;width:380px}
+#tleft.centred{left:var(--sx);max-width:none;width:var(--sw,380px)}
 #tleft.centred #lsearch{flex:1 1 auto;width:auto}
 
 /* One song list for Downloads, Library and Exports (Andy's grill Dec 24 00:56-02:16, songlist.js): Status pinned left,
@@ -1525,3 +1525,25 @@ body.shell #statusmsg:not(:empty)+#jobline:not(:empty){border-left:0;padding-lef
 .lrow.lflash{animation:lflash 1.4s ease-out}
 /* Andy Dec 24: drag the tempo box up / down for 1 BPM steps, as in Live */
 #songbar #tfbtn{cursor:ns-resize;touch-action:none}body.tfdragging,body.tfdragging *{cursor:ns-resize!important;user-select:none}
+/* ---- search chips + Filters (DESIGN.md §38, ADR 0096, Andy's grill Dec 25 2026) ---- */
+#lschips{display:flex;align-items:center;gap:var(--sp-1);flex:0 1 auto;min-width:0;overflow-x:auto;scrollbar-width:none}#lschips::-webkit-scrollbar{display:none}
+#lschips:empty{display:none}
+.lschip{display:inline-flex;align-items:center;gap:var(--sp-1);flex:0 0 auto;height:20px;padding:0 2px 0 6px;border-radius:var(--radius);background:var(--grey-650);color:var(--grey-0);font:400 var(--fs-body)/20px var(--font);white-space:nowrap}
+.lschip i{font-style:normal;color:var(--grey-300)}.lschip b{font-weight:400}
+#lsearch .lschip button{min-width:16px;height:16px;padding:0;font-size:10px;line-height:16px;color:var(--grey-300);border-radius:2px}#lsearch .lschip button:hover{color:var(--grey-0);background:var(--grey-700)}
+.lschip.not{background:var(--grey-850);box-shadow:inset 0 0 0 1px var(--grey-600)}.lschip.not b{text-decoration:line-through;text-decoration-color:var(--grey-400)}
+#lsearch input{min-width:60px}#lsearch.haschips input::placeholder,#tleft #lsearch.haschips input::placeholder{color:transparent}
+#lsearch #lsf{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;width:22px;height:20px;padding:0;border-radius:var(--radius);color:var(--grey-400)}
+#lsearch #lsf:hover{color:var(--grey-0);background:var(--grey-750)}#lsearch #lsf.on{color:var(--grey-0);background:var(--grey-700)}
+#lsearch #lsf svg{width:14px;height:14px}
+#lsfbox{position:fixed;z-index:var(--z-pop);display:flex;padding:6px 0;background:var(--grey-950);border:1px solid var(--gap);border-radius:4px;box-shadow:var(--shadow-pop);font:400 var(--fs-body)/26px var(--font);color:var(--grey-200)}
+#lsfbox[hidden]{display:none}
+#lsfbox button{display:flex;justify-content:space-between;gap:16px;width:calc(100% - 8px);margin:0 4px;padding:0 12px;border:0;border-radius:var(--radius);background:none;color:inherit;font:inherit;text-align:left;cursor:pointer;white-space:nowrap}
+#lsfbox button em{font-style:normal;color:var(--grey-400);overflow:hidden;text-overflow:ellipsis}
+#lsfbox button:hover,#lsfbox button.cur{background:var(--grey-700);color:var(--grey-0)}
+#lsfbox button.on{background:var(--picked);color:var(--picked-ink)}#lsfbox button.on em{color:inherit}
+#lsfbox .sfgroups{width:178px;flex:0 0 auto}
+#lsfbox .sfvals{width:190px;height:208px;overflow-y:auto;border-left:1px solid var(--gap);margin-left:2px}
+#lsfbox .sfvals::-webkit-scrollbar{width:6px}#lsfbox .sfvals::-webkit-scrollbar-thumb{background:var(--grey-700);border-radius:3px}
+#lsfbox .sfnone{padding:0 16px;color:var(--grey-400);white-space:normal;line-height:18px;padding-top:4px}
+#lsfbox.suggest{display:block;width:260px;max-height:320px;overflow-y:auto}
