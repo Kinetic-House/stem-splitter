@@ -215,7 +215,7 @@ async function rlYes_() { const q = rlQ(); if (!q) return await trainEnter();
     if (q.k === 'one') { ttick('one'); if (!(typeof handOn === 'function' && handOn())) { await gridSettled(); await rlFeelFromGroove(); } }  // by hand: nothing re-heard from Bar 1
     if (q.k === 'intro') ttick('intro');
     if (q.k === 'end') { if (RL.clickWas === false && S.click) toggleClick(); RL.clickWas = null; ttick('end'); }
-    if (q.k === 'key') { const o = ((M().key_check || {}).options || [])[RL.keyIdx]; rlStopChord(); if (o && RL.keyPick && RL.keyPick !== S.info.key) { try { const m = await api('/api/song/key', { rel: S.song, key: o.key }); S.info.mark = m; S.info.key = m.key; buildTrack(); draw(); toast(`Key set to ${m.key}`, 1500); } catch (x) { toast(x.message); } } RL.keyPick = null; ttick('key'); }
+    if (q.k === 'key') { const o = ((M().key_check || {}).options || [])[RL.keyIdx]; rlStopChord(); if (o && RL.keyPick && RL.keyPick !== S.info.key) { setKey(o.key); }  /* song.js: shows at once, saved behind */ RL.keyPick = null; ttick('key'); }
     if (q.k === 'play') { if (RL.play) return rlEndPlay(); return rlPlayThrough(); }
     if (q.k === 'wait') return;
     if (q.k === 'pline') { const ps = partsNow(), j = ps.findIndex((p) => Math.abs(p.b - q.b) < 0.6);  // Enter keeps Scan's line: it is his answer now

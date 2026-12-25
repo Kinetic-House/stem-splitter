@@ -356,7 +356,14 @@ async function pickFeel(b) { const x = trayOf(S.song), cur = x && x.feel, m = $(
   m.innerHTML = '<div class="ctxh">What\'s the feel?</div>' + Object.entries(FEELS).map(([k, l]) => (k === Object.keys(FEEL_MORE)[0] ? moreHead : '') + `<button data-fe="${k}">${k === cur ? ic('check', 12) + ' ' : ''}${esc(k === 'nobeat' ? 'No beat: start everything at the first sound' : l)}</button>`).join('');
   const r = b.getBoundingClientRect(); m.style.left = r.left + 'px'; m.style.top = r.bottom + 4 + 'px'; m.style.display = 'block';
   m.onclick = async (e) => { const t = e.target.closest('[data-fe]'); if (!t) return; m.style.display = 'none'; m.onclick = null;
-    try { const r = await api('/api/song/feel', { rel: S.song, feel: t.dataset.fe }); b.textContent = FEELS[t.dataset.fe]; if (x) x.feel = t.dataset.fe; toast(t.dataset.fe === 'nobeat' ? `No beat: clips start at the first sound (${r.song && r.song.first_sound != null ? r.song.first_sound.toFixed(2) + ' s' : ''}). Set.` : r.recount ? `Feel: ${FEELS[t.dataset.fe]}. Grid re-counted that way.` : `Feel: ${FEELS[t.dataset.fe]}.`); if (t.dataset.fe === 'nobeat') { refreshTray(); refreshQs(); } listChanged(); if (r.recount) openSong(S.song); } catch (y) { toast(y.message); } }; }
+    // Andy 01:42 Dec 25: the pick shows at once, saved behind, put back with a pop-up if the save fails
+    const fe = t.dataset.fe, rel = S.song, was = b.textContent, paint = (txt, v) => { if (b.isConnected) b.textContent = txt; if (x) x.feel = v; };
+    const res = await optimistic('feel:' + rel, 'The feel', () => { paint(FEELS[fe], fe); if (fe !== 'nobeat') toast(`Feel: ${FEELS[fe]}.`); },
+      () => api0('/api/song/feel', { rel, feel: fe }), () => { paint(was, cur); listChanged(); });
+    if (!res.ok) return; const r = res.r || {};
+    if (fe === 'nobeat') { toast(`No beat: clips start at the first sound (${r.song && r.song.first_sound != null ? r.song.first_sound.toFixed(2) + ' s' : ''}). Set.`); refreshTray(); refreshQs(); }
+    else if (r.recount) toast(`Feel: ${FEELS[fe]}. Grid re-counted that way.`);
+    listChanged(); if (r.recount && S.song === rel) openSong(rel); }; }
 const INTRO_KINDS = { musical: 'Musical', loose: 'Loose (no beat)', odd: 'Odd timing', pickup: 'Just a pickup', none: 'No intro' };
 function introKindBtn() { if (!S.info || !S.info.mark) return ''; const m = S.info.mark, k = m.intro_kind;
   return `<span class="mut" style="margin:0 2px">·</span><button class="tb q" id="introkbtn" title="What kind of intro this song has">${k ? 'Intro: ' + INTRO_KINDS[k] : 'Intro?'}</button>`; }
@@ -364,15 +371,17 @@ async function pickIntroKind(b) { if (isLocked()) return toast(VER_MSG, 3000, VE
   m.innerHTML = '<div class="ctxh">What kind of intro?</div>' + Object.entries(INTRO_KINDS).map(([k, l]) => `<button data-ik="${k}">${k === cur ? ic('check', 12) + ' ' : ''}${esc(l)}</button>`).join('');  // Andy 22:17 Dec 17: no note box
   const r = b.getBoundingClientRect(); m.style.left = r.left + 'px'; m.style.top = r.bottom + 4 + 'px'; m.style.display = 'block';
   m.onclick = async (e) => { const t = e.target.closest('[data-ik]'); if (!t) return; m.style.display = 'none'; m.onclick = null;
-    const body = { rel, kind: t.dataset.ik };
-    try { await api('/api/song/intro', body); mk.intro_kind = body.kind;
-      if (S.song === rel) b.outerHTML = introKindBtn().replace(/^<span[^>]*>·<\/span>/, '');
-      toast(`Intro: ${INTRO_KINDS[body.kind]}`); } catch (y) { toast(y.message); } }; }
+    const body = { rel, kind: t.dataset.ik }, paint = () => { const ob = $('#introkbtn'); if (S.song === rel && ob) ob.outerHTML = introKindBtn().replace(/^<span[^>]*>·<\/span>/, ''); };
+    await optimistic('intro:' + rel, 'The intro kind', () => { mk.intro_kind = body.kind; paint(); toast(`Intro: ${INTRO_KINDS[body.kind]}`); },
+      () => api0('/api/song/intro', body), () => { if (cur === undefined) delete mk.intro_kind; else mk.intro_kind = cur; paint(); }); }; }
 async function pickType(b) { const x = trayOf(S.song), cur = x && x.opening, m = $('#ctx');
   m.innerHTML = '<div class="ctxh">How does it start?</div>' + Object.entries(START_TYPES).map(([k, l]) => (k === Object.keys(START_MORE)[0] ? moreHead : '') + `<button data-ty="${k}">${k === cur ? ic('check', 12) + ' ' : ''}${esc(l)}</button>`).join('');
   const r = b.getBoundingClientRect(); m.style.left = r.left + 'px'; m.style.top = r.bottom + 4 + 'px'; m.style.display = 'block';
   m.onclick = async (e) => { const t = e.target.closest('[data-ty]'); if (!t) return; m.style.display = 'none'; m.onclick = null;
-    try { await api('/api/song/type', { rel: S.song, type: t.dataset.ty }); b.textContent = START_TYPES[t.dataset.ty]; if (x) x.opening = t.dataset.ty; toast(`Start type: ${START_TYPES[t.dataset.ty]}. `); refreshQs().then(() => { S.learnKey = null; learnTray(); }); } catch (y) { toast(y.message); } }; }
+    const ty = t.dataset.ty, rel = S.song, was = b.textContent, paint = (txt, v) => { if (b.isConnected) b.textContent = txt; if (x) x.opening = v; };
+    const res = await optimistic('type:' + rel, 'The start type', () => { paint(START_TYPES[ty], ty); toast(`Start type: ${START_TYPES[ty]}.`); },
+      () => api0('/api/song/type', { rel, type: ty }), () => paint(was, cur));
+    if (res.ok) refreshQs().then(() => { S.learnKey = null; learnTray(); }); }; }
 const TOPIC_WHAT = { drop: 'where Bar 1 is', section: 'where the next part starts', tempo: 'the tempo', feel: 'the tempo', count: 'the count', meter: 'the count', key: 'the key' };
 const KIND_WORDS = { full: 'songs where the band plays from the start', drums: 'songs that start with drums', band: 'songs that start with the band, no drums', quiet: 'songs with a quiet intro', nodrums: 'songs with no drums' };
 function lessonWhat(tk) { const tp = String(tk).split(':')[1]; return TOPIC_WHAT[tp] || tp; }

@@ -311,11 +311,11 @@ document.addEventListener('mouseleave', tipHide); window.addEventListener('blur'
 $('#settings').addEventListener('change', async (e) => {
   const el = e.target;
   if (el.dataset.discogs != null) { const v = el.value.trim(); if (!v) return; try { await api('/api/discogs/key', { key: v }); status('Discogs key saved', 3000); } catch (x) { return status(x.message, 5000); } return prefsLoad(true); }
-  if (el.dataset.rkx) { const k = el.dataset.rkx, v = el.value.trim(); S.rkExp = Object.assign({}, S.rkExp, { [k]: v }); try { await api('/api/settings', { [k]: v }); } catch (x) { status(x.message, 4000); } S.namesKey = null; if (typeof shellRender === 'function') shellRender(true); return; }
+  if (el.dataset.rkx) { setRkExp(el.dataset.rkx, el.value.trim()); return; }
   if (el.dataset.ls) { localStorage.setItem(el.dataset.ls, el.value); if (typeof wpRestart === 'function') wpRestart(); status('Applies to the next song you open', 3000); return; }
   if (el.dataset.rks) { const [t, f] = el.dataset.rks.split(':'), R = JSON.parse(JSON.stringify(S.rkDef || { pads: [], stems: {} }));
     (R.stems[t] = R.stems[t] || {})[f] = /^-?\d+(\.\d+)?$/.test(el.value) ? +el.value : el.value;
-    try { const r = await api('/api/rack/save', { rack: R, default: true }); S.rkDef = r.default; } catch (x) { status(x.message, 4000); } return renderSettings(); }
+    return setRackDefault(R, 'That drum rack setting'); }
   const k = el.dataset.k; if (!k) return;
   const v = /^-?\d+(\.\d+)?$/.test(el.value) ? +el.value : el.value;
   // "answers.feel", "launch.ful": a key inside one of the settings (the rest of it is kept)
@@ -323,26 +323,44 @@ $('#settings').addEventListener('change', async (e) => {
   await setSetting(o); listChanged(); renderTray();
 });
 // one setting changed from a switch or a block row: saved at once, the window redrawn
-async function setSetting(o) { try { S.settings = await api('/api/settings', o); } catch (x) { return status(x.message, 4000); } renderSettings(); }
+// (Andy 01:42 Dec 25: the switch flips at once, the save runs behind, a failed save flips it back with a waveform pop-up)
+async function setSetting(o, what = 'That setting') { const keys = Object.keys(o), before = S.settings || {};
+  const res = await optimistic('settings:' + keys.join(','), what, () => { S.settings = Object.assign({}, S.settings, o); renderSettings(); },
+    () => api0('/api/settings', o), () => { S.settings = putBack(S.settings, before, keys); renderSettings(); });
+  if (res.ok && res.latest && res.r) { S.settings = res.r; renderSettings(); } return res.ok; }
+// a Live export setting (racks folder, Live tags, missing part): kept in S.rkExp, saved with the settings
+async function setRkExp(k, v, redraw) { const before = S.rkExp || {};
+  const show = redraw || (() => { renderSettings(); if (typeof shellRender === 'function') shellRender(true); });
+  await optimistic('settings:' + k, 'That export setting', () => { S.rkExp = Object.assign({}, S.rkExp, { [k]: v }); S.namesKey = null; show(); },
+    () => api0('/api/settings', { [k]: v }), () => { S.rkExp = putBack(S.rkExp, before, [k]); S.namesKey = null; show(true); }); }
+// the drum rack used for all songs (Settings › Drum rack)
+async function setRackDefault(R, what) { const before = S.rkDef;
+  const res = await optimistic('rackdef', what, () => { S.rkDef = R; renderSettings(); }, () => api0('/api/rack/save', { rack: R, default: true }), () => { S.rkDef = before; renderSettings(); });
+  if (res.ok && res.latest && res.r && res.r.default) { S.rkDef = res.r.default; renderSettings(); } }
+// a switch kept in Preferences' own values (S.prefsV), saved on its own path
+async function setPref(k, on, path, what, said) { const before = S.prefsV ? S.prefsV[k] : undefined;
+  const res = await optimistic('pref:' + k, what, () => { S.prefsV = Object.assign({}, S.prefsV, { [k]: on }); renderSettings(); status(said, 3500); },
+    () => api0(path, { on }), () => { S.prefsV = Object.assign({}, S.prefsV, { [k]: before }); renderSettings(); });
+  if (res.ok && res.latest) prefsLoad(true); return res.ok; }
 async function settingsClick(e) {
   const t = e.target.closest('button'); if (!t) return false; const d = t.dataset;
-  if (d.autofile) { const on = d.autofile === 'on'; try { await api('/api/downloads/auto', { on }); } catch (x) { status(x.message, 4000); } status(on ? 'Downloads file themselves' : 'Downloads stay in Soulseek', 3500); prefsLoad(true); if (typeof dlLoad === 'function') dlLoad(true); return true; }
-  if (d.autonew) { const on = d.autonew === 'on'; try { await api('/api/auto-new', { on }); } catch (x) { status(x.message, 4000); } status(on ? 'New songs split and scan themselves' : 'New songs wait for Scan', 3500); S.settings = await api('/api/settings'); prefsLoad(true); return true; }
+  if (d.autofile) { const on = d.autofile === 'on'; if (await setPref('autoFile', on, '/api/downloads/auto', 'Filing downloads by themselves', on ? 'Downloads file themselves' : 'Downloads stay in Soulseek') && typeof dlLoad === 'function') dlLoad(true); return true; }
+  if (d.autonew) { const on = d.autonew === 'on'; if (await setPref('autoNew', on, '/api/auto-new', 'Splitting new songs by themselves', on ? 'New songs split and scan themselves' : 'New songs wait for Scan')) api0('/api/settings').then((r) => { S.settings = r; }).catch(() => {}); return true; }
   if (d.stream) { await setSetting({ streamSplit: d.stream === 'on' }); return true; }
   if (d.sw) { const on = t.textContent.trim() === 'On'; await setSetting({ [d.sw]: d.sw === 'losslessCheck' ? (on ? 'On' : 'Off') : on }); return true; }
   if (d.flip) { if (d.flip.startsWith('tonal:')) { const p = d.flip.slice(6), L = S.settings.splitTonal || ['bass', 'other', 'guitar', 'piano'];
       const n = L.includes(p) ? L.filter((x) => x !== p) : L.concat(p); if (!n.length) { status('Tonal needs at least one part', 3000); return true; } await setSetting({ splitTonal: n }); return true; }
     const s0 = S.settings[d.flip]; await setSetting({ [d.flip]: s0 === false || s0 === 'Off' }); return true; }
   if (d.addmodel) { const link = ((await typeBox('Add a model', '', 'Add', 'Its link, e.g. huggingface.co/…')) || '').trim(); if (!link) return true;
-    await setSetting({ addModels: (S.settings.addModels || []).concat({ step: d.addmodel, link, at: Date.now() }) }); status('Saved. It is tried on your Lab songs before it can be used.', 4000); return true; }
+    if (await setSetting({ addModels: (S.settings.addModels || []).concat({ step: d.addmodel, link, at: Date.now() }) })) status('Saved. It is tried on your Lab songs before it can be used.', 4000); return true; }
   if (d.dropmodel) { await setSetting({ addModels: (S.settings.addModels || []).filter((m) => m.link !== d.dropmodel) }); return true; }
   if (d.scores != null) { COG.click(); if (typeof setTab === 'function') setTab('tests'); return true; }
   if (d.modal != null) { window.open('https://modal.com/settings/usage', '_blank', 'noopener'); return true; }
   if (d.rkprio) { const R = JSON.parse(JSON.stringify(S.rkDef || { pads: [], stems: {} })), o = R.stems[d.rkprio] = R.stems[d.rkprio] || {}; o.prio = !o.prio;
-    try { const r = await api('/api/rack/save', { rack: R, default: true }); S.rkDef = r.default; } catch (x) { status(x.message, 4000); } renderSettings(); return true; }
+    await setRackDefault(R, 'Priority'); return true; }
   if (d.lossless) { await setSetting({ losslessCheck: d.lossless === 'on' ? 'On' : 'Off' }); return true; }
   if (d.look) { await setSetting({ [d.look]: S.settings[d.look] === 'Off' ? 'On' : 'Off' }); return true; }
-  if (d.rkseg) { const k = d.rkseg, v = t.textContent.trim(); S.rkExp = Object.assign({}, S.rkExp, { [k]: v }); try { await api('/api/settings', { [k]: v }); } catch (x) { status(x.message, 4000); } renderSettings(); return true; }
+  if (d.rkseg) { await setRkExp(d.rkseg, t.textContent.trim()); return true; }
   if (d.pfold) { const k = d.pfold;
     if (k === 'watch') { if (typeof shAct === 'function') await shAct('pick'); renderSettings(); return true; }
     if (k === 'root') { try { await api('/api/reveal', { rel: '' }); } catch (x) { status(x.message, 4000); } return true; }
