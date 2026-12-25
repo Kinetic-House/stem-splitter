@@ -60,6 +60,21 @@ const api0 = async (path, body) => {
   if (!r.ok || j.error) throw new Error(j.error || r.statusText);
   return j;
 };
+// Andy 01:42 Dec 25: "update the screen immediately, send the request in the background, and roll back with a message if it fails".
+// One way for every toggle, switch, pick and small save: apply() changes the screen now, send() saves behind it with no busy sign,
+// and if the save fails undo() puts the screen back and a waveform pop-up says so. Set (#nextbtn) has worked this way since Dec 15.
+// key names the thing changed: a newer change to it wins, so an older failure never undoes the newer one (it sends the whole value).
+// Returns { ok, r, latest }: r = the server's answer, latest = no newer change to the same thing since.
+const OPT_SEQ = new Map();
+async function optimistic(key, what, apply, send, undo) {
+  const n = (OPT_SEQ.get(key) || 0) + 1; OPT_SEQ.set(key, n);
+  apply();
+  try { const r = await send(); return { ok: true, r, latest: OPT_SEQ.get(key) === n }; }
+  catch (x) { if (OPT_SEQ.get(key) !== n) return { ok: false, latest: false };
+    try { undo(); } catch (y) { /* the screen moved on (another song opened) */ }
+    toast(`${what} didn't save, so it's back as it was. ${x.message}`, 5000); return { ok: false, latest: true, error: x }; } }
+// put back only the keys one change touched (other changes made since stay)
+function putBack(now, before, keys) { const o = Object.assign({}, now); for (const k of keys) { if (before && k in before) o[k] = before[k]; else delete o[k]; } return o; }
 let toastT = 0;
 // Andy 07:18 Dec 17: every helper note shows at the lower centre of the waveform (bottom centre of the window when no song is open)
 function toastShow(t) { t.style.display = 'block'; const cv = $('#cv'), r = cv && cv.offsetParent ? cv.getBoundingClientRect() : null;

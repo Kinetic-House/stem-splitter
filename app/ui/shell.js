@@ -445,8 +445,8 @@ async function sendToLive(rels) {
   try { const r = await api('/api/rack/send', { rels: set }); status(`Sending ${r.queued} song${r.queued === 1 ? '' : 's'} to Live…${set.length < rels.length ? ` · ${rels.length - set.length} not set, left out` : ''}`, 5000); } catch (x) { status(x.message, 6000); }
   sentLoad(true);
 }
-function rpChange(e) { const t = e.target; if (!t.dataset || !t.dataset.xs) return; const k = t.dataset.xs, v = t.value.trim(); if (!S.rkExp) S.rkExp = {}; S.rkExp[k] = v;
-  api('/api/settings', { [k]: v }).catch((x) => status(x.message, 4000)); S.namesKey = null; batchNames(); }
+function rpChange(e) { const t = e.target; if (!t.dataset || !t.dataset.xs) return;
+  setRkExp(t.dataset.xs, t.value.trim(), (undone) => { batchNames(); if (undone) shellRender(true); }); }  // panels.js: saved behind, put back if it fails
 
 // ---------- clicks ----------
 async function panelClick(e) {
@@ -455,7 +455,7 @@ async function panelClick(e) {
   const pf = e.target.closest('[data-pref]'); if (pf) { S.prefSec = pf.dataset.pref; localStorage.setItem('prefSec', pf.dataset.pref); if (!S.settingsOpen) COG.onclick(pf.dataset.pref); else if (typeof showPrefSec === 'function') showPrefSec(); return; }
   const rpb = e.target.closest('[data-rp]'); if (rpb) { if (S.tab === 'learn' && rpb.dataset.rp === S.panel) return; return setTab(rpb.dataset.rp); }
   if (S.panel === 'tests' && typeof testsClick === 'function' && await testsClick(e)) return;
-  const xv = e.target.closest('[data-xsv]'); if (xv) { const [k, v] = xv.dataset.xsv.split(':'); if (!S.rkExp) S.rkExp = {}; S.rkExp[k] = v; api('/api/settings', { [k]: v }).catch((x) => status(x.message, 4000)); return shellRender(true); }
+  const xv = e.target.closest('[data-xsv]'); if (xv) { const [k, v] = xv.dataset.xsv.split(':'); setRkExp(k, v, () => shellRender(true)); return; }
   const rm = e.target.closest('[data-xrm]'); if (rm) { S.batch = S.batch.filter((r) => r !== rm.dataset.xrm); saveBatch(); return shellRender(true); }
   const br = e.target.closest('.xbrow[data-brel], .xsrow[data-brel]'); if (br && !e.target.closest('button')) { setLibSel(br.dataset.brel); openSong(br.dataset.brel); return shellRender(true); }
   const b = e.target.closest('[data-sh]'); if (b) return shAct(b.dataset.sh);

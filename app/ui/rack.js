@@ -23,7 +23,7 @@ async function rkLoad(force) {
   const rel = S.song || null;
   if (!rel) { S.rk = null; return rkRender(); }
   if (!force && S.rk && S.rk.rel === rel) return rkRender();
-  try { const r = await api('/api/rack', { rel }); if ((S.song || null) !== rel) return; S.rk = Object.assign(r, { rel }); S.rkCyc = {}; S.rkKnob = {}; S.rkPick = null; if (r.export) S.rkExp = r.export; }
+  try { const r = await api('/api/rack', { rel }); if ((S.song || null) !== rel) return; S.rk = Object.assign(r, { rel }); rkKeepGood(); S.rkCyc = {}; S.rkKnob = {}; S.rkPick = null; if (r.export) S.rkExp = r.export; }
   catch (x) { S.rk = null; }
   rkRender();
 }
@@ -87,12 +87,17 @@ function rkLowH() { const rp = $('#rpanel'); if (!rp || !rp.clientWidth) return 
   return (hd ? hd.offsetHeight : 42) + 4 * s + 3 * 8 + 4 + 12; }
 
 let rkSaveT = null;
+// the song's pads as last saved, so a failed save can put them back (Andy 01:42 Dec 25: shows at once, saved behind, put back with a pop-up)
+const rkClone = (x) => (x ? JSON.parse(JSON.stringify(x)) : x);
+function rkKeepGood() { if (S.rk) S.rkGood = { rel: S.rk.rel, rack: rkClone(S.rk.rack), default: rkClone(S.rk.default), own: S.rk.own }; }
+function rkPutBack(rel) { const g = S.rkGood; if (!S.rk || S.rk.rel !== rel || !g || g.rel !== rel) return; S.rk.rack = rkClone(g.rack); S.rk.default = rkClone(g.default); S.rk.own = g.own; rkRender(); }
 function rkSave() {
   const rack = rkCur(); if (!S.rk || !rack) return; const rel = S.rk.rel, def = S.rkView === 'default';
   if (!def) S.rk.own = true; else if (!S.rk.own) S.rk.rack = JSON.parse(JSON.stringify(rack));
+  OPT_SEQ.set('rack:' + rel, (OPT_SEQ.get('rack:' + rel) || 0) + 1);  // a save still waiting here is newer than one already sent
   clearTimeout(rkSaveT); rkSaveT = setTimeout(async () => {
-    try { const r = await api('/api/rack/save', def ? { rel, rack, default: true } : { rel, rack }); if (S.rk && S.rk.rel === rel && r && r.default) { S.rk.default = r.default; if (!def) S.rk.own = r.own; } }
-    catch (x) { toast('Rack not saved: ' + x.message, 4000); } }, 250);
+    const res = await optimistic('rack:' + rel, 'That pad change', () => {}, () => api0('/api/rack/save', def ? { rel, rack, default: true } : { rel, rack }), () => rkPutBack(rel));
+    const r = res.r; if (res.ok && res.latest && S.rk && S.rk.rel === rel) { if (r && r.default) { S.rk.default = r.default; if (!def) S.rk.own = r.own; } rkKeepGood(); } }, 250);
   rkRender();
 }
 function rkAddSlot(i, lb) {
@@ -167,7 +172,9 @@ document.addEventListener('click', (e) => {
   if (a.dataset.rk === 'setdef') return rkSetDefault();
   if (a.dataset.rk === 'reset') return rkResetOwn();
 });
-function rkSetDefault() { if (!S.rk || !S.rk.rack) return; S.rk.default = JSON.parse(JSON.stringify(S.rk.rack)); api('/api/rack/save', { rel: S.rk.rel, rack: S.rk.default, default: true }).then(() => status('Pad layout used for all songs', 2500)).catch((x) => status(x.message, 4000)); rkRender(); }
+function rkSetDefault() { if (!S.rk || !S.rk.rack) return; const rel = S.rk.rel, rack = rkClone(S.rk.rack);
+  optimistic('rack:' + rel, 'Using this pad layout for all songs', () => { S.rk.default = rack; rkRender(); status('Pad layout used for all songs', 2500); },
+    () => api0('/api/rack/save', { rel, rack, default: true }), () => rkPutBack(rel)).then((res) => { if (res.ok && res.latest && S.rk && S.rk.rel === rel) rkKeepGood(); }); }
 function rkResetOwn() { if (!S.rk) return; const rel = S.rk.rel; askBox('Drop this song\'s own pad layout and stem settings?', 'Drop them', 'Enter', 'It goes back to the shared layout.').then((yes) => { if (!yes || !S.rk || S.rk.rel !== rel) return;
     api('/api/rack/save', { rel: S.rk.rel, reset: true }).then((r) => { if (S.rk && r.rack) { S.rk.rack = r.rack; S.rk.own = false; S.rkCyc = {}; rkRender(); if (typeof renderSettings === 'function') renderSettings(); } }).catch((x) => status(x.message, 4000)); }); }
 document.addEventListener('contextmenu', (e) => {
