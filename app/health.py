@@ -45,7 +45,7 @@ def _sending() -> set:
 
 def view() -> dict:
     lib = E.library("").get("songs") or []
-    trays = {x["rel"]: x for x in E.tray()}
+    trays = E.tray_map()  # kept until the run list changes (read only)
     sending = _sending()
     steps = {k: 0 for k in LIB_STEPS}
     needs: dict[tuple, dict] = {}
