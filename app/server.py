@@ -328,7 +328,7 @@ class H(BaseHTTPRequestHandler):
                     out_["names"] = names_
                 self._json(out_)
             elif u.path == "/api/song/grid-undo":
-                self._json(E.grid_undo(body["rel"]))
+                self._json(E.grid_undo(body["rel"], body.get("n", 1)))
             elif u.path == "/api/song/save":
                 ed = dict(body.get("edit") or {})
                 if ed.get("lane_cuts"):  # the stem bars' starts wait for Set too (Andy 19:43 Dec 17); save_song writes

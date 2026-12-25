@@ -20,13 +20,17 @@ async function stOpen() {
   const p = document.createElement('div'); p.id = 'stpop'; p.setAttribute('role', 'dialog'); p.setAttribute('aria-label', 'Song tags'); document.body.append(p); stRender();
   const r = b.getBoundingClientRect(); p.style.top = (r.bottom + 4) + 'px'; p.style.left = Math.max(8, Math.min(r.right - p.offsetWidth, innerWidth - p.offsetWidth - 8)) + 'px';
   const f = p.querySelector('.st-in'); if (f) { S.stQuiet = true; f.focus(); S.stQuiet = false; } }  // ready to type, but no list over the other rows until he types, clicks or presses ↓ (walkthrough Dec 24)
+// Andy 01:42 Dec 25: a tag shows at once, the save runs behind; a failed save takes it back off with a waveform pop-up
 async function stSave(kind, vals) {
   if (typeof isLocked === 'function' && isLocked()) return toast(VER_MSG, 3000, VER_TIP);
-  try { const r = await api0('/api/song/tags', { rel: S.song, kind, vals }); S.info.mark = r.mark; S.tagWords = r.words;
-    const d = typeof libItem === 'function' ? libItem(S.song) : null;  // the Library row's hover follows at once
-    if (d) { if (kind === 'instruments') d.inst = d.inst_all = stWords(r.mark.instruments); if (kind === 'vocals') d.vocals = stWords(r.mark.vocals).join(', ') || null; if (kind === 'mood') d.mood = stWords(r.mark.mood); }
-    stRender(); const i = $(`#stpop .st-in[data-kind="${kind}"]`); if (i) i.focus();
-  } catch (x) { toast(x.message); } }
+  const rel = S.song, info = S.info, before = (info.mark || {})[kind];
+  const row = (mark) => { const d = typeof libItem === 'function' ? libItem(rel) : null;  // the Library row's hover follows at once
+    if (d) { if (kind === 'instruments') d.inst = d.inst_all = stWords(mark.instruments); if (kind === 'vocals') d.vocals = stWords(mark.vocals).join(', ') || null; if (kind === 'mood') d.mood = stWords(mark.mood); } };
+  const show = () => { row(info.mark); if (S.song !== rel || !$('#stpop')) return; stRender(); const i = $(`#stpop .st-in[data-kind="${kind}"]`); if (i) i.focus(); };
+  const res = await optimistic(`tags:${rel}:${kind}`, 'That tag', () => { info.mark = Object.assign({}, info.mark, { [kind]: vals }); show(); },
+    () => api0('/api/song/tags', { rel, kind, vals }), () => { info.mark = Object.assign({}, info.mark, { [kind]: before }); show(); });
+  if (res.ok && res.latest && res.r) { info.mark = res.r.mark; S.tagWords = res.r.words; if (S.song === rel && $('#stpop')) { row(info.mark); const f = document.activeElement, keep = f && f.classList.contains('st-in') ? [f.dataset.kind, f.value] : null;
+    stRender(); if (keep) { const i = $(`#stpop .st-in[data-kind="${keep[0]}"]`); if (i) { i.value = keep[1]; i.focus(); } } } else row(info.mark); } }
 function stSugFor(inp) { const k = inp.dataset.kind, have = stWords((S.info.mark || {})[k]).map((w) => w.toLowerCase()), q = inp.value.trim().toLowerCase();
   const all = ((S.tagWords || {})[k] || []).filter((w) => !have.includes(w.toLowerCase()));
   const hit = q ? all.filter((w) => w.toLowerCase().startsWith(q)).concat(all.filter((w) => !w.toLowerCase().startsWith(q) && w.toLowerCase().includes(q))) : all;

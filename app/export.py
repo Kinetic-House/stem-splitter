@@ -213,9 +213,8 @@ def _run_export(rels, answers):
         if DRUM_MIDI:
             _drum_midi(rels, undo.with_name(undo.stem + "-mid.json"))
         ful_undo = undo.with_name(undo.stem + "-ful.json")
+        E.tray_apply([c for r in rels for c in ((r, "u", {"exported": True}), (r, "s", ("name", "ok")))])  # one run-list write
         for r in rels:
-            E.tray_update(r, exported=True)
-            E.tray_step(r, "name", "ok")
             try:  # Andy card 21:50 Dec 19: exporting to Live moves the song's Date Modified
                 E.save_mark(E.rel_to_path(r), exported_at=time.strftime("%Y-%m-%d %H:%M:%S"))
             except Exception as e:  # noqa: BLE001
