@@ -166,6 +166,10 @@ function stemBarDraw(W) { const pb = $('#partsband'), k = stemBarKind(); if (!pb
     const pk = typeof sbPicked === 'function' && sbPicked(), on = !!(pk && Math.abs(pk.b - x.b0) < 1e-3);  /* Andy 07:23 Dec 17: one colour per stem */
     h += `<span class="sb${x.by === 'andy' ? ' mine' : ''}${guess && !done && !on ? ' guess' : ''}${done ? ' done' : ''}${on ? ' picked' : ''}" data-i="${i}" ${guess && !done ? `data-gtip="${esc(guessTip(lab, k, x))}"` : `title="${esc(lab)}${x.by === 'andy' ? ` (yours${x.app && x.app !== lab ? `, the Scan said ${esc(x.app)}` : ''})` : ''}${done ? ' · section checked' : ''}\nClick: pick it\nDrag an edge: move it\nDouble-click: start a new one\nRight-click: change it"`} style="left:${Math.round(a)}px;width:${w + 1}px;${a < 0 ? `padding-left:${Math.round(3 - a)}px;` : ''}background:${typeof SBCOL !== 'undefined' ? SBCOL[k] : '#bbb'}">${w >= 14 ? esc(lab) : ''}</span>`; });
   pb.insertAdjacentHTML('afterbegin', h); }
+// audit pick 4 (Dec 25): a right-clicked row (or anything else a menu is for) is outlined while its menu is open, so it's
+// clear which song the menu acts on; the outline goes when the menu closes, however it closes
+function ctxMark(el) { document.querySelectorAll('.ctxfor').forEach((x) => x.classList.remove('ctxfor')); if (el) el.classList.add('ctxfor'); }
+new MutationObserver(() => { if ($('#ctx').style.display !== 'block') ctxMark(null); }).observe(document.getElementById('ctx') || document.body, { attributes: true, attributeFilter: ['style'] });
 function showCtx(items, e) { while (items.length && !items[items.length - 1]) items.pop(); const mnu = $('#ctx'); mnu.className = ''; mnu.innerHTML = items.map((it, i) => !it ? '<hr>' : it[1] == null ? `<div class="ctxh">${it[0]}</div>` : `<button data-i="${i}">${it[0]}</button>`).join('');  // [words, null] = a small heading
   mnu.style.display = 'block'; mnu.style.left = Math.min(e.clientX, innerWidth - 240) + 'px'; mnu.style.top = Math.max(4, Math.min(e.clientY, innerHeight - mnu.offsetHeight - 8)) + 'px';
   mnu.onclick = (ev) => { const b = ev.target.closest('button'); if (!b) return; mnu.style.display = 'none'; items[+b.dataset.i][1](); }; }

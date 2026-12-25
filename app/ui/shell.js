@@ -169,7 +169,13 @@ function setTab(k, init) {
   // audit Dec 17b: Tests may have opened a test folder, which Home's tree hides; back on Home the library returns to the folder he was in
   let backHome = false;
   if (k === 'home' && !init && S.folder != null && typeof isTestFolder === 'function' && isTestFolder(String(S.folder).split('/').pop())) { const hf = S.homeFolder ?? localStorage.getItem('stemapp.homeFolder'); if (hf != null && hf !== S.folder) { openFolder(hf); backHome = true; } }
-  if (!init && !backHome && k !== 'learn' && k !== 'tests' && k !== 'downloads') openTopSong();  // audit Dec 17b + Andy 15:21 Dec 17: never a lit row, or an empty bottom half, with nothing open
+  // audit pick 3 (Dec 25): Downloads and Exports never keep showing a song that isn't in their list (Exports said "No set
+  // songs yet" over a Library song's waveform): the bottom empties, and Exports then opens its own top song
+  if (!init && prev !== k && (k === 'downloads' || k === 'export')) {
+    const inList = (r) => !!document.querySelector(k === 'export' ? `#xview .lrow[data-rel="${CSS.escape(r)}"]` : `[data-dlrel="${CSS.escape(r)}"]`);
+    if (S.song && !inList(S.song)) closeSong();
+    const top = k === 'export' && !S.song && document.querySelector('#xview .lrow[data-rel]'); if (top) openSong(top.dataset.rel); }
+  if (!init && !backHome && k !== 'learn' && k !== 'tests' && k !== 'downloads' && k !== 'export') openTopSong();  // audit Dec 17b + Andy 15:21 Dec 17: never a lit row, or an empty bottom half, with nothing open
   // Learn's questions come back where he left them (Esc set them aside: railsLeave)
   if (!init && typeof rlBody === 'function') { const was = S.railsOff; S.railsOff = false; rlBody();
     if (k === 'learn') { const last = was && rlLast(); if (last && last !== S.song) rlOpen(last); else setTimeout(rlResume, 0); } }

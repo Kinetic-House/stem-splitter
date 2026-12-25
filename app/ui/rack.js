@@ -58,7 +58,7 @@ function rkRender() {
     const cls = !slots.length ? 'off' : !n ? 'miss' : '', on = S.rkLit === i && S.playing ? ' lit' : '', key = RK_KEYS[i] ? RK_KEYS[i].toUpperCase() : '';
     const tip = !slots.length ? `Pad ${i + 1}: empty\nDrag a part here from the part strip` : !n ? `${title}: not in this song\nRight-click: change it` : `${reps.map((r) => r.lb).join(', ')} pad\nClick: play or stop${key ? ` (hold ${key})` : ''}\nRight-click: change it`;
     const vs = n ? rkVsScan(reps) : null, vc = vs ? ` sc${vs.s}` : '', vt = vs ? ` · ${vs.tip}` : '';
-    return `<div class="rkpad ${cls}${on}${vc}" data-pad="${i}" title="${esc(tip + vt)}" style="${n ? `background:${col}` : ''}">${vs && vs.s === 'fix' ? `<small class="rkscan">Scan: ${esc(vs.scan)}</small>` : ''}${n > 1 ? `<button class="rkcy" data-cy="${i}" title="Repeat: ${esc(reps[c].lb)}\nClick: next repeat">${c + 1}/${n} ›</button>` : ''}<b>${esc(n ? (n > 1 ? reps[c].lb : title) : title)}</b></div>`;
+    return `<div class="rkpad ${cls}${on}${vc}" data-pad="${i}" title="${esc(tip + vt)}" style="${n ? `background:${col}` : ''}">${vs && vs.s === 'fix' ? `<small class="rkscan">Scan: ${esc(vs.scan)}</small>` : ''}${n > 1 ? `<button class="rkcy" data-cy="${i}" title="Repeat: ${esc(reps[c].lb)}\nClick: next repeat">${c + 1}/${n} ›</button>` : ''}<b>${esc(rkShort(n ? (n > 1 ? reps[c].lb : title) : title))}</b></div>`;
   }).join('');
   const h = head + `<div class="rkwrap"><div class="rkgrid">${pads}</div></div>`;
   if (el.dataset.h !== h) { el.dataset.h = h; el.innerHTML = h; }
@@ -235,3 +235,7 @@ document.addEventListener('contextmenu', (e) => {
 }, true);
 document.addEventListener('pointerdown', (e) => { if (!e.target.closest || !e.target.closest('#rkstem')) rkStemClose(); }, true);
 addEventListener('keydown', (e) => { if (e.key === 'Escape') rkStemClose(); });
+
+// audit pick 8 (Andy Dec 25): pads show each part type's short name (Instrumental -> Instr, from app/parttypes.py) and may
+// take two lines ("Intro / Outro"), so a pad name is never cut to "Instrumen…"; the hover box keeps the full name
+function rkShort(t) { return String(t || '').replace(/[A-Z][a-z]+/g, (w) => (PART_TYPES.find((p) => p.name === w) || {}).short || w); }

@@ -47,13 +47,10 @@ const BAR_FUL = {
     return out; },
   // Scan's guess for this spot first (tagged), then every part type in key order
   nameGroups: (b) => { const sc = fulScanAt(b); return sc ? [[{ n: sc, tag: 'Scan' }], PART_NAMES.filter((n) => n !== sc).map((n) => ({ n }))] : [PART_NAMES.map((n) => ({ n }))]; },
-  // the ⌘R box: Scan's guess, then what usually follows the part before (Verse -> Pre, Chorus...), then the rest
-  suggest: (b) => { const list = BAR_FUL.list(), prev = list.filter((c) => c.b < b - BAR_SAME && c.n).pop(), sc = fulScanAt(b);
-    return [...new Set([sc, ...((prev && FUL_NEXT[prev.n]) || []), ...PART_NAMES].filter((n) => n && PART_NAMES.includes(n)))]; },
+  // the ⌘R box lists the parts in key order 1-8 (Intro, Verse, Pre, Chorus…), so the list matches the number keys
+  // (audit pick 5, Andy Dec 25; it used to put "what usually follows" first, which read as a jumble)
+  suggest: () => PART_NAMES.slice(),
 };
-// What usually comes next in a song (pop/soul/funk forms), for ⌘R's order only; keys and the name row never reorder
-const FUL_NEXT = { Intro: ['Verse', 'Chorus'], Verse: ['Pre', 'Chorus', 'Verse'], Pre: ['Chorus'], Chorus: ['Post', 'Verse', 'Bridge', 'Instrumental', 'Outro'], Post: ['Verse', 'Bridge', 'Chorus'],
-  Bridge: ['Chorus', 'Instrumental'], Instrumental: ['Verse', 'Chorus', 'Bridge'] };  /* SongFormer's 7 names (Andy 2026-12-22) */
 // Scan's own name for the part starting at b: from the judged test-song boxes, else a part Scan placed that he hasn't touched
 function fulScanAt(b) { const bx = RES.box(2, b, BAR_SAME); if (bx && bx.scan) return bx.scan;
   const p = partsNow().find((q) => Math.abs(q.b - b) < BAR_SAME); return p && p.name && p.by && p.by !== 'andy' ? p.name : null; }

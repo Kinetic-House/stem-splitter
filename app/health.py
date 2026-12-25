@@ -19,7 +19,9 @@ import status as ST
 DL_PROBLEM = {"not lossless": "Not lossless", "damaged": "Damaged", "no genre": "Needs a genre"}
 DL_WAIT = {"Not lossless", "Needs a genre"}  # problems Andy fixes himself: orange, not rose
 DL_WAITING = {"filed, splitting next": "Waiting for Split and scan", "filing is off": "Filing is off"}
-LIB_PROBLEM = {"damaged": "Damaged", "failed": "Scan couldn't finish", "nobeat": "No beat found"}
+# Library problems lead with the list's own word, Problem, then the reason (audit pick 6, Andy Dec 25: the slide-out
+# said "Damaged" while the song's row said "Problem")
+LIB_PROBLEM = {"damaged": "Problem · damaged file", "failed": "Problem · Scan couldn't finish", "nobeat": "Problem · no beat found"}
 # Andy's card Dec 24 17:15 (unify idea 3): the slide-out uses the same status words as the lists and their Status
 # menus (songlist.js ST, downloads.STATUS, ui/downloads.js dlWord for problems), never words of its own
 LIB_STEPS = ["Not scanned", "Old scan", "Ready", "Set", "Exporting", "Exported"]
@@ -57,7 +59,7 @@ def view() -> dict:
     for d in lib:
         st, prob = lib_status(d, trays.get(d["rel"]), sending)
         if prob:
-            need(LIB_PROBLEM.get(prob, "Scan couldn't finish"), "home", "Problem")
+            need(LIB_PROBLEM.get(prob, LIB_PROBLEM["failed"]), "home", "Problem")
         else:
             steps[st] += 1
     dl = {"Downloading": 0, "Processing": 0}

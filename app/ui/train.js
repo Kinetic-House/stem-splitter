@@ -537,6 +537,7 @@ document.addEventListener('pointerdown', (e) => { if (!tSong() || S.tstep !== 1 
   if (best) { S.tdColQ = [best.q, best.p]; S.tdSel = null; setTimeout(renderDrums, 0); } }, true);
 // right-click a song in the list > Add to training (Andy 23:16)
 document.addEventListener('contextmenu', (e) => { const r = e.target.closest && e.target.closest('#tray .lrow[data-rel]'); if (!r || e.target.closest('input')) return; e.preventDefault(); const rel = r.dataset.rel, x = trec(rel);
+  ctxMark(r);  // audit pick 4 (Dec 25): the row the menu is for stays outlined while the menu is open
   // Andy's card 17:15 Dec 24: no "Send to Export" here any more; set songs show on Exports and the orange Export button sends them
   showCtx([
     // Andy's card 17:15 Dec 24 (unify idea 4): "Scan learns from it" / "Scan stops learning from it" are gone; Scan

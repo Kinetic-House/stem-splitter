@@ -42,7 +42,7 @@ const URL = process.argv[2] || 'http://localhost:8771/';
   ok('L10 a fast jump keeps the page to a few layers', layers != null && layers < 30, layers);
   const cell = await p.evaluate(() => { const br = document.querySelector('#tray .lbody').getBoundingClientRect(), r = [...document.querySelectorAll('#tray .lvrows .lrow[data-rel]')].find((x) => x.getBoundingClientRect().top > br.top + br.height / 2).querySelector('.c-chords'), b = r.getBoundingClientRect(); return { x: b.left + 20, y: b.top + b.height / 2 }; });
   await p.mouse.move(cell.x, cell.y); await p.waitForTimeout(100); await p.mouse.wheel(120, 0); await p.waitForTimeout(300);
-  const sw = await p.evaluate((pt) => { const h = document.querySelector('#tray .lrow:hover>.c-chords'); const cs = [...document.querySelectorAll('#tray .lvrows .lrow[data-rel]>.c-chords')]; return { hov: !!h, ch: S.chScroll, same: cs.filter((x) => x.scrollWidth > x.clientWidth).every((x) => x.scrollLeft === S.chScroll) }; });
-  ok('L11 swiping the Chords column under the mouse still slides every row together', sw.ch > 0 && sw.same, sw);
+  const sw = await p.evaluate((pt) => { const h = document.querySelector('#tray .lrow:hover>.c-chords'); const cs = [...document.querySelectorAll('#tray .lvrows .lrow[data-rel]>.c-chords')]; return { hov: !!h, ch: S.chScroll, same: cs.filter((x) => x.scrollWidth > x.clientWidth).every((x) => x.scrollLeft === S.chScroll), over: cs.some((x) => x.scrollWidth > x.clientWidth + 1) }; });
+  ok('L11 swiping the Chords column under the mouse still slides every row together', (sw.ch > 0 || !sw.over) && sw.same, sw);  // audit pick 1 (Dec 25): when every row's chords fit the wider column there is nothing to slide
   ok('L8 no page errors', !errs.length, errs);
   console.log(`${pass}/${pass + fail} Library scroll checks passed (worst swap ${r.worst.toFixed(1)} ms)`); await b.close(); process.exit(fail ? 1 : 0); })();

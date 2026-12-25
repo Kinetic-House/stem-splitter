@@ -33,8 +33,8 @@ def test_view_counts_health_and_problems(monkeypatch):
     assert (v["total"], v["healthy"], v["pct"]) == (6, 3, 50)  # b Ready, c Set, d Exported; a waits for Scan, e f are problems
     # Needs you = every orange status (look "wait") + broken files (look "bad", listed first): Andy's card 20:28 Dec 24
     needs = {r["label"]: (r["n"], r["tab"], r["look"]) for r in v["needs"]}
-    assert needs == {"Not lossless": (2, "downloads", "wait"), "Damaged": (1, "home", "bad"), "Needs a genre": (1, "downloads", "wait"),
-                     "Scan couldn't finish": (1, "home", "bad"), "Waiting for Split and scan": (1, "downloads", "wait"),
+    assert needs == {"Not lossless": (2, "downloads", "wait"), "Problem · damaged file": (1, "home", "bad"), "Needs a genre": (1, "downloads", "wait"),
+                     "Problem · Scan couldn't finish": (1, "home", "bad"), "Waiting for Split and scan": (1, "downloads", "wait"),
                      "Not scanned": (1, "home", "wait"), "Set, not exported": (1, "export", "wait")}
     assert [r["look"] for r in v["needs"]][:2] == ["bad", "bad"]
     steps = {r["label"]: r["n"] for r in v["steps"]}
