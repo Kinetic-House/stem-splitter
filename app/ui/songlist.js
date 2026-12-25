@@ -108,11 +108,13 @@ function slStMenu(tab, e) { const o = slOrder(tab), top = slStTop(tab), mark = (
     slStPick(tab, s === o[0] ? '' : s); }])], e); }
 const slTabOf = () => slTab(S.panel);  // a Status heading belongs to the list on show: the open tab's
 document.addEventListener('contextmenu', (e) => { const h = e.target.closest && e.target.closest('[data-sthd]'); if (!h) return; e.preventDefault(); e.stopPropagation(); slStMenu(slTabOf(h), e); }, true);
-// rest the mouse on the Library tab for a beat (0.5 s) and the status menu opens; passing over it quickly does nothing (Andy Dec 24)
-let slStTimer = 0;
-document.addEventListener('mouseover', (e) => { const h = e.target.closest && e.target.closest('[data-rp="home"]'); if (!h || h.contains(e.relatedTarget)) return;
-  clearTimeout(slStTimer); slStTimer = setTimeout(() => { if (!h.isConnected || !h.matches(':hover') || $('#ctx').style.display === 'block') return; const r = h.getBoundingClientRect(); slStMenu('home', { clientX: r.left, clientY: r.bottom + 2 }); }, 500); });
-document.addEventListener('mouseout', (e) => { const h = e.target.closest && e.target.closest('[data-rp="home"]'); if (h && !h.contains(e.relatedTarget)) clearTimeout(slStTimer); });
+// the status menu opens when he clicks the Library tab while it is already open (audit pick 10, Andy Dec 25: "do 10-17";
+// it used to open on a 0.5 s hover, Dec 24, and dropped over the song names whenever the mouse rested there)
+let slStWasHome = false, slStWasOpen = false;
+document.addEventListener('pointerdown', (e) => { slStWasHome = !!(e.target.closest && e.target.closest('[data-rp="home"]')) && S.tab === 'home'; slStWasOpen = slStWasHome && $('#ctx').style.display === 'block'; }, true);
+document.addEventListener('click', (e) => { const h = e.target.closest && e.target.closest('[data-rp="home"]'); if (!h || !slStWasHome) return; slStWasHome = false;
+  if (slStWasOpen || $('#ctx').style.display === 'block') { $('#ctx').style.display = 'none'; return; }
+  const r = h.getBoundingClientRect(); setTimeout(() => slStMenu('home', { clientX: r.left, clientY: r.bottom + 2 }), 0); });
 // Chords column: swipe sideways (or Shift + wheel) with the mouse over it and every row's chords slide together; up/down still scrolls the list (Andy Dec 24)
 S.chScroll = 0;
 document.addEventListener('scroll', (e) => { const el = e.target; if (!el || !el.classList || !el.classList.contains('c-chords') || el.scrollLeft === S.chScroll) return;
