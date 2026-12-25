@@ -196,17 +196,54 @@ def _write(f: Path, obj):
 PRESET_KEYS = ("typeLearned", "answers", "markerEvery", "driftMs", "offDrumsMs", "gainWarnDb", "launch", "quant", "velocity", "fillQuant", "fillVelocity", "sections", "sectionBars", "export")
 
 
+# Andy 01:41 Dec 25 ("cache data that rarely changes ... and invalidate it when it's edited"): settings.json is 2.3 MB
+# (mostly the old folder presets) and took ~13 ms to parse, and one page request asked for it up to 8 times (Downloads,
+# health, Tags words, questions). The settings are now worked out once per settings.json stamp (and folder preset) and
+# kept until the file changes: a save here, or any other program writing it, gives it a new stamp.
+_SETTINGS_BUILT: dict = {}
+BIG_SETTINGS = ("folder_tuning", "tunings")  # the old presets: big, never drawn by the page (settings_for_page)
+
+
+def _settings_copy(s: dict) -> dict:
+    """A copy callers may change freely: everything deep-copied except the two big preset maps, which are copied one
+    level down (their entries are only read; tuning.save_preset replaces a whole entry). ~0.2 ms instead of 25."""
+    return {k: (dict(v) if k in BIG_SETTINGS and isinstance(v, dict) else copy.deepcopy(v)) for k, v in s.items()}
+
+
 def settings(folder: Path | None = None):
     """App settings. With a folder: overlaid with that folder's preset (ADR 0072: a preset is the whole recipe,
-    Beat finder numbers plus Grid, Stems and Clips settings; names stay app-wide)."""
-    import stepset  # every pipeline step's switch and dial, with the default the step itself uses (stepset.TABLE)
-    s = {**stepset.defaults(), **DEFAULT_SETTINGS}
-    s.update(_settings_file())
+    Beat finder numbers plus Grid, Stems and Clips settings; names stay app-wide). Kept until settings.json changes."""
+    raw = _settings_raw()
+    stamp = _SETTINGS_RAW["k"]
+    name = None
     if folder is not None:
         try:
-            name = (s.get("folder_tuning") or {}).get(path_to_rel(Path(folder)))
+            name = (raw.get("folder_tuning") or {}).get(path_to_rel(Path(folder)))
         except ValueError:
             name = None
+    key = (stamp, folder is not None, name)
+    hit = _SETTINGS_BUILT.get(key) if stamp is not None else None
+    if hit is None:
+        hit = _settings_build(raw, name if folder is not None else False)
+        if stamp is not None:
+            if len(_SETTINGS_BUILT) > 50 or any(k[0] != stamp for k in _SETTINGS_BUILT):
+                _SETTINGS_BUILT.clear()  # an older stamp's answers are never asked for again
+            _SETTINGS_BUILT[key] = hit
+    return _settings_copy(hit)
+
+
+def settings_for_page() -> dict:
+    """/api/settings: the settings without the old folder presets (1.9 of its 2 MB; no screen draws them)."""
+    return {k: v for k, v in settings().items() if k not in BIG_SETTINGS}
+
+
+def _settings_build(raw: dict, name) -> dict:
+    """settings() worked out from settings.json as read (raw is shared: copied here, never changed). name False = the
+    app-wide settings; otherwise the folder's preset name (None when it has none)."""
+    import stepset  # every pipeline step's switch and dial, with the default the step itself uses (stepset.TABLE)
+    s = {**stepset.defaults(), **copy.deepcopy(DEFAULT_SETTINGS)}
+    s.update(raw)
+    if name is not False:
         ps = ((s.get("tunings") or {}).get(name) or {}).get("settings") or {}
         base_tl = s.get("typeLearned") or {}
         # Andy's grill Dec 24 ("Same for every song"): a folder's preset no longer changes any setting; only the
@@ -219,27 +256,11 @@ def settings(folder: Path | None = None):
     return s
 
 
-_SETTINGS_FILE: dict = {"sig": None, "pk": None}
-
-
-def _settings_file() -> dict:
-    """settings.json as a fresh copy each call, parsed once until the file changes. It is 2.3 MB and settings() is asked
-    once per stem, per song and per pad in loops (clip_settings, export, warp writing), so each call used to parse the
-    whole file again. The copy comes from a pickle of the parsed file (~5x quicker than parsing the JSON), so a caller
-    that changes what it gets changes nothing for the next one."""
-    f = STATE / "settings.json"
-    try:
-        st = f.stat()
-        sig = (st.st_size, st.st_mtime_ns)
-        fresh = time.time() - st.st_mtime < 2  # just written: its clock step may hide a second write
-    except OSError:
-        return {}
-    with _SETTINGS_LOCK:
-        if fresh or sig != _SETTINGS_FILE["sig"] or _SETTINGS_FILE["pk"] is None:
-            d = _read(f, {})
-            _SETTINGS_FILE.update(sig=None if fresh else sig, pk=pickle.dumps(d, protocol=pickle.HIGHEST_PROTOCOL))
-            return d
-        return pickle.loads(_SETTINGS_FILE["pk"])
+def forget_settings():
+    """Drop the kept settings (save_settings calls it; the stamp check would catch the change anyway)."""
+    _SETTINGS_BUILT.clear()
+    _SETTINGS_RAW.update(k=None, v={})
+    _SCAN_SIG.clear()
 
 
 def save_settings(new: dict):
@@ -249,7 +270,7 @@ def save_settings(new: dict):
         s = _read(STATE / "settings.json", {})
         s.update(new or {})
         _write(STATE / "settings.json", s)
-        _SETTINGS_FILE.update(sig=None, pk=None)
+        forget_settings()
     try:
         import stepset
         stepset.forget()
@@ -807,9 +828,30 @@ def _set_aside_rel(rel) -> bool:
     return isinstance(rel, str) and layout.is_set_aside(rel)
 
 
+_TRAY_KEPT: dict = {"k": None, "t": None, "m": None}
+
+
+def tray_kept() -> list:
+    """tray() kept until tray.json (or settings.json, which says how missing stems are read) changes. READ ONLY: the
+    rows are shared, so callers that change a row and save it use tray(). Andy 01:41 Dec 25: the 3.4 MB run list was
+    parsed again by every list that looks songs up in it (health button, Library, Downloads)."""
+    try:
+        st = (STATE / "tray.json").stat()
+        k = (st.st_mtime_ns, st.st_size, _settings_stamp())
+    except OSError:
+        k = None
+    if k is None or _TRAY_KEPT["k"] != k:
+        t = tray()
+        _TRAY_KEPT.update(k=k, t=t, m=None)
+    return _TRAY_KEPT["t"]
+
+
 def tray_map() -> dict:
-    """The run list read once, keyed by song rel (for loops that look up many songs)."""
-    return {x["rel"]: x for x in tray()}
+    """The run list read once, keyed by song rel (for loops that look up many songs). READ ONLY (see tray_kept)."""
+    t = tray_kept()
+    if _TRAY_KEPT["m"] is None or _TRAY_KEPT["t"] is not t:
+        _TRAY_KEPT["m"] = {x["rel"]: x for x in t}
+    return _TRAY_KEPT["m"]
 
 
 _TRAY_ROWS: dict = {"sig": None, "by": {}}
@@ -1014,6 +1056,7 @@ def tray_version() -> int:
 
 def _save_tray(t):
     _write(STATE / "tray.json", t)
+    _TRAY_KEPT.update(k=None, t=None, m=None)
 
 
 def tray_add(rels):
@@ -3747,7 +3790,9 @@ def _settings_raw() -> dict:
     """settings.json as read, kept until the file changes. READ ONLY: callers must not change what it returns."""
     k = _settings_stamp()
     if _SETTINGS_RAW["k"] != k or k is None:
-        _SETTINGS_RAW.update(k=k, v=_read(STATE / "settings.json", {}))
+        v = _read(STATE / "settings.json", None)
+        # a file that didn't read (half-written by another program) isn't kept: the next ask reads it again
+        _SETTINGS_RAW.update(k=k if isinstance(v, dict) else None, v=v if isinstance(v, dict) else {})
     return _SETTINGS_RAW["v"]
 
 

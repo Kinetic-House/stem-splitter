@@ -1,6 +1,6 @@
 """Dec 25 (thread "Fix every N+1 query with batching"): the app keeps no database, so its "N+1 queries" were loops
-that read or wrote a whole big JSON file once per song (tray.json ~2.8 MB, settings.json ~2.3 MB), and a page that
-asked the server once per undo step. These check each one now goes in one read or one write."""
+that read or wrote a whole big JSON file once per song (tray.json ~2.8 MB), and a page that asked the server once
+per undo step. (settings.json is kept by PR 565: tests/test_kept_settings.py.) These check each one now goes in one read or one write."""
 import json
 import os
 import sys
@@ -60,33 +60,6 @@ def test_tray_update_outside_a_batch_writes_at_once(monkeypatch, tmp_path):
     writes = _tray(monkeypatch, tmp_path, ["A/a.flac"])
     E.tray_update("A/a.flac", st="failed")
     assert len(writes) == 1 and json.loads((tmp_path / "tray.json").read_text())[0]["st"] == "failed"
-
-
-def test_settings_parsed_once_and_copies_are_separate(monkeypatch, tmp_path):
-    monkeypatch.setattr(E, "STATE", tmp_path)
-    monkeypatch.setattr(E, "_SETTINGS_FILE", {"sig": None, "pk": None})
-    f = tmp_path / "settings.json"
-    f.write_text(json.dumps({"teach": ["x"], "launch": {"ful": "Gate"}}))
-    old = time.time() - 60
-    os.utime(f, (old, old))  # not "just written"
-    reads = []
-    real = E._read
-    monkeypatch.setattr(E, "_read", lambda p, d: (reads.append(Path(p).name), real(p, d))[1])
-    a = E.settings()
-    a["teach"].append("changed by a caller")
-    a["launch"]["ful"] = "Toggle"
-    b = E.settings()
-    assert reads.count("settings.json") == 1
-    assert b["teach"] == ["x"] and b["launch"]["ful"] == "Gate"  # one caller's change never reaches the next
-
-
-def test_settings_read_again_after_a_change(monkeypatch, tmp_path):
-    monkeypatch.setattr(E, "STATE", tmp_path)
-    monkeypatch.setattr(E, "_SETTINGS_FILE", {"sig": None, "pk": None})
-    (tmp_path / "settings.json").write_text(json.dumps({"velocity": 10}))
-    assert E.settings()["velocity"] == 10
-    assert E.save_settings({"velocity": 20})["velocity"] == 20
-    assert E.settings()["velocity"] == 20
 
 
 def test_grid_undo_many_steps_in_one_go(monkeypatch, tmp_path):
