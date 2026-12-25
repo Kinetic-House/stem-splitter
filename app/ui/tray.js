@@ -2,32 +2,16 @@
 // ---------- prep tray ----------
 const tray = $('#tray');
 const COG = document.getElementById('cog');
-// ADR 0080: library search. One box, built once so typing survives the list's redraws; not saved across reloads.
-const fold = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-const SEARCH = (() => { const w = document.createElement('span'); w.id = 'lsearch';
-  w.innerHTML = `${ic('search', 12)}<input id="lsq" type="search" placeholder="Search…" aria-label="Search this folder (⌘F)" title="Search (⌘F)\nArtist, title, key or tag in this folder · Esc: clear" autocomplete="off" spellcheck="false"><button id="lsx" aria-label="Clear search" title="Clear (Esc)">✕</button>`;
-  const q = w.querySelector('input'), x = w.querySelector('button');
-  const upd = () => { S.lq = q.value; x.style.visibility = q.value ? 'visible' : 'hidden'; renderTray(); if (S.panel === 'downloads' && typeof dlRender === 'function') dlRender(); if (S.panel === 'export' && typeof xvRender === 'function') xvRender(); };  // the search box searches the tab you're on (Dec 23)
-  q.addEventListener('input', upd); x.addEventListener('click', () => { q.value = ''; upd(); q.focus(); });
-  q.addEventListener('keydown', (e) => { e.stopPropagation();
-    if (e.key === 'Escape') { e.preventDefault(); if (q.value) { q.value = ''; upd(); } else q.blur(); }
-    else if (e.key === 'ArrowDown') { e.preventDefault(); const r = listRels()[0]; q.blur(); if (r) { setPanel($('#lib')); setLibSel(r); } }
-    else if (e.key === 'Enter') e.preventDefault(); });
-  x.style.visibility = 'hidden'; return w; })();
-addEventListener('keydown', (e) => { if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && (e.key === 'f' || e.key === 'F')) { const q = SEARCH.querySelector('input'); if (!q.isConnected) return; e.preventDefault(); e.stopImmediatePropagation(); q.focus(); q.select(); } }, true);
-function libMatch(d, words) { // every word must match somewhere; a key-shaped word (Am, C#m, Bbm) matches the Key exactly or a whole word, any spelling (Andy 01:10 Dec 24: Bbm finds A#m)
-  const keys = [d.key].concat(d.keys || []).filter(Boolean).map((k) => keyFold(fold(k))), x = trayOf(d.rel);
-  const hay = fold([d.artist, d.title, (d.tags || []).join(' '), d.chords, d.family, (d.cparts || []).map((p) => p.c).join(' '), d.drums, d.vocals, d.era, FEELS[x && x.feel], x && x.time, (d.inst || []).join(' '), (d.inst_all || []).join(' '), libStatus(d)].filter(Boolean).join(' ')), toks = hay.split(/[^a-z0-9#-]+/).map(keyFold);
-  return words.every((w) => /^[a-g][#b]?m?$/.test(w) ? keys.includes(keyFold(w)) || toks.includes(keyFold(w)) : hay.includes(w) || keys.includes(w)); }  // Dec 16: chords, drums, instruments, vocals, era and every key a song uses; its status word too, now Set/Exported show only an icon (Dec 24)
+// the search box, its chips and Filters live in search.js (ADR 0080, ADR 0096)
 const exportOnly = () => S.panel === 'export' && S.tab !== 'learn';  // Andy 06:18 Dec 17: "when export tab open the library shows the songs that are set"
 const plainLib = () => (typeof testsOnly === 'function' && testsOnly()) || exportOnly();  // one plain list, no To check / Ready to export headings
-function libShown() { const words = fold(S.lq).split(/\s+/).filter(Boolean); let lib = S.lib || [];
-  if (exportOnly()) { lib = lib.filter((d) => isFinished(d.rel)); return words.length ? lib.filter((d) => libMatch(d, words)) : lib; }
+function libBase() { let lib = S.lib || [];  // the tab's songs before the search (search.js counts its Filters tags here)
+  if (exportOnly()) return lib.filter((d) => isFinished(d.rel));
   if (typeof testsOnly === 'function' && testsOnly()) {  // Andy 02:47 Dec 17: "make the test songs show in the library" (replaces 17:19 Dec 16 empty library): the run's songs, in the run's order
-    const by = new Map(lib.map((d) => [d.rel, d])); lib = testsShownRun().rels.map((r) => by.get(r)).filter(Boolean);
-    return words.length ? lib.filter((d) => libMatch(d, words)) : lib; }
+    const by = new Map(lib.map((d) => [d.rel, d])); return testsShownRun().rels.map((r) => by.get(r)).filter(Boolean); }
   if (S.tab === 'learn' && typeof learnAll === 'function') { const L = learnSet(lib); lib = lib.filter((d) => L.has(d.rel) || d.rel === S.song); }  // Andy 21:44 Dec 16: Learn lists only the songs that still need Learn
-  return words.length ? lib.filter((d) => libMatch(d, words)) : lib; }
+  return lib; }
+function libShown() { const lib = libBase(); return srActive() ? lib.filter((d) => srMatch(d)) : lib; }
 function learnSet(lib) { const c = S.learnSetC, now = Date.now();  // trainRows sorts the whole folder: keep it for a moment while the list redraws
   if (c && c.lib === lib && c.train === S.train && c.tray === S.tray && now - c.at < 3000) return c.set;
   const set = new Set(learnAll(lib).map((d) => d.rel)); S.learnSetC = { lib, train: S.train, tray: S.tray, at: now, set }; return set; }  // the Settings button lives in the song list's toolbar
@@ -205,7 +189,7 @@ function renderTray() {
   const tab = (k, label, cls = '') => { if (k === 'problems' && !cnt[k] && F !== k) return ''; const n = cnt[k] || 0, num = STEPN[k], done = !n && scanned && (k === 'listen' || (k === 'check' && !!S.checks));  // a tick only once a scan has run here (review 2026-12-14)
     return `<button title="${esc(TIP[k] || '')}${num ? ` (⌘${num})` : ''}" class="ltab ${cls} ${F === k ? 'on' : ''} ${done ? 'done' : ''}" data-f="${k}" aria-pressed="${F === k}">${num ? `<i class="sn">${done ? ic('check', 10) : num}</i>` : ''}${label}${done ? '' : `<b class="${!n ? 'z' : NEEDS[k] ? 'need' : ''}">${n}</b>`}</button>`; };
   const sep = '<span class="lsep" aria-hidden="true">›</span>', T = (S.qs && S.qs.types) || {}, nReady = Object.keys(T).filter((k) => T[k].status === 'result').length;
-  const key = JSON.stringify([S.fixOpen, S.lq, S.folder, F, S.lorder, S.lsort, S.qs && JSON.stringify([S.qs.busy, S.qs.order, S.easyScore]), JSON.stringify(cnt), scanned, rows.map((d) => d.head ? d.head + d.n : d.rel), rows.map((d) => d.head ? 0 : trayOf(d.rel)), rows.map((d) => d.head ? 0 : [d.locked, d.key, d.keys, d.bpm, d.chords, d.drums, d.inst, d.vocals, d.era, d.mtime, d.mwhy, d.relearned, stepColCell(d)]), [...tick], run, S.libLoading, S.libErr, (S.sentV || {}).queue]);
+  const key = JSON.stringify([S.fixOpen, S.lq, S.lchipsKey, S.folder, F, S.lorder, S.lsort, S.qs && JSON.stringify([S.qs.busy, S.qs.order, S.easyScore]), JSON.stringify(cnt), scanned, rows.map((d) => d.head ? d.head + d.n : d.rel), rows.map((d) => d.head ? 0 : trayOf(d.rel)), rows.map((d) => d.head ? 0 : [d.locked, d.key, d.keys, d.bpm, d.chords, d.drums, d.inst, d.vocals, d.era, d.mtime, d.mwhy, d.relearned, stepColCell(d)]), [...tick], run, S.libLoading, S.libErr, (S.sentV || {}).queue]);
   // Audit Dec 15: opening a song used to rebuild every row (1.2 s on a 1,500-song folder); now only its row's look changes
   learnTray(); if (key === S.trayKey) { markCurRow(); return renderJob(); } S.trayKey = key; S.trayCur = S.song;
   const sc = tray.querySelector('.lbody'), top = sc ? sc.scrollTop : 0, oldMini = {};
@@ -231,7 +215,7 @@ function renderTray() {
 </span></div>
     <div class="lbody" tabindex="0" role="listbox" aria-label="Songs: ↑ ↓ to move, Enter to open" style="flex:1 1 auto;overflow:auto;${slVars(S.tab, cw, colHidden())}">
     ${slHeadHtml(S.tab, ar, colHidden())}
-    ${S.libLoading ? '<div class="empty">Loading…</div>' : S.libErr && !rows.length ? `<div class="empty">${esc(S.libErr)}</div>` : S.folder == null ? '<div class="empty">Pick a folder on the left. Then right-click it > Scan new.</div>' : !rows.length ? (exportOnly() ? (S.lq && S.lq.trim() ? `<div class="empty">No set songs match "${esc(S.lq.trim())}" <button class="tb" id="lsclear">Clear</button></div>` : '<div class="empty">No set songs in this folder yet.</div>') : typeof testsOnly === 'function' && testsOnly() ? (S.lq && S.lq.trim() ? `<div class="empty">No test songs match "${esc(S.lq.trim())}" <button class="tb" id="lsclear">Clear</button></div>` : '<div class="empty">This test run\'s songs aren\'t in the library.</div>') : S.lq && S.lq.trim() ? `<div class="empty">No songs match "${esc(S.lq.trim())}" in this folder <button class="tb" id="lsclear">Clear</button></div>` : `<div class="empty">${F === 'all' ? 'No songs in this folder.' : F === 'listen' ? (scanned ? 'All songs scanned.' : 'No songs waiting.') : !scanned && cnt.listen ? 'Nothing yet: right-click the folder > Scan new.' : 'No songs waiting on this step.'}</div>`) : libRowsHtml(rows, tick)}</div>`;
+    ${S.libLoading ? '<div class="empty">Loading…</div>' : S.libErr && !rows.length ? `<div class="empty">${esc(S.libErr)}</div>` : S.folder == null ? '<div class="empty">Pick a folder on the left. Then right-click it > Scan new.</div>' : !rows.length ? (exportOnly() ? (srActive() ? `<div class="empty">No set songs match "${esc(srLabel())}" <button class="tb" id="lsclear">Clear</button></div>` : '<div class="empty">No set songs in this folder yet.</div>') : typeof testsOnly === 'function' && testsOnly() ? (srActive() ? `<div class="empty">No test songs match "${esc(srLabel())}" <button class="tb" id="lsclear">Clear</button></div>` : '<div class="empty">This test run\'s songs aren\'t in the library.</div>') : srActive() ? `<div class="empty">No songs match "${esc(srLabel())}" in this folder <button class="tb" id="lsclear">Clear</button></div>` : `<div class="empty">${F === 'all' ? 'No songs in this folder.' : F === 'listen' ? (scanned ? 'All songs scanned.' : 'No songs waiting.') : !scanned && cnt.listen ? 'Nothing yet: right-click the folder > Scan new.' : 'No songs waiting on this step.'}</div>`) : libRowsHtml(rows, tick)}</div>`;
   tray.querySelectorAll('canvas.mini').forEach((c) => { const o = oldMini[c.dataset.mini]; if (o) { c.replaceWith(o); delete oldMini[c.dataset.mini]; } });
   for (const k in oldMini) miniIO.unobserve(oldMini[k]);
   const nb = tray.querySelector('.lbody'); if (nb) nb.scrollTop = top;

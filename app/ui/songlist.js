@@ -240,14 +240,9 @@ function slRowHtml(o) {
     + stCellHtml(o.tab, o.status, o.stTip, o.rel).replace('class="c-status ', `class="c-status ${o.stCls || ''} `)
     + `<span class="pvc">${o.play ? slPlayHtml(o.rel, o.title) : ''}</span>${slSongHtml(o.title, o.artist, o.songTip)}${slTagsHtml(o.d, o.rel)}`
     + `<span class="c-spare"></span><span class="c-date"${o.dateTip ? ` title="${esc(o.dateTip)}"` : ''}>${esc(finderDate(o.mtime))}</span></div>`; }
-// the search box searches the tab you're on (Dec 23): every word must be in one of the texts (keys any spelling)
-function slMatch(...texts) { const q = fold(S.lq || '').trim(); if (!q) return true; const hay = texts.filter(Boolean).join(' '), t = fold(hay), toks = t.split(/[^a-z0-9#&-]+/).map(keyFold);
-  return q.split(/\s+/).every((w) => t.includes(w) || toks.includes(keyFold(w))); }
 function slCount() { return S.panel === 'downloads' ? ((S.dl || {}).rows || []).length || null : S.panel === 'export' ? S.xCount ?? null : null; }
 // the Library row of a song (Downloads and Exports read their tags from it)
 function libItem(rel) { if (S.libMapOf !== S.lib) { S.libMapOf = S.lib; S.libMap = Object.fromEntries((S.lib || []).map((d) => [d.rel, d])); } return rel ? (S.libMap || {})[rel] || null : null; }
-// a Library song's searchable words (tags included), for Downloads and Exports
-const slWords = (d) => d ? [d.key, (d.keys || []).join(' '), d.chords, d.family, d.drums, (d.cparts || []).map((p) => p.c).join(' ')] : [];
 // Downloads and Exports: drag a heading edge to resize (the Library has its own in tray.js), click to sort
 function slViewInit(el, tab, rerender) {
   el.addEventListener('pointerdown', (e) => {

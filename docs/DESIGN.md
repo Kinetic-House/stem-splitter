@@ -671,3 +671,18 @@ Pictures: `app-mockups/status-colour-2026-12-24/` in the project files.
   nothing to do"), then its details (where it's filed, quality, Soulseek folder, dates, tempo and key, what a click does).
 - Clicking a status word does nothing (Andy's card 20:26): only the orange button runs steps.
 - **Tabs:** a 7px orange dot (`.tabdot`) on a tab icon while its list has orange songs (Andy's card 20:24).
+
+## 38. Search chips and Filters (Andy's grill, Dec 25 2026, thread "Make song search robust and extensive", ADR 0096)
+All in `app/ui/search.js`; looks in `app.css` "search chips + Filters". Pictures: `app-mockups/search-grill-2026-12-25/`.
+- **Chips** (`.lschip`) sit inside the search box before the typing: 20px tall, `--grey-650`, radius `--radius`, group word
+  in `--grey-300` then the value in `--grey-0` (keys with ♯ ♭ signs via `musicHtml`), a small ✕. A Not chip is darker
+  (`--grey-850`, thin `--grey-600` ring) with the value struck through. The box widens 380 → 560 px while it holds chips
+  (`shell.js SEARCH_W_CHIPS`), still centred; chips scroll sideways if they still don't fit.
+- **Filters icon** (`#lsf`, Lucide list-filter `ic('filter')`): 22x20 inside the box, left of ✕, grey; lit (`--grey-700`
+  square, white icon) while the box is open.
+- **Filters box** (`#lsfbox`): one fixed-size box, centred under the search box, 6px gap. `--grey-950`, 1px `--gap` edge,
+  4px radius, `--shadow-pop`, `--z-pop`. Rows 26px, 12px side padding, 4px from the edge, radius `--radius` highlight
+  bars (hover/current `--grey-700`, picked `--picked` with `--picked-ink`). Left column 178px of groups (picked value in
+  `--grey-400` at the right), a 1px `--gap` line, right column 190px x 208px (8 rows) of tags with counts, scrolling inside.
+- The same box shows the "#" tag suggestions (`.suggest`, 260px wide, tag left, group · count right).
+

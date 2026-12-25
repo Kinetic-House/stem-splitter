@@ -159,25 +159,26 @@ def undo(lid: int) -> dict:
     nb = E._nb()
     back = left = 0
     answers = E.folder_answers
-    for c in L.get("changes") or []:
-        s = E.rel_to_path(c["rel"])
-        try:
-            h = nb.history(s)
-            if not _free(s) or any(e.get("by") == "andy" for e in h[c["pos"]:]):
+    with E.tray_batch():  # each undone song's run-list row, written together
+        for c in L.get("changes") or []:
+            s = E.rel_to_path(c["rel"])
+            try:
+                h = nb.history(s)
+                if not _free(s) or any(e.get("by") == "andy" for e in h[c["pos"]:]):
+                    left += 1
+                    continue
+                nb.undo(s, to=c["pos"], by="learner")
+                if c["marker"] == "one":
+                    m = E.mark_of(s)
+                    if m.get("drop") is not None:
+                        a = answers(s.parent, E.last_answers())
+                        E.write_full_warp(s, float(m["drop"]), a.get("feel") == "half")
+                        E.clips(s, a)
+                E.tray_update(c["rel"], relearned=None)
+                back += 1
+            except Exception as e:  # noqa: BLE001
+                E._log(f"{s.name}: lesson undo skipped ({e})")
                 left += 1
-                continue
-            nb.undo(s, to=c["pos"], by="learner")
-            if c["marker"] == "one":
-                m = E.mark_of(s)
-                if m.get("drop") is not None:
-                    a = answers(s.parent, E.last_answers())
-                    E.write_full_warp(s, float(m["drop"]), a.get("feel") == "half")
-                    E.clips(s, a)
-            E.tray_update(c["rel"], relearned=None)
-            back += 1
-        except Exception as e:  # noqa: BLE001
-            E._log(f"{s.name}: lesson undo skipped ({e})")
-            left += 1
     L["undone"] = time.strftime("%Y-%m-%d %H:%M:%S")
     L["undo"] = {"back": back, "left": left}
     f.write_text(json.dumps(L, indent=1, default=str))

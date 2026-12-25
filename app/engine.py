@@ -8,6 +8,7 @@ Rules it keeps:
 """
 from __future__ import annotations
 
+import contextlib
 import copy
 import glob
 import json
@@ -1081,20 +1082,61 @@ def tray_remove(rels):
 
 
 def tray_update(rel, **kw):
-    with LOCK:
-        t = tray()
-        for x in t:
-            if x["rel"] == rel:
-                x.update(kw)
-        _save_tray(t)
+    if not _tray_defer(rel, "u", kw):
+        tray_apply([(rel, "u", kw)])
 
 
 def tray_step(rel, step, val):
+    if not _tray_defer(rel, "s", (step, val)):
+        tray_apply([(rel, "s", (step, val))])
+
+
+_TRAY_BATCH = threading.local()
+
+
+@contextlib.contextmanager
+def tray_batch(every: float = 1.0):
+    """Run-list changes made inside (tray_update / tray_step, also from functions it calls) are written together.
+    tray.json is ~2.8 MB, and each change read and wrote all of it again, so a loop over 1,000 songs read and wrote it
+    1,000 times. Inside a batch the changes wait and go in one write, at the end and then at most once every `every`
+    seconds, so the page still sees a long job move along. Per thread: other threads keep writing straight away."""
+    if getattr(_TRAY_BATCH, "q", None) is not None:  # already in a batch: the outer one writes
+        yield
+        return
+    _TRAY_BATCH.q, _TRAY_BATCH.at, _TRAY_BATCH.every = [], time.time(), every
+    try:
+        yield
+    finally:
+        q, _TRAY_BATCH.q = _TRAY_BATCH.q, None
+        tray_apply(q)
+
+
+def _tray_defer(rel, kind, arg) -> bool:
+    q = getattr(_TRAY_BATCH, "q", None)
+    if q is None:
+        return False
+    q.append((rel, kind, arg))
+    if time.time() - _TRAY_BATCH.at >= _TRAY_BATCH.every:
+        _TRAY_BATCH.q, _TRAY_BATCH.at = [], time.time()
+        tray_apply(q)
+    return True
+
+
+def tray_apply(changes: list):
+    """Apply run-list changes in order with one read and one write. Every row of a song changes, as before."""
+    if not changes:
+        return
     with LOCK:
         t = tray()
+        by: dict = {}
         for x in t:
-            if x["rel"] == rel:
-                x.setdefault("steps", {})[step] = val
+            by.setdefault(x["rel"], []).append(x)
+        for rel, kind, arg in changes:
+            for x in by.get(rel, ()):
+                if kind == "u":
+                    x.update(arg)
+                else:
+                    x.setdefault("steps", {})[arg[0]] = arg[1]
         _save_tray(t)
 
 
@@ -1904,10 +1946,10 @@ def song_info(rel: str, compute_beats: bool = True):
                              "match": e.get("markers_match")})
     have = {x["tag"] for x in out["stems"]}
     out["silent_stems"] = [t for t in ("drm", "ton", "vox") if t in quiet and t not in have]  # deleted for no sound: greyed header (Andy 22:41 Dec 23)
-    for x in tray():
-        if x["rel"] == rel:
-            out["flags"] = x.get("flags", [])
-            out["notes"] = [note_at(n) for n in x.get("notes") or []]
+    x = tray_row(rel)  # kept until tray.json changes: opening a song no longer parses the whole 2.8 MB run list
+    if x is not None:
+        out["flags"] = x.get("flags", [])
+        out["notes"] = [note_at(n) for n in x.get("notes") or []]
     out["andy_flags"] = list((out.get("mark") or mark_of(song)).get("andy_flags") or [])
     return out
 
@@ -2824,27 +2866,31 @@ def grid_snapshot(song: Path):
     f.write_bytes(pickle.dumps((old + [snap])[-10:]))
 
 
-def grid_undo(rel: str):
-    """Cmd+Z after an instant grid rebuild: the song's grid, marks and beats go back one step; stems get that copy."""
+def grid_undo(rel: str, n: int = 1):
+    """Cmd+Z after an instant grid rebuild: the song's grid, marks and beats go back n steps (one drag can rebuild the
+    grid twice; Throw away undoes every rebuild of the draft); stems get that copy. n steps in one go: the page used to
+    ask n times, and each time rewrote every stem's clip and read the whole song back."""
     song = rel_to_path(rel)
     f = _undo_file(song)
     old = pickle.loads(f.read_bytes()) if f.exists() else []
     if not old:
         raise ValueError("nothing to undo")
-    snap = old.pop()
+    snaps = [old.pop() for _ in range(max(1, min(int(n or 1), len(old))))]  # newest first, as n single steps
     f.write_bytes(pickle.dumps(old))
+    snap = snaps[-1]  # the oldest: where the song goes back to
     asd = song.with_name(song.name + ".asd")
     if snap["asd"] is None:
         asd.unlink(missing_ok=True)
     else:
         asd.write_bytes(snap["asd"])
     with LOCK:
-        if "at" in snap and snap["at"] < _nb().position(song):
-            _nb().undo(song, to=snap["at"], by=who())
-        elif "mark" in snap:  # a snapshot from before the notebooks
-            _nb().put(song, snap["mark"], by=who(), why="undo (old snapshot)")
-            if snap.get("beats") is not None:
-                _nb().set_grid(song, snap["beats"][0], snap["beats"][1], snap.get("note") or "", by=who(), why="undo (old snapshot)")
+        for snap in snaps:
+            if "at" in snap and snap["at"] < _nb().position(song):
+                _nb().undo(song, to=snap["at"], by=who())
+            elif "mark" in snap:  # a snapshot from before the notebooks
+                _nb().put(song, snap["mark"], by=who(), why="undo (old snapshot)")
+                if snap.get("beats") is not None:
+                    _nb().set_grid(song, snap["beats"][0], snap["beats"][1], snap.get("note") or "", by=who(), why="undo (old snapshot)")
     clips(song, folder_answers(song.parent))
     out = song_info(rel, compute_beats=False)
     out["undo_left"] = len(old)
@@ -3390,13 +3436,14 @@ def confirm_easy(rels):
     """Andy 2026-12-12 08:27: one button confirms every Easy song he has skimmed (fills and tonA/tonB get cut)."""
     def run():
         n = 0
-        for r in rels:
-            try:
-                save_song(r, {}, bulk=True)
-                tray_update(r, bulk=True)  # remembered so these can be sent back to Skim easy (Andy 2026-12-14)
-                n += 1
-            except Exception as e:  # noqa: BLE001
-                _log(f"Set all Easy: {Path(r).name} skipped ({e})")
+        with tray_batch():  # one run-list write a second, not two per song
+            for r in rels:
+                try:
+                    save_song(r, {}, bulk=True)
+                    tray_update(r, bulk=True)  # remembered so these can be sent back to Skim easy (Andy 2026-12-14)
+                    n += 1
+                except Exception as e:  # noqa: BLE001
+                    _log(f"Set all Easy: {Path(r).name} skipped ({e})")
         _log(f"Confirmed {n} Easy song{'s' if n != 1 else ''}")
     threading.Thread(target=run, daemon=True).start()
     return {"n": len(rels)}
@@ -3409,12 +3456,13 @@ def easy_redo(prefix: str = "", dry: bool = False, undo: str | None = None) -> d
     udir = STATE / "undo" / "easy-redo"
     if undo:
         rels = _read(udir / f"{undo}.json", [])
-        for r in rels:
-            tray_update(r, reviewed=True, bulk=True)
-            try:
-                set_lock(r, True)
-            except Exception:  # noqa: BLE001
-                pass
+        with tray_batch():  # one run-list write, not two per song
+            for r in rels:
+                tray_update(r, reviewed=True, bulk=True)
+                try:
+                    set_lock(r, True)
+                except Exception:  # noqa: BLE001
+                    pass
         return {"n": len(rels), "undone": undo}
     ans = answer_key()
     rels = [x["rel"] for x in tray() if x["rel"].startswith(prefix) and x.get("st") == "done" and x.get("reviewed")
@@ -3425,12 +3473,13 @@ def easy_redo(prefix: str = "", dry: bool = False, undo: str | None = None) -> d
     stamp = time.strftime("%Y%m%d-%H%M%S")
     udir.mkdir(parents=True, exist_ok=True)
     _write(udir / f"{stamp}.json", rels)
-    for r in rels:
-        tray_update(r, reviewed=False, bulk=None)
-        try:
-            set_lock(r, False)
-        except Exception as e:  # noqa: BLE001
-            _log(f"{Path(r).name}: not unlocked ({e})")
+    with tray_batch():  # one run-list write, not two per song
+        for r in rels:
+            tray_update(r, reviewed=False, bulk=None)
+            try:
+                set_lock(r, False)
+            except Exception as e:  # noqa: BLE001
+                _log(f"{Path(r).name}: not unlocked ({e})")
     _log(f"Sent {len(rels)} Set-all song{'s' if len(rels) != 1 else ''} back to Skim easy (undo {stamp})")
     return {"n": len(rels), "stamp": stamp}
 
@@ -3697,8 +3746,9 @@ def start_batch(answers: dict, only=None, rescan=False):
                 tuning.start_from(fr, a["from"])
         with LOCK:
             _write(RESUME, {"answers": a, "at": time.time()})
-            for r in todo:
-                tray_update(r, st="queued")
+            with tray_batch():  # one run-list write for the whole run, not one per song
+                for r in todo:
+                    tray_update(r, st="queued")
             fos = sorted({r.rsplit("/", 1)[0] for r in todo if "/" in r})
             JOB.update(teach=None, teach_go=False, battery=on_battery(), folder=fos[0] if len(fos) == 1 else "")
     except Exception:
@@ -3955,7 +4005,16 @@ def rescan_start(rels, his_too: bool = False, md_redo: bool = False) -> str | No
     udir = (app_home() / "Undo" / MD_REDO_UNDO if md_redo else STATE / "undo" / RESCAN_UNDO) / stamp
     udir.mkdir(parents=True, exist_ok=True)
     back = []
-    for i, r in enumerate(sorted(plan_redo)):
+    with tray_batch():  # each song's row goes back to waiting; written together, not one 2.8 MB write per song
+        _rescan_reset(sorted(plan_redo), tr, udir, back, md_redo)
+    _write(udir / "songs.json", back)
+    _log(f"Rescan: {len(back)} song{'s' if len(back) != 1 else ''} reset for a fresh scan (undo {stamp})")
+    return stamp
+
+
+def _rescan_reset(rels: list, tr: dict, udir: Path, back: list, md_redo: bool):
+    """rescan_start's per-song step: back up, then clear the song's warp and the app's marks."""
+    for i, r in enumerate(rels):
         p = rel_to_path(r)
         g = _nb().grid(p)
         files = []
@@ -3982,9 +4041,6 @@ def rescan_start(rels, his_too: bool = False, md_redo: bool = False) -> str | No
         _nb().put(p, {k: v for k, v in mark_of(p).items() if k in ("notes", "note_tags")}, by=who(), why="rescan this folder")
         forget_beats(p)
         tray_update(r, st="waiting", steps={}, flags=[], reviewed=False, auto=None, pile=None)
-    _write(udir / "songs.json", back)
-    _log(f"Rescan: {len(back)} song{'s' if len(back) != 1 else ''} reset for a fresh scan (undo {stamp})")
-    return stamp
 
 
 def undo_rescan(stamp: str) -> dict:
@@ -3999,6 +4055,7 @@ def undo_rescan(stamp: str) -> dict:
     back = _read(udir / "songs.json", None)
     if back is None:
         raise ValueError("nothing to undo for " + stamp)
+    rows_back: list = []
     for b in back:
         p = rel_to_path(b["rel"])
         if not p.exists():
@@ -4010,8 +4067,8 @@ def undo_rescan(stamp: str) -> dict:
             if (udir / name).exists():
                 shutil.copy2(udir / name, dst)
         if b.get("tray"):
-            row = {k: v for k, v in b["tray"].items() if k != "rel"}
-            tray_update(b["rel"], **row)
+            rows_back.append((b["rel"], "u", {k: v for k, v in b["tray"].items() if k != "rel"}))
+    tray_apply(rows_back)  # every song's run-list row in one write
     _log(f"Undid rescan {stamp}: {len(back)} song{'s' if len(back) != 1 else ''} put back")
     return {"n": len(back), "undone": stamp}
 
@@ -4065,9 +4122,9 @@ def _run_batch(rels, answers):
         _log(traceback.format_exc()[-1500:])
         RESUME.unlink(missing_ok=True)  # a real error is not resumed by itself; Start again after looking at it
     finally:
-        for r in rels:  # songs not reached go back to waiting, so Start picks them up again
-            if (tray_row(r) or {}).get("st") in ("queued", "running"):
-                tray_update(r, st="waiting")
+        tm = tray_map()  # read once for every song, not once per song
+        tray_apply([(r, "u", {"st": "waiting"}) for r in rels  # songs not reached go back to waiting, so Start picks them up again
+                     if (tm.get(r) or {}).get("st") in ("queued", "running")])
         JOB["running"] = False
         JOB.update(step="", song="")  # the footer must not keep saying "waiting for stems from Modal"
         JOB["teach"] = None
