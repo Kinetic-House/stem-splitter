@@ -117,8 +117,8 @@ async function saveSong(silent, auto, noReload, draft) {  // draft: a Learn step
   const rel = S.song;
   try { const sv = await api('/api/song/save', { rel, edit }); S.lastSaved = sv; if (edit.lane_cuts && typeof stemBarLoad === 'function') Object.keys(edit.lane_cuts).forEach((k) => stemBarLoad(k, rel).catch(() => {}));  // the stem bars' saved starts
   if (edit.lane_cuts && 'ton' in edit.lane_cuts && S.song === rel) loadChords(rel);  // his Tonal chords are the parts' chords now
-  const z = auto ? ' ⌘Z undoes it.' : ''; if (noReload && draft) { if (S.song === rel) S.dirty = false; return true; } if (noReload) { const d0 = (S.lib || []).find((x) => x.rel === rel); if (d0) d0.locked = true; if (S.song === rel && S.info) { S.info.mark = S.info.mark || {}; S.info.mark.locked = true; S.dirty = false; } return true; }  // Confirm saves in the background: the next song may already be open
-    if (auto) S.gridUndo = S.song; if (!auto && S.draft && S.draft.rel === rel) S.draft = null; if (!auto && !draft && S.info) { S.info.mark = S.info.mark || {}; S.info.mark.locked = true; const d0 = (S.lib || []).find((x) => x.rel === S.song); if (d0) d0.locked = true; listChanged(); setTimeout(showLock, 0); }
+  const z = auto ? ' ⌘Z undoes it.' : ''; if (noReload && draft) { if (S.song === rel) S.dirty = false; return true; } if (noReload) { const d0 = libItem(rel); if (d0) d0.locked = true; if (S.song === rel && S.info) { S.info.mark = S.info.mark || {}; S.info.mark.locked = true; S.dirty = false; } return true; }  // Confirm saves in the background: the next song may already be open
+    if (auto) S.gridUndo = S.song; if (!auto && S.draft && S.draft.rel === rel) S.draft = null; if (!auto && !draft && S.info) { S.info.mark = S.info.mark || {}; S.info.mark.locked = true; const d0 = libItem(S.song); if (d0) d0.locked = true; listChanged(); setTimeout(showLock, 0); }
     if (sv && sv.refit) toast((edit.anchor ? 'Grid rebuilt from your Bar 1 and the next part: ' : (edit.fit_intro ? 'Intro and Bar 1 now both on a 1: ' : 'Grid rebuilt to fit your Pickup and Bar 1: ')) + sv.refit.replace(/ \[marks\]$/, '') + z, 7000); else if (auto) toast((edit.anchor ? 'Grid rebuilt from your Bar 1 and Section.' : edit.drop !== undefined && edit.drop !== null ? `Bar 1 moved to ${(+edit.drop).toFixed(2)} s.` : 'Grid rebuilt from your Bar 1.') + z, 5000); else if (!silent) toast('Saved. Stems use the new warp.'); S.dirty = false; if (noReload) return true; await openSong(S.song, true); if (shift) { S.p0 -= shift; draw(); } refreshTray(); return true; }
   catch (x) { toast('Not saved: ' + x.message, 8000); return false; }
 }
@@ -273,7 +273,7 @@ function revertSong(sure) { if (!S.tf && !S.dirty) return toast('Nothing to reve
 document.addEventListener('click', async (e) => {
   const btn = e.target.closest('#nextbtn'); if (!btn || !S.song) return;
   if (S.tf) await tfKeep();  // Andy 18:40: Confirm (Push Select) keeps a tried-on tempo + feel
-  const cur = S.song, wasCheck = isCheckSong(cur), name = (rel) => { const d = (S.lib || []).find((y) => y.rel === rel); return d && d.artist ? `${d.artist} – ${d.title}` : qName(rel); };
+  const cur = S.song, wasCheck = isCheckSong(cur), name = (rel) => { const d = libItem(rel); return d && d.artist ? `${d.artist} – ${d.title}` : qName(rel); };
   // Andy 07:23: Confirm shows it's working (Saving… → ✓ Confirmed), ticks the tray, then opens the next song with a line saying so
   // Andy 07:34: tick at once, save in the background, open the next song straight away
   const tempoChanged = !!(S.edit.double || S.edit.tempo || S.edit.half !== undefined);  // read before saveSong clears the edits

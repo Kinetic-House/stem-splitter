@@ -211,3 +211,22 @@ def test_move_over_from_the_old_files(tmp_path, monkeypatch):
     rel = lambda p: p.relative_to(root).as_posix()  # noqa: E731
     assert set(notebook.answers(rel)) == {"Test Mixed 3/Superstition.flac", "Test Mixed 3/Gone.flac"}
     assert (undo / next(iter(sorted(p.name for p in undo.iterdir()))) / "marks.json").exists()  # old files untouched
+
+
+def test_paths_of_uses_the_sound_index(drive):
+    """Dec 25 indexes: paths_of looks a recording up by its sound id instead of reading every path in the index,
+    and the lookup follows moves, new copies and a fresh read of index.json."""
+    root, nb = drive
+    a, b, c = root / "Motown" / "A.flac", root / "Motown" / "B.flac", root / "Motown" / "C.flac"
+    write(a, song_audio(0)); shutil.copy(a, b); write(c, song_audio(3))
+    nb.update(a, key="Am"); nb.id_of(b, deep=True); nb.update(c, key="C")
+    sa, sc = nb.id_of(a), nb.id_of(c)
+    assert sa != sc
+    assert [p.name for p in nb.paths_of(sa)] == ["A.flac", "B.flac"]
+    assert [p.name for p in nb.paths_of(sc)] == ["C.flac"]
+    d = root / "Motown" / "D.flac"
+    b.rename(d); nb.moved(b, d)
+    assert [p.name for p in nb.paths_of(sa)] == ["A.flac", "D.flac"]
+    nb.flush(force=True); nb._IDX.update(paths=None, by_size={}, by_sid={})  # what another process's write triggers
+    assert [p.name for p in nb.paths_of(sa)] == ["A.flac", "D.flac"]
+    assert nb.paths_of("s-nope") == []

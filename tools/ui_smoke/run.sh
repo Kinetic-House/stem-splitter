@@ -7,6 +7,7 @@ HERE="$(cd "$(dirname "$0")" && pwd)"; SB="${SB:-/tmp/stemapp-sandbox}"; BASE="$
 PORT=8771
 node "$HERE/status.test.js" >/dev/null || { echo "FAIL  song status rules (node tools/ui_smoke/status.test.js)"; exit 1; }
 node "$HERE/maingo.unit.js" >/dev/null || { echo "FAIL  main button rules (node tools/ui_smoke/maingo.unit.js)"; exit 1; }
+node "$HERE/indexes.unit.js" >/dev/null || { echo "FAIL  search/sort lookups (node tools/ui_smoke/indexes.unit.js)"; exit 1; }
 if [ "${1:-}" = "--rebuild" ] || [ ! -f "$BASE" ]; then rm -rf "$SB"; mkdir -p "$SB"; python3 "$HERE/make_sandbox.py" >/dev/null || exit 1; tar czf "$BASE" -C "$(dirname "$SB")" "$(basename "$SB")"; fi
 pkill -f sandbox_server.py 2>/dev/null; sleep 0.5; rm -rf "$SB"; tar xzf "$BASE" -C "$(dirname "$SB")"
 ( export STEMAPP_ROOT="$SB/Music Stems" STEMAPP_STATE="$SB/state" STEMAPP_HOME="$SB/Stem App" STEMAPP_NOTEBOOKS="$SB/nb" STEMAPP_SINGERS=off STEMAPP_PORT=$PORT

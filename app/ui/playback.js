@@ -336,7 +336,7 @@ tray.addEventListener('click', (e) => {
 }, true);
 // the tour: Intro, Pickup, Drop, Section, fills and loops in song order, about 2 bars each with the click
 async function pvTour(rel) {
-  const tx = S.tray.find((x) => x.rel === rel);
+  const tx = trayOf(rel);
   if (tx && tx.st === 'failed') return toast('Can\'t read this song');
   if (tx && (tx.st === 'waiting' || tx.st === 'queued')) return toast('Not scanned yet');
   let R = rowInfo[rel];

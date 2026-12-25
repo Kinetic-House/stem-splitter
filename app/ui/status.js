@@ -45,9 +45,14 @@ function statusOf(x, rec, check) {
 }
 
 // the app's own view of a song, by path (reads the tray, the Learn records and the check list)
+// Lookups by song (Andy Dec 25 "add indexes ... every column we filter, search or sort by"): the Status word, filter
+// and sort ask these once per row, so they're Sets rebuilt only when the app fetches a new list, not a scan of the list.
+function relSet(slot, list, keep) { if (!S[slot] || S[slot + 'Of'] !== list) { S[slot + 'Of'] = list; S[slot] = new Set((list || []).filter(keep).map((x) => typeof x === 'string' ? x : x.rel)); } return S[slot]; }
+function checkTodo(rel) { return relSet('checkTodoIx', S.checks, (c) => c.status === 'todo').has(rel); }  // open Check songs
+function inSendQueue(rel) { return relSet('sendQIx', (S.sentV || {}).queue, () => true).has(rel); }  // songs being sent to Live
 function songStatus(rel) {
   const x = typeof trayOf === 'function' ? trayOf(rel) : null, T = (S.train && S.train.songs) || {};
-  const check = !!(S.checks || []).find((c) => c.rel === rel && c.status === 'todo');  // ADR 0082 item 13
+  const check = checkTodo(rel);  // ADR 0082 item 13
   return statusOf(x, T[rel], check);
 }
 // counts over a list of songs (the open folder's library by default)
