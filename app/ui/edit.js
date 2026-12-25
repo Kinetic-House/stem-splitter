@@ -33,7 +33,7 @@ async function draftBegin(rel) {
 const hasMoves = () => !!(S.song && !isLocked() && (S.dirty || (S.draft && S.draft.rel === S.song && S.draft.grids > 0)));
 async function draftDiscard(rel) {
   const d = S.draft; S.draft = null; if (!d || d.rel !== rel) return;
-  for (let k = 0; k < d.grids; k++) { try { await api('/api/song/grid-undo', { rel }); } catch (x) { break; } }
+  if (d.grids > 0) { try { await api('/api/song/grid-undo', { rel, n: d.grids }); } catch (x) { /* nothing left to undo */ } }  // every rebuild in one ask
   if (d.i != null) { try { await api('/api/song/version/use', { rel, i: d.i }); } catch (x) { /* nothing newer to undo */ } }
   S.gridUndo = null; S.flash1 = null;
 }
@@ -307,7 +307,7 @@ async function gridUndo() {
   // one press undoes the whole move: a drag can rebuild the grid twice, and every rebuild keeps its own step (Andy Dec 18)
   const gs = S.gridSteps || []; let n = 1; for (let k = gs.length - 1; k > 0 && gs[k] - gs[k - 1] < 1500; k--) n++;
   S.gridSteps = gs.slice(0, Math.max(0, gs.length - n)); if (S.draft && S.draft.rel === S.song) S.draft.grids = Math.max(0, S.draft.grids - n);
-  try { let r = null; for (let k = 0; k < n; k++) { try { r = await api('/api/song/grid-undo', { rel: S.song }); } catch (x) { if (!k) throw x; break; } } if (!r.undo_left) S.gridUndo = null; S.edit = {}; S.dirty = false; await openSong(S.song, true); toast('Grid put back.'); refreshTray(); }
+  try { const r = await api('/api/song/grid-undo', { rel: S.song, n }); if (!r.undo_left) S.gridUndo = null; S.edit = {}; S.dirty = false; await openSong(S.song, true); toast('Grid put back.'); refreshTray(); }
   catch (x) { S.gridUndo = null; toast('Nothing to undo: ' + x.message); }
 }
 function undoStep(back) {
