@@ -7,6 +7,7 @@ HERE="$(cd "$(dirname "$0")" && pwd)"; SB="${SB:-/tmp/stemapp-sandbox}"; BASE="$
 PORT=8771
 node "$HERE/status.test.js" >/dev/null || { echo "FAIL  song status rules (node tools/ui_smoke/status.test.js)"; exit 1; }
 node "$HERE/maingo.unit.js" >/dev/null || { echo "FAIL  main button rules (node tools/ui_smoke/maingo.unit.js)"; exit 1; }
+node "$HERE/indexes.unit.js" >/dev/null || { echo "FAIL  search/sort lookups (node tools/ui_smoke/indexes.unit.js)"; exit 1; }
 if [ "${1:-}" = "--rebuild" ] || [ ! -f "$BASE" ]; then rm -rf "$SB"; mkdir -p "$SB"; python3 "$HERE/make_sandbox.py" >/dev/null || exit 1; tar czf "$BASE" -C "$(dirname "$SB")" "$(basename "$SB")"; fi
 pkill -f sandbox_server.py 2>/dev/null; sleep 0.5; rm -rf "$SB"; tar xzf "$BASE" -C "$(dirname "$SB")"
 ( export STEMAPP_ROOT="$SB/Music Stems" STEMAPP_STATE="$SB/state" STEMAPP_HOME="$SB/Stem App" STEMAPP_NOTEBOOKS="$SB/nb" STEMAPP_SINGERS=off STEMAPP_PORT=$PORT
@@ -46,6 +47,7 @@ node "$HERE/libscroll.test.js" "http://localhost:$PORT/" || rc=1  # the Library 
 node "$HERE/libload.test.js" "http://localhost:$PORT/" || rc=1  # the Library never sits empty after a failed read (Andy 2026-12-24)
 node "$HERE/tags.test.js" "http://localhost:$PORT/" "${SHOTS:-$SB/shots}" || rc=1  # one song list, Live-tag boxes (Andy 2026-12-24)
 node "$HERE/search.test.js" "http://localhost:$PORT/" "${SHOTS:-$SB/shots}" || rc=1  # search box dead centre of the window (Andy 2026-12-24)
+node "$HERE/searchchips.test.js" "http://localhost:$PORT/" "${SHOTS:-$SB/shots}" || rc=1  # search chips + Filters (Andy 2026-12-25, ADR 0096)
 node "$HERE/settings.test.js" "http://localhost:$PORT/" "${SHOTS:-$SB/shots}" || rc=1  # settings by pipeline step (Andy 2026-12-24)
 node "$HERE/fold.test.js" "http://localhost:$PORT/" "${SHOTS:-$SB/shots}" || rc=1  # fold the pads, waveform full width (Andy 2026-12-21)
 node "$HERE/title.test.js" "http://localhost:$PORT/" || rc=1  # header song name like a Library row (Andy 2026-12-24)

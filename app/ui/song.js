@@ -94,7 +94,7 @@ function closeSong() { if (!S.song) return; stop(); if (S.pv) pvStop(); clearTim
 function songInFolder(song, folder) { return !folder || song === folder || song.startsWith(folder + '/'); }
 // Andy 18:04: leaving a song with changes asks first: Select (Push) / Enter = Confirm it, Shift = leave without saving, Esc = stay
 function leaveAsk(rel, opt) { S.leave = Object.assign({ to: rel }, opt || {}); let el = $('#leaveask'); if (!el) { el = document.createElement('div'); el.id = 'leaveask'; el.className = 'waveask'; document.body.appendChild(el); }
-  const d = (S.lib || []).find((y) => y.rel === S.song), nm = d && d.artist ? `${d.artist} – ${d.title}` : qName(S.song).replace(/^[A-G][#b]?m? - [\d.]+ - /, "").replace(/^[\d.]+_[A-G#bmx]+ /, "");
+  const d = libItem(S.song), nm = d && d.artist ? `${d.artist} – ${d.title}` : qName(S.song).replace(/^[A-G][#b]?m? - [\d.]+ - /, "").replace(/^[\d.]+_[A-G#bmx]+ /, "");
   // Andy Dec 18 (walkthrough): your moves are a draft; three cards say what each button does; nothing keeps by a key (Enter / Esc = keep editing)
   const card = (id, t, dsc, cls) => `<button class="la-card ${cls || ''}" id="${id}"><b>${t}</b><span>${dsc}</span></button>`;
   el.innerHTML = `<div class="la-box"><div class="la-q">You moved things in <b>${esc(nm)}</b></div><div class="la-b">${card('la-yes', 'Keep my moves', 'Saves them to the song.', 'pri')}${card('la-no', 'Throw away', 'Goes back to how it was.')}${card('la-stay', 'Keep editing', 'Stay on this song.')}</div><div class="mut la-hint">Click one. Enter and Esc also keep editing.</div></div>`;

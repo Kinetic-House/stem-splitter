@@ -2,32 +2,16 @@
 // ---------- prep tray ----------
 const tray = $('#tray');
 const COG = document.getElementById('cog');
-// ADR 0080: library search. One box, built once so typing survives the list's redraws; not saved across reloads.
-const fold = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-const SEARCH = (() => { const w = document.createElement('span'); w.id = 'lsearch';
-  w.innerHTML = `${ic('search', 12)}<input id="lsq" type="search" placeholder="Search…" aria-label="Search this folder (⌘F)" title="Search (⌘F)\nArtist, title, key or tag in this folder · Esc: clear" autocomplete="off" spellcheck="false"><button id="lsx" aria-label="Clear search" title="Clear (Esc)">✕</button>`;
-  const q = w.querySelector('input'), x = w.querySelector('button');
-  const upd = () => { S.lq = q.value; x.style.visibility = q.value ? 'visible' : 'hidden'; renderTray(); if (S.panel === 'downloads' && typeof dlRender === 'function') dlRender(); if (S.panel === 'export' && typeof xvRender === 'function') xvRender(); };  // the search box searches the tab you're on (Dec 23)
-  q.addEventListener('input', upd); x.addEventListener('click', () => { q.value = ''; upd(); q.focus(); });
-  q.addEventListener('keydown', (e) => { e.stopPropagation();
-    if (e.key === 'Escape') { e.preventDefault(); if (q.value) { q.value = ''; upd(); } else q.blur(); }
-    else if (e.key === 'ArrowDown') { e.preventDefault(); const r = listRels()[0]; q.blur(); if (r) { setPanel($('#lib')); setLibSel(r); } }
-    else if (e.key === 'Enter') e.preventDefault(); });
-  x.style.visibility = 'hidden'; return w; })();
-addEventListener('keydown', (e) => { if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && (e.key === 'f' || e.key === 'F')) { const q = SEARCH.querySelector('input'); if (!q.isConnected) return; e.preventDefault(); e.stopImmediatePropagation(); q.focus(); q.select(); } }, true);
-function libMatch(d, words) { // every word must match somewhere; a key-shaped word (Am, C#m, Bbm) matches the Key exactly or a whole word, any spelling (Andy 01:10 Dec 24: Bbm finds A#m)
-  const keys = [d.key].concat(d.keys || []).filter(Boolean).map((k) => keyFold(fold(k))), x = trayOf(d.rel);
-  const hay = fold([d.artist, d.title, (d.tags || []).join(' '), d.chords, d.family, (d.cparts || []).map((p) => p.c).join(' '), d.drums, d.vocals, d.era, FEELS[x && x.feel], x && x.time, (d.inst || []).join(' '), (d.inst_all || []).join(' '), libStatus(d)].filter(Boolean).join(' ')), toks = hay.split(/[^a-z0-9#-]+/).map(keyFold);
-  return words.every((w) => /^[a-g][#b]?m?$/.test(w) ? keys.includes(keyFold(w)) || toks.includes(keyFold(w)) : hay.includes(w) || keys.includes(w)); }  // Dec 16: chords, drums, instruments, vocals, era and every key a song uses; its status word too, now Set/Exported show only an icon (Dec 24)
+// the search box, its chips and Filters live in search.js (ADR 0080, ADR 0096)
 const exportOnly = () => S.panel === 'export' && S.tab !== 'learn';  // Andy 06:18 Dec 17: "when export tab open the library shows the songs that are set"
 const plainLib = () => (typeof testsOnly === 'function' && testsOnly()) || exportOnly();  // one plain list, no To check / Ready to export headings
-function libShown() { const words = fold(S.lq).split(/\s+/).filter(Boolean); let lib = S.lib || [];
-  if (exportOnly()) { lib = lib.filter((d) => isFinished(d.rel)); return words.length ? lib.filter((d) => libMatch(d, words)) : lib; }
+function libBase() { let lib = S.lib || [];  // the tab's songs before the search (search.js counts its Filters tags here)
+  if (exportOnly()) return lib.filter((d) => isFinished(d.rel));
   if (typeof testsOnly === 'function' && testsOnly()) {  // Andy 02:47 Dec 17: "make the test songs show in the library" (replaces 17:19 Dec 16 empty library): the run's songs, in the run's order
-    const by = new Map(lib.map((d) => [d.rel, d])); lib = testsShownRun().rels.map((r) => by.get(r)).filter(Boolean);
-    return words.length ? lib.filter((d) => libMatch(d, words)) : lib; }
+    const by = new Map(lib.map((d) => [d.rel, d])); return testsShownRun().rels.map((r) => by.get(r)).filter(Boolean); }
   if (S.tab === 'learn' && typeof learnAll === 'function') { const L = learnSet(lib); lib = lib.filter((d) => L.has(d.rel) || d.rel === S.song); }  // Andy 21:44 Dec 16: Learn lists only the songs that still need Learn
-  return words.length ? lib.filter((d) => libMatch(d, words)) : lib; }
+  return lib; }
+function libShown() { const lib = libBase(); return srActive() ? lib.filter((d) => srMatch(d)) : lib; }
 function learnSet(lib) { const c = S.learnSetC, now = Date.now();  // trainRows sorts the whole folder: keep it for a moment while the list redraws
   if (c && c.lib === lib && c.train === S.train && c.tray === S.tray && now - c.at < 3000) return c.set;
   const set = new Set(learnAll(lib).map((d) => d.rel)); S.learnSetC = { lib, train: S.train, tray: S.tray, at: now, set }; return set; }  // the Settings button lives in the song list's toolbar
@@ -77,7 +61,7 @@ function stageMark(d) { const k = stepKeyOf(d.rel), x = trayOf(d.rel);
   if (k === 'listen') return ['wait', 'off', 'Waiting for the scan'];
   if (typeof testDone === 'function' && testDone(d.rel)) return ['tick', 'on', 'Checked: Beats and Bar 1 · not set (Scan can still improve the rest)'];  // Andy 23:41 Dec 18: a yellow tick = checked, not set
   return ['bulb', 'off', 'To check\nClick: Check just this song']; }
-async function stageClick(rel) { const d = (S.lib || []).find((y) => y.rel === rel); if (!d) return; const [ic, st] = stageMark(d);
+async function stageClick(rel) { const d = libItem(rel); if (!d) return; const [ic, st] = stageMark(d);
   if (st === 'off' && ic === 'bulb') { S.learnOnly = rel; return openInLearn(rel); }  // Andy 22:17: a grey bulb = Learn just this song
   if (d.locked) { setLibSel(rel); openSong(rel); } }  // a set song: just open it (no training switch since Andy 03:01 Dec 18)
 addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('[data-stage]'); if (!b) return; e.preventDefault(); e.stopPropagation(); stageClick(b.dataset.stage); }, true);
@@ -111,7 +95,7 @@ function libHeadHtml(h) { const shut = libFolded().has(h.head);
 const LIB_COLS = ['status', 'scan', 'bpm', 'key', 'chords', 'genre', 'drums', 'feel', 'date'];  // songlist.js: Status | ▶ Song | the tags | Date Modified (Andy's grill Dec 24 00:56-02:16; Era and Vocals stay Live tags, not columns)  // scan: on Tests only (tests.js scanCellHtml)
 // Andy's words (Dec 23 05:37-05:42): a Library song is Ready (scanned with Beat This, ready to check), Set, Exported,
 // or has a Problem
-function libStatus(d) { const k = stepKeyOf(d.rel), x = trayOf(d.rel); return k === 'problems' ? ST.problem : d.locked ? (x && x.exported ? ST.exported : ((S.sentV || {}).queue || []).includes(d.rel) ? ST.exporting : ST.set) : d.oldscan ? ST.oldScan : d.unscanned ? ST.notScanned : ST.ready; }  // Andy's card 17:15 Dec 24: a song with an out-of-date scan says Old scan  // Dec 24: Exporting while it goes to Live; Andy's card 05:25 Dec 24: a song Scan hasn't heard says Not scanned
+function libStatus(d) { const k = stepKeyOf(d.rel), x = trayOf(d.rel); return k === 'problems' ? ST.problem : d.locked ? (x && x.exported ? ST.exported : inSendQueue(d.rel) ? ST.exporting : ST.set) : d.oldscan ? ST.oldScan : d.unscanned ? ST.notScanned : ST.ready; }  // Andy's card 17:15 Dec 24: a song with an out-of-date scan says Old scan  // Dec 24: Exporting while it goes to Live; Andy's card 05:25 Dec 24: a song Scan hasn't heard says Not scanned
 // the details under a Library status's hover (Andy 20:11 Dec 24): what changed last and when, tempo and key
 function libStTip(d, st) { const x = trayOf(d.rel) || {};
   return [st === ST.oldScan ? 'Scanned by an older Scan (undo in History)' : st === ST.notScanned ? 'No tempo, key or Bar 1 guess yet' : '',
@@ -188,7 +172,7 @@ function renderTray() {
   S.inStep = new Set(topR.map((d) => d.rel)); S.stepTop = topR.length ? topR[0].rel : null;
   let rows = topR.concat(rest);
   const pileRank = (d) => { const x = trayOf(d.rel), p = pileOf(x); return p === 'hard' ? 0 : p === 'check' ? 1 : p === 'easy' ? 2 : x && x.reviewed ? 3 : 4; };  // Andy 2026-12-12 11:19: sort by pile
-  if (S.lsort) { const [k, dir] = S.lsort; const srt = (a, b) => { const sv = (d) => k === 'step' ? STEP_RANK[SK[d.rel]] : k === 'pile' ? pileRank(d) : k === 'feel' ? (trayOf(d.rel) || {}).time || '~' : k === 'bpm' ? (d.bpm ? +d.bpm : 1e9) : k === 'date' ? -(d.mtime || 0) : k === 'scan' ? scanRank(d.rel) : k === 'inst' ? (d.inst || []).join(' ') || '~' : k === 'title' ? fold(d.title || d.name) : k === 'artist' ? fold(d.artist) || '~' : k === 'genre' ? libGenre(d.rel) || '~' : k === 'era' ? d.era || libEra(d.rel) || '~' : k === 'status' ? libStatus(d) : k === 'chords' ? d.chords || ((d.cparts || [])[0] || {}).c || '~' : d[k] ?? '~', va = sv(a), vb = sv(b); return (typeof va === 'number' && typeof vb === 'number' ? va - vb : String(va).localeCompare(String(vb))) * dir; }; rows = plainLib() ? lib.slice().sort(srt) : topR.slice().sort(srt).concat(rest.slice().sort(srt)); }  // a header sort sorts within: the picked step's songs stay on top
+  if (S.lsort) { const [k, dir] = S.lsort; const sv = (d) => k === 'step' ? STEP_RANK[SK[d.rel]] : k === 'pile' ? pileRank(d) : k === 'feel' ? (trayOf(d.rel) || {}).time || '~' : k === 'bpm' ? (d.bpm ? +d.bpm : 1e9) : k === 'date' ? -(d.mtime || 0) : k === 'scan' ? scanRank(d.rel) : k === 'inst' ? (d.inst || []).join(' ') || '~' : k === 'title' ? fold(d.title || d.name) : k === 'artist' ? fold(d.artist) || '~' : k === 'genre' ? libGenre(d.rel) || '~' : k === 'era' ? d.era || libEra(d.rel) || '~' : k === 'status' ? libStatus(d) : k === 'chords' ? d.chords || ((d.cparts || [])[0] || {}).c || '~' : d[k] ?? '~'; rows = plainLib() ? slKeyed(lib, sv, dir) : slKeyed(topR, sv, dir).concat(slKeyed(rest, sv, dir)); }  // a header sort sorts within: the picked step's songs stay on top
   const plainTests = plainLib();  // Andy 06:01 Dec 17: on Tests the run's songs are one plain list in run order, no To check / Ready to export headings
   if (plainTests) { if (!S.lsort) rows = lib.slice(); }
   else { const by = {}; for (const d of rows) (by[libGroupOf(d.rel)] = by[libGroupOf(d.rel)] || []).push(d);
@@ -205,7 +189,7 @@ function renderTray() {
   const tab = (k, label, cls = '') => { if (k === 'problems' && !cnt[k] && F !== k) return ''; const n = cnt[k] || 0, num = STEPN[k], done = !n && scanned && (k === 'listen' || (k === 'check' && !!S.checks));  // a tick only once a scan has run here (review 2026-12-14)
     return `<button title="${esc(TIP[k] || '')}${num ? ` (⌘${num})` : ''}" class="ltab ${cls} ${F === k ? 'on' : ''} ${done ? 'done' : ''}" data-f="${k}" aria-pressed="${F === k}">${num ? `<i class="sn">${done ? ic('check', 10) : num}</i>` : ''}${label}${done ? '' : `<b class="${!n ? 'z' : NEEDS[k] ? 'need' : ''}">${n}</b>`}</button>`; };
   const sep = '<span class="lsep" aria-hidden="true">›</span>', T = (S.qs && S.qs.types) || {}, nReady = Object.keys(T).filter((k) => T[k].status === 'result').length;
-  const key = JSON.stringify([S.fixOpen, S.lq, S.folder, F, S.lorder, S.lsort, S.qs && JSON.stringify([S.qs.busy, S.qs.order, S.easyScore]), JSON.stringify(cnt), scanned, rows.map((d) => d.head ? d.head + d.n : d.rel), rows.map((d) => d.head ? 0 : trayOf(d.rel)), rows.map((d) => d.head ? 0 : [d.locked, d.key, d.keys, d.bpm, d.chords, d.drums, d.inst, d.vocals, d.era, d.mtime, d.mwhy, d.relearned, stepColCell(d)]), [...tick], run, S.libLoading, S.libErr, (S.sentV || {}).queue]);
+  const key = JSON.stringify([S.fixOpen, S.lq, S.lchipsKey, S.folder, F, S.lorder, S.lsort, S.qs && JSON.stringify([S.qs.busy, S.qs.order, S.easyScore]), JSON.stringify(cnt), scanned, rows.map((d) => d.head ? d.head + d.n : d.rel), rows.map((d) => d.head ? 0 : trayOf(d.rel)), rows.map((d) => d.head ? 0 : [d.locked, d.key, d.keys, d.bpm, d.chords, d.drums, d.inst, d.vocals, d.era, d.mtime, d.mwhy, d.relearned, stepColCell(d)]), [...tick], run, S.libLoading, S.libErr, (S.sentV || {}).queue]);
   // Audit Dec 15: opening a song used to rebuild every row (1.2 s on a 1,500-song folder); now only its row's look changes
   learnTray(); if (key === S.trayKey) { markCurRow(); return renderJob(); } S.trayKey = key; S.trayCur = S.song;
   const sc = tray.querySelector('.lbody'), top = sc ? sc.scrollTop : 0, oldMini = {};
@@ -231,7 +215,7 @@ function renderTray() {
 </span></div>
     <div class="lbody" tabindex="0" role="listbox" aria-label="Songs: ↑ ↓ to move, Enter to open" style="flex:1 1 auto;overflow:auto;${slVars(S.tab, cw, colHidden())}">
     ${slHeadHtml(S.tab, ar, colHidden())}
-    ${S.libLoading ? '<div class="empty">Loading…</div>' : S.libErr && !rows.length ? `<div class="empty">${esc(S.libErr)}</div>` : S.folder == null ? '<div class="empty">Pick a folder on the left. Then right-click it > Scan new.</div>' : !rows.length ? (exportOnly() ? (S.lq && S.lq.trim() ? `<div class="empty">No set songs match "${esc(S.lq.trim())}" <button class="tb" id="lsclear">Clear</button></div>` : '<div class="empty">No set songs in this folder yet.</div>') : typeof testsOnly === 'function' && testsOnly() ? (S.lq && S.lq.trim() ? `<div class="empty">No test songs match "${esc(S.lq.trim())}" <button class="tb" id="lsclear">Clear</button></div>` : '<div class="empty">This test run\'s songs aren\'t in the library.</div>') : S.lq && S.lq.trim() ? `<div class="empty">No songs match "${esc(S.lq.trim())}" in this folder <button class="tb" id="lsclear">Clear</button></div>` : `<div class="empty">${F === 'all' ? 'No songs in this folder.' : F === 'listen' ? (scanned ? 'All songs scanned.' : 'No songs waiting.') : !scanned && cnt.listen ? 'Nothing yet: right-click the folder > Scan new.' : 'No songs waiting on this step.'}</div>`) : libRowsHtml(rows, tick)}</div>`;
+    ${S.libLoading ? '<div class="empty">Loading…</div>' : S.libErr && !rows.length ? `<div class="empty">${esc(S.libErr)}</div>` : S.folder == null ? '<div class="empty">Pick a folder on the left. Then right-click it > Scan new.</div>' : !rows.length ? (exportOnly() ? (srActive() ? `<div class="empty">No set songs match "${esc(srLabel())}" <button class="tb" id="lsclear">Clear</button></div>` : '<div class="empty">No set songs in this folder yet.</div>') : typeof testsOnly === 'function' && testsOnly() ? (srActive() ? `<div class="empty">No test songs match "${esc(srLabel())}" <button class="tb" id="lsclear">Clear</button></div>` : '<div class="empty">This test run\'s songs aren\'t in the library.</div>') : srActive() ? `<div class="empty">No songs match "${esc(srLabel())}" in this folder <button class="tb" id="lsclear">Clear</button></div>` : `<div class="empty">${F === 'all' ? 'No songs in this folder.' : F === 'listen' ? (scanned ? 'All songs scanned.' : 'No songs waiting.') : !scanned && cnt.listen ? 'Nothing yet: right-click the folder > Scan new.' : 'No songs waiting on this step.'}</div>`) : libRowsHtml(rows, tick)}</div>`;
   tray.querySelectorAll('canvas.mini').forEach((c) => { const o = oldMini[c.dataset.mini]; if (o) { c.replaceWith(o); delete oldMini[c.dataset.mini]; } });
   for (const k in oldMini) miniIO.unobserve(oldMini[k]);
   const nb = tray.querySelector('.lbody'); if (nb) nb.scrollTop = top;
@@ -575,7 +559,7 @@ function openTopics(x) { // same reading as the server's topics_of, minus what h
 }
 function qText(x) { // the Question column: the song's first open question in plain words, "+N" for the rest
   const ts = openTopics(x); if (!ts.length) return pileWhy(x);
-  const t = ts[0], d = (S.lib || []).find((y) => y.rel === x.rel) || {}, bpm = +d.bpm || 0;  // ADR 0081: the same words as the song view's strip
+  const t = ts[0], d = libItem(x.rel) || {}, bpm = +d.bpm || 0;  // ADR 0081: the same words as the song view's strip
   const txt = t === 'meter' ? 'Feel: straight, shuffle, 12/8 or 3?'
     : t === 'tempo' ? (bpm ? `Tempo: ${Math.round(bpm)} or ${Math.round(bpm >= 100 ? bpm / 2 : bpm * 2)}?` : 'Tempo?')
     : t === 'drop' ? 'Bar 1?' : t === 'section' ? 'Next part?' : t === 'intro' ? 'Intro?' : 'Key?';
@@ -602,7 +586,7 @@ async function qPlaceGuess() { // ADR 0081 item 6: a Section question opens with
   const v = +q.opts[0], d = dropTime(), kb = Math.round((beatAt(v) - beatAt(d)) / barLen()) * barLen(); if (!(kb >= barLen())) return;
   S.edit.section = S.qGuessSec = [kb, v]; draw(); updateHdr(); } // the guess itself isn't a change to save; Confirm keeps it
 function qMarkT(q) { if (q.topic === 'drop') return dropTime(); const sec = (S.edit && S.edit.section) || M().section || (S.info && S.info.mark && S.info.mark.section); return secTime(sec); }
-const isCheckSong = (rel) => !!(S.checks || []).find((c) => c.rel === rel && c.status === 'todo');  // ADR 0082 item 13
+const isCheckSong = (rel) => checkTodo(rel);  // ADR 0082 item 13
 function qBarHtml() {
   const q = S.q;
   if ((!q || q.rel !== S.song) && isCheckSong(S.song)) return `<span class="qask" title="Check song\nTests the default for its type\nPlay it with the click, fix what's wrong, then Enter"><b>Check:</b><span class="mut">Bar 1, parts and tempo right? Drag what's wrong, then Set</span></span>`;

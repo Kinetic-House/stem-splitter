@@ -420,7 +420,7 @@ function xvHtml() {
     .concat((V.sent || []).map((x) => ({ rel: x.rel, st: ST.exported, at: x.at, x })), un.map((r) => ({ rel: r, st: ST.set, at: (libItem(r) || {}).mtime })));
   S.xCount = all.length; xvNames(all.map((r) => r.rel));
   const val = (r, k) => { const [t, a] = nm(r.rel); return k === 'title' ? fold(t) : k === 'artist' ? fold(a) || '~' : k === 'date' ? -(r.at || 0) : slTagVal(libItem(r.rel), r.rel, k); };
-  const rows = slSort('export', all.filter((r) => slMatch(...nm(r.rel), r.st, S.xnames[r.rel], r.rel, ...slWords(libItem(r.rel)))), S.xSort, val, (r) => r.st).map((r) => { const [t, a] = nm(r.rel);
+  const rows = slSort('export', all.filter((r) => srMatch(libItem(r.rel), { rel: r.rel, texts: [...nm(r.rel), r.st, S.xnames[r.rel]] })), S.xSort, val, (r) => r.st).map((r) => { const [t, a] = nm(r.rel);
     return slRowHtml({ cls: `song ${S.song === r.rel ? 'cur' : ''}`, attrs: `data-brel="${esc(r.rel)}"`, tab: 'export', status: r.st,
       stTip: [r.st === ST.exported ? `Sent to Live ${sentAgo(r.at)}` : r.st === ST.set && r.at ? `Set ${fmtDate(r.at * 1000)}` : '', S.xnames[r.rel] ? `Rack in Live: ${S.xnames[r.rel]}` : '', tags(r.x)],
       rel: r.rel, play: true, title: t, artist: a, songTip: `${r.rel}\nClick: open it below`, d: libItem(r.rel), mtime: r.at,
@@ -446,7 +446,7 @@ const ERA_RX = /^(\d0'?s|\d{4}'?s|Unknown( era)?)$/i;
 function libEra(rel) { const p = String(rel).split('/'); return p.slice(0, 2).find((x, i) => i < p.length - 1 && ERA_RX.test(x)) || ''; }
 function libGenre(rel) { const p = String(rel).split('/'); if (p.length < 2) return ''; const e = libEra(rel); if (!e) return p[0]; const i = p.indexOf(e); return i === 0 ? (p.length > 2 ? p[1] : '') : p[0]; }
 async function sendToLive(rels) {
-  const lib = S.lib || [], set = rels.filter((r) => (lib.find((d) => d.rel === r) || {}).locked);
+  const set = rels.filter((r) => (libItem(r) || {}).locked);
   if (!set.length) return status(rels.length === 1 ? 'Can’t send · Set it first' : 'Can’t send · Set them first', 4000);
   try { const r = await api('/api/rack/send', { rels: set }); status(`Sending ${r.queued} song${r.queued === 1 ? '' : 's'} to Live…${set.length < rels.length ? ` · ${rels.length - set.length} not set, left out` : ''}`, 5000); } catch (x) { status(x.message, 6000); }
   sentLoad(true);
@@ -592,7 +592,7 @@ async function rescanFolder(rel, name, plan) {
   el.onclick = (e) => { const b = e.target.closest('button'); if (b && b.id === 'rs-go') run(); else if ((b && b.id === 'rs-no') || e.target === el) close(); };
   el.dataset.keys = ''; el._keys = (e) => { if (e.key === 'Escape') { e.preventDefault(); close(); } else if (e.key === 'Enter' && !e.repeat) { e.preventDefault(); e.target.id === 'rs-no' ? close() : run(); } }; }  // hooks.js: no app shortcut under it
 async function rescanSongs(rels) { if (S.job && S.job.running) return status('Can’t rescan · pause the scan first', 2500); rels = rels.filter((r) => { const x = trayOf(r); return !x || !['running', 'queued'].includes(x.st); }); if (!rels.length) return;
-  const set = rels.filter((r) => ((S.lib || []).find((d) => d.rel === r) || {}).locked).length, one = rels.length === 1 ? shortName(rels[0]) : `${rels.length} songs`;
+  const set = rels.filter((r) => (libItem(r) || {}).locked).length, one = rels.length === 1 ? shortName(rels[0]) : `${rels.length} songs`;
   if (!(await askBox(`Rescan ${esc(one)} from scratch?`, 'Rescan', 'Enter', `Grid, warp and markers are done again. Stems are reused (no splitting).${set ? `\n\n${set === rels.length && set === 1 ? 'This song is set' : `${set} of them are set`}: your markers on ${set === 1 ? 'it' : 'them'} are done again too (your answers stay saved).` : ''}\n\nYou can undo it in History.`))) return;
   if (railsOn && typeof railsOn === 'function' && railsOn() && rels.includes(S.song)) railsLeave();
   const dirs = rels.map((r) => r.split('/').slice(0, -1)); let cd = dirs[0] || []; dirs.forEach((d) => { let i = 0; while (i < cd.length && cd[i] === d[i]) i++; cd = cd.slice(0, i); });
@@ -652,14 +652,15 @@ addEventListener('keydown', (e) => { if (e.key === ',' && (e.metaKey || e.ctrlKe
 // The search box sits dead centre of the window (Andy, Dec 24 2026, thread "Balance the app's layout and search bar":
 // he picked the centred mock over lining it up with the Song · Artist column). The top bar starts right of the
 // left panel, so the box is measured against the whole window, and kept clear of the tabs on the left.
-const SEARCH_W = 380;  // app.css #tleft #lsearch width
+const SEARCH_W = 380, SEARCH_W_CHIPS = 560;  // app.css #tleft #lsearch width; wider while it holds chips, still centred (search.js, Dec 25)
 let searchAlignQ = 0;
 function alignSearch() {
   searchAlignQ = 0; const tl = $('#tleft'); if (!tl || !tl.offsetParent) { setTimeout(alignSearchSoon, 200); return; }  // top bar not laid out yet
   const base = tl.offsetParent.getBoundingClientRect().left, mid = document.documentElement.getBoundingClientRect().width / 2;
-  const sx = Math.round(Math.max(8, mid - SEARCH_W / 2 - base)) + 'px';  // only touch the box when it moves
+  const w = S.lchips && S.lchips.length ? SEARCH_W_CHIPS : SEARCH_W, sx = Math.round(Math.max(8, mid - w / 2 - base)) + 'px';  // only touch the box when it moves
   if (!tl.classList.contains('centred')) tl.classList.add('centred');
   if (tl.style.getPropertyValue('--sx') !== sx) tl.style.setProperty('--sx', sx);
+  if (tl.style.getPropertyValue('--sw') !== w + 'px') tl.style.setProperty('--sw', w + 'px');
 }
 const alignSearchSoon = () => { if (!searchAlignQ) searchAlignQ = requestAnimationFrame(alignSearch); };
 addEventListener('resize', alignSearchSoon);

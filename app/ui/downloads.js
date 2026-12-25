@@ -33,7 +33,7 @@ const dlOpens = (r) => !!r.rel && r.status === 'Processing';  // Andy 20:02 Dec 
 function dlTreeHtml() {
   const d = S.dl; if (!d || d.loading) return '<div class="hnote">Looking at Soulseek’s folder and the library… (a minute or two after the app starts)</div>';
   const where = d.complete.split('/').filter(Boolean).slice(-2).join(' › '), c = colW();
-  const rows = slSort('downloads', (d.rows || []).filter((r) => slMatch(r.title, r.artist, r.status, dlWord(r), r.why, r.quality, r.from, r.rel, ...slWords(libItem(r.rel)))).map((r) => Object.assign(r, { mtime: r.mtime > 1e12 ? r.mtime / 1e9 : r.mtime })), S.dlSort, dlVal, (r) => r.status);
+  const rows = slSort('downloads', (d.rows || []).filter((r) => srMatch(libItem(r.rel), { rel: r.rel, texts: [r.title, r.artist, r.status, dlWord(r), r.why, r.quality, r.from] })).map((r) => Object.assign(r, { mtime: r.mtime > 1e12 ? r.mtime / 1e9 : r.mtime })), S.dlSort, dlVal, (r) => r.status);
   const out = rows.slice(0, 3000).map((r) => {
     const word = dlWord(r), tip = [word === 'Couldn’t file' && r.why ? `Why: ${r.why}` : '', r.where ? `Where: ${r.where}` : '', r.quality ? `Quality: ${r.quality}` : '',
       r.from ? `From Soulseek › ${r.from}` : '', r.mtime ? `${r.status === 'Downloading' ? 'Started' : r.rel ? 'Filed' : 'Downloaded'} ${fmtDate((r.mtime > 1e12 ? r.mtime / 1e9 : r.mtime) * 1000)}` : '',

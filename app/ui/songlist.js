@@ -133,12 +133,13 @@ function slHeadHtml(tab, ar, hidden = []) {
 function slArrow(sort) { return (k) => sort && sort[0] === k ? ((sort[1] > 0) !== (k === 'date') ? ' ' + ic('up', 10) : ' ' + ic('down', 10)) : ''; }
 function slSortNext(sort, k) { return sort && sort[0] === k ? (sort[1] > 0 ? [k, -1] : null) : [k, 1]; }
 // sort rows: a picked column wins; otherwise status (picked one on top, then process order), list order kept within
+// Sort index (Andy Dec 25 "add indexes ... every column we sort by"): each row's sort value is worked out ONCE per sort
+// and kept beside the row, instead of again inside every comparison (~50,000 for 4,000 songs). Ties keep list order.
+function slCmp(va, vb) { return typeof va === 'number' && typeof vb === 'number' ? va - vb : String(va).localeCompare(String(vb)); }
+function slKeyed(rows, val, dir = 1) { return rows.map((r, i) => [val(r), i, r]).sort((a, b) => slCmp(a[0], b[0]) * dir || a[1] - b[1]).map((p) => p[2]); }
 function slSort(tab, rows, sort, val, status) {
-  const ix = rows.map((r, i) => [r, i]);
-  if (sort) { const [k, dir] = sort; ix.sort((a, b) => { const va = val(a[0], k), vb = val(b[0], k);
-    return ((typeof va === 'number' && typeof vb === 'number' ? va - vb : String(va).localeCompare(String(vb))) * dir) || a[1] - b[1]; }); }
-  else ix.sort((a, b) => slStRank(tab, status(a[0])) - slStRank(tab, status(b[0])) || a[1] - b[1]);
-  return ix.map((p) => p[0]);
+  if (sort) { const [k, dir] = sort; return slKeyed(rows, (r) => val(r, k), dir); }
+  return slKeyed(rows, (r) => slStRank(tab, status(r)));
 }
 // a tag column's sort value from a Library song (d) or just its place in Music Stems (rel)
 function slTagVal(d, rel, k) { const x = typeof trayOf === 'function' ? trayOf(rel) : null;
@@ -243,14 +244,9 @@ function slRowHtml(o) {
     + stCellHtml(o.tab, o.status, o.stTip, o.rel).replace('class="c-status ', `class="c-status ${o.stCls || ''} `)
     + `<span class="pvc">${o.play ? slPlayHtml(o.rel, o.title) : ''}</span>${slSongHtml(o.title, o.artist, o.songTip)}${slTagsHtml(o.d, o.rel)}`
     + `<span class="c-spare"></span><span class="c-date"${o.dateTip ? ` title="${esc(o.dateTip)}"` : ''}>${esc(finderDate(o.mtime))}</span></div>`; }
-// the search box searches the tab you're on (Dec 23): every word must be in one of the texts (keys any spelling)
-function slMatch(...texts) { const q = fold(S.lq || '').trim(); if (!q) return true; const hay = texts.filter(Boolean).join(' '), t = fold(hay), toks = t.split(/[^a-z0-9#&-]+/).map(keyFold);
-  return q.split(/\s+/).every((w) => t.includes(w) || toks.includes(keyFold(w))); }
 function slCount() { return S.panel === 'downloads' ? ((S.dl || {}).rows || []).length || null : S.panel === 'export' ? S.xCount ?? null : null; }
 // the Library row of a song (Downloads and Exports read their tags from it)
 function libItem(rel) { if (S.libMapOf !== S.lib) { S.libMapOf = S.lib; S.libMap = Object.fromEntries((S.lib || []).map((d) => [d.rel, d])); } return rel ? (S.libMap || {})[rel] || null : null; }
-// a Library song's searchable words (tags included), for Downloads and Exports
-const slWords = (d) => d ? [d.key, (d.keys || []).join(' '), d.chords, d.family, d.drums, (d.cparts || []).map((p) => p.c).join(' ')] : [];
 // Downloads and Exports: drag a heading edge to resize (the Library has its own in tray.js), click to sort
 function slViewInit(el, tab, rerender) {
   el.addEventListener('pointerdown', (e) => {

@@ -39,7 +39,7 @@ AUDIO = {".flac", ".wav", ".aif", ".aiff"}
 V = 1
 _LOCK = threading.RLock()
 _HOME: list = [Path(os.environ["STEMAPP_NOTEBOOKS"])] if os.environ.get("STEMAPP_NOTEBOOKS") else [None]
-_IDX: dict = {"paths": None, "by_size": {}, "dirty": 0, "flushed": 0.0, "checked": {}, "prev": {}, "gone": set()}
+_IDX: dict = {"paths": None, "by_size": {}, "by_sid": {}, "dirty": 0, "flushed": 0.0, "checked": {}, "prev": {}, "gone": set()}
 _DOCS: dict = {}  # id -> doc, this process's copy; dropped whenever another process writes (the stamp moves)
 _STAMP: dict = {"seen": None, "t": 0.0}
 CARRY = True  # rule 5 on; the move-over turns it off (it writes each song's own answers)
@@ -55,7 +55,7 @@ def set_home(p):
     with _LOCK:
         if _HOME[0] != p:
             _HOME[0] = p
-            _IDX.update(paths=None, by_size={}, dirty=0, checked={})
+            _IDX.update(paths=None, by_size={}, by_sid={}, dirty=0, checked={})
             _DOCS.clear()
             _STAMP.update(seen=None, t=0.0)
 
@@ -125,7 +125,7 @@ def _fresh():
     if _STAMP["seen"] is not None and s != _STAMP["seen"]:
         flush(force=True)  # keep what this process found before re-reading what the others wrote
         _DOCS.clear()
-        _IDX.update(paths=None, by_size={}, checked={})
+        _IDX.update(paths=None, by_size={}, by_sid={}, checked={})
     _STAMP.update(seen=s, t=now)
 
 
@@ -134,9 +134,12 @@ def _index() -> dict:
     if _IDX["paths"] is None:
         _IDX["paths"] = _read_json(home() / "index.json", {}).get("paths", {})
         bs: dict = {}
+        bsid: dict = {}  # sound id -> its paths (Dec 25 indexes: paths_of read every path in the index)
         for k, (size, _mt, sid, *rest) in _IDX["paths"].items():
             bs.setdefault(size, {})[sid] = rest[0] if rest else None
+            bsid.setdefault(sid, {})[k] = None  # a dict keeps the index order (answers() takes the newest path)
         _IDX["by_size"] = bs
+        _IDX["by_sid"] = bsid
     return _IDX["paths"]
 
 
@@ -161,7 +164,12 @@ atexit.register(lambda: _HOME[0] is not None and flush(force=True))
 
 
 def _remember(p: Path, size: int, mt: int, sid: str, frames):
-    _index()[_key(p)] = [size, mt, sid, frames]
+    idx, k = _index(), _key(p)
+    old = idx.get(k)
+    if old and old[2] != sid:
+        _IDX["by_sid"].get(old[2], {}).pop(k, None)
+    idx[k] = [size, mt, sid, frames]
+    _IDX["by_sid"].setdefault(sid, {})[k] = None
     _IDX["by_size"].setdefault(size, {})[sid] = frames
     _IDX["dirty"] += 1
     flush()
@@ -235,7 +243,8 @@ def id_of(song: Path, deep: bool = False) -> str | None:
 def paths_of(sid: str) -> list[Path]:
     """Every file known to be this recording, the ones still on disk first."""
     with _LOCK:
-        ks = [k for k, v in _index().items() if v[2] == sid]
+        _index()
+        ks = list(_IDX["by_sid"].get(sid, ()))
     ps = [_unkey(k) for k in ks]
     return sorted(ps, key=lambda p: not p.exists())
 
@@ -523,6 +532,8 @@ def moved(old: Path, new: Path):
     with _LOCK:
         idx = _index()
         hit = idx.pop(_key(old), None)
+        if hit:
+            _IDX["by_sid"].get(hit[2], {}).pop(_key(old), None)
         _IDX.setdefault("gone", set()).add(_key(old))
         if hit:
             try:
