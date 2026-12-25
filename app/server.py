@@ -175,7 +175,7 @@ class H(BaseHTTPRequestHandler):
                 E.page_busy()
                 self._json(E.song_info(q["rel"], compute_beats=q.get("fast") != "1"))
             elif u.path == "/api/settings":
-                self._json(E.settings())
+                self._json(E.settings_for_page())
             elif u.path == "/api/tuning":  # the finders' numbers (ADR 0089: learned; no teaching songs any more)
                 self._json({"params": TU.current(), "teach": []})
             elif u.path == "/api/easy-score":
@@ -336,7 +336,8 @@ class H(BaseHTTPRequestHandler):
                     lanes.check_cuts(ed["lane_cuts"])  # a bad name refuses the whole save, before anything is written
                 self._json(E.save_song(body["rel"], ed))
             elif u.path == "/api/settings":
-                self._json(E.save_settings(body))
+                E.save_settings(body)
+                self._json(E.settings_for_page())
             elif u.path == "/api/batch/preview":
                 self._json(E.batch_preview(body.get("rels") or [], bool(body.get("rescan"))))
             elif u.path == "/api/song/lock":  # ADR 0089: the padlock is Confirm (closed = confirmed)
