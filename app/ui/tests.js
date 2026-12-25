@@ -157,8 +157,12 @@ function testsOpenRun() { const run = testsShownRun(); if (!run || !run.rels.len
   const f = testFolder(run); if (!run.rels.every((r) => (S.lib || []).some((d) => d.rel === r)) && (S.folder !== f || S.libOnly)) openFolder(f); }
 function testRenameStart(id) { S.tRenaming = id; shellRender(true); const i = document.querySelector('.tren'); if (i) { i.focus(); i.select(); } }
 async function testRenameSave(i) { const id = +i.dataset.tren, name = i.value.trim(); S.tRenaming = null; i.blur();  /* the Lab panel doesn't redraw under a focused box */
-  if (name) { try { S.tests = await api('/api/tests/rename', { id, name }); S.testsAt = Date.now(); } catch (x) { status(x.message, 4000); } }
-  procRender(true); shellRender(true); }
+  const redraw = () => { procRender(true); shellRender(true); };
+  if (!name) return redraw();
+  // Andy 01:42 Dec 25: the new name shows at once, saved behind; a failed save puts the old name back with a pop-up
+  const run = ((S.tests && S.tests.runs) || []).find((t) => t.id === id), was = run && run.name;
+  const res = await optimistic('testname:' + id, 'The test name', () => { if (run) run.name = name; redraw(); }, () => api0('/api/tests/rename', { id, name }), () => { if (run) run.name = was; redraw(); });
+  if (res.ok && res.latest && res.r) { S.tests = res.r; S.testsAt = Date.now(); redraw(); } }
 document.addEventListener('keydown', (e) => { const i = e.target.closest && e.target.closest('.tren'); if (!i) return; e.stopPropagation();
   if (e.key === 'Enter') { e.preventDefault(); testRenameSave(i); } else if (e.key === 'Escape') { e.preventDefault(); S.tRenaming = null; i.blur(); shellRender(true); } }, true);
 document.addEventListener('focusout', (e) => { const i = e.target.closest && e.target.closest('.tren'); if (i && S.tRenaming === +i.dataset.tren) testRenameSave(i); });

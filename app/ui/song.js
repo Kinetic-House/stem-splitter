@@ -454,8 +454,15 @@ $('#track').addEventListener('click', async (e) => {
   if (w && w.id === 'keyshut') { S.keyOpen = false; S.keyShut = true; buildTrack(); draw(); return; }
   if (w) { $('#revask') && $('#revask').remove(); if (w.id === 'rv-yes') revertSong(true); return; }
   const k = e.target.closest('[data-key]');
-  if (k) { try { const m = await api('/api/song/key', { rel: S.song, key: k.dataset.key }); S.info.mark = m; S.info.key = m.key; S.info.flags = (S.info.flags || []).filter((f) => !f.startsWith('key:')); S.keyOpen = false; S.keyShut = true; buildTrack(); draw(); refreshTray(); toast(`Key set to ${m.key}: used in names and tags at Export.`); } catch (x) { toast(x.message); } }
+  if (k) setKey(k.dataset.key, () => { S.keyOpen = false; S.keyShut = true; });
 });
+// the song's key, picked from the key check (Andy 01:42 Dec 25: shows at once, saved behind, put back with a pop-up if the save fails)
+async function setKey(key, also) { const rel = S.song, info = S.info; if (!rel || !info) return;
+  const before = { mark: info.mark, key: info.key, flags: info.flags }, redraw = () => { if (S.song === rel) { buildTrack(); draw(); } };
+  const res = await optimistic('key:' + rel, 'The key', () => { info.key = key; info.mark = Object.assign({}, info.mark, { key }); info.flags = (info.flags || []).filter((f) => !f.startsWith('key:')); if (also) also(); redraw(); toast(`Key set to ${key}: used in names and tags at Export.`); },
+    () => api0('/api/song/key', { rel, key }), () => { Object.assign(info, before); redraw(); });
+  if (res.ok && res.latest && res.r) { info.mark = res.r; info.key = res.r.key; redraw(); refreshTray(); }
+  return res; }
 async function onSongbar(e) {
   const b = e.target.closest('button'); if (!b) return;
   if (b.id === 'typebtn') return isLocked() ? toast(VER_MSG, 3000, VER_TIP) : pickType(b);
@@ -833,13 +840,17 @@ const FLAG_KINDS = ['Long intro', 'Tempo change', 'Fill', 'Pickup', 'Loose timin
 const FLAG_LINE = 14;  // the warp % line's height along the waveform's bottom (the stretch shading above uses it too)
 function flagAsItems(sr) {
   return [['Flag as…', null], ...FLAG_KINDS.map((k) => [k, () => flagSong(sr, k)])]; }
+// Andy 01:42 Dec 25: a flag shows (or goes) at once, saved behind; a failed save puts it back as it was with a pop-up
+async function flagChange(rel, what, change, send) { const info = S.info, before = (info.andy_flags || []).slice();
+  const res = await optimistic('flags:' + rel, what, () => { info.andy_flags = change(before.slice()); if (S.song === rel) draw(); }, send, () => { info.andy_flags = before; if (S.song === rel) draw(); });
+  if (res.ok && res.latest && res.r && S.song === rel) { info.andy_flags = res.r.andy_flags; draw(); } return res.ok; }
 async function flagSong(sr, kind) {
-  const rel = S.song, t0 = secAt(sr[0]), t1 = secAt(sr[1]);
-  const r = await api('/api/song/flag', { rel, t0, t1, kind }, true).catch(() => null); if (!r || S.song !== rel) return;
-  S.info.andy_flags = r.andy_flags; draw(); toast(kind === 'Check later' ? 'Flagged: on your Check later list' : `Flagged as ${kind}: kept as a lesson for the next retrain`, 2500); }
+  const rel = S.song, t0 = secAt(sr[0]), t1 = secAt(sr[1]); if (!rel || !S.info) return;
+  const ok = flagChange(rel, 'That flag', (L) => L.concat({ t0: Math.min(t0, t1), t1: Math.max(t0, t1), kind, at: Math.round(Date.now() / 1000) }), () => api0('/api/song/flag', { rel, t0, t1, kind }));
+  toast(kind === 'Check later' ? 'Flagged: on your Check later list' : `Flagged as ${kind}: kept as a lesson for the next retrain`, 2500); return ok; }
 async function unflagSong(i) {
-  const rel = S.song, r = await api('/api/song/unflag', { rel, i }, true).catch(() => null); if (!r || S.song !== rel) return;
-  S.info.andy_flags = r.andy_flags; draw(); }
+  const rel = S.song; if (!rel || !S.info) return;
+  return flagChange(rel, 'Removing that flag', (L) => { L.splice(i, 1); return L; }, () => api0('/api/song/unflag', { rel, i })); }
 function flagUnder(e) {  // the flag of his under the mouse on the warp % line, or -1
   const cv = $('#cv'), r = cv.getBoundingClientRect(), y = e.clientY - r.top, x = e.clientX - r.left; if (y < r.height - FLAG_LINE) return -1;
   return (S.info.andy_flags || []).findIndex((f) => { const a = beatToX(beatAt(f.t0), r.width), b = beatToX(beatAt(f.t1), r.width); return x >= Math.min(a, b) - 3 && x <= Math.max(a, b, a + 6) + 3; }); }
