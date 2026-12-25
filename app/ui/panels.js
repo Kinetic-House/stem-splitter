@@ -399,7 +399,16 @@ $('#settings').addEventListener('click', async (e) => {
 });
 // Settings opens on the page for the tab on screen (Downloads, Library, Exports); a link to a page (data-pref) wins
 COG.onclick = async (page) => { S.settingsOpen = !S.settingsOpen;
-  if (S.settingsOpen) { const k = typeof page === 'string' ? page : PREF_FOR_TAB[S.panel]; if (k) { S.prefSec = k; localStorage.setItem('prefSec', k); } prefsLoad(true); await openPanel(); } $('#settings').style.display = S.settingsOpen ? 'flex' : 'none'; COG.classList.toggle('on', S.settingsOpen); };
+  if (S.settingsOpen) { const k = typeof page === 'string' ? page : PREF_FOR_TAB[S.panel]; if (k) { S.prefSec = k; localStorage.setItem('prefSec', k); } prefsLoad(true); await openPanel(); } $('#settings').style.display = S.settingsOpen ? 'flex' : 'none'; COG.classList.toggle('on', S.settingsOpen);
+  // audit pick 11 (Dec 25): the keyboard goes into Settings when it opens (on the page it's showing) and back where it was when it closes
+  const st = $('#settings'); st.setAttribute('role', 'dialog'); st.setAttribute('aria-modal', 'true'); st.setAttribute('aria-label', 'Settings');
+  if (S.settingsOpen) { S.setFrom = document.activeElement; setTimeout(() => { if (!S.settingsOpen || st.contains(document.activeElement)) return; const f = st.querySelector('.pnb.on') || st.querySelector('button'); if (f) f.focus({ preventScroll: true }); }, 80); }
+  else if (S.setFrom && S.setFrom.isConnected) { S.setFrom.focus({ preventScroll: true }); S.setFrom = null; } };
+// audit pick 11: Tab and ⇧Tab go round inside the Settings window while it's open, never into the app behind it
+document.addEventListener('keydown', (e) => { if (e.key !== 'Tab' || !S.settingsOpen) return; const st = $('#settings');
+  const fs = [...st.querySelectorAll('button,select,input,textarea,a[href],[tabindex]:not([tabindex="-1"])')].filter((x) => !x.disabled && x.offsetParent !== null);
+  if (!fs.length) return; const i = fs.indexOf(document.activeElement);
+  if (i < 0 || (e.shiftKey && i === 0) || (!e.shiftKey && i === fs.length - 1)) { e.preventDefault(); (e.shiftKey ? fs[fs.length - 1] : fs[0]).focus(); } }, true);
 
 // ---------- resizable panes ----------
 // Andy 14:44 Dec 15: the panels have fixed sizes, no drag handles: the left panel is the same width for Folders and

@@ -47,7 +47,7 @@ function shellInit() {
   // the frame: right panel | [top bar + list + waveform] (Andy v21; mirrored 06:38 Dec 17: Home/Tests/Export + pads on the left edge)
   const frame = document.createElement('div'); frame.id = 'frame'; const lcol = document.createElement('div'); lcol.id = 'lcol';
   main.parentElement.insertBefore(frame, main); lcol.append(tb, main);
-  const rp = document.createElement('aside'); rp.id = 'rpanel'; rp.setAttribute('aria-label', 'Home, Lab, Export and the song rack');
+  const rp = document.createElement('aside'); rp.id = 'rpanel'; rp.setAttribute('aria-label', 'Downloads, Library, Exports and the song pads');  // audit pick 16 (Dec 25): today's names
   rp.innerHTML = `<div id="rphd"><span class="rptabs" role="tablist"></span><span style="flex:1"></span></div><div id="rptop"></div><div id="rpbot"></div>`;
   // Andy 19:38 Dec 23: the settings button sits at the very right of the top bar, as a gear (was ⋯ beside the tabs)
   tb.insertAdjacentHTML('beforeend', '<button id="rpgo" class="go xp" hidden></button>');  // Andy's grill Dec 24: the main button, top right left of ⋯ (maingo.js)
@@ -58,7 +58,7 @@ function shellInit() {
   // the path heads the song list (it was moved into the left panel)
   const cr = $('#crumbs'), tl = tb.querySelector('#tleft'); if (cr && tl) tl.append(cr);  // Andy 22:22 Dec 15: one top bar, the path on its left
   // the bottom: one bar, then the tab's panel (Learn shows the waveform instead)
-  const tr = $('#track'), bp = document.createElement('section'); bp.id = 'bpanel'; bp.className = 'pane'; bp.setAttribute('aria-label', 'Panel');
+  const tr = $('#track'), bp = document.createElement('section'); bp.id = 'bpanel'; bp.className = 'pane'; bp.setAttribute('aria-label', 'Song: pads and waveform');  // audit pick 16
   bp.innerHTML = '<div id="ubar" class="ubar"></div><div id="bbody"></div>'; tr.after(bp);
   const st = document.createElement('span'); st.id = 'tstat'; st.setAttribute('aria-hidden', 'true'); S.tstatEl = st;
   // levels: one value each, shared with the song and the list preview
@@ -302,7 +302,7 @@ function shellRender(force) {
 // tab only while it is open
 // Andy 14:28 Dec 24: the three tabs are icons (tray-in arrow, shelf, tray-out arrow); the word shows on hover
 function rpTabsHtml() { const t = [['downloads', 'Downloads', 'dl', '⌘1'], ['home', 'Library', 'lib', '⌘2'], ['export', 'Exports', 'exp', '⌘3']].concat(S.panel === 'tests' ? [['tests', 'Lab', 'tests', '']] : []);
-  return t.map(([k, l, i, key]) => `<button data-rp="${k}" role="tab" aria-label="${l}" title="${l}${key ? ' (' + key + ')' : ''}${k === 'tests' ? ' (opened from Library health)' : ''}">${ic(i, 16)}</button>`).join(''); }
+  return t.map(([k, l, i, key]) => `<button data-rp="${k}" role="tab" aria-label="${l}" title="${l}${key ? ' (' + key + ')' : ''}${k === 'tests' ? ' (opened from Library health)' : ''}${k === 'home' ? '\nClick again: pick which status comes first' : ''}">${ic(i, 16)}</button>`).join(''); }
 function rpRender(force) {
   const rp = $('#rpanel'); if (!rp) return; stripRender(); const run = S.job && S.job.running, learn = S.tab === 'learn';
   const tabs = rp.querySelector('.rptabs'), th = rpTabsHtml(); if (tabs && tabs.dataset.h !== th) { tabs.dataset.h = th; tabs.innerHTML = th; if (typeof stTabDots === 'function') stTabDots(); }  // fresh tabs get their orange dots at once
