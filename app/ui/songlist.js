@@ -81,9 +81,12 @@ function slTagsW(c, hidden = []) { const ks = slShown(SL_TAGS, hidden); return k
 // everything left of Song · Artist (pick mark, Status, Scan, ▶), with the gap after each
 function slLeftW(c, hidden = []) { return SL_PICK + SL_GAP + slShown(SL_LEFT, hidden).reduce((n, k) => n + c[k] + SL_GAP, 0) + SL_PLAY_W + SL_GAP; }
 // grid columns: pick | Status [Scan] | ▶ | Song (wide enough that the tag block's middle is the list's middle) | tags | spare | Date
+// Chords grows by half of the list's spare width past the first 400 px (Andy's audit pick 1, Dec 25): on the big monitor
+// it shows more part boxes instead of leaving a gap before Date Modified, while the M1 window keeps nearly today's widths. Song · Artist gives up half of that, so the tag block stays centred.
 function slCols(tab, c, hidden = []) {
-  const song = `max(${SL_SONG_MIN}px,calc(50% - ${Math.round(slLeftW(c, hidden) + SL_GAP + slTagsW(c, hidden) / 2)}px))`;
-  return [SL_PICK + 'px'].concat(slShown(SL_LEFT, hidden).map((k) => c[k] + 'px'), [SL_PLAY_W + 'px', song], slShown(SL_TAGS, hidden).map((k) => c[k] + 'px'),
+  const ch = !hidden.includes('chords'), xtra = `max(0px,(100% - ${slMinW(tab, c, hidden) + 400}px) * 0.5)`;
+  const song = `max(${SL_SONG_MIN}px,calc(50% - ${Math.round(slLeftW(c, hidden) + SL_GAP + slTagsW(c, hidden) / 2)}px${ch ? ` - ${xtra} / 2` : ''}))`;
+  return [SL_PICK + 'px'].concat(slShown(SL_LEFT, hidden).map((k) => c[k] + 'px'), [SL_PLAY_W + 'px', song], slShown(SL_TAGS, hidden).map((k) => k === 'chords' ? `calc(${c[k]}px + ${xtra})` : c[k] + 'px'),
     ['minmax(0,1fr)'], hidden.includes('date') ? [] : [c.date + 'px']).join(' ');
 }
 function slMinW(tab, c, hidden = []) { return 13 + slLeftW(c, hidden) + SL_SONG_MIN + SL_GAP + slTagsW(c, hidden) + SL_GAP * 2 + (hidden.includes('date') ? 0 : c.date); }
@@ -232,7 +235,8 @@ function slTagsHtml(d, rel) { const x = typeof trayOf === 'function' && rel ? tr
     + `<span class="c-drums">${d && d.drums ? tagBox(esc(d.drums)) : ''}</span><span class="c-feel" title="Time signature">${esc(time)}</span>`; }
 // the ▶ button: always there; lit on the row under the mouse; a pause sign on the song that's playing (Andy 02:16 Dec 24)
 const slPlayHtml = (rel, title) => rel ? `<button class="pvplay" data-pvplay="${esc(rel)}" aria-label="Play ${esc(title || '')}" title="Play from Bar 1\nClick again, Space or Esc: stop">${ic('play', 10)}${ic('pause', 10)}</button>` : '';
-const slSongHtml = (title, artist, tip) => `<span class="c-song"${tip ? ` title="${esc(tip)}"` : ''}><b>${esc(title || '')}</b>${artist ? `<span class="sart"> · ${esc(artist)}</span>` : ''}</span>`;
+// audit pick 2 (Dec 25): a name too long for the column ends in "…" and the hover box gives it in full
+const slSongHtml = (title, artist, tip) => `<span class="c-song" title="${esc(tip || [title, artist].filter(Boolean).join(' · '))}"><b>${esc(title || '')}</b>${artist ? `<span class="sart"> · ${esc(artist)}</span>` : ''}</span>`;
 // one whole row for Downloads and Exports (the Library builds its own in tray.js libRowHtml, same cells)
 function slRowHtml(o) {
   return `<div class="lrow ${o.cls || ''} ${o.rel && typeof pvNow === 'function' && pvNow() === o.rel ? 'pvrow' : ''}" ${o.attrs || ''}${o.rel ? ` data-pvrow="${esc(o.rel)}"` : ''}><span class="pkmark" aria-hidden="true"></span>`

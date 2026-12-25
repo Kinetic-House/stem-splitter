@@ -1525,3 +1525,12 @@ body.shell #statusmsg:not(:empty)+#jobline:not(:empty){border-left:0;padding-lef
 .lrow.lflash{animation:lflash 1.4s ease-out}
 /* Andy Dec 24: drag the tempo box up / down for 1 BPM steps, as in Live */
 #songbar #tfbtn{cursor:ns-resize;touch-action:none}body.tfdragging,body.tfdragging *{cursor:ns-resize!important;user-select:none}
+/* Audit pick 1 (Andy, Dec 25): a chord box that runs past the column fades out at its right edge instead of stopping
+   dead against Genre; scrolling sideways (on hover) still shows the rest */
+.lrow:not(.lhead)>.c-chords{-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 18px),transparent);mask-image:linear-gradient(to right,#000 calc(100% - 18px),transparent)}
+/* Audit pick 2 (Dec 25): long song names end in "…" instead of stopping dead at the BPM column */
+.lrow:not(.lhead)>.c-song{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;min-width:0}
+/* Audit pick 4 (Dec 25): the row a right-click menu is for keeps a thin outline while the menu is open */
+.lrow.ctxfor{box-shadow:inset 0 0 0 1px var(--grey-150)}
+/* Audit pick 8 (Dec 25): a pad name may take two lines ("Intro / Outro") instead of being cut off */
+.rkpad b{white-space:normal;line-height:1.25;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow-wrap:break-word}

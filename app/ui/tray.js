@@ -423,9 +423,13 @@ function logSong(fn) { let n = String(fn || '').trim().split('/').pop().replace(
   const pr = n.split(' - '); return pr.length > 1 ? { title: pr.slice(1).join(' - '), artist: pr[0] } : { title: n, artist: '' }; }
 const REASON = [[/beat grid ahead failed|grid failed/i, 'no beat grid'], [/warp failed/i, 'couldn’t warp'], [/can'?t decode|damaged|bad file/i, 'damaged file'],
   [/split failed/i, 'split failed'], [/scan failed/i, 'scan failed']];
-function plainWhy(t) { for (const [re, w] of REASON) if (re.test(t)) return w; return t.replace(/\s*\([^()]*\)\s*$/, '').replace(/\.$/, '').replace(/^./, (c) => c.toLowerCase()); }
+// audit pick 9 (Andy Dec 25): the computer's own error words (No module…, Traceback, Errno, …Error) never show in
+// History; it says "Scan couldn't finish" and the hover box / Full log keeps the line
+const TECHY = /No module|Traceback|Errno|\w+Error\b|Exception|\.py\b|0x[0-9a-f]+/;
+function plainWhy(t) { for (const [re, w] of REASON) if (re.test(t)) return w; if (TECHY.test(t)) return 'Scan couldn’t finish · Rescan to try again'; return t.replace(/\s*\([^()]*\)\s*$/, '').replace(/\.$/, '').replace(/^./, (c) => c.toLowerCase()); }
 // a log line that is a song (or run) that went wrong, else null
 function logProblem(line) { const t = logBody(line); if (/^Scan finished/.test(t)) return null;
+  if (/listener (failed|crashed) .*doing it here/.test(t)) return null;  // audit pick 9: not a failure, Scan tries that song again one at a time
   let m = t.match(/^skip (.+?): (.*)$/); if (m) return { file: m[1], ...logSong(m[1]), why: plainWhy(m[2]), line };
   m = t.match(/^STOPPED: (.*)$/); if (m) return { title: 'Scan stopped', artist: '', why: plainWhy(m[1]), line };
   m = t.match(/^Watch: scan failed/); if (m) return { title: 'New songs', artist: '', why: 'scan failed', line };

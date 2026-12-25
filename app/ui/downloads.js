@@ -65,7 +65,7 @@ function dlClick(e) {
   const s = e.target.closest('[data-dlrel]'); if (s) { openSong(s.dataset.dlrel, false, false, true); setTimeout(dlRender, 0); }
 }
 function dlMenu(e) {
-  const r = e.target.closest('[data-dlneeds]'); if (!r) return; e.preventDefault();
+  const r = e.target.closest('[data-dlneeds]'); if (!r) return; e.preventDefault(); ctxMark(r.closest('.lrow') || r);  // audit pick 4
   const path = r.dataset.dlneeds, items = ((S.dl || {}).genres || []).map((g) => [esc(g), async () => {
     status(`Filing into ${g}…`, 3000);
     try { const out = await api('/api/downloads/genre', { path, genre: g }); const row = (out.songs || [])[0];
