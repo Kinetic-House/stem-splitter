@@ -1041,7 +1041,7 @@ function updateHdr() {
 function bbText(n, floor) { const bl = barLen(), b = Math.max(0, floor ? Math.floor(n + 1e-6) : Math.round(n)), br = Math.floor(b / bl), bt = b % bl;
   return bt ? `${br}.${bt}` : String(br); }
 function barCounter() { let el = $('#barctr'); const mid = $('#sbmid'); if (!mid || !S.info) return; if (!el) { el = document.createElement('span'); el.id = 'barctr'; const tr = $('#trslot'); tr ? tr.after(el) : mid.append(el); }
-  const BLUE = '#9fd0e6', bl = barLen(), unit = (s) => s;  // Andy 05:35 Dec 17: just the numbers, no "bars" (tooltips say what they count)
+  const BLUE = '#9fd0e6', bl = barLen(), unit = (s) => s + (s === '1' ? ' bar' : ' bars');  // Andy's card Dec 26 (audit item 10): "4 bars" (was just the numbers, Dec 17)
   const sr = S.selRange && S.selRange[1] - S.selRange[0] > 0.01 ? S.selRange : null;
   let span = null; // what is picked: [start, end, colour, name]
   if (sr) { // a highlight that is exactly one part (clicking a part's name highlights it) counts as that part, in its colour

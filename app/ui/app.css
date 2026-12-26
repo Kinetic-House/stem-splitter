@@ -1571,3 +1571,4 @@ body.xempty #rpbot,body.xempty #track>.empty{visibility:hidden}  /* 6: an empty 
 .hnote.xvempty{color:var(--text-quiet)}
 .lrow .pvplay,.lrow:not(:hover):not(.cur):not(.pvrow) .pvplay{width:24px;height:24px}  /* 7: row play buttons back to 24 px (Dec 17 tidy) */
 #lsearch #lsf{width:24px;height:24px}#songbar #lockbtn,#rksong #lockbtn,body.padsfold #songbar #lockbtn{height:24px}  /* 7: Filters and Set */
+#songbar #sbmid #barctr{width:112px;min-width:112px}  /* 10: room for "12.3 of 16 bars" (Andy's card Dec 26) */
