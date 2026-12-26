@@ -436,7 +436,7 @@ function xvHtml() {
       rel: r.rel, play: true, title: t, artist: a, songTip: `${r.rel}\nClick: open it below`, d: libItem(r.rel), mtime: r.at,
       dateTip: r.at ? `${r.st} · ${fmtDate(r.at * 1000)}` : '' }); }).join('');
   // Andy's card 06:34 Dec 24: no bottom strip; the main button (top right) exports, the how-to shows only when the list is empty
-  return `<div class="lbody slist ${slHideCls(hide)}" style="${slVars('export', c, hide)}">${slHeadHtml('export', slArrow(S.xSort), hide)}${rows || '<div class="hnote xvempty">No set songs yet. Set a song in the Library and it shows up here; the orange Export button sends it to Live.</div>'}</div>`;
+  return `<div class="lbody slist ${slHideCls(hide)}" style="${slVars('export', c, hide)}">${slHeadHtml('export', slArrow(S.xSort), hide)}${rows || '<div class="hnote xvempty">No set songs yet. Set a song in the Library and it shows up here; the orange Export button sends it to Live.</div>'}</div>${slPickFoot('export') ? `<div class="xvfoot">${slPickFoot('export')}</div>` : ''}`;
 }
 function xvRender() {
   const panes = $('#panes'); if (!panes) return; let v = $('#xview');
