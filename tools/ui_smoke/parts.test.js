@@ -11,7 +11,7 @@ const URL = process.argv[2] || 'http://localhost:8771/', SHOTS = process.argv[3]
   const s = await p.evaluate(() => ({ run: (testPartsRun() || {}).name, step: S.tstep, q: (rlQ() || {}).k, n: RL.qs.length, ps: partsNow().map((x) => [x.b, x.name, !!x.unsure]),
     warp: (S.warp || []).length, hand: !!(S.hand && S.hand.scan), unsure: document.querySelectorAll('#partsband .pt.unsure').length }));
   ok('P1 the Parts test opens on Parts only, one stop per part change', s.run === 'Parts test' && s.step === 2 && s.q === 'pline' && s.n === s.ps.length, s);
-  ok('P2 SongFormer\'s parts on his bars: 2-bar lead-in is a pickup, starts on the 1s', JSON.stringify(s.ps.map((x) => [x[0], x[1]])) === JSON.stringify([[0, 'Verse'], [16, 'Chorus'], [32, 'Bridge'], [48, 'Outro']]), s.ps);
+  ok('P2 SongFormer\'s parts on his bars: 1-bar lead-in is a pickup, starts on the 1s', JSON.stringify(s.ps.map((x) => [x[0], x[1]])) === JSON.stringify([[0, 'Verse'], [16, 'Chorus'], [32, 'Bridge'], [48, 'Outro']]), s.ps);
   ok('P3 the start that moved more than a beat is orange', s.ps[2] && s.ps[2][2] && !s.ps[1][2], s);
   ok('P4 his checked warp is kept (no fresh by-hand start, no Q)', !s.hand && s.warp >= 2, s);
   const t = await p.evaluate(() => ({ txt: ($('#rlhint .bq') || $('#rlhint .rlhq') || {}).textContent, loop: RL.loopArr, a: secAt(-barLen()), playing: S.playing }));

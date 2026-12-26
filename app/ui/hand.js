@@ -274,11 +274,15 @@ function handPickupMarks(mine) {
   const f = hits[0], near = (t, w) => hits.reduce((c, h) => (Math.abs(h - t) <= w && (c == null || Math.abs(h - t) < Math.abs(c - t)) ? h : c), null);
   const isPick = pickupBeats(f, b1, I.beats, spb) <= PICKUP.bars * 4 + PICKUP.slack;  // pickup.py, in its own heard beats (Andy Dec 22)
   if (isPick && his.length) return [];
-  if (!isPick) {  // longer than 2 bars: counted back on Scan's beats, which must keep time (no free-time intro)
+  if (!isPick) {  // longer than a pickup: an Intro, counted back one beat per beat Scan heard there
+    // Andy 02:28 UTC Dec 26: music before Bar 1 longer than 4 beats is an Intro and is WARPED TO THE SONG'S ONE TEMPO,
+    // whatever speed it was played at (was: left as recorded when free time or 5%+ off his tempo)
     const bt = ((I.beats || []).map(Number)).filter((t) => t >= f - 0.1 && t < b1 - 0.3 * spb).sort((a, b) => a - b), iv = bt.slice(1).map((t, i) => t - bt[i]).concat(bt.length ? [b1 - bt[bt.length - 1]] : []);
-    if (iv.length < 4) return [];
-    const mean = iv.reduce((a, b) => a + b, 0) / iv.length, sd = Math.sqrt(iv.reduce((a, b) => a + (b - mean) ** 2, 0) / iv.length), q = mean / spb;
-    if (sd / mean > 0.08 || Math.abs(q - 1) > 0.05) return [];  // free time, or Scan hears it 5%+ off his tempo (Slut 9%: its beats there landed a third of a beat off his count-in): as recorded
+    if (iv.length < 4) {  // Scan heard almost no beats there (a held chord, free time): its first note lands at the song's tempo
+      if (his.length) return [];
+      const B = Math.round(4 * (f - b1) / spb) / 4; return B < -1e-6 ? [[B, hR3(f)]] : [];
+    }
+    const mean = iv.reduce((a, b) => a + b, 0) / iv.length;
     const out = []; let k = 0;
     for (let i = bt.length - 1; i >= 0; i--) { k++; const h = near(bt[i], 0.125 * mean);  /* an 8th of a beat: Scan's beats in Isn't She Lovely's drum intro ran 37-53 ms late */ out.unshift([-k, hR3(h == null ? bt[i] : h)]); }
     if (his.length) return out.filter((m) => !his.some((x) => Math.abs(x - m[0]) < 0.5));  // Andy 20:4x (Isn't She Lovely): fill the beats between his markers, like Q after Bar 1
