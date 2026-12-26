@@ -308,9 +308,23 @@ function handPickupMarks(mine) {
 // gap at either end of the song stays too, since past it the song runs straight at his tempo.
 const THIN_MS = 5, LONE_MS = 15;  // a lone stray hit is let off only up to LONE_MS (Andy's card: "stays up to ~15 ms off")
 var HAND_THIN = true;  // false = Q and Regrid put a marker on every beat's hit as before (the older by-hand checks turn it off)
-function thinMarks(list, cand, tolMs) {
-  const tol = (tolMs == null ? THIN_MS : tolMs) / 1000, pts = list.slice().sort((p, q) => p[0] - q[0]);
+// Andy Dec 26 (How Soon Is Now: a steady 95.52, but the drums wobble ~20 ms around the beat, so pinning every hit took
+// 248 markers): Q follows the band's AVERAGE timing. Each candidate's time is first replaced by a straight line through
+// the hits within THIN_AVG beats either side (same side of Bar 1), read at its beat; the 5 ms rule then runs on that.
+// Markers go only where the band itself pushes or drags; each hit keeps the drummer's feel (38 markers on that song).
+const THIN_AVG = 8;
+function thinSmooth(pts, canGo, avg) {
+  const on = pts.filter((m) => Math.abs(m[0] - Math.round(m[0])) < 1e-6 && !handEdgeAt(m));
+  return pts.map((m) => { if (!canGo(m) || !avg) return m;
+    const nb = on.filter((x) => Math.abs(x[0] - m[0]) <= avg && (x[0] < 0) === (m[0] < 0)); if (nb.length < 3) return m;
+    const n = nb.length, mb = nb.reduce((a, x) => a + x[0], 0) / n, mt = nb.reduce((a, x) => a + x[1], 0) / n;
+    const sxx = nb.reduce((a, x) => a + (x[0] - mb) ** 2, 0), sxy = nb.reduce((a, x) => a + (x[0] - mb) * (x[1] - mt), 0);
+    const c = m.slice(); c[1] = Math.round((mt + (sxx ? sxy / sxx : 0) * (m[0] - mb)) * 1000) / 1000; return c; });
+}
+function thinMarks(list, cand, tolMs, avg) {
+  const tol = (tolMs == null ? THIN_MS : tolMs) / 1000;
   const canGo = (m) => cand(m) && Math.abs(m[0] - Math.round(m[0])) < 1e-6 && m[0] !== 0 && !handEdgeAt(m);
+  const pts = thinSmooth(list.slice().sort((p, q) => p[0] - q[0]), canGo, avg == null ? THIN_AVG : avg);  // candidates come back as copies at the band's average time
   const keep = new Set();
   const dp = (seg) => {  // seg[0] and seg[last] stay; returns the inner ones kept
     if (seg.length < 3) return;
@@ -385,7 +399,7 @@ function quantize(kind, range, quiet, thin) { handWarpOn();  // quiet: part of a
   if (!n) return quiet ? 0 : toast(`${HQUANT[kind]}: nothing to add`, 3000, 'No hit sits within a 16th of a beat there, or your markers already cover it.');
   if (!quiet) partUndo(); S.warp = out.map((m) => [m[0], m[1]]); if (handOn()) { handFix(); const q = handQSet(); out.forEach((m) => { if (!m[2]) q.add(m[1]); }); handQKeep(q); }
   S.edit.markers = true; S.dirty = true; if (quiet) return n; buildTrack(); draw(); updateHdr();
-  if (thin) return toast(`Lined up with ${n} warp marker${n > 1 ? 's' : ''}`, 3000, `Only where the song drifts more than ${THIN_MS} ms (a marker on every beat would be ${dense}). ⌘Z undoes it.`);
+  if (thin) return toast(`Lined up with ${n} warp marker${n > 1 ? 's' : ''}`, 3000, `Only where the band drifts more than ${THIN_MS} ms off the beat on average (a marker on every beat would be ${dense}). ⌘Z undoes it.`);
   toast(`Quantized: ${n} warp marker${n > 1 ? 's' : ''} added (${HQUANT[kind].toLowerCase()})`, 3000, '⌘Z undoes it. ⌘U repeats it on another stretch.');
 }
 // Q / Shift-Q on the warp step: the whole song from Bar 1, every beat / every bar (Andy's card 23:06 Dec 20)
@@ -406,11 +420,12 @@ function thinWarpItem() {
   if (gone < 1) return null;
   return [`Use fewer warp markers (${now.length - 1} → ${thinned.length - 1})`, () => {
     if (isLocked()) return toast(VER_MSG, 3000, VER_TIP); partUndo();
-    const keepT = new Set(thinned.map((m) => m[1])), q = handQSet();
-    for (const m of now) if (!keepT.has(m[1])) for (const x of q) if (Math.abs(x - m[1]) < 5e-4) q.delete(x);
-    handQKeep(q); S.warp = S.warp.filter((m) => handEdgeAt(m) || keepT.has(m[1])); S.wmulti = []; handFix();
+    const q = handQSet(), was = now.filter(handThin), kept = thinned.filter((m) => !now.includes(m) || handThin(m));  // copies = Q's markers moved to the band's average
+    for (const m of was) for (const x of q) if (Math.abs(x - m[1]) < 5e-4) q.delete(x);
+    kept.forEach((m) => q.add(m[1])); handQKeep(q);
+    S.warp = thinned.concat(S.warp.filter(handEdgeAt)).sort((p, r) => p[0] - r[0]); S.wmulti = []; handFix();
     S.edit.markers = true; S.dirty = true; buildTrack(); draw(); updateHdr();
-    toast(`${gone} warp marker${gone > 1 ? 's' : ''} removed`, 3000, `Kept only where the song drifts more than ${THIN_MS} ms. ⌘Z undoes it.`); }];
+    toast(`${gone} warp marker${gone > 1 ? 's' : ''} removed`, 3000, `Kept only where the band drifts more than ${THIN_MS} ms off the beat on average. ⌘Z undoes it.`); }];
 }
 // (the orange off-grid bar line and Next's "bars still off" ask were removed: Andy 18:52 Dec 21, they flagged in-between
 // notes Q never moves; the stretch % along the waveform's bottom shows the warping instead)
