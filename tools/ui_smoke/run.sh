@@ -74,6 +74,7 @@ for i in $(seq 40); do curl -s -o /dev/null "localhost:$PORT/" && break; sleep 0
 node "$HERE/health.test.js" "http://localhost:$PORT/" "${SHOTS:-$SB/shots}" || rc=1  # first, while a Downloads song still needs a genre: the library health button (Andy 2026-12-24)
 node "$HERE/checkpop.test.js" "http://localhost:$PORT/" "${SHOTS:-$SB/shots}" || rc=1  # Check runs in the health pop-up, the Lab simpler (Andy 2026-12-26)
 node "$HERE/downloads.test.js" "http://localhost:$PORT/" "${SHOTS:-$SB/shots}" || rc=1
+node "$HERE/range.test.js" "http://localhost:$PORT/" || rc=1  # shift-click picks a range, count in the footer (Andy Dec 26)
 node "$HERE/maingo.test.js" "http://localhost:$PORT/" "${SHOTS:-$SB/shots}" || rc=1  # the main button, top right on every tab (Andy 2026-12-24)
 node "$HERE/statuslook.test.js" "http://localhost:$PORT/" "${SHOTS:-$SB/shots}" || rc=1  # one look per status word, tab dots, Needs you (Andy 2026-12-24; sets a song, so last here)
 node "$HERE/proaudit.test.js" "http://localhost:$PORT/" "${SHOTS:-$SB/shots}" || rc=1  # UI/UX Pro Max audit picks (Andy Dec 26)
