@@ -52,9 +52,9 @@ const URL = process.argv[2] || 'http://localhost:8771/', SHOTS = process.argv[3]
   await shot('thin-4-warp-menu');
   const n2 = await p.evaluate(() => handMine(S.warp).length);
   await p.locator('#ctx button', { hasText: 'Pin every hit' }).click(); await p.waitForTimeout(300);
-  const pin = await p.evaluate(() => ({ n: handMine(S.warp).length, mode: localStorage.getItem('stemapp.warpMode'), toast: ($('#toast') || {}).textContent || '' }));
-  ok('F11 picking Pin every hit warps the song again with more markers and is remembered', pin.n >= n2 && pin.mode === 'pin' && /Pin every hit/.test(pin.toast), { ...pin, n2 });
-  await p.evaluate(() => localStorage.setItem('stemapp.warpMode', 'bars2')); await p.click('#warpbtn'); await p.waitForTimeout(300);
+  const pin = await p.evaluate(() => ({ n: handMine(S.warp).length, mode: warpMode(), toast: ($('#toast') || {}).textContent || '' }));
+  ok('F11 picking Pin every hit warps the song that way once; plain Warp stays 2 bars', pin.n >= n2 && pin.mode === 'bars2' && /Pin every hit/.test(pin.toast), { ...pin, n2 });
+  await p.click('#warpbtn'); await p.waitForTimeout(300);
   const back = await p.evaluate(() => handMine(S.warp).length);
   ok('F12 the Warp button warps the whole song the picked way (2 bars again)', back <= pin.n && back >= 2, { back, pin: pin.n });
   ok('F9 no page errors', errs.length === 0, errs);
