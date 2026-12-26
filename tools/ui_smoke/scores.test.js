@@ -8,33 +8,28 @@ const URL = process.argv[2] || 'http://localhost:8771/';
   let pass = 0, fail = 0; const ok = (n, c, x) => { if (c) pass++; else fail++; console.log((c ? 'ok   ' : 'FAIL ') + n + (c ? '' : '  ' + JSON.stringify(x))); };
   const ev = (f, a) => p.evaluate(f, a);
   await p.evaluate(() => setTab('tests'));  /* Lab opens from the health pop-up (Andy Dec 24) */ await p.waitForTimeout(1200);
-  // three made-up tests, newest first (the sandbox has none)
+  // the one Check test the server makes from every beat test (Andy's card Dec 26), plus the parked Parts test
   await ev(() => { const rels = (n, k) => Array.from({ length: n }, (_, i) => `x/${k}${i}.flac`);
     window.testsLoad = () => {}; window.testDone = () => false;
     S.tests = { current: 3, size: 50, runs: [
-      { id: 3, name: 'Beats + Bar 1 test', made: '2026-12-19 21:11', rels: rels(25, 'c'), done: rels(9, 'c'), bar1: [], score: { beats: [5, 9], one: [6, 9], intro: [0, 0], parts: [0, 0], drums: [0, 0] } },
-      { id: 2, name: 'AI tools test', made: '2026-12-17 22:27', rels: rels(49, 'b'), done: rels(31, 'b'), bar1: [], score: { beats: [0, 0], one: [13, 31], intro: [9, 22], parts: [5, 20], drums: [6, 18] } },
-      { id: 1, name: 'Test Mixed 4', made: '2026-12-16 11:34', rels: rels(36, 'a'), done: rels(36, 'a'), bar1: [], score: { beats: [0, 0], one: [14, 36], intro: [11, 30], parts: [6, 36], drums: [9, 30] } }] };
+      { id: 3, name: 'Check test', made: '2026-12-16 11:34', rels: rels(110, 'c'), done: rels(76, 'c'), bar1: [], runs: [3, 2, 1], score: { beats: [5, 9], one: [6, 9], intro: [0, 0], parts: [0, 0], drums: [0, 0] } },
+      { id: 4, kind: 'parts', name: 'Parts test', made: '2026-12-21 20:02', rels: rels(56, 'p'), done: rels(23, 'p'), bar1: [], score: { beats: [0, 0], one: [0, 0], intro: [0, 0], parts: [5, 20], drums: [0, 0] } }] };
     S.testsAt = Date.now(); shellRender(true); hlShow(); S.hlView = 'lab'; S.hlStep = null; $('#hlpanel').dataset.h = ''; hlRender(); });
   await p.waitForTimeout(400);
-  const lab = await ev(() => ({ scoresBtn: !!document.querySelector('#hlpanel .tscores'), name: (document.querySelector('#hlpanel .tname') || {}).textContent || '',
+  const lab = await ev(() => ({ scoresBtn: !!document.querySelector('#hlpanel .tscores'), txt: $('#hlpanel').innerText, menu: !!document.querySelector('#hlpanel .tname, #hlpanel [data-tmenu]'),
+    add: ($('#hlpanel [data-tnext]') || {}).textContent || '',
     ticks: [...document.querySelectorAll('#hlpanel .tsrow')].map((r) => { const t = r.querySelector('.tprev'); return [r.dataset.hlstep, !!t, t ? t.style.left : null]; }),
     drumsIn: (() => { const r = document.querySelector('#hlpanel .tsrow[data-hlstep=drums]'), box = document.querySelector('#hlpanel').getBoundingClientRect(); return !!r && r.getBoundingClientRect().bottom <= box.bottom + 1; })() }));
   ok('S1 no "Scores and past tests" button on the Lab tab', !lab.scoresBtn, lab);
-  ok('S2 the test name shows above the bar, as a menu button', /Beats \+ Bar 1 test/.test(lab.name), lab);
+  ok('S2 one Check test: its name is a plain label, no test menu, "76 of 110 checked"', /Check test/.test(lab.txt) && !lab.menu && /76 of 110\s+checked/.test(lab.txt) && !/Parts test/.test(lab.txt), lab);
   const tk = Object.fromEntries(lab.ticks.map(([k, t, l]) => [k, [t, l]]));
   ok('S3 the simpler Lab (Andy\'s card Dec 26): only the steps this test scored, no last-test ticks', lab.ticks.length === 2 && tk.beats && tk.one && !tk.beats[0] && !tk.one[0], tk);
   ok('S4 no empty Drums row (it wasn\'t scored in this test)', !lab.drumsIn, lab);
-  await p.click('#hlpanel .tname'); await p.waitForTimeout(300);
-  const menu = await ev(() => [...document.querySelectorAll('#ctx button')].map((x) => x.textContent.replace(/\s+/g, ' ').trim()));
-  ok('S5 the menu lists every test with its score, then Rename and Make the next test', menu.length === 5 && /AI tools test.*31 of 49.*36%/.test(menu[1]) && /Rename/.test(menu[3]) && /Make the next test/.test(menu[4]), menu);
-  await p.screenshot({ path: (process.env.SHOTS || '/tmp') + '/s-lab-test-menu.png' });
-  await ev(() => [...document.querySelectorAll('#ctx button')][1].click()); await p.waitForTimeout(500);
-  ok('S6 picking a test shows its scores', await ev(() => testsShownRun().id === 2 && /AI tools test/.test(document.querySelector('#hlpanel .tname').textContent)));
-  await p.click('#hlpanel .tname'); await p.waitForTimeout(300); await ev(() => [...document.querySelectorAll('#ctx button')].find((x) => /Rename/.test(x.textContent)).click()); await p.waitForTimeout(300);
-  ok('S7 Rename puts a name box in place of the name', await ev(() => !!document.querySelector('#hlpanel .tren') && document.activeElement === document.querySelector('#hlpanel .tren')));
-  await p.keyboard.press('Escape'); await p.waitForTimeout(300);
-  ok('S8 Esc leaves the name as it was', await ev(() => !document.querySelector('#hlpanel .tren') && !!document.querySelector('#hlpanel .tname')));
+  ok('S5 "+ Add 50 more songs" at the bottom replaces Make the next test', /^\+ Add 50 more songs$/.test(lab.add.trim()), lab.add);
+  await ev(() => { window.__made = 0; window.testsMakeNext = () => { window.__made++; }; });
+  await p.click('#hlpanel [data-tnext]'); await p.waitForTimeout(500);
+  ok('S6 clicking it makes 50 more songs and the Lab stays open', await ev(() => window.__made === 1 && !$('#hlpanel').hidden && S.hlView === 'lab'));
+  await p.screenshot({ path: (process.env.SHOTS || '/tmp') + '/s-lab-one-test.png' });
   ok('S9 the old Scores page is gone (no scan page, no scores mode)', await ev(() => typeof scanPageHtml === 'undefined' && typeof learnHist === 'undefined' && !document.body.classList.contains('scores')));
   // Fix songs on a folder's right-click
   await ev(() => hlHide(true)); await p.click('#rphd [data-rp=home]'); await p.waitForTimeout(1000);

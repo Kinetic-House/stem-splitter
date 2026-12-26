@@ -30,11 +30,8 @@ const URL = process.argv[2] || 'http://localhost:8771/', SHOTS = process.argv[3]
   ok('C8 Stop checking: the panel goes home, the pop-up closes and is the Lab again', d.tab !== 'learn' && d.inLeft && !d.home && !d.open && d.view === 'lab', d);
   // the Lab, now that Check made the test
   await p.hover('#hlbtn'); await p.waitForTimeout(800);  // still on the Lab: the pop-up opens on it
-  const lab = await p.evaluate(() => ({ txt: $('#hlpanel').innerText, tip: ($('#hlpanel .tname') || {}).title }));
-  ok('C1 the Lab is simple: test name, "N of M checked", no empty score rows, no black tip on the name', /LAB\n/i.test(lab.txt) && /\d+ of \d+\s+checked/.test(lab.txt) && !/Intro|Drums/.test(lab.txt) && !lab.tip, lab);
-  await p.click('#hlpanel .tname'); await p.waitForTimeout(400);
-  const z = await p.evaluate(() => { const m = $('#ctx'), r = m.getBoundingClientRect(), at = document.elementFromPoint(r.left + 20, r.top + 10); return { shown: m.style.display === 'block', onTop: !!(at && at.closest('#ctx')) }; });
-  ok('C2 the test menu opens on top of the pop-up (Andy Dec 26)', z.shown && z.onTop, z);
-  await p.keyboard.press('Escape');
+  const lab = await p.evaluate(() => ({ txt: $('#hlpanel').innerText, menu: !!$('#hlpanel [data-tmenu]'), add: !!$('#hlpanel [data-tnext]') }));
+  ok('C1 the Lab is simple: one Check test, "N of M checked", no empty score rows, no test menu', /LAB\n/i.test(lab.txt) && /Check test/.test(lab.txt) && /\d+ of \d+\s+checked/.test(lab.txt) && !/Intro|Drums/.test(lab.txt) && !lab.menu, lab);
+  ok('C2 "+ Add 50 more songs" sits in the Lab (Andy\'s card Dec 26)', lab.add, lab);
   ok('C9 no page errors', !errs.length, errs);
   console.log(`${pass}/${pass + fail} check-in-pop-up checks passed`); await b.close(); process.exit(fail ? 1 : 0); })();

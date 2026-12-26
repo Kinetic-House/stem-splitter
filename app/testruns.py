@@ -168,8 +168,46 @@ def _view() -> dict:
         out.append({"id": run["id"], "name": run["name"], "for": run.get("for", ""), "made": run.get("made"), "rels": rels,
                     "done": done, "bar1": b1, "score": {k: sc[k] for k in ("beats", "one", "intro", "parts", "drums")},
                     "marks": marks})
-    cur = next((r["id"] for r in out if len(r["done"]) < len(r["rels"])), None)
+    out = _one_test(out)
+    cur = next((r["id"] for r in out if r.get("kind") != "parts" and len(r["done"]) < len(r["rels"])), None)
     return {"runs": out, "current": cur, "size": RUN_SIZE}
+
+
+ONE_NAME = "Check test"
+
+
+def _one_test(out: list) -> list:
+    """Andy's card 22:58 UTC Dec 26 ("lets simplify this"): every beat test is ONE big Check test; the Parts test stays
+    apart. Only the view merges them: test-runs.json keeps each run (so this can be undone), and his answers were always
+    kept per song. The merged test takes the newest run's id, so "Add 50 more songs" (next_run) just grows it. Songs keep
+    their runs' order, newest run first; checked = set or Beats + Bar 1 checked, as Check counts it (tests.js testDone)."""
+    beat = [r for r in out if r.get("kind") != "parts"]
+    if not beat:
+        return out
+    seen, rels, done, marks = set(), [], [], {}
+    score = {k: [0, 0] for k in beat[0]["score"]}
+    for r in beat:  # newest first
+        for x in r["rels"]:
+            if x not in seen:
+                seen.add(x)
+                rels.append(x)
+        done += [x for x in r["done"] + r.get("bar1", []) if x not in done]
+        marks.update(r.get("marks") or {})
+        for k, v in r["score"].items():
+            score[k] = [score[k][0] + v[0], score[k][1] + v[1]]
+    one = {"id": beat[0]["id"], "name": ONE_NAME, "for": "", "made": beat[-1].get("made"), "rels": rels,
+           "done": done, "bar1": [], "score": score, "marks": marks, "runs": [r["id"] for r in beat]}
+    return [one] + [r for r in out if r.get("kind") == "parts"]
+
+
+def rels_of(run_id: int) -> list:
+    """A test's songs as the page sees it, for engine._library: the merged Check test (the newest beat run's id) holds
+    every beat run's songs, newest run first (_one_test); any other id is that run's own list."""
+    runs = _read()["runs"]
+    beat = [r for r in reversed(runs) if r.get("kind") != "parts"]
+    if beat and beat[0]["id"] == run_id:
+        return list(dict.fromkeys(x for r in beat for x in r["rels"]))
+    return next((r["rels"] for r in runs if r["id"] == run_id), [])
 
 
 def _parts_done(rec: dict) -> bool:
