@@ -21,6 +21,7 @@ function handBpmKeep(rel, bpm) { S.handBpm[rel] = bpm; const k = Object.keys(S.h
 const handOn = () => !!(S.hand && S.hand.rel === S.song && S.warp && S.warp.length);
 const handDur = () => (S.full && S.full.dur) || 0;
 const hR3 = (x) => Math.round(x * 1000) / 1000;
+const hR2 = (x) => Math.round(x * 100) / 100;  // a tempo: to the hundredth (Andy 23:28 Dec 26: "88.23")
 // the two hidden end markers (never Bar 1): on the first sample or the last
 const handEdge = (m) => { const d = handDur(); return !!d && m[0] !== 0 && (Math.abs(m[1]) < 1e-4 || Math.abs(m[1] - d) < 1e-3); };
 const handMine = (w) => (w || []).filter((m) => !handEdge(m));
@@ -57,45 +58,47 @@ function handFirstSound() {
 // a start from scratch: Bar 1 on the first sound, no other marker, tempo empty, playing as recorded
 function handFresh() {
   if (!S.song || !S.warp || !handDur()) return;
-  const guess = Math.round(tempoNow()), b1 = handFirstSound();
+  const guess = hR2(tempoNow()), b1 = handFirstSound();
   S.hand = { rel: S.song, bpm: null, guess }; S.handSongs.add(S.song); handKeep();
   S.warp = [[0, b1]]; handFix(); S.wmulti = []; S.edit.markers = true; S.edit.drop = b1;
   if (typeof tapWarpOff === 'function') tapWarpOff();  // as recorded; Set to N (or Enter on the tempo) turns Warp back on
 }
-// a tempo from Tap or the tempo list: the grid's tempo, a whole number; his markers stay where they are
+// a tempo from Tap, the tempo list or a drag: the grid's tempo, to the hundredth (Andy 23:28 Dec 26: tempos like 88.23;
+// Andy 23:33 Dec 26: "the app can scan decimals", so Scan's picks keep theirs; Tap gives whole numbers); his markers stay put
 function handSetTempo(bpm, quiet) {
-  if (!handOn() || !(bpm > 0)) return; bpm = Math.round(bpm); if (!quiet) partUndo();
+  if (!handOn() || !(bpm > 0)) return; bpm = hR2(bpm); if (!quiet) partUndo();
   S.hand.bpm = bpm; handBpmKeep(S.song, bpm); S.edit.markers = true; S.dirty = true; S.warp = handMine(S.warp); handFix();
   handWarpOn();
   buildTrack(); draw(); updateHdr(); if (typeof rlBar === 'function' && typeof railsOn === 'function' && railsOn()) rlBar();
-  if (!quiet) toast(`Grid at ${bpm} BPM`, 2500, 'Your warp markers stay where they are.');
+  if (!quiet) toast(`Grid at ${wpBpmTxt(bpm)} BPM`, 2500, 'Your warp markers stay where they are.');
 }
 // Andy 19:01 Dec 24 ("adjust the tempo by single digits but keep the bar 1 on the bar its at so we can see the song line
 // up", 19:05: "by clicking and holding tempo box and dragging up or down"): dragging the tempo box moves the grid 1 BPM down / up from Bar 1, which stays on its hit. To see the song as recorded against a
 // straight grid, the warp markers after Bar 1 go on the first nudge (⌘Z brings them back); Q warps it again once it
-// lines up. One drag is one undo step.
-function handNudge(d, fresh) {
+// lines up. One drag is one undo step. Andy 23:28 Dec 26 ("shift drag the tempo to adjust finely"): fine = 0.01 BPM a step;
+// a plain step goes to the next whole number (88.23 -> 89 / 88).
+function handNudge(d, fresh, fine) {
   if (!handOn()) return false;
-  const cur = handGridBpm(), bpm = Math.max(30, Math.min(250, d > 0 ? Math.floor(cur) + d : Math.ceil(cur) + d));
+  const cur = handGridBpm(), bpm = Math.max(30, Math.min(250, fine ? hR2(cur + d * 0.01) : d > 0 ? Math.floor(cur + 1e-6) + d : Math.ceil(cur - 1e-6) + d));
   if (fresh) partUndo();
   const after = S.warp.filter((m) => m[0] > 0 && !handEdge(m)), cleared = after.length;
   if (cleared) { S.warp = S.warp.filter((m) => m[0] <= 0 && !handEdge(m)); handQKeep(new Set()); }
   handSetTempo(bpm, true);
-  toast(`Grid at ${bpm} BPM`, 2000, cleared ? `Bar 1 stays put. ${cleared} warp marker${cleared === 1 ? '' : 's'} cleared so you hear and see it straight (⌘Z brings them back). Q warps it once it lines up.` : 'Bar 1 stays put. Keep dragging until the hits sit on the grid lines.');
+  toast(`Grid at ${wpBpmTxt(bpm)} BPM`, 2000, cleared ? `Bar 1 stays put. ${cleared} warp marker${cleared === 1 ? '' : 's'} cleared so you hear and see it straight (⌘Z brings them back). Q warps it once it lines up.` : 'Bar 1 stays put. Keep dragging until the hits sit on the grid lines.');
   return true;
 }
 // Andy 01:24 Dec 21 ("show scan tempo"): instead of tapping, pick Scan's tempo or the usual slips of it (half, double,
-// 2/3, 3/2 for swung notes counted as beats); a pick sets the grid from Bar 1 like a tap. Whole numbers, 40-250, no repeats.
+// 2/3, 3/2 for swung notes counted as beats); a pick sets the grid from Bar 1 like a tap. To the hundredth (Andy 23:33 Dec 26), 40-250, no repeats.
 // Andy's grill Dec 23: the picks are tempo + time signature pairs (edit.js tsPairs), Scan's own pair first.
 function handPicks() {
   const g = S.hand && S.hand.guess; if (!(g > 0)) return [];
-  return tsPairs(g, scanTime()).map((o, i) => ({ ...o, i, bpm: Math.round(o.bpm) }));
+  return tsPairs(g, scanTime()).map((o, i) => ({ ...o, i, bpm: hR2(o.bpm) }));
 }
 // a pair picked in Check: the time first (the triplet grid for 12/8 / 6/8), then the grid's tempo
 async function handPickPair(o) { if (o.time !== timeNow()) await tsTime(o.time); handSetTempo(o.bpm); }
 // Andy 04:45 Dec 21 ("allow me to also pick other tempos from other parts of song the scan finds"): the tempos Scan's beats
 // hold for 8 bars or more in a part of the song, other than the song's main one (The Song Is Over: intro ~91, band ~103).
-// [{bpm (whole number), t0, t1 (seconds), label "91 · 0:00-0:58"}], in song order; one per tempo (3% apart), longest kept.
+// [{bpm (to the hundredth), t0, t1 (seconds), label "91 · 0:00-0:58"}], in song order; one per tempo (3% apart), longest kept.
 const hMSS = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
 function handPartTempos(beats, main) {
   const b = beats || (S.info && S.info.beats) || []; if (b.length < 40) return [];
@@ -108,8 +111,8 @@ function handPartTempos(beats, main) {
     const bpm = 60 * (r.i1 - r.i0) / ((b[Math.min(r.i1, b.length - 1)] - b[r.i0]) || 1e-9), same = out.find((o) => Math.abs(o.bpm / bpm - 1) <= 0.03);
     if (same) { if (r.n > same.n) Object.assign(same, { bpm, n: r.n, t0: b[r.i0], t1: b[Math.min(r.i1, b.length - 1)] }); continue; }
     out.push({ bpm, n: r.n, t0: b[r.i0], t1: b[Math.min(r.i1, b.length - 1)] }); }
-  return out.map((o) => ({ ...o, bpm: Math.round(o.bpm) })).filter((o) => !(main > 0) || Math.abs(o.bpm / main - 1) > 0.03)
-    .sort((x, y) => x.t0 - y.t0).map((o) => ({ ...o, label: `${o.bpm} · ${hMSS(o.t0)}-${hMSS(o.t1)}` }));
+  return out.map((o) => ({ ...o, bpm: hR2(o.bpm) })).filter((o) => !(main > 0) || Math.abs(o.bpm / main - 1) > 0.03)
+    .sort((x, y) => x.t0 - y.t0).map((o) => ({ ...o, label: `${wpBpmTxt(o.bpm)} · ${hMSS(o.t0)}-${hMSS(o.t1)}` }));
 }
 // Andy 01:38 Dec 21: "the grid and click should just be 1 tempo per song", the audio stretching between markers: once
 // he has a tempo, a song he sets by hand plays warped (Warp off plays as recorded, so the click followed his markers)
@@ -123,8 +126,8 @@ function handOpen() {
   if (!S.song || !S.warp) return;
   if (S.handSongs.has(S.song)) {
     const p = S.warp, a = p[0], z = p[p.length - 1], ed = p.length > 1 && (handEdgeAt(a) || handEdgeAt(z));
-    const bpm = p.length > 1 ? Math.round(60 * (z[0] - a[0]) / ((z[1] - a[1]) || 1e-9)) : Math.round(tempoNow());
-    const kept = S.handBpm[S.song]; S.hand = { rel: S.song, bpm: kept || (ed ? bpm : Math.round(tempoNow())), guess: kept || bpm }; handWarpOn(); return;
+    const bpm = p.length > 1 ? hR2(60 * (z[0] - a[0]) / ((z[1] - a[1]) || 1e-9)) : hR2(tempoNow());
+    const kept = S.handBpm[S.song]; S.hand = { rel: S.song, bpm: kept || (ed ? bpm : hR2(tempoNow())), guess: kept || bpm }; handWarpOn(); return;
   }
   if (learnActive() && !isSet() && !testDone(S.song) && !(typeof tPartsOnly === 'function' && tPartsOnly())) {  /* a Parts test keeps his checked warp (Dec 22) */ handFresh(); if (HAND_SCAN_FIRST && typeof inTestRun === 'function' && inTestRun(S.song)) handScanDone(); }
 }

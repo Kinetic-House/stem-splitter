@@ -24,7 +24,7 @@ const URL = process.argv[2] || 'http://localhost:8771/', SHOTS = process.argv[3]
   ok('H2 the tempo step offers Scan\'s tempo + time first, then the other readings, plus Tap', sp.picks.length >= 4 && sp.picks[0].bpm === sp.g && sp.hint.includes(`Scan hears ${sp.g} · 4/4`) && /· 3\/4/.test(sp.hint) && /· 12\/8/.test(sp.hint) && /Tap/.test(sp.hint), sp);
   await p.keyboard.press('4'); await p.waitForTimeout(300);
   const h2b = await p.evaluate(() => ({ bpm: S.hand.bpm, warpOff: S.warpOff, q: rlQ().k }));
-  ok('H2b a pick (4 = half) sets the grid there, Warp on, still on the tempo step', h2b.bpm === Math.round(sp.g / 2) && !h2b.warpOff && h2b.q === 'count', h2b);
+  ok('H2b a pick (4 = half) sets the grid there, Warp on, still on the tempo step', h2b.bpm === Math.round(sp.g / 2 * 100) / 100 && !h2b.warpOff && h2b.q === 'count', h2b);
   await p.evaluate(() => { S.hand.bpm = null; handBpmKeep(S.song, null); tapWarpOff(); rlBar(); });  // back to no tempo for the Tap checks below
   await p.evaluate(() => { const b0 = S.hand.guess; S.hand.guessWas = b0; });
   for (let i = 0; i < 6; i++) { await p.keyboard.press('t'); await p.waitForTimeout(600); }

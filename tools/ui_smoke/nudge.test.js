@@ -31,6 +31,17 @@ const URL = process.argv[2] || 'http://localhost:8771/', SHOTS = process.argv[3]
   ok('N5 dragging down = slower (2 BPM), Bar 1 still held', s3.bpm === s0.bpm + 2 && Math.abs(s3.b1 - s0.b1) < 1e-9, s3);
   for (let i = 0; i < 3; i++) { await p.keyboard.press('Meta+z'); await p.waitForTimeout(250); } const s4 = await st();
   ok('N6 ⌘Z once per drag brings the warp markers and tempo back', s4.mine === s0.mine && s4.bpm === s0.bpm && Math.abs(s4.b1 - s0.b1) < 1e-9, { s0, s4 });
+  // Andy 23:28 Dec 26 ("tempos be able to be 88.23 ... shift drag the tempo to adjust finely"): Shift-drag = 0.01 BPM steps
+  await p.keyboard.down('Shift'); await drag(10); await p.keyboard.up('Shift'); const f1 = await st();
+  const want = Math.round((s0.bpm + 0.05) * 100) / 100;
+  ok('N10 Shift-drag up 10 px = 0.05 BPM faster (hundredths kept), Bar 1 held, box shows the decimals', f1.bpm === want && Math.abs(f1.b1 - s0.b1) < 1e-9 && f1.tf.startsWith(`${want} ·`) && Math.abs(f1.bar - 240 / want) < 1e-3, { s0, f1, want });
+  await drag(6); const f2 = await st();
+  ok('N11 a plain drag from a decimal tempo goes to the next whole number', f2.bpm === s0.bpm + 1, { s0, f2 });
+  await drag(-6); const f3 = await st();
+  ok('N12 and back down to the whole number below', f3.bpm === s0.bpm, { s0, f3 });
+  for (let i = 0; i < 3; i++) { await p.keyboard.press('Meta+z'); await p.waitForTimeout(250); }
+  ok('N13 the regrid menu names the decimal tempo', await p.evaluate(() => { handSetTempo(88.234, true); return wpBpmTxt(tempoNow()) === '88.23' && S.hand.bpm === 88.23; }));
+  await p.evaluate(() => handSetTempo(S.hand.guess, true));
   await p.click('#tfbtn'); await p.waitForTimeout(200);
   ok('N7 a plain click still opens the tempo list', await p.evaluate(() => !!$('#lvlist'))); await p.click('#tfbtn'); await p.waitForTimeout(200);
   // a song outside Check: tried on, Bar 1 held, nothing kept until Set
@@ -38,5 +49,8 @@ const URL = process.argv[2] || 'http://localhost:8771/', SHOTS = process.argv[3]
   const o0 = await st(); await drag(11); await p.waitForTimeout(1700); const o1 = await st();
   const e1 = await p.evaluate(() => !!(S.edit.tempo || S.edit.regrid));
   ok('N8 any other song: the drag tries on 2 BPM faster (Set keeps it), Bar 1 held, nothing saved yet', !o1.on && o1.tftry && o1.t === Math.floor(o0.t + 1e-6) + 2 && Math.abs(o1.b1 - o0.b1) < 1e-6 && !e1, { o0, o1, e1 });
+  await p.keyboard.down('Shift'); await drag(20); await p.keyboard.up('Shift'); await p.waitForTimeout(1700); const o2 = await st();
+  const tb = await p.evaluate(() => tfBpm(tfCur()));
+  ok('N14 any other song: Shift-drag tries on 0.1 BPM more', Math.abs(tb - (Math.floor(o0.t + 1e-6) + 2 + 0.1)) < 0.006 || Math.abs(tb - (o1.t + 0.1)) < 0.011, { tb, o1 });
   ok('N9 no page errors', errs.length === 0, errs);
   console.log(`${pass}/${pass + fail} tempo nudge checks passed`); await b.close(); process.exit(fail ? 1 : 0); })();
