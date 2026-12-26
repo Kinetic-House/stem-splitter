@@ -318,7 +318,9 @@ const THIN_AVG = 8;
 const WARP_MODES = { bars2: { avg: 8, name: 'Follow the band, 2 bars', tip: 'Fewest markers. Each hit keeps the drummer\'s feel.' },
   bars1: { avg: 4, name: 'Follow the band, 1 bar', tip: 'A few more markers, a little tighter.' },
   pin: { avg: 0, name: 'Pin every hit', tip: 'Every hit within 5 ms of its beat. Many markers.' } };
-const warpMode = () => { try { const m = localStorage.getItem('stemapp.warpMode'); return WARP_MODES[m] ? m : 'bars2'; } catch (x) { return 'bars2'; } };
+// Andy 20:23 Dec 26 "by default its average over 2 bars": a plain Warp / Q / Regrid is always 2 bars; a pick in ▾ warps once that way, not remembered
+let warpPick = null; try { localStorage.removeItem('stemapp.warpMode'); } catch (x) { /* nothing kept */ }
+const warpMode = () => warpPick && WARP_MODES[warpPick] ? warpPick : 'bars2';
 const warpAvg = () => WARP_MODES[warpMode()].avg;
 function warpNow() {  // the Warp button: Q's markers come off and the whole song is warped again from Bar 1 the picked way
   if (isLocked()) return toast(VER_MSG, 3000, VER_TIP); if (!S.warp) return;
@@ -331,8 +333,8 @@ function warpCounts() {  // Andy 20:21 Dec 26 "can the options also show how man
   S.warp = was; return out; }
 function warpMenu(e) {
   const cnt = warpCounts(), num = (k) => cnt[k] == null ? '' : ` <span class="mut">· ${cnt[k]} marker${cnt[k] === 1 ? '' : 's'}</span>`;
-  const cur = warpMode(), items = [['Warp the whole song', null]].concat(Object.entries(WARP_MODES).map(([k, v]) => [`${ic(k === cur ? 'dot' : 'circle', 12)} ${v.name}${num(k)}<span class="mut" style="display:block;margin-left:18px;font-size:11px">${v.tip}</span>`,
-    () => { try { localStorage.setItem('stemapp.warpMode', k); } catch (x) { /* kept for this visit */ } updateHdr(); warpNow(); }]));
+  const cur = 'bars2', items = [['Warp the whole song', null]].concat(Object.entries(WARP_MODES).map(([k, v]) => [`${ic(k === cur ? 'dot' : 'circle', 12)} ${v.name}${num(k)}<span class="mut" style="display:block;margin-left:18px;font-size:11px">${v.tip}</span>`,
+    () => { warpPick = k; try { warpNow(); } finally { warpPick = null; } }]));
   showCtx(items, e); }
 function thinSmooth(pts, canGo, avg) {
   const on = pts.filter((m) => Math.abs(m[0] - Math.round(m[0])) < 1e-6 && !handEdgeAt(m));
