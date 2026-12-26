@@ -6,8 +6,8 @@ const fs = require('fs'), path = require('path'), vm = require('vm');
 const src = fs.readFileSync(path.join(__dirname, '../../app/ui/hand.js'), 'utf8');
 const a = src.indexOf('const THIN_MS'), z = src.indexOf('function quantize(kind'), e = src.match(/const handEdgeAt = .*\n/)[0];
 const ctx = { S: {}, handDur: () => 400, console }; vm.createContext(ctx);
-vm.runInContext(e + src.slice(a, z) + '\nthis.thinMarks = thinMarks; this.THIN_MS = THIN_MS;', ctx);
-const { thinMarks } = ctx;
+vm.runInContext(e + src.slice(a, z).replace('const PHRASE_BEATS = 16;', 'var PHRASE_BEATS = 1e9;') + '\nthis.thinMarks = thinMarks; this.THIN_MS = THIN_MS;', ctx);
+const { thinMarks } = ctx;  // T1-T8 test the thinning alone (no 16-beat pins); T9+ turn the pins on
 let pass = 0, fail = 0; const ok = (n, c, x) => { if (c) pass++; else fail++; console.log((c ? 'ok   ' : 'FAIL ') + n + (c ? '' : '  ' + JSON.stringify(x))); };
 let seed = 7; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647 - 0.5; };
 // a song at 100 BPM from Bar 1 at 10 s, 200 beats, each hit up to 2 ms off; flag 1 = his / fixed, 0 = Q's new marker
@@ -31,4 +31,10 @@ ok('T0 the tightness is 5 ms', ctx.THIN_MS === 5);
 { const d = song(); d[80][2] = 1; const r = thinMarks(d, Q); ok('T6 his own marker always stays', beats(r).join() === '0,80,200', beats(r)); }
 { const d = [[-1.75, 8.95, 0], [-1, 9.4, 0], ...song()]; const r = thinMarks(d, Q); ok('T7 a pickup\'s 16th stays; the music before Bar 1 keeps its first marker', beats(r).join() === '-1.75,0,200', beats(r)); }
 { const d = song(); d.push([210, 400, 0]); const r = thinMarks(d, Q); ok('T8 the hidden end marker is never a candidate', beats(r).includes(210), beats(r)); }
+ctx.PHRASE_BEATS = 16;  // Andy 20:38 Dec 26: the 1 of every 16 beats (bars 5, 9, 13 …) is pinned to its own hit
+{ const r = thinMarks(song(), Q); ok('T9 a steady song keeps Bar 1, the 1 of every 4 bars and the last beat', beats(r).join() === [0, 16, 32, 48, 64, 80, 96, 112, 128, 144, 160, 176, 192, 200].join(), beats(r)); }
+{ const d = song((k) => 0.02 * rnd() * 2), r = thinMarks(d, Q), m = r.find((x) => x[0] === 32);
+  ok('T10 bar 9 (beat 32) sits right on its own hit, not the band\'s average, even when the hits wobble ±20 ms', m && m[1] === d[32][1], { kept: m && m[1], hit: d[32][1] });
+  ok('T11 between those pins it still follows the band (few extra markers)', r.length <= 26, { n: r.length, at: beats(r) }); }
+{ const d = song(); d[32] = [32, d[32][1], 1]; const r = thinMarks(d, Q); ok('T12 his own marker at bar 9 stays as his', r.filter((m) => m[0] === 32).length === 1 && r.find((m) => m[0] === 32)[2] === 1, beats(r)); }
 console.log(`${pass}/${pass + fail} fewest-markers checks passed`); process.exit(fail ? 1 : 0);
