@@ -43,9 +43,12 @@ const URL = process.argv[2] || 'http://localhost:8771/', SHOTS = process.argv[3]
   const un = await p.evaluate(() => handMine(S.warp).length);
   ok('F8 ⌘Z puts the markers back', un === th.before, { un, before: th.before });
   // Andy 20:12 Dec 26: a Warp button in the song bar, its ▾ picks the way (2 bars default, 1 bar, pin every hit)
-  await p.evaluate(() => { S.dirty = false; }); await p.click('#warpdd'); await p.waitForTimeout(250);
+  const n2pre = await p.evaluate(() => { S.dirty = false; return handMine(S.warp).length; }); await p.click('#warpdd'); await p.waitForTimeout(250);
   const wm = await p.locator('#ctx button').allTextContents();
   ok('F10 Warp ▾ lists the three ways, Follow the band 2 bars first', wm.length === 3 && /2 bars/.test(wm[0]) && /1 bar/.test(wm[1]) && /Pin every hit/.test(wm[2]), wm);
+  const cn = wm.map((t) => +((t.match(/· (\d+) marker/) || [])[1]));
+  const unchanged = await p.evaluate(() => handMine(S.warp).length);
+  ok('F10b each way shows how many markers it would add (2 bars ≤ 1 bar ≤ pin), and opening the menu changes nothing', cn.every((x) => x >= 1) && cn[0] <= cn[1] && cn[1] <= cn[2] && unchanged === n2pre && !(await p.evaluate(() => S.dirty)), { cn, unchanged, n2pre });
   await shot('thin-4-warp-menu');
   const n2 = await p.evaluate(() => handMine(S.warp).length);
   await p.locator('#ctx button', { hasText: 'Pin every hit' }).click(); await p.waitForTimeout(300);
