@@ -108,12 +108,18 @@ def analyze(song: Path) -> dict:
     major_p = float(P[:, :12].sum(1).mean())
     mean = P.mean(0)
     order = [int(i) for i in np.argsort(-mean) if int(i) != top]
-    return {"key": keysh.SHORT[top], "share": round(share, 2), "windows": len(P),
-            "conf": round(float(whole.confidence), 3), "whole": whole.short,
-            "runner_up": keysh.SHORT[order[0]], "major_p": round(major_p, 3)}
+    out = {"key": keysh.SHORT[top], "share": round(share, 2), "windows": len(P),
+           "conf": round(float(whole.confidence), 3), "whole": whole.short,
+           "runner_up": keysh.SHORT[order[0]], "major_p": round(major_p, 3)}
+    import keysh_addon
+    ad = keysh_addon.of_result(whole)  # Andy 2026-12-26 "add-on + top 2": a small layer on Keysh's own scores
+    if ad:
+        out["addon"] = ad
+    return out
 
 
 LOW_CONF = 0.5  # Keysh under this is shaky: Andy picks (Dec 11 test: it marked Golden Lady, Respect, ...)
+ADDON_SURE = 0.9  # the add-on this sure takes a shaky song off the Unsure list (89% agreement on held-out artists, Dec 26)
 
 
 def _conf(ks: dict) -> float:
@@ -125,16 +131,29 @@ def decide(mik: str, ks: dict) -> dict:
     """The key to use and whether Andy should pick. Keysh's key always (Andy Dec 23); mik (the old Mixed In Key key
     from the name or file info) is only noted and offered. Returns dict(key, unsure, why, relation, options)."""
     key = sharp(ks["key"])
+    ad = ks.get("addon") or {}
+    a_key, a_p = sharp(ad.get("key") or ""), float(ad.get("p") or 0)
+    fixed = bool(a_key) and relation(key, a_key) in ("relative", "parallel")  # the add-on fixes major vs minor only
+    keysh_key = key
+    if fixed:
+        key = a_key
     rel = relation(mik, key)
     opts = []
-    for k, label in ((key, "Keysh"), (sharp(ks.get("runner_up")), "Keysh runner-up"), (relative_of(key), "relative of Keysh's"),
-                     (mik, "old Mixed In Key")):
+    # top 2 first (Andy Dec 26): the add-on's two best, then Keysh's own picks, the relative and the old Mixed In Key key
+    firsts = ((a_key, "Scan's pick"), (sharp(ad.get("runner_up") or ""), "Scan's 2nd pick")) if a_key else ()
+    for k, label in (*firsts, (keysh_key, "Keysh"), (sharp(ks.get("runner_up")), "Keysh runner-up"),
+                     (relative_of(key), "relative"), (mik, "old Mixed In Key")):
         if k and parse(k) and all(parse(k) != parse(o["key"]) for o in opts):
             opts.append({"key": k, "label": label})
     c = _conf(ks)
-    out = {"key": key, "unsure": False, "why": f"Keysh {key}", "relation": rel, "options": opts}
-    if c < LOW_CONF:
-        out.update(unsure=True, why=f"Keysh unsure ({c:.2f}): {key} or {sharp(ks.get('runner_up')) or relative_of(key)}?")
+    if opts and opts[0]["key"] != key:  # the key in use always leads
+        opts.sort(key=lambda o: parse(o["key"]) != parse(key))
+    why = f"Keysh {keysh_key}" + (f", add-on {key} ({a_p:.2f})" if fixed else "")
+    out = {"key": key, "unsure": False, "why": why, "relation": rel, "options": opts}
+    sure = bool(a_key) and parse(a_key) == parse(key) and a_p >= ADDON_SURE
+    if c < LOW_CONF and not sure:
+        two = [o["key"] for o in opts[:2]]
+        out.update(unsure=True, why=f"Keysh unsure ({c:.2f}): {two[0]} or {two[1] if len(two) > 1 else relative_of(key)}?")
     return out
 
 
