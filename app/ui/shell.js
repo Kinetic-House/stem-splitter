@@ -307,11 +307,11 @@ function shellRender(force) {
   document.body.classList.toggle('xempty', S.panel === 'export' && S.xCount === 0 && !S.song);
 }
 // the right panel's header and top half (the bottom half is the song rack: rack.js)
-// Andy 02:52 Dec 23: three word tabs, Downloads | Library | Exports; Lab opens from the health pop-up's Lab button (Dec 24) and shows as a fourth
-// tab only while it is open
+// Andy 02:52 Dec 23: three word tabs, Downloads | Library | Exports; Andy's card 23:14 UTC Dec 26: the Lab (flask) is a
+// fourth tab, always there (it was a row in the health pop-up)
 // Andy 14:28 Dec 24: the three tabs are icons (tray-in arrow, shelf, tray-out arrow); the word shows on hover
-function rpTabsHtml() { const t = [['downloads', 'Downloads', 'dl', '⌘1'], ['home', 'Library', 'lib', '⌘2'], ['export', 'Exports', 'exp', '⌘3']].concat(S.panel === 'tests' ? [['tests', 'Lab', 'tests', '']] : []);
-  return t.map(([k, l, i, key]) => `<button data-rp="${k}" role="tab" aria-label="${l}" title="${l}${key ? ' (' + key + ')' : ''}${k === 'tests' ? ' (opened from Library health)' : ''}${k === 'home' ? '\nClick again: pick which status comes first' : ''}">${ic(i, 16)}</button>`).join(''); }
+function rpTabsHtml() { const t = [['downloads', 'Downloads', 'dl', '⌘1'], ['home', 'Library', 'lib', '⌘2'], ['export', 'Exports', 'exp', '⌘3'], ['tests', 'Lab', 'tests', '⌘4']];
+  return t.map(([k, l, i, key]) => `<button data-rp="${k}" role="tab" aria-label="${l}" title="${l}${key ? ' (' + key + ')' : ''}${k === 'home' ? '\nClick again: pick which status comes first' : ''}">${ic(i, 16)}</button>`).join(''); }
 function rpRender(force) {
   const rp = $('#rpanel'); if (!rp) return; stripRender(); const run = S.job && S.job.running, learn = S.tab === 'learn';
   const tabs = rp.querySelector('.rptabs'), th = rpTabsHtml(); if (tabs && tabs.dataset.h !== th) { tabs.dataset.h = th; tabs.innerHTML = th; if (typeof stTabDots === 'function') stTabDots(); }  // fresh tabs get their orange dots at once

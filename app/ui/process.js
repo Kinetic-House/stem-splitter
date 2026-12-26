@@ -58,9 +58,9 @@ async function procClick(e) {
   const xs = e.target.closest('[data-xp][data-v]'); if (xs) return xpSet(xs.dataset.xp, xs.dataset.v);
   if (e.target.closest('#xpexport')) return xpExport();
 }
-// ⌘1-⌘3 switch the tabs (Home · Learn · Export; was the steps of the left panel)
-addEventListener('keydown', (e) => { if (!(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey || !/^[1-3]$/.test(e.key) || typeof S === 'undefined' || !S.libActive || e.target.matches('textarea') || typeof setTab !== 'function') return;
-  e.preventDefault(); e.stopImmediatePropagation(); setTab(['downloads', 'home', 'export'][+e.key - 1]); }, true);  // Andy Dec 23: ⌘1-3 = Downloads | Library | Exports
+// ⌘1-⌘4 switch the tabs (Home · Learn · Export; was the steps of the left panel)
+addEventListener('keydown', (e) => { if (!(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey || !/^[1-4]$/.test(e.key) || typeof S === 'undefined' || !S.libActive || e.target.matches('textarea') || typeof setTab !== 'function') return;
+  e.preventDefault(); e.stopImmediatePropagation(); setTab(['downloads', 'home', 'export', 'tests'][+e.key - 1]); }, true);  // Andy Dec 23: ⌘1-3 = Downloads | Library | Exports; ⌘4 = Lab (Dec 26)
 
 // ---------- Export: every setting that shapes the Live files (Andy 04:47-04:53) ----------
 // They are the app-wide settings (the same ones as in the settings window: one set for every song, Andy's grill Dec 24);
