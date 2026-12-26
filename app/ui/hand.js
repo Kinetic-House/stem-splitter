@@ -298,11 +298,11 @@ function handPickupMarks(mine) {
 // whole stretch back to the marker before it evenly, so every beat's hit in between is checked after that stretch: if
 // all land within THIN_MS of their beats, none of them needs a marker. Where they don't, the marker goes on the beat
 // furthest off (any beat, not only a 1) and both halves are checked again (Douglas-Peucker). One stray hit on its own
-// (a pushed snare, a flam: the beats either side land fine) gets no marker; 2+ beats in a row off do.
+// (a pushed snare, a flam: the beats either side land fine) gets no marker if it's within LONE_MS; 2+ beats in a row off do.
 // Only markers that are candidates (Q's new ones, or Q's thin ticks for "Use fewer warp markers") can go; his own,
 // Bar 1, pickup 16ths (part beats) and the hidden end markers always stay. The last candidate before a fixed marker's
 // gap at either end of the song stays too, since past it the song runs straight at his tempo.
-const THIN_MS = 5;
+const THIN_MS = 5, LONE_MS = 15;  // a lone stray hit is let off only up to LONE_MS (Andy's card: "stays up to ~15 ms off")
 var HAND_THIN = true;  // false = Q and Regrid put a marker on every beat's hit as before (the older by-hand checks turn it off)
 function thinMarks(list, cand, tolMs) {
   const tol = (tolMs == null ? THIN_MS : tolMs) / 1000, pts = list.slice().sort((p, q) => p[0] - q[0]);
@@ -313,7 +313,7 @@ function thinMarks(list, cand, tolMs) {
     const a = seg[0], z = seg[seg.length - 1], k = (z[1] - a[1]) / ((z[0] - a[0]) || 1e-9);
     const err = seg.map((m, i) => (i === 0 || i === seg.length - 1 ? 0 : Math.abs(m[1] - (a[1] + (m[0] - a[0]) * k))));
     const off = err.map((e) => e > tol); let wi = -1;
-    for (let i = 1; i < seg.length - 1; i++) if (off[i] && (off[i - 1] || off[i + 1]) && (wi < 0 || err[i] > err[wi])) wi = i;  // a lone stray hit doesn't count
+    for (let i = 1; i < seg.length - 1; i++) if (off[i] && (off[i - 1] || off[i + 1] || err[i] > LONE_MS / 1000) && (wi < 0 || err[i] > err[wi])) wi = i;  // a lone stray hit within LONE_MS doesn't count
     if (wi < 0) return;
     keep.add(seg[wi]); dp(seg.slice(0, wi + 1)); dp(seg.slice(wi));
   };

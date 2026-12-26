@@ -13,7 +13,7 @@ const URL = process.argv[2] || 'http://localhost:8771/', SHOTS = process.argv[3]
   await p.hover('#hlbtn'); await p.waitForTimeout(400); await p.click('#hlpanel [data-hllab]').catch(() => {}); await p.evaluate(() => hlHide(true));  // Lab opens from the health pop-up (Andy Dec 24)
   if (await p.evaluate(() => S.panel === 'tests')) { await p.click('#rpgo'); await p.waitForTimeout(5000); }
   // a Check song warped at a tempo (as a test song opens: Scan's tempo, Q's markers on every beat)
-  await p.evaluate(() => { if (!S.hand.bpm) handSetTempo(S.hand.guess); quantizeWhole('beat'); S.undo = []; zoomTo(-1, 24); buildTrack(); draw(); updateHdr(); });
+  await p.evaluate(() => { HAND_THIN = false; if (!S.hand.bpm) handSetTempo(S.hand.guess); quantizeWhole('beat'); S.undo = []; zoomTo(-1, 24); buildTrack(); draw(); updateHdr(); });
   const st = () => p.evaluate(() => ({ on: handOn(), bpm: S.hand && S.hand.bpm, t: Math.round(tfBpm(tfCur())), mine: handMine(S.warp).length, b1: secAt(0), bar: secAt(4) - secAt(0), list: !!$('#lvlist'), tf: $('#tfbtn').textContent, toast: ($('#toast') || {}).textContent || '', undo: S.undo.length, tftry: !!S.tf }));
   const drag = async (dy) => { const bx = await (await p.$('#tfbtn')).boundingBox(), x = bx.x + bx.width / 2, y = bx.y + bx.height / 2;
     await p.mouse.move(x, y); await p.mouse.down(); await p.mouse.move(x, y - dy, { steps: 8 }); await p.mouse.up(); await p.waitForTimeout(300); };
