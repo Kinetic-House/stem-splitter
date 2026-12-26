@@ -819,7 +819,7 @@ function onWaveMenu(e) {
     items.push([dot(null) + sw('#f3b166') + 'None (regular warp marker)', none], [dot('drop') + sw(LABC.drop) + 'Bar 1', () => { set111(k); autoGrid(); }]);
     if (M().intro_time != null && Math.abs(S.warp[k][1] - +M().intro_time) < 0.005 && introOff()) items.push(['↔ Put the Intro on a 1 (⌘Z undoes)', introFix]);
     if (typeof handOn === 'function' && handOn()) items.push([`This is a 1 (the grid fixes from here at ${Math.round(handGridBpm())} BPM)`, () => handThisIsOne(k)]);  // Andy's card 05:28 Dec 21
-    { const d = delAllWarpItem(); if (d) items.push(null, d); }  // Andy Dec 24: right-click any warp marker > delete them all
+    { const th = typeof thinWarpItem === 'function' ? thinWarpItem() : null, d = delAllWarpItem(); if (th || d) items.push(null); if (th) items.push(th); if (d) items.push(d); }  // Andy's card 01:51 Dec 26: thin Q's markers  // Andy Dec 24: right-click any warp marker > delete them all
     return showCtx(items, e);  // Andy 22:17 Dec 17: no notes on warp markers
   }
   // Andy 22:20 Dec 17: no waveform menu. A right-click is the ⌘R type box for the stem's bar under the mouse;

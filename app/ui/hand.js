@@ -220,7 +220,7 @@ function handThisIsOne(k) {
   let w = S.warp.filter((x) => !(x[0] !== 0 && x[0] > s0 + 1e-6 && handThin(x) && Math.abs(x[1] - t0) > 1e-6));
   w = w.map((x) => (x[0] !== 0 && x[1] >= t0 - 1e-6 ? [hR3(x[0] + d), x[1]] : x)).filter((x) => x[1] >= t0 - 1e-6 || x[0] < T - 1e-6);
   S.warp = w; handUnthin(t0); handFix();
-  if (S.hand.bpm) quantize('beat', [Math.max(0, s0), beatAt(handDur()) - 0.01], true);
+  if (S.hand.bpm) quantize('beat', [Math.max(0, s0), beatAt(handDur()) - 0.01], true, HAND_THIN);
   S.edit.markers = true; S.dirty = true; buildTrack(); draw(); updateHdr();
   toast(`Bar ${Math.round(T / bl) + 1} starts here`, 3000, (d > 0 ? 'The bar before is short: its last beat is stretched. ' : d < 0 ? 'The bar before is long: its last beat is squeezed. ' : '') + 'The bars after it were warped again from your 1. ⌘Z undoes it.');
 }
@@ -297,7 +297,40 @@ function handPickupMarks(mine) {
   for (const h of hits.slice(1)) { const B = Math.round(8 * at(h)) / 8; if (B <= last + 1e-6 || B > -0.125 + 1e-6) continue; out.push([B, hR3(h)]); last = B; }
   return out;
 }
-function quantize(kind, range, quiet) { handWarpOn();  // quiet: part of another step (one ⌘Z, its own toast)
+// ---------- Fewest warp markers (Andy's grill 01:40-01:52 UTC Dec 26, "use as little warp markers as necessary"):
+// Q / Regrid still find a hit for every beat, then keep a marker only where the song needs one. A marker stretches the
+// whole stretch back to the marker before it evenly, so every beat's hit in between is checked after that stretch: if
+// all land within THIN_MS of their beats, none of them needs a marker. Where they don't, the marker goes on the beat
+// furthest off (any beat, not only a 1) and both halves are checked again (Douglas-Peucker). One stray hit on its own
+// (a pushed snare, a flam: the beats either side land fine) gets no marker if it's within LONE_MS; 2+ beats in a row off do.
+// Only markers that are candidates (Q's new ones, or Q's thin ticks for "Use fewer warp markers") can go; his own,
+// Bar 1, pickup 16ths (part beats) and the hidden end markers always stay. The last candidate before a fixed marker's
+// gap at either end of the song stays too, since past it the song runs straight at his tempo.
+const THIN_MS = 5, LONE_MS = 15;  // a lone stray hit is let off only up to LONE_MS (Andy's card: "stays up to ~15 ms off")
+var HAND_THIN = true;  // false = Q and Regrid put a marker on every beat's hit as before (the older by-hand checks turn it off)
+function thinMarks(list, cand, tolMs) {
+  const tol = (tolMs == null ? THIN_MS : tolMs) / 1000, pts = list.slice().sort((p, q) => p[0] - q[0]);
+  const canGo = (m) => cand(m) && Math.abs(m[0] - Math.round(m[0])) < 1e-6 && m[0] !== 0 && !handEdgeAt(m);
+  const keep = new Set();
+  const dp = (seg) => {  // seg[0] and seg[last] stay; returns the inner ones kept
+    if (seg.length < 3) return;
+    const a = seg[0], z = seg[seg.length - 1], k = (z[1] - a[1]) / ((z[0] - a[0]) || 1e-9);
+    const err = seg.map((m, i) => (i === 0 || i === seg.length - 1 ? 0 : Math.abs(m[1] - (a[1] + (m[0] - a[0]) * k))));
+    const off = err.map((e) => e > tol); let wi = -1;
+    for (let i = 1; i < seg.length - 1; i++) if (off[i] && (off[i - 1] || off[i + 1] || err[i] > LONE_MS / 1000) && (wi < 0 || err[i] > err[wi])) wi = i;  // a lone stray hit within LONE_MS doesn't count
+    if (wi < 0) return;
+    keep.add(seg[wi]); dp(seg.slice(0, wi + 1)); dp(seg.slice(wi));
+  };
+  let run = [], last = null;  // the candidates since the last marker that must stay
+  for (const m of pts) {
+    if (canGo(m)) { run.push(m); continue; }
+    keep.add(m); if (last) dp([last, ...run, m]); else if (run.length) { keep.add(run[0]); dp([...run, m]); }
+    run = []; last = m;
+  }
+  if (run.length) { const z = run[run.length - 1]; keep.add(z); if (last) dp([last, ...run]); else { keep.add(run[0]); dp(run); } }
+  return pts.filter((m) => keep.has(m));
+}
+function quantize(kind, range, quiet, thin) { handWarpOn();  // quiet: part of another step (one ⌘Z, its own toast); thin: only the markers needed (Q, Regrid)
   const sr = range || S.selRange; if (!S.warp || !sr || !(sr[1] - sr[0] > 0.01)) return toast('Highlight a stretch first', 3000, 'Then right-click it > Quantize, or press Q for the whole song.');
   if (handOn() && !S.hand.bpm) return toast('Tap the tempo first (T)', 3000, 'Quantize pulls hits onto your grid, so it needs your tempo.');
   S.quantLast = kind; const g = quantStep(kind), win = 0.25 * 60 / handGridBpm(), hits = quantHits();
@@ -346,10 +379,13 @@ function quantize(kind, range, quiet) { handWarpOn();  // quiet: part of another
   // in order on both sides (beats and seconds), so no stretch runs backwards; a new marker crossing one of his loses
   const all = mine.map((m) => [m[0], m[1], 1]).concat(add.map((m) => [m[0], m[1], 0])).sort((p, q) => p[0] - q[0]), out = [];
   for (const m of all) { const prev = out[out.length - 1]; if (prev && m[1] <= prev[1] + 0.01) { if (m[2] && !prev[2]) out.pop(); else continue; } out.push(m); }
+  const dense = out.filter((m) => !m[2]).length, outT = thin ? thinMarks(out, (m) => !m[2]) : out;
+  if (thin) { out.length = 0; out.push(...outT); }
   const n = out.filter((m) => !m[2]).length;
   if (!n) return quiet ? 0 : toast(`${HQUANT[kind]}: nothing to add`, 3000, 'No hit sits within a 16th of a beat there, or your markers already cover it.');
   if (!quiet) partUndo(); S.warp = out.map((m) => [m[0], m[1]]); if (handOn()) { handFix(); const q = handQSet(); out.forEach((m) => { if (!m[2]) q.add(m[1]); }); handQKeep(q); }
   S.edit.markers = true; S.dirty = true; if (quiet) return n; buildTrack(); draw(); updateHdr();
+  if (thin) return toast(`Lined up with ${n} warp marker${n > 1 ? 's' : ''}`, 3000, `Only where the song drifts more than ${THIN_MS} ms (a marker on every beat would be ${dense}). ⌘Z undoes it.`);
   toast(`Quantized: ${n} warp marker${n > 1 ? 's' : ''} added (${HQUANT[kind].toLowerCase()})`, 3000, '⌘Z undoes it. ⌘U repeats it on another stretch.');
 }
 // Q / Shift-Q on the warp step: the whole song from Bar 1, every beat / every bar (Andy's card 23:06 Dec 20)
@@ -361,7 +397,21 @@ function handRegrid(clean) {
   partUndo(); S.warp = S.warp.filter((m) => m[0] === 0 || (!clean && !handThin(m) && !handEdge(m))); handQKeep(new Set()); handFix();
   quantizeWhole('beat');
 }
-function quantizeWhole(kind) { if (!S.warp || !handDur()) return; quantize(kind, [0, beatAt(handDur()) - 0.01]); }
+function quantizeWhole(kind) { if (!S.warp || !handDur()) return; quantize(kind, [0, beatAt(handDur()) - 0.01], false, HAND_THIN && kind === 'beat'); }  // Q (every beat) = fewest markers; ⇧Q every bar as before
+// Andy's card 01:51 Dec 26: songs warped before keep their markers; right-click a warp marker > "Use fewer warp markers"
+// thins Q's own markers (thin ticks) the same way. His own markers and Bar 1 stay; ⌘Z undoes it.
+function thinWarpItem() {
+  if (!S.warp || !(S.handQ[S.song] || []).length) return null;
+  const now = S.warp.filter((m) => !handEdgeAt(m)), thinned = thinMarks(now, handThin), gone = now.length - thinned.length;
+  if (gone < 1) return null;
+  return [`Use fewer warp markers (${now.length - 1} → ${thinned.length - 1})`, () => {
+    if (isLocked()) return toast(VER_MSG, 3000, VER_TIP); partUndo();
+    const keepT = new Set(thinned.map((m) => m[1])), q = handQSet();
+    for (const m of now) if (!keepT.has(m[1])) for (const x of q) if (Math.abs(x - m[1]) < 5e-4) q.delete(x);
+    handQKeep(q); S.warp = S.warp.filter((m) => handEdgeAt(m) || keepT.has(m[1])); S.wmulti = []; handFix();
+    S.edit.markers = true; S.dirty = true; buildTrack(); draw(); updateHdr();
+    toast(`${gone} warp marker${gone > 1 ? 's' : ''} removed`, 3000, `Kept only where the song drifts more than ${THIN_MS} ms. ⌘Z undoes it.`); }];
+}
 // (the orange off-grid bar line and Next's "bars still off" ask were removed: Andy 18:52 Dec 21, they flagged in-between
 // notes Q never moves; the stretch % along the waveform's bottom shows the warping instead)
 // Andy 19:01 Dec 21: a small label on the ruler where the band really changes: "Speeds up · 108", "Slows down · 92"

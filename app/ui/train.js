@@ -576,6 +576,8 @@ document.addEventListener('contextmenu', (e) => {
   const wk = typeof handOn === 'function' && handOn() && S.warp ? S.warp.findIndex((m) => m[0] !== 0 && !handHidden(m) && Math.abs(beatToX(m[0], r.width) - x) < 7) : -1;
   const one = wk >= 0 ? [[`This is a 1 (the grid fixes from here at ${Math.round(handGridBpm())} BPM)`, () => handThisIsOne(wk)], null] : [];
   const wkAny = S.warp ? S.warp.findIndex((m) => m[0] !== 0 && !handHidden(m) && Math.abs(beatToX(m[0], r.width) - x) < 7) : -1, dAll = wkAny >= 0 ? delAllWarpItem() : null;  // Andy Dec 24: right-click any warp marker > delete them all
-  if (dAll) one.push(dAll, null);
+  { const th = wkAny >= 0 && typeof thinWarpItem === 'function' ? thinWarpItem() : null; if (th) one.push(th); }  // Andy's card 01:51 Dec 26
+  if (dAll) one.push(dAll);
+  if (one.length && one[one.length - 1]) one.push(null);
   showCtx([...one, [sw(LABC.drop) + 'Set Bar 1' + whereOne, () => tTake({ k: 'drop', t: tOne })], [sw(LABC.intro) + 'Set the Intro here' + (e.altKey ? ' (exactly, no snap)' : ' (on the nearest beat or &)'), () => tTake({ k: 'intro', t: tIntro, exact: e.altKey })]].concat(S.warp && partsNow().length ? [null, ...partMenuItems(xToBeat(e.clientX))].filter((x, j, a) => x || (j && a[j - 1])) : []), e);  // the parts band went: its menu lives on the waveform (Andy 05:33 Dec 15)
 }, true);

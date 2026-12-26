@@ -8,6 +8,7 @@ PORT=8771
 node "$HERE/status.test.js" >/dev/null || { echo "FAIL  song status rules (node tools/ui_smoke/status.test.js)"; exit 1; }
 node "$HERE/maingo.unit.js" >/dev/null || { echo "FAIL  main button rules (node tools/ui_smoke/maingo.unit.js)"; exit 1; }
 node "$HERE/indexes.unit.js" >/dev/null || { echo "FAIL  search/sort lookups (node tools/ui_smoke/indexes.unit.js)"; exit 1; }
+node "$HERE/thin.unit.js" >/dev/null || { echo "FAIL  fewest warp markers (node tools/ui_smoke/thin.unit.js)"; exit 1; }
 if [ "${1:-}" = "--rebuild" ] || [ ! -f "$BASE" ]; then rm -rf "$SB"; mkdir -p "$SB"; python3 "$HERE/make_sandbox.py" >/dev/null || exit 1; tar czf "$BASE" -C "$(dirname "$SB")" "$(basename "$SB")"; fi
 pkill -f sandbox_server.py 2>/dev/null; sleep 0.5; rm -rf "$SB"; tar xzf "$BASE" -C "$(dirname "$SB")"
 ( export STEMAPP_ROOT="$SB/Music Stems" STEMAPP_STATE="$SB/state" STEMAPP_HOME="$SB/Stem App" STEMAPP_NOTEBOOKS="$SB/nb" STEMAPP_SINGERS=off STEMAPP_PORT=$PORT
@@ -31,6 +32,7 @@ pkill -f sandbox_server.py; sleep 0.5; rm -rf "$SB"; tar xzf "$BASE" -C "$(dirna
   cd "$HERE/../../app" && exec python3 "$HERE/sandbox_server.py" > "$SB/server.log" 2>&1 ) &
 for i in $(seq 40); do curl -s -o /dev/null "localhost:$PORT/" && break; sleep 0.5; done
 node "$HERE/scandone.test.js" "http://localhost:$PORT/" "${SHOTS:-$SB/shots}" || rc=1  # test songs open with Scan's work done (Andy 2026-12-21)
+node "$HERE/thin.test.js" "http://localhost:$PORT/" "${SHOTS:-$SB/shots}" || rc=1  # Q and Regrid use only the warp markers needed (Andy 2026-12-26)
 node "$HERE/hand.test.js" "http://localhost:$PORT/" || rc=1  # warp a song by hand, tempo from his markers (Andy 2026-12-20)
 node "$HERE/nudge.test.js" "http://localhost:$PORT/" "${SHOTS:-$SB/shots}" || rc=1  # drag the tempo box 1 BPM at a time, Bar 1 held (Andy 2026-12-24)
 node "$HERE/allright.test.js" "http://localhost:$PORT/" || rc=1  # Cmd+Enter = Scan right on the rest of a test song (Andy Dec 24)

@@ -11,10 +11,10 @@ const URL = process.argv[2] || 'http://localhost:8771/', SHOTS = process.argv[3]
   if (await p.evaluate(() => S.panel === 'tests')) { await p.click('#rpgo'); await p.waitForTimeout(5000); }
   await p.waitForFunction(() => S.hand && S.hand.scan, null, { timeout: 15000 }).catch(() => {});
   const s = await p.evaluate(() => { const sg = S.info && S.info.suggested; const b1 = (S.warp.find((m) => m[0] === 0) || [])[1];
-    return { test: inTestRun(S.song), on: handOn(), bpm: S.hand && S.hand.bpm, guess: S.hand && S.hand.guess, warpOff: S.warpOff, mine: handMine(S.warp).length, b1, sg: sg && sg.t, q: (rlQ() || {}).k, dirty: S.dirty }; });
+    return { test: inTestRun(S.song), on: handOn(), bpm: S.hand && S.hand.bpm, guess: S.hand && S.hand.guess, warpOff: S.warpOff, mine: handMine(S.warp).length, ticks: (S.handQ[S.song] || []).length, last: Math.max(...handMine(S.warp).map((m) => m[0])), end: beatAt(handDur()), b1, sg: sg && sg.t, q: (rlQ() || {}).k, dirty: S.dirty }; });
   ok('D1 a test song opens by hand with the grid at Scan\'s tempo, Warp on', s.test && s.on && s.bpm > 0 && s.bpm === s.guess && !s.warpOff, s);
   ok('D2 the 1 sits on Scan\'s guess (or the first sound when the song has none)', s.sg == null ? s.b1 != null : Math.abs(s.b1 - s.sg) < 0.002, s);
-  ok('D3 the whole song is warped by Q (markers on its hits)', s.mine > 8, s);
+  ok('D3 the whole song is warped by Q, with only the markers it needs, up to its last beat (Andy Dec 26)', s.mine >= 2 && s.ticks === s.mine - 1 && s.last > s.end - 8, s);
   ok('D4 Next would save it as his answer (unchanged = Scan right)', s.dirty, s);
   if (SHOTS) await p.screenshot({ path: `${SHOTS}/scandone-opens.png` });
   // Andy's grill Dec 21 09:27: Scan's unsure bars get an orange flag; Enter jumps to each, then Enter is Next again
