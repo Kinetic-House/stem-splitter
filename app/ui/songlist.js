@@ -249,15 +249,32 @@ const slPlayHtml = (rel, title) => rel ? `<button class="pvplay" data-pvplay="${
 const slSongHtml = (title, artist, tip) => `<span class="c-song" title="${esc(tip || [title, artist].filter(Boolean).join(' · '))}"><b>${esc(title || '')}</b>${artist ? `<span class="sart"> · ${esc(artist)}</span>` : ''}</span>`;
 // one whole row for Downloads and Exports (the Library builds its own in tray.js libRowHtml, same cells)
 function slRowHtml(o) {
-  return `<div class="lrow ${o.cls || ''} ${o.rel && typeof pvNow === 'function' && pvNow() === o.rel ? 'pvrow' : ''}" ${o.attrs || ''}${o.rel ? ` data-pvrow="${esc(o.rel)}"` : ''}><span class="pkmark" aria-hidden="true"></span>`
+  return `<div class="lrow ${o.cls || ''} ${o.rel && typeof pvNow === 'function' && pvNow() === o.rel ? 'pvrow' : ''} ${o.rel && slPicked(o.tab).has(o.rel) ? 'picked' : ''}" ${o.attrs || ''}${o.rel ? ` data-pvrow="${esc(o.rel)}"` : ''}><span class="pkmark" aria-hidden="true"></span>`
     + stCellHtml(o.tab, o.status, o.stTip, o.rel).replace('class="c-status ', `class="c-status ${o.stCls || ''} `)
     + `<span class="pvc">${o.play ? slPlayHtml(o.rel, o.title) : ''}</span>${slSongHtml(o.title, o.artist, o.songTip)}${slTagsHtml(o.d, o.rel)}`
     + `<span class="c-spare"></span><span class="c-date"${o.dateTip ? ` title="${esc(o.dateTip)}"` : ''}>${esc(finderDate(o.mtime))}</span></div>`; }
 function slCount() { return S.panel === 'downloads' ? ((S.dl || {}).rows || []).length || null : S.panel === 'export' ? S.xCount ?? null : null; }
 // the Library row of a song (Downloads and Exports read their tags from it)
 function libItem(rel) { if (S.libMapOf !== S.lib) { S.libMapOf = S.lib; S.libMap = Object.fromEntries((S.lib || []).map((d) => [d.rel, d])); } return rel ? (S.libMap || {})[rel] || null : null; }
+// Shift-click = every song from the last one clicked to this one, Cmd/Ctrl-click = add or remove one, like Finder (Andy Dec 26).
+// Downloads and Exports each keep their own picked songs; the count shows in the footer.
+function slPicked(tab) { return (S.slPick || (S.slPick = {}))[tab] || (S.slPick[tab] = new Set()); }
+function slPickFoot(tab) { const n = slPicked(tab).size; return n ? `<span class="slpick mut">${n.toLocaleString()} song${n === 1 ? '' : 's'} picked · <button class="xlink" data-slclear="${tab}">clear</button></span>` : ''; }
+function slPickInit(el, tab, rerender) {
+  el.addEventListener('mousedown', (e) => { if (e.shiftKey && e.target.closest('.lrow[data-pvrow]')) e.preventDefault(); }, true);
+  el.addEventListener('click', (e) => {
+    const c = e.target.closest('[data-slclear]'); if (c) { slPicked(tab).clear(); e.stopImmediatePropagation(); return rerender(); }
+    const r = e.target.closest('.lrow[data-pvrow]'); if (!r || !(e.shiftKey || e.metaKey || e.ctrlKey) || e.target.closest('input,button,.colgrip')) return;
+    e.stopImmediatePropagation(); e.preventDefault(); const rel = r.dataset.pvrow, pk = slPicked(tab), list = [...el.querySelectorAll('.lrow[data-pvrow]')].map((x) => x.dataset.pvrow);
+    if (e.shiftKey) { const a = list.indexOf(S.slAnchor && S.slAnchor[tab] || rel), b = list.indexOf(rel); for (let i = Math.min(a < 0 ? b : a, b); i <= Math.max(a < 0 ? b : a, b); i++) pk.add(list[i]); }
+    else { if (pk.has(rel)) pk.delete(rel); else pk.add(rel); (S.slAnchor || (S.slAnchor = {}))[tab] = rel; }
+    rerender(); }, true);
+  el.addEventListener('click', (e) => { const r = e.target.closest('.lrow[data-pvrow]'); if (r && !(e.shiftKey || e.metaKey || e.ctrlKey)) (S.slAnchor || (S.slAnchor = {}))[tab] = r.dataset.pvrow; }, true);
+  addEventListener('keydown', (e) => { if (e.key !== 'Escape' || e.defaultPrevented || S.panel !== tab || !slPicked(tab).size || document.querySelector('.modal.open') || e.target.matches('input,textarea,select')) return; slPicked(tab).clear(); rerender(); });
+}
 // Downloads and Exports: drag a heading edge to resize (the Library has its own in tray.js), click to sort
 function slViewInit(el, tab, rerender) {
+  slPickInit(el, tab, rerender);
   el.addEventListener('pointerdown', (e) => {
     const g = e.target.closest('.colgrip'); if (!g) return; e.preventDefault(); e.stopPropagation();
     const k = g.dataset.col, x0 = e.clientX, w0 = colW()[k], body = el.querySelector('.lbody');
