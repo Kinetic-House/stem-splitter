@@ -26,13 +26,14 @@ function hlLeft(r) { if (!r.start || !r.total || !r.done) return ''; const per =
   return m < 1 ? 'under a minute left' : m < 90 ? `about ${m} min left` : `about ${Math.round(m / 60)} h left`; }
 function hlBtnHtml(h) {
   const pct = h ? h.pct + '%' : '…', tip = h ? `Library health · ${hlNum(h.healthy)} of ${hlNum(h.total)} songs scanned with no problems` : 'Library health';
-  return `<span class="hlpct">${pct}</span>${hlNews(h) ? '<i class="hldot" aria-hidden="true"></i>' : ''}<span class="sr">${esc(tip)}</span>`;
+  const need = !!(h && (h.needs || []).length);  // green only when nothing waits on Andy (UI/UX Pro Max audit Dec 26, item 1)
+  return `<span class="hlpct${need ? ' need' : ''}">${pct}</span>${hlNews(h) ? '<i class="hldot" aria-hidden="true"></i>' : ''}<span class="sr">${esc(tip)}</span>`;
 }
 function hlRow(r, cls = '') { return `<button class="hlrow ${cls}" data-hltab="${esc(r.tab)}" data-hlst="${esc(r.status)}" title="Show these songs on ${r.tab === 'home' ? 'the Library' : r.tab === 'downloads' ? 'Downloads' : 'Exports'}"><span>${esc(r.label)}</span><b>${hlNum(r.n)}</b></button>`; }
 function hlPanelHtml(h) {
   if (S.hlView === 'lab') return hlLabHtml();
   if (!h) return '<div class="hlmut">Loading…</div>';
-  const out = [`<div class="hlbig"><span>${hlNum(h.healthy)}</span> songs scanned</div><div class="hlmut">${h.pct}% of ${hlNum(h.total)} songs</div>`];
+  const out = [`<div class="hlbig${(h.needs || []).length ? ' need' : ''}"><span>${hlNum(h.healthy)}</span> songs scanned</div><div class="hlmut">${h.pct}% of ${hlNum(h.total)} songs</div>`];
   if ((h.needs || []).length) out.push('<div class="hls">Needs you</div>' + h.needs.map((r) => hlRow(r, r.look === 'bad' ? 'prob bad' : 'prob')).join(''));
   out.push(hlLabBtn());
   out.push('<div class="hls">Running now</div>' + ((h.running || []).length ? h.running.map((r) => {
@@ -111,6 +112,8 @@ function hlInit() {
   for (const el of [b, p]) { el.addEventListener('mouseenter', () => { if (!hlOpen()) hovAt = Date.now(); hlShow(); }); el.addEventListener('mouseleave', () => hlHide()); }
   b.addEventListener('click', () => (hlOpen() && Date.now() - hovAt > 1500 ? hlHide(true) : hlShow()));  // a click (or the keyboard) opens it too; a later click closes it
   b.addEventListener('focus', hlShow);
+  // opened from the keyboard, it closes once the keyboard moves on (UI/UX Pro Max audit Dec 26, item 2); a click on the pop-up's blank space keeps it
+  for (const el of [b, p]) el.addEventListener('focusout', (e) => { const t = e.relatedTarget; if (t && (b.contains(t) || p.contains(t))) return; if (b.matches(':hover') || p.matches(':hover') || (S.hlView === 'lab' && hlBusy())) return; hlHide(true); });
   p.addEventListener('click', async (e) => { const s = e.target.closest('[data-hlstop]'); if (!s) return; e.stopPropagation();  // the ✕ stops that job (Andy 14:57)
     s.replaceWith(Object.assign(document.createElement('span'), { className: 'hlmut', textContent: 'Stopping…' }));
     try { const r = await api('/api/jobs/stop', { id: s.dataset.hlstop }); if (!r.ok) status(r.why || 'Nothing to stop', 4000); } catch (x) { status(x.message, 4000); }

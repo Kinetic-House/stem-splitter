@@ -328,7 +328,7 @@ Andy asked for the strip above the waveform to be more minimal, combining Live's
 
 - **One thin strip, 32px** (20px controls with 6px above and below), panel grey, like Live's clip title bar. Song name on the left (not the file name), nothing in grey after it.
 - **Scan's guessed part names** on the parts bar use the same thin black words (`--part-ink` #111, 12px, weight 400) as Andy's own parts; only the thin left and right edges and no fill say it is a guess (Andy 05:39).
-- **Song title only** on the left (no artist; the full name is in the tooltip). The bar count between the transport and key is a fixed 84px cell showing numbers only (1.2, or 1.2 of 4 inside a picked part), blank when stopped, so changing numbers never move the controls (Andy 05:33).
+- **Song title only** on the left (no artist; the full name is in the tooltip). The bar count between the transport and key is a fixed 112px cell ("1.2 bars", or "1.2 of 4 bars" inside a picked part; numbers only until Andy's card Dec 26), blank when stopped, so changing numbers never move the controls (Andy 05:33).
 - **Controls in the middle**, like the Sample and Envelopes tabs in Live's clip title: sound and click, play and stop, then key, tempo and feel.
 - **Live toolbar cells (Andy 05:40, from his Live 13 transport screenshot):** the strip is `--tool-strip` #363636, each group is lighter cells (`--tool-cell` #464646, hover `--tool-cell-hover`), play and stop have no box. Was: dark cells (old `--tool-cell`) 1px apart, rounded only on the group's outer corners, no outlines. Play turns Live's green (`--play-on` #00cc82) while playing.
 - **Tempo and feel are two boxes** (Andy picked these over the one tempo + feel grid). Tempo shows two decimals like Live (100.00) and opens a short plain list: half, as is, double. Feel opens Straight, Shuffle, Triplet and Live tempo. Lists are Live's plain dark menu, with the current pick in `--picked` blue-grey. A pick is still tried on first: Set keeps it, Revert goes back.
@@ -686,3 +686,17 @@ All in `app/ui/search.js`; looks in `app.css` "search chips + Filters". Pictures
   `--grey-400` at the right), a 1px `--gap` line, right column 190px x 208px (8 rows) of tags with counts, scrolling inside.
 - The same box shows the "#" tag suggestions (`.suggest`, 260px wide, tag left, group · count right).
 
+
+## 39. UI/UX Pro Max audit picks (Andy, Dec 26 2026: "Do 1-11")
+
+Report: `audits/uiux-pro-max-audit-2026-12-26.md` in the project files.
+
+- **Health %:** green only when nothing needs you; plain light grey while the slide-out lists anything under Needs you. Opened from the keyboard, the slide-out closes when the keyboard moves on. Its headings are `--text-quiet`.
+- **Tab key walks the window in screen order:** tabs, top bar, song list, fold + Set, song bar, pads, waveform, footer (`TAB_AREAS` in shell.js). The volume and metronome sliders are not Tab stops; ↑/↓ on their buttons changes the level.
+- **Keyboard ring on the search box and waveform** only after Tab (`body.kbd`, cleared by the mouse), so a click or Space never draws it; the waveform's ring sits inside its edge.
+- **Downloads and Exports hide a tag column that's empty for every song** in the list, as the Library does.
+- **An empty Exports tab** says it once at the top; the rack and waveform below stay blank.
+- **24 px** row play buttons, Filters and Set (section 12's rule).
+- **A line above "Delete … from everywhere"** in the song right-click menu.
+- **Dates** (Andy's card, Dec 26, replacing Dec 24's "never Today / Yesterday"): "Today 5:06 PM", "Yesterday 5:06 PM", "Dec 24 5:06 PM", the year only for another year. One look everywhere (`fmtDate`, `fmtDateCol` in core.js).
+- **Bar count says "bars"** (Andy's card, Dec 26): "4 bars", "1.2 of 4 bars", in a 112px cell.

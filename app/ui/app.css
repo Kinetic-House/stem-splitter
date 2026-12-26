@@ -1561,3 +1561,14 @@ body.shell #statusmsg:not(:empty)+#jobline:not(:empty){border-left:0;padding-lef
 #settings{height:min(680px,90vh)}
 /* Audit pick 13 (Dec 25): the three tab icons show the same white keyboard ring as every other control */
 .rptabs button:focus-visible{outline:2px solid var(--grey-0);outline-offset:-2px}
+/* UI/UX Pro Max audit, Dec 26 (Andy "Do 1-11"; audits/uiux-pro-max-audit-2026-12-26.md) */
+#hlbtn .hlpct.need,#hlpanel .hlbig.need{color:var(--text)}  /* 1: green only when nothing needs you */
+#hlpanel .hls,#hlpanel .hlnone{color:var(--text-quiet)}  /* 11: readable headings in the health pop-up (was 2.7:1) */
+body.kbd #tleft #lsearch:focus-within{outline:2px solid var(--grey-0);outline-offset:1px}  /* 4: the white ring, from the keyboard only */
+body.kbd #wavewrap>#cv:focus-visible{outline:2px solid var(--grey-0);outline-offset:-2px}  /* 4: inside the waveform's edge, so it never peeks out (Andy Dec 18) */
+.lbody.h-bpm .c-bpm,.lbody.h-key .c-key{display:none}  /* 5: Downloads/Exports hide empty BPM and Key too */
+body.xempty #rpbot,body.xempty #track>.empty{visibility:hidden}  /* 6: an empty Exports tab says it once */
+.hnote.xvempty{color:var(--text-quiet)}
+.lrow .pvplay,.lrow:not(:hover):not(.cur):not(.pvrow) .pvplay{width:24px;height:24px}  /* 7: row play buttons back to 24 px (Dec 17 tidy) */
+#lsearch #lsf{width:24px;height:24px}#songbar #lockbtn,#rksong #lockbtn,body.padsfold #songbar #lockbtn{height:24px}  /* 7: Filters and Set */
+#songbar #sbmid #barctr{width:112px;min-width:112px}  /* 10: room for "12.3 of 16 bars" (Andy's card Dec 26) */

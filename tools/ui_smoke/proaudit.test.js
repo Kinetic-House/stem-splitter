@@ -1,0 +1,43 @@
+// UI/UX Pro Max audit picks (Andy Dec 26, "Do 1-11"; DESIGN.md §39). Needs seed_downloads.py (a Downloads song waits on Andy).
+// Usage: node tools/ui_smoke/proaudit.test.js http://localhost:8771/ [shots dir]
+const { chromium } = require('playwright');
+const URL = process.argv[2] || 'http://localhost:8771/', SHOTS = process.argv[3] || '';
+(async () => { const b = await chromium.launch(), p = await (await b.newContext({ viewport: { width: +(process.env.VW || 1440), height: +(process.env.VH || 780) }, deviceScaleFactor: SHOTS ? 2 : 1 })).newPage();
+  const errs = []; p.on('pageerror', (e) => errs.push(e.message));
+  let pass = 0, fail = 0; const ok = (n, c, x) => { if (c) pass++; else fail++; console.log((c ? 'ok   ' : 'FAIL ') + n + (c ? '' : '  ' + JSON.stringify(x))); };
+  await p.goto(URL); await p.evaluate(() => localStorage.clear()); await p.reload(); await p.waitForTimeout(3500);
+  const pct = await p.evaluate(() => ({ need: (S.health.needs || []).length, cls: $('#hlbtn .hlpct').className, col: getComputedStyle($('#hlbtn .hlpct')).color }));
+  ok('A1 the health % is not green while something needs Andy', pct.need > 0 && /need/.test(pct.cls) && pct.col === 'rgb(211, 211, 211)', pct);
+  await p.click('.c-song >> nth=0'); await p.waitForTimeout(1500);
+  await p.focus('#hlbtn'); await p.waitForTimeout(300); const o1 = await p.$eval('#hlpanel', (e) => !e.hidden);
+  await p.keyboard.press('Tab'); await p.waitForTimeout(100); const o2 = await p.$eval('#hlpanel', (e) => !e.hidden);
+  ok('A2 opened from the keyboard, the health pop-up closes when the keyboard moves on', o1 && !o2, { o1, o2 });
+  await p.focus('.rptabs [data-rp="export"]'); const seq = [];
+  for (let i = 0; i < 24; i++) { await p.keyboard.press('Tab'); seq.push(await p.evaluate(() => { const e = document.activeElement; return e === document.body ? 'BODY' : e.id || e.className.split(' ')[0] || e.tagName; })); }
+  const at = (id) => seq.indexOf(id);
+  ok('A3 Tab walks tabs > search > list > fold + Set > song bar > waveform, never into nothing', at('lsq') === 0 && at('lsq') < at('rppref') && at('rppref') < at('pvplay') && at('pvplay') < at('padsfold') && at('lockbtn') < at('volbtn') && at('tagsbtn') < at('cv') && !seq.includes('BODY'), seq);
+  await p.focus('#volbtn'); const v0 = await p.evaluate(() => S.pvVol); await p.keyboard.press('ArrowDown'); const v1 = await p.evaluate(() => S.pvVol); await p.keyboard.press('ArrowUp');
+  ok('A4 the down arrow on the volume button turns it down 5', v1 === Math.max(0, v0 - 5), { v0, v1 });
+  await p.focus('#tagsbtn'); await p.keyboard.press('Tab'); const ring = await p.evaluate(() => [document.activeElement.id, getComputedStyle(document.activeElement).outlineWidth]);
+  await p.mouse.click(700, 600); const ring2 = await p.evaluate(() => getComputedStyle($('#cv')).outlineStyle);
+  ok('A5 the waveform shows the white ring after Tab, never after a click', ring[0] === 'cv' && ring[1] === '2px' && ring2 === 'none', { ring, ring2 });
+  const sz = await p.evaluate(() => ['.lrow .pvplay', '#lsf', '#lockbtn'].map((s) => { const r = $(s).getBoundingClientRect(); return Math.min(r.width, r.height); }));
+  ok('A6 row play, Filters and Set are at least 24 px', sz.every((x) => x >= 24), sz);
+  await p.click('.c-song >> nth=2', { button: 'right' }); await p.waitForTimeout(300);
+  const menu = await p.$eval('#ctx', (e) => [...e.children].map((c) => c.tagName === 'HR' ? '-' : c.textContent.trim().split(' ')[0]).join(' '));
+  ok('A7 a line sits above Delete in the song menu', /- Delete$/.test(menu), menu); await p.keyboard.press('Escape');
+  const dt = await p.evaluate(() => [fmtDate(Date.now()), fmtDate(Date.now() - 864e5), fmtDate(new Date(2020, 0, 5, 17, 6)), $('.lrow:not(.lhead) .c-date').textContent]);
+  ok('A8 dates read Today / Yesterday / Jan 5, 2020 (Andy\'s card Dec 26)', /^Today \d/.test(dt[0]) && /^Yesterday \d/.test(dt[1]) && dt[2] === 'Jan 5, 2020 5:06 PM' && /^Today\s/.test(dt[3]), dt);
+  const bars = await p.evaluate(() => { S.selPart = 1; S.sel = 'part'; barCounter(); return $('#barctr').textContent; });
+  ok('A9 the bar count says bars', / bars?$/.test(bars), bars);
+  const tabs = await p.$$('.rptabs [data-rp]'); await tabs[0].click(); await p.waitForTimeout(1500);
+  const hd = await p.evaluate(() => [...document.querySelectorAll('.lhead')].filter((e) => e.offsetParent).flatMap((e) => [...e.children].filter((c) => getComputedStyle(c).display !== 'none').map((c) => c.textContent.trim()).filter(Boolean)));
+  ok('A10 Downloads hides the columns no song fills yet', !hd.some((h) => /^(BPM|Key|Chords|Drums)/i.test(h)) && hd.some((h) => /Genre/i.test(h)), hd);
+  if (SHOTS) await p.screenshot({ path: SHOTS + '/proaudit-downloads.png' });
+  await tabs[2].click(); await p.waitForTimeout(1500);
+  const xe = await p.evaluate(() => ({ cls: document.body.classList.contains('xempty'), rack: getComputedStyle($('#rpbot')).visibility }));
+  ok('A11 an empty Exports tab says it once: rack and waveform below stay blank', xe.cls && xe.rack === 'hidden', xe);
+  await tabs[1].click(); await p.waitForTimeout(1000);
+  ok('A12 back on the Library the rack shows again', await p.evaluate(() => !document.body.classList.contains('xempty')));
+  ok('A13 no page errors', !errs.length, errs);
+  console.log(`${pass}/${pass + fail} audit-pick checks passed`); await b.close(); process.exit(fail ? 1 : 0); })();

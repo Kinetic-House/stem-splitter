@@ -75,5 +75,6 @@ node "$HERE/health.test.js" "http://localhost:$PORT/" "${SHOTS:-$SB/shots}" || r
 node "$HERE/downloads.test.js" "http://localhost:$PORT/" "${SHOTS:-$SB/shots}" || rc=1
 node "$HERE/maingo.test.js" "http://localhost:$PORT/" "${SHOTS:-$SB/shots}" || rc=1  # the main button, top right on every tab (Andy 2026-12-24)
 node "$HERE/statuslook.test.js" "http://localhost:$PORT/" "${SHOTS:-$SB/shots}" || rc=1  # one look per status word, tab dots, Needs you (Andy 2026-12-24; sets a song, so last here)
+node "$HERE/proaudit.test.js" "http://localhost:$PORT/" "${SHOTS:-$SB/shots}" || rc=1  # UI/UX Pro Max audit picks (Andy Dec 26)
 node "$HERE/bugscan.test.js" "http://localhost:$PORT/" "${SHOTS:-$SB/shots}" || rc=1  # bug scan Dec 24 evening: name click, hints, a big Rescan asks first
 pkill -f sandbox_server.py; exit $rc

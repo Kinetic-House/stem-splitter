@@ -4,15 +4,19 @@
 const whenReady = (fn) => (document.readyState === 'loading' ? addEventListener('DOMContentLoaded', fn) : setTimeout(fn, 0));
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-// Andy Dec 24: ONE date look everywhere, "Dec 23, 2026 at 8:05 PM" (never Today / Yesterday / "5 min ago"). Takes ms, a Date or a date string.
+// One date look everywhere (Andy Dec 24), made shorter by his card Dec 26 (UI/UX Pro Max audit item 9, replacing "never
+// Today / Yesterday"): "Today 5:06 PM", "Yesterday 5:06 PM", "Dec 24 5:06 PM", and the year only for another year
+// ("Dec 24, 2025 5:06 PM"). Takes ms, a Date or a date string.
+function fmtDay(t) { const now = new Date(), d0 = new Date(now.getFullYear(), now.getMonth(), now.getDate()), dt = new Date(t.getFullYear(), t.getMonth(), t.getDate()), n = Math.round((d0 - dt) / 864e5);
+  return n === 0 ? 'Today' : n === 1 ? 'Yesterday' : t.getFullYear() === now.getFullYear() ? FD_MD.format(t) : FD_DAY.format(t); }
 function fmtDate(x) { const t = x instanceof Date ? x : new Date(x); if (isNaN(t)) return '';
-  return `${FD_DAY.format(t)} at ${FD_TIME.format(t)}`; }
-// Date column (Library/Downloads/Exports rows): same words as fmtDate, but day and hour padded with figure spaces (same width as a digit) so every row lines up
+  return `${fmtDay(t)} ${FD_TIME.format(t)}`; }
+// Date column (Library/Downloads/Exports rows): same words, the hour padded with a figure space (a digit's width) so the times line up
 function fmtDateCol(x) { const t = x instanceof Date ? x : new Date(x); if (isNaN(t)) return '';
-  const pad = (s, n) => s.padStart(n, '\u2007'); return `${FD_DAY.format(t).replace(/^(\w+) (\d+),/, (_, m, d) => `${m} ${pad(d, 2)},`)} at ${pad(FD_TIME.format(t), 8)}`; }
+  return `${fmtDay(t)} ${FD_TIME.format(t).padStart(8, '\u2007')}`; }
 // one formatter each, made once: toLocale…String with options builds a new one per call (0.13 ms, half of drawing a
 // Library row; Dec 24 "make sure the library can be scrolled through to the bottom smoothly")
-const FD_DAY = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric' }), FD_TIME = new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit' });
+const FD_DAY = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric' }), FD_MD = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' }), FD_TIME = new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit' });
 // Andy 06:33 Dec 16: while something saves, the waveform greys out (clicks blocked) and says what's saving; a failure shows briefly
 const SAVING = [];
 function savingSet() { busyPaint(); const ww = document.getElementById('wavewrap'); if (!ww) return; let o = document.getElementById('saveov');

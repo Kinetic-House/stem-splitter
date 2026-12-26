@@ -225,8 +225,8 @@ const api = (p, path, body) => p.evaluate(([path, body]) => fetch(path, { method
     S.selRange = [x, x + bl * 4]; barCounter(); const inHl = c(); S.playing = false; S.playBeat = null;
     S.selRange = was[0]; S.sel = was[1]; draw(); return { tag, idle, hl, run, inHl, bl, tip: !!document.querySelector('#dragctr') }; });
   ok('L1 no bar.beat tag on the play line and no mouse tip; stopped with nothing picked the counter is empty', !rd.skip && !rd.tag && !rd.tip && rd.idle === '', rd);
-  ok('L4 playing counts how far since the line ("1.2"), inside a 4-bar highlight "1.2 of 4" (numbers only, Andy 2026-12-17)', !rd.skip && (rd.bl !== 4 || (rd.run === '1.2' && rd.inHl === '1.2 of 4')), rd);
-  ok('L3 a highlight of 2 bars and 1 beat reads "2.1" in the toolbar', !rd.skip && rd.hl === (rd.bl === 4 ? '2.1' : rd.hl), rd);
+  ok('L4 playing counts how far since the line ("1.2 bars"), inside a 4-bar highlight "1.2 of 4 bars" (Andy\'s card 2026-12-26, was numbers only)', !rd.skip && (rd.bl !== 4 || (rd.run === '1.2 bars' && rd.inHl === '1.2 of 4 bars')), rd);
+  ok('L3 a highlight of 2 bars and 1 beat reads "2.1 bars" in the toolbar', !rd.skip && rd.hl === (rd.bl === 4 ? '2.1 bars' : rd.hl), rd);
   const ln = await p.evaluate(async () => { const bx = document.querySelector('#wavewrap>#rlhint.bubble'), cv = document.querySelector('#cv'); if (!bx || !cv) return { skip: 1 };
     stop(); const L = bx.offsetLeft - cv.offsetLeft, W = cv.clientWidth; S.cursor = S.p0 + S.span * ((L + 80) / W); draw(); await new Promise((r) => setTimeout(r, 100));
     return { L: bx.offsetLeft - cv.offsetLeft, x: beatToX(S.cursor, W) }; });
