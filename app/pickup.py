@@ -9,7 +9,7 @@ guess (songformer.to_parts: no part before Bar 1) and warping by hand (app/ui/ha
 these numbers from the page, server.py injects PICKUP). The short pickup on the "and" just before Bar 1
 (engine.find_pickup, the Pickup marker) is a different thing and keeps its own numbers.
 
-    is_pickup(lead_beats, bar=4)   # True for 0 < lead <= 2 bars + half a beat
+    is_pickup(lead_beats, bar=4)   # True for 0 < lead <= 1 bar + half a beat (Andy Dec 26: longer = Intro)
     longest(bar=4)                 # that limit in beats
     lead_beats(first_t, bar1_t, beats, spb=None)   # how long the music before Bar 1 is, in ITS OWN beats
 
@@ -22,14 +22,14 @@ from __future__ import annotations
 
 import numpy as np
 
-BARS = 2          # Andy's card 09:38 Dec 21
+BARS = 1          # Andy 02:28 UTC Dec 26: "any music before bar 1 longer than 4 beats is treated as intro" (was 2 bars, card 09:38 Dec 21)
 SLACK = 0.5       # beats: Andy's card Dec 22, a 2-bar pickup may start on the "and" before
 LEAD_STEMS = ("drm", "ton", "vox")  # warping by hand: the hits of the first stem with MIN_HITS before Bar 1
 MIN_HITS = 3      # 1-2 stray drum hits (Heartbreaker 7.62 s) don't beat a sung pickup
 
 
 def bars() -> float:
-    """Settings › Parts › "Pickup up to" (default 2 bars)."""
+    """Settings › Bar 1 guess › "Pickup up to" (default 1 bar, Andy Dec 26)."""
     try:
         import stepset
         return float(stepset.val("pickupBars", float(BARS)))

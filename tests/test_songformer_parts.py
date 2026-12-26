@@ -25,11 +25,17 @@ def test_far_from_a_one_is_unsure():
 
 
 def test_short_lead_in_is_a_pickup():
-    # 1.5 bars before Bar 1: no part, the verse playing across Bar 1 starts on it
+    # 3 beats before Bar 1: no part, the verse playing across Bar 1 starts on it
+    ps = SF.to_parts([(8.5, 10.3, "intro"), (10.3, 30, "verse"), (30, 50, "chorus")], BEAT)
+    assert names(ps) == [(0.0, "Verse"), (40.0, "Chorus")]
+    ps = SF.to_parts([(8.6, 30, "verse"), (30, 50, "chorus")], BEAT)
+    assert names(ps) == [(0.0, "Verse"), (40.0, "Chorus")]
+
+
+def test_lead_in_over_four_beats_is_an_intro():
+    # Andy 02:28 UTC Dec 26: music before Bar 1 longer than 4 beats is an Intro (1.5 bars here; was a pickup up to 2 bars)
     ps = SF.to_parts([(7.0, 10.3, "intro"), (10.3, 30, "verse"), (30, 50, "chorus")], BEAT)
-    assert names(ps) == [(0.0, "Verse"), (40.0, "Chorus")]
-    ps = SF.to_parts([(7.0, 30, "verse"), (30, 50, "chorus")], BEAT)
-    assert names(ps) == [(0.0, "Verse"), (40.0, "Chorus")]
+    assert names(ps) == [(-4.0, "Intro"), (0.0, "Verse"), (40.0, "Chorus")]
 
 
 def test_long_lead_in_is_an_intro_on_the_first_one():
