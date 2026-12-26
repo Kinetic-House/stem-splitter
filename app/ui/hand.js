@@ -324,8 +324,14 @@ function warpNow() {  // the Warp button: Q's markers come off and the whole son
   if (isLocked()) return toast(VER_MSG, 3000, VER_TIP); if (!S.warp) return;
   if (handOn()) return handRegrid(false);
   quantizeWhole('beat'); }
+function warpCounts() {  // Andy 20:21 Dec 26 "can the options also show how many warp markers we would add": what each way would add from Bar 1, nothing changed
+  if (!S.warp || !handDur()) return {}; const was = S.warp, out = {};
+  try { if (handOn()) S.warp = S.warp.filter((m) => m[0] === 0 || (!handThin(m) && !handEdge(m)));  // as Warp starts: Q's ticks off, his own markers stay
+    for (const [k, v] of Object.entries(WARP_MODES)) out[k] = quantize('beat', [0, beatAt(handDur()) - 0.01], true, true, { avg: v.avg }); } catch (x) { /* menu shows no counts */ }
+  S.warp = was; return out; }
 function warpMenu(e) {
-  const cur = warpMode(), items = [['Warp the whole song', null]].concat(Object.entries(WARP_MODES).map(([k, v]) => [`${ic(k === cur ? 'dot' : 'circle', 12)} ${v.name}<span class="mut" style="display:block;margin-left:18px;font-size:11px">${v.tip}</span>`,
+  const cnt = warpCounts(), num = (k) => cnt[k] == null ? '' : ` <span class="mut">· ${cnt[k]} marker${cnt[k] === 1 ? '' : 's'}</span>`;
+  const cur = warpMode(), items = [['Warp the whole song', null]].concat(Object.entries(WARP_MODES).map(([k, v]) => [`${ic(k === cur ? 'dot' : 'circle', 12)} ${v.name}${num(k)}<span class="mut" style="display:block;margin-left:18px;font-size:11px">${v.tip}</span>`,
     () => { try { localStorage.setItem('stemapp.warpMode', k); } catch (x) { /* kept for this visit */ } updateHdr(); warpNow(); }]));
   showCtx(items, e); }
 function thinSmooth(pts, canGo, avg) {
@@ -359,11 +365,12 @@ function thinMarks(list, cand, tolMs, avg) {
   if (run.length) { const z = run[run.length - 1]; keep.add(z); if (last) dp([last, ...run]); else { keep.add(run[0]); dp(run); } }
   return pts.filter((m) => keep.has(m));
 }
-function quantize(kind, range, quiet, thin) { handWarpOn();  // quiet: part of another step (one ⌘Z, its own toast); thin: only the markers needed (Q, Regrid)
-  const sr = range || S.selRange; if (!S.warp || !sr || !(sr[1] - sr[0] > 0.01)) return toast('Highlight a stretch first', 3000, 'Then right-click it > Quantize, or press Q for the whole song.');
+function quantize(kind, range, quiet, thin, dry) { if (!dry) handWarpOn();  // dry {avg}: only count the markers it would add (Warp ▾)  // quiet: part of another step (one ⌘Z, its own toast); thin: only the markers needed (Q, Regrid)
+  const sr = range || S.selRange; if (dry && (!S.warp || !sr || (handOn() && !S.hand.bpm))) return 0;
+  if (!S.warp || !sr || !(sr[1] - sr[0] > 0.01)) return toast('Highlight a stretch first', 3000, 'Then right-click it > Quantize, or press Q for the whole song.');
   if (handOn() && !S.hand.bpm) return toast('Tap the tempo first (T)', 3000, 'Quantize pulls hits onto your grid, so it needs your tempo.');
-  S.quantLast = kind; const g = quantStep(kind), win = 0.25 * 60 / handGridBpm(), hits = quantHits();
-  if (!hits.length) return toast('No hits heard in this song yet.');
+  if (!dry) S.quantLast = kind; const g = quantStep(kind), win = 0.25 * 60 / handGridBpm(), hits = quantHits();
+  if (!hits.length) return dry ? 0 : toast('No hits heard in this song yet.');
   const mine = handMine(S.warp), keep = mine.map((m) => m[0]), add = [];
   // Andy 05:17 Dec 21 "make drum fills not get warped and land on the original song's down beat": no markers inside a fill
   // (Scan's guesses and his), so it plays as the drummer played it; the 1 after it is pinned to the grid like any beat
@@ -408,9 +415,9 @@ function quantize(kind, range, quiet, thin) { handWarpOn();  // quiet: part of a
   // in order on both sides (beats and seconds), so no stretch runs backwards; a new marker crossing one of his loses
   const all = mine.map((m) => [m[0], m[1], 1]).concat(add.map((m) => [m[0], m[1], 0])).sort((p, q) => p[0] - q[0]), out = [];
   for (const m of all) { const prev = out[out.length - 1]; if (prev && m[1] <= prev[1] + 0.01) { if (m[2] && !prev[2]) out.pop(); else continue; } out.push(m); }
-  const dense = out.filter((m) => !m[2]).length, outT = thin ? thinMarks(out, (m) => !m[2], null, warpAvg()) : out;
+  const dense = out.filter((m) => !m[2]).length, outT = thin ? thinMarks(out, (m) => !m[2], null, dry ? dry.avg : warpAvg()) : out;
   if (thin) { out.length = 0; out.push(...outT); }
-  const n = out.filter((m) => !m[2]).length;
+  const n = out.filter((m) => !m[2]).length; if (dry) return n;
   if (!n) return quiet ? 0 : toast(`${HQUANT[kind]}: nothing to add`, 3000, 'No hit sits within a 16th of a beat there, or your markers already cover it.');
   if (!quiet) partUndo(); S.warp = out.map((m) => [m[0], m[1]]); if (handOn()) { handFix(); const q = handQSet(); out.forEach((m) => { if (!m[2]) q.add(m[1]); }); handQKeep(q); }
   S.edit.markers = true; S.dirty = true; if (quiet) return n; buildTrack(); draw(); updateHdr();
