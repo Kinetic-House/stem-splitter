@@ -1102,7 +1102,7 @@ body.shell #statusmsg:not(:empty)+#jobline:not(:empty){border-left:1px solid var
 body.shell #songbar{z-index:var(--z-bar)}  /* above the ruler + slide-outs so the volume/metronome sliders and key list hang over them */
 #traycol{z-index:var(--z-panel)}  /* the floating Export tray */
 #undolist,#chglist,.pop,#ctx,#stembox .sset.open,#rlbatch,.lvpop,#cdmenu,#rkstem,#lvlist{z-index:var(--z-pop)}  /* menus and pop-ups */
-#renbox,#namerow,#rlskipm,#chordbox{z-index:var(--z-pop-2)}  /* opened from another pop-up */
+#renbox,#namerow,#rlskipm,#chordbox,#ctx.tmenu{z-index:var(--z-pop-2)}  /* the Lab's test menu opens over the health pop-up (Andy Dec 26) */  /* opened from another pop-up */
 #toast,.tq:hover::after,.tq:focus::after{z-index:var(--z-note)}  /* notes and hover tips */
 #overlay,#settings,#cdown,#leaveask,#rlpause{z-index:var(--z-window)}#tipbox{z-index:var(--z-window-tip)}  /* windows that grey the app out; Preferences' ⓘ tip sits on its window */
 /* Floating boxes (Andy 01:23 Dec 18): one soft shadow + one dark edge everywhere; one grey-out behind windows */
@@ -1307,7 +1307,7 @@ body[data-tab=downloads] #dlview{display:flex;flex-direction:column;flex:1 1 aut
 
 /* Andy's grill Dec 23 05:06-05:44: Downloads, Library and Exports are each ONE wide list (columns + a Status column);
    the left panel's list goes and the list runs across under the tabs, the same way the folded pads let the song run wide */
-body.wide:not(.xsetopen) #rptop .rpbody{display:none}
+body.wide:not(.xsetopen) #rpanel #rptop .rpbody{display:none}
 body.wide:not(.xsetopen) #lib{margin-left:calc(-1 * (var(--rpw, 420px) + var(--panel-gap)));z-index:2;background:var(--grey-800)}
 #xview{display:none}
 body[data-tab=export] #tray,body[data-tab=export] #traycol{display:none!important}
@@ -1572,3 +1572,12 @@ body.xempty #rpbot,body.xempty #track>.empty{visibility:hidden}  /* 6: an empty 
 .lrow .pvplay,.lrow:not(:hover):not(.cur):not(.pvrow) .pvplay{width:24px;height:24px}  /* 7: row play buttons back to 24 px (Dec 17 tidy) */
 #lsearch #lsf{width:24px;height:24px}#songbar #lockbtn,#rksong #lockbtn,body.padsfold #songbar #lockbtn{height:24px}  /* 7: Filters and Set */
 #songbar #sbmid #barctr{width:112px;min-width:112px}  /* 10: room for "12.3 of 16 bars" (Andy's card Dec 26) */
+/* Check inside the health pop-up (Andy's grill Dec 26, DESIGN.md §36): it stays open while he checks, wider, no song name
+   line and no progress bar, so it ends above the waveform on his M1 screen; #rptop moved in keeps its own look */
+#hlpanel.check{width:430px;padding:0}
+#hlpanel.check #rptop{height:auto;max-height:none;background:none;border:0;margin:0;border-radius:0;overflow:visible}
+#hlpanel.check .scsong .schd,#hlpanel.check .scsong .scname,#hlpanel.check .tsmall .tbar{display:none}
+#hlpanel.check #rptop>.rpbody.tnew+.scsong{margin-top:0}
+#rptophome{flex:0 0 auto;background:var(--grey-800);border-bottom:1px solid var(--line-panel)}
+/* the Lab, simpler (Andy Dec 26): only the steps Check scores, his own songs as one quiet line */
+#hlpanel .tnew .tthen{margin-top:var(--sp-3);color:var(--text-faint)}

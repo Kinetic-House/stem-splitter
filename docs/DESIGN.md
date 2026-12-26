@@ -650,7 +650,18 @@ Pictures: `app-mockups/overview-2026-12-24/` in the project files.
   view: a wide list like the Library, the flask icon shows as a fourth tab while it's open) and the orange button says
   "Check next test song". **Back to Library health leaves the Lab** (and Check, if he is checking) and puts the list back
   where it was. While the Lab is in the pop-up it stays open over its own menus and boxes. The left panel has no Lab block
-  any more (it still shows the song's steps while checking); ⋯ has no Lab item. §27-§30's "Lab tab" means this pop-up.
+  any more; ⋯ has no Lab item. §27-§30's "Lab tab" means this pop-up.
+- **The Lab, simpler** (Andy's card, Dec 26 2026, thread "Move Check into the health slide-out"): "Lab", the test's name
+  (its menu, no black tip), a big "26 of 26 checked", "Scan right so far" with ONLY the steps Check has scored (Beats,
+  Bar 1 today; Intro/Parts/Drums come back once scored), then one quiet line "Then 4,710 of your songs to check". The
+  test menu (`#ctx.tmenu`) sits one layer above the pop-up (`--z-pop-2`).
+- **Check runs in this pop-up** (Andy's grill, Dec 26 2026, same thread). "Check next test song" opens Check here, top
+  right; it **stays open** until he stops or finishes (hover-out, clicks and Esc on the pop-up don't close it; Esc still
+  leaves Check as before). The left panel shows no Check (its `#rptop` moves into the pop-up whole, a `#rptophome`
+  stand-in keeps the panel's shape), and the song list runs full width (`body.wide` while checking). The box is
+  **430 px wide with no song name line and no progress bar** (the song bar has the name), so on his M1 window it ends
+  above the waveform even with all 7 tempo picks. Stop or finish: the panel goes home and the pop-up is the Lab again.
+  Pictures: `app-mockups/check-in-health-2026-12-26/`.
 - Jobs outside the app report into `Stem App/Logs/jobs.json` with `jobs.run(kind, label)` (app/jobs.py): catalog
   filing (tools/catalog_move.py), the cloud scan's Mac steps (tools/cloud_scan/mac.py) and `modal run modal_app.py::listen`.
 

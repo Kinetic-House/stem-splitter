@@ -72,6 +72,7 @@ python3 "$HERE/seed_downloads.py" "$SB" || rc=1
   cd "$HERE/../../app" && exec python3 "$HERE/sandbox_server.py" > "$SB/server.log" 2>&1 ) &
 for i in $(seq 40); do curl -s -o /dev/null "localhost:$PORT/" && break; sleep 0.5; done; sleep 3
 node "$HERE/health.test.js" "http://localhost:$PORT/" "${SHOTS:-$SB/shots}" || rc=1  # first, while a Downloads song still needs a genre: the library health button (Andy 2026-12-24)
+node "$HERE/checkpop.test.js" "http://localhost:$PORT/" "${SHOTS:-$SB/shots}" || rc=1  # Check runs in the health pop-up, the Lab simpler (Andy 2026-12-26)
 node "$HERE/downloads.test.js" "http://localhost:$PORT/" "${SHOTS:-$SB/shots}" || rc=1
 node "$HERE/maingo.test.js" "http://localhost:$PORT/" "${SHOTS:-$SB/shots}" || rc=1  # the main button, top right on every tab (Andy 2026-12-24)
 node "$HERE/statuslook.test.js" "http://localhost:$PORT/" "${SHOTS:-$SB/shots}" || rc=1  # one look per status word, tab dots, Needs you (Andy 2026-12-24; sets a song, so last here)
