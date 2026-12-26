@@ -35,7 +35,6 @@ function hlPanelHtml(h) {
   if (!h) return '<div class="hlmut">Loading…</div>';
   const out = [`<div class="hlbig${(h.needs || []).length ? ' need' : ''}"><span>${hlNum(h.healthy)}</span> songs scanned</div><div class="hlmut">${h.pct}% of ${hlNum(h.total)} songs</div>`];
   if ((h.needs || []).length) out.push('<div class="hls">Needs you</div>' + h.needs.map((r) => hlRow(r, r.look === 'bad' ? 'prob bad' : 'prob')).join(''));
-  out.push(hlLabBtn());
   out.push('<div class="hls">Running now</div>' + ((h.running || []).length ? h.running.map((r) => {
     const pct = r.total ? Math.round(100 * Math.min(r.done, r.total) / r.total) : 0, of = r.total ? ` ${hlNum(Math.min(r.done + 1, r.total))} of ${hlNum(r.total)}` : '';
     const more = hlLeft(r) || (r.start ? 'since ' + hlTime(r.start) : '');
@@ -54,12 +53,6 @@ function hlPanelHtml(h) {
 // into the Lab also shows the test songs in the list (the Lab view, a wide list like the Library) and the orange button
 // checks the next one. Back returns to health. There is no Lab panel on the left any more, and no Lab item in ⋯.
 S.hlView = 'health'; S.hlStep = null;
-function hlLabBtn() { if (typeof testsLoad === 'function') testsLoad(false, true);
-  const run = typeof testsShownRun === 'function' ? testsShownRun() : null, cur = typeof testRun === 'function' ? testRun() : null;
-  const left = cur ? cur.rels.filter((r) => !testDone(r)).length : 0, on = S.panel === 'tests';
-  const what = !S.tests ? '' : cur ? (left ? `${hlNum(left)} to check` : 'all checked') : run ? `${run.done.length} of ${run.rels.length} checked` : 'no test yet';
-  return `<button class="hlrow hllab${on ? ' on' : ''}" data-hllab title="The Lab: check test songs, see how often Scan is right"><span>Lab</span><span class="hlmut">${esc(what)} ${ICHEV}</span></button>`; }
-const ICHEV = '<svg width="8" height="8" viewBox="0 0 8 8" aria-hidden="true"><path d="M2.5 1l3 3-3 3" fill="none" stroke="currentColor" stroke-width="1.3"/></svg>';
 function hlLabHtml() {
   const back = (to, l) => `<button class="hlback" data-hlback="${to}">${ic('left', 12)}<span>${l}</span></button>`;
   if (typeof testsHtml !== 'function') return back('health', 'Library health');
@@ -69,17 +62,7 @@ function hlLabHtml() {
   const saved = [S.stepOpen, S.tab]; S.stepOpen = null; if (S.tab === 'learn') S.tab = S.panel;  // the full test view, not the slim one Check shows
   let body = testsHtml(); [S.stepOpen, S.tab] = saved;
   body = body.replace(/data-step="/g, 'data-hlstep="');
-  return back('health', 'Library health') + `<div class="hllabin">${body}</div>`; }
-function hlEnterLab() { if (S.tab === 'learn' || S.panel === 'tests') return;
-  const tr = $('#tray'); S.hlBefore = { panel: S.panel, song: S.song, top: tr ? tr.scrollTop : 0 };  // where the list was, for Back
-  setTab('tests'); }
-// Andy 14:38 Dec 24: the Lab's Back arrow leaves the Lab (and Check, if he's checking) and puts the list back where it was
-function hlLeaveLab() { const b = S.hlBefore || { panel: 'home' }; S.hlBefore = null;
-  const back = () => { if (S.panel === 'tests') setTab(b.panel && b.panel !== 'tests' ? b.panel : 'home');
-    setTimeout(() => { if (b.song && b.song !== S.song && (S.lib || []).some((d) => d.rel === b.song) && typeof openSong === 'function') { if (typeof setLibSel === 'function') setLibSel(b.song); openSong(b.song); }
-      const tr = $('#tray'); if (tr && b.top) tr.scrollTop = b.top; }, 300); };
-  if (S.tab !== 'learn') return back();
-  mgStop(); let n = 0; const wait = setInterval(() => { if (S.tab !== 'learn') { clearInterval(wait); back(); } else if (++n > 600) clearInterval(wait); }, 100); }  // leaving Check can ask first
+  return `<div class="hllabin">${body}</div>`; }  // no Back: the Lab is a tab now (Andy's card Dec 26), another tab leaves it
 function hlRender() {
   const b = $('#hlbtn'); if (!b) return; const h = S.health, bh = hlBtnHtml(h);
   if (b.dataset.h !== bh) { b.dataset.h = bh; b.innerHTML = bh; }
@@ -98,8 +81,8 @@ function hlShow() { clearTimeout(HL_CLOSE); const p = $('#hlpanel'), b = $('#hlb
 // a menu or the ask box sits outside the pop-up: it stays open while one is up (Andy Dec 24)
 const hlBusy = () => { const c = $('#ctx'), p = $('#hlpanel'), b = $('#hlbtn');
   return (c && c.style.display === 'block') || !!$('#askbox') || !!(p && p.matches(':hover')) || !!(b && b.matches(':hover')); };
-// while he checks it stays open (Andy's card Dec 26)
-function hlHide(now) { clearTimeout(HL_CLOSE); if (S.tab === 'learn') return; if (!now && S.hlView === 'lab' && hlBusy()) { HL_CLOSE = setTimeout(() => hlHide(), 400); return; } const go = () => { const p = $('#hlpanel'), b = $('#hlbtn'); if (!p) return; p.hidden = true; if (b) { b.classList.remove('on'); b.setAttribute('aria-expanded', 'false'); } hlRender(); };
+// while he checks it stays open (Andy's card Dec 26), and on the Lab tab it is the Lab, pinned open (Andy's card 23:14 UTC Dec 26)
+function hlHide(now) { clearTimeout(HL_CLOSE); if (S.tab === 'learn' || (!now && hlLabTab())) return; if (!now && S.hlView === 'lab' && hlBusy()) { HL_CLOSE = setTimeout(() => hlHide(), 400); return; } const go = () => { const p = $('#hlpanel'), b = $('#hlbtn'); if (!p) return; p.hidden = true; if (b) { b.classList.remove('on'); b.setAttribute('aria-expanded', 'false'); } hlRender(); };
   if (now) go(); else HL_CLOSE = setTimeout(go, 250); }
 // ---------- Check inside the pop-up (Andy 14:30-14:38 Chicago Dec 26, thread "Move Check into the health slide-out") ----------
 // "Check next test song" opens Check in this pop-up, not the left panel: it stays open, top right, until he stops or
@@ -119,6 +102,13 @@ function hlCheckSync() { const p = $('#hlpanel'), b = $('#hlbtn'), top = $('#rpt
   p.setAttribute('aria-label', 'Library health'); p.classList.remove('check'); p.dataset.h = '';
   S.hlView = S.panel === 'tests' ? 'lab' : 'health'; if (typeof rpFit === 'function') rpFit(); hlRender();
   if (!p.matches(':hover') && !b.matches(':hover')) hlHide(true); }
+// ---------- The Lab tab (Andy's card 23:14 UTC Dec 26, "should we just have a lab tab button") ----------
+// The flask is a fourth tab, always there (⌘4). Opening it lists the test songs and opens the Lab box top right, where
+// it stays until he leaves the tab; the health pop-up has no Lab row any more. Going to another tab closes it.
+const hlLabTab = () => S.panel === 'tests' && S.tab !== 'learn';
+function hlLabSync() { const on = hlLabTab(), was = S.hlLabOn; S.hlLabOn = on; if (on === was) return;
+  if (on) { S.hlStep = null; hlShow(); S.hlView = 'lab'; const p = $('#hlpanel'); if (p) p.dataset.h = ''; hlRender(); return; }
+  if (S.tab !== 'learn' && S.hlView === 'lab') { S.hlView = 'health'; hlHide(true); } }
 // click a line: open that tab with those songs on top, the way the Status menu does it (songlist.js slStMenu)
 function hlGo(tab, st) { hlHide(true); if (S.tab === 'learn') return status('Leave Check first (Esc)', 3000);
   if (S.panel !== tab) setTab(tab);
@@ -141,15 +131,14 @@ function hlInit() {
   p.addEventListener('click', (e) => { const r = e.target.closest('[data-hltab]'); if (r) hlGo(r.dataset.hltab, r.dataset.hlst); });
   p.addEventListener('click', (e) => {  // the Lab inside the pop-up: in, a score's page, back
     const v = (view, step = null) => { e.stopPropagation(); S.hlView = view; S.hlStep = step; p.dataset.h = ''; hlRender(); };
-    if (e.target.closest('[data-hllab]')) { hlEnterLab(); return v('lab'); }
     const st = e.target.closest('[data-hlstep]'); if (st) return v('lab', st.dataset.hlstep || null);
-    const bk = e.target.closest('[data-hlback]'); if (bk) { if (bk.dataset.hlback === 'health') hlLeaveLab(); return v(bk.dataset.hlback); } });
+    const bk = e.target.closest('[data-hlback]'); if (bk) return v(bk.dataset.hlback); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && hlOpen()) hlHide(true); });
   // the main button is placed absolutely and its width follows its words, so the percent keeps just left of it
   const place = () => { const tb = go.parentElement, gr = go.getBoundingClientRect(); if (!gr.width) return;
     b.style.right = Math.round(tb.getBoundingClientRect().right - gr.left + 12) + 'px'; };  // room from the orange button (Andy 14:35 Dec 24)
   new ResizeObserver(place).observe(go); window.addEventListener('resize', place); place();
-  if (typeof onAfter === 'function') onAfter('shellRender', 'health', 40, () => { hlCheckSync(); if (hlOpen() && S.hlView === 'lab') hlRender(); });  // a new check, a renamed test
+  if (typeof onAfter === 'function') onAfter('shellRender', 'health', 40, () => { hlCheckSync(); hlLabSync(); if (hlOpen() && S.hlView === 'lab') hlRender(); });  // a new check, a renamed test
   hlRender(); hlLoad(); hlTick();
 }
 hlInit();
