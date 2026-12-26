@@ -4702,28 +4702,23 @@ def drums_settle(hits, downs, bars: int = 4, per_bar: int = 3):
     return None
 
 
+STEADY_SPREAD = 0.03  # Dec 26 scoring on 77 checked songs: 3% kept every steady lead-in he counts as Bar 1
+
+
 def steady_intro(b, hits, start: float, end: float, win: float = 0.05) -> bool:
     """Does a drumless intro keep a steady beat (Andy 09:30 Dec 21: a steady piano or guitar counts as the beat
-    starting; a free-time intro doesn't)? Steady = the tracker's beats there stay even (spread under 8%) and, when hits
-    are known, at least half of them have a band hit within `win` s. An intro under two bars counts as steady (the
-    pickup rule covers it)."""
+    starting; a free-time intro doesn't)? Steady = the tracker's beats there stay even (spread under 3%). An intro
+    under two bars counts as steady (the pickup rule covers it). `hits` is not used any more: Dec 26 scoring on his 77
+    checked songs found the old "half the beats on a band hit" test threw out steady intros with sparse hits (Syreeta,
+    Sagittarius, Love - The Red Telephone: he put Bar 1 at the start, Scan jumped to the drums), and a free-time intro
+    already shows as uneven beats (Sam Cooke - I Lost Everything 7.5%)."""
     import numpy as np
     bb = np.asarray(b, float)
     bb = bb[(bb >= start - win) & (bb < end)]
     if len(bb) < 8:
         return True
     g = np.diff(bb)
-    if float(np.std(g) / max(np.median(g), 1e-6)) > 0.08:
-        return False
-    if hits:
-        H = np.sort(np.asarray(hits, float))
-        H = H[(H >= start - win) & (H < end)]
-        if len(H) == 0:
-            return False
-        i = np.clip(np.searchsorted(H, bb), 1, len(H) - 1) if len(H) > 1 else np.zeros(len(bb), int)
-        near = np.minimum(np.abs(H[i] - bb), np.abs(H[np.maximum(i - 1, 0)] - bb))
-        return float(np.mean(near <= win)) >= 0.5
-    return True
+    return float(np.std(g) / max(np.median(g), 1e-6)) <= STEADY_SPREAD
 
 
 def beats_off_hits_ms(b, hits, start=None):
