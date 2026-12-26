@@ -37,7 +37,7 @@ const URL = process.argv[2] || 'http://localhost:8771/', SHOTS = process.argv[3]
   await shot('thin-2-menu');
   await p.keyboard.press('Escape');
   const th = await p.evaluate(() => { const it = thinWarpItem(); const before = handMine(S.warp).length, q0 = (S.handQ[S.song] || []).length; it[1](); return { before, after: handMine(S.warp).length, ticks: (S.handQ[S.song] || []).length, q0, kept: handMine(S.warp).map((m) => [m[0], m[1], handThin(m)]), one: !!S.warp.find((m) => m[0] === 0) }; });
-  ok('F7 Use fewer warp markers thins them again, keeps Bar 1, ticks follow', th.after < th.before / 3 && th.ticks === th.after - 1 && th.one, th);
+  ok('F7 Use fewer warp markers thins them again, keeps Bar 1, ticks follow', th.after < th.before / 2 && th.ticks === th.after - 1 && th.one, th);
   await shot('thin-3-thinned');
   await p.keyboard.press(process.platform === 'darwin' ? 'Meta+z' : 'Control+z'); await p.waitForTimeout(300);
   const un = await p.evaluate(() => handMine(S.warp).length);

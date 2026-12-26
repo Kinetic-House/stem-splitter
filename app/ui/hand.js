@@ -313,6 +313,7 @@ var HAND_THIN = true;  // false = Q and Regrid put a marker on every beat's hit 
 // the hits within THIN_AVG beats either side (same side of Bar 1), read at its beat; the 5 ms rule then runs on that.
 // Markers go only where the band itself pushes or drags; each hit keeps the drummer's feel (38 markers on that song).
 const THIN_AVG = 8;
+const PHRASE_BEATS = 16;  // every 4 bars from Bar 1 is pinned tight
 // Andy 20:12 UTC Dec 26 ("A, but can we add these others as options? maybe make a warp button that drop down its options"):
 // the Warp button in the song bar warps the whole song with the picked way; its ▾ picks the way (remembered app-wide).
 const WARP_MODES = { bars2: { avg: 8, name: 'Follow the band, 2 bars', tip: 'Fewest markers. Each hit keeps the drummer\'s feel.' },
@@ -346,7 +347,9 @@ function thinSmooth(pts, canGo, avg) {
 }
 function thinMarks(list, cand, tolMs, avg) {
   const tol = (tolMs == null ? THIN_MS : tolMs) / 1000;
-  const canGo = (m) => cand(m) && Math.abs(m[0] - Math.round(m[0])) < 1e-6 && m[0] !== 0 && !handEdgeAt(m);
+  // Andy 20:38 Dec 26 ("tighten the first downbeat of every 16 beats … Shook Me bar 9 should be as tight as possible"): the 1 of
+  // bars 5, 9, 13 … (every 16 beats from Bar 1) keeps a marker right on its own hit, never averaged; the rest follows the band
+  const canGo = (m) => cand(m) && Math.abs(m[0] - Math.round(m[0])) < 1e-6 && m[0] !== 0 && !handEdgeAt(m) && !(m[0] > 0 && Math.round(m[0]) % PHRASE_BEATS === 0);
   const pts = thinSmooth(list.slice().sort((p, q) => p[0] - q[0]), canGo, avg == null ? THIN_AVG : avg);  // candidates come back as copies at the band's average time
   const keep = new Set();
   const dp = (seg) => {  // seg[0] and seg[last] stay; returns the inner ones kept
