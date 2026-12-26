@@ -9,13 +9,7 @@ const URL = process.argv[2] || 'http://localhost:8771/', SHOTS = process.argv[3]
   await p.route('**/api/song/save', (r) => r.fulfill({ json: { ok: true } }));  // nothing saved: the songs stay unchecked for later tests
   let pass = 0, fail = 0; const ok = (n, c, x) => { if (c) pass++; else fail++; console.log((c ? 'ok   ' : 'FAIL ') + n + (c ? '' : '  ' + JSON.stringify(x))); };
   await p.goto(URL); await p.evaluate(() => localStorage.clear()); await p.reload(); await p.waitForTimeout(3500);
-  await p.hover('#hlbtn'); await p.waitForTimeout(500); await p.click('#hlpanel [data-hllab]'); await p.waitForTimeout(1500);
-  const lab = await p.evaluate(() => ({ txt: $('#hlpanel').innerText, tip: ($('#hlpanel .tname') || {}).title }));
-  ok('C1 the Lab is simple: test name, "N of M checked", no empty score rows, no black tip on the name', /LAB\n/i.test(lab.txt) && /\d+ of \d+\s+checked/.test(lab.txt) && !/Intro|Drums/.test(lab.txt) && !lab.tip, lab);
-  await p.click('#hlpanel .tname'); await p.waitForTimeout(400);
-  const z = await p.evaluate(() => { const m = $('#ctx'), r = m.getBoundingClientRect(), at = document.elementFromPoint(r.left + 20, r.top + 10); return { shown: m.style.display === 'block', onTop: !!(at && at.closest('#ctx')) }; });
-  ok('C2 the test menu opens on top of the pop-up (Andy Dec 26)', z.shown && z.onTop, z);
-  await p.keyboard.press('Escape'); await p.evaluate(() => { $('#ctx').style.display = 'none'; hlHide(true); }); await p.waitForTimeout(300);
+  await p.hover('#hlbtn'); await p.waitForTimeout(500); await p.click('#hlpanel [data-hllab]'); await p.waitForTimeout(1500); await p.evaluate(() => hlHide(true));
   await p.click('#rpgo'); await p.waitForTimeout(6000); await p.mouse.move(700, 650); await p.waitForTimeout(800);
   const c = await p.evaluate(() => { const pn = $('#hlpanel'), sb = $('#songbar').getBoundingClientRect(), lib = $('#lib').getBoundingClientRect();
     return { tab: S.tab, open: !pn.hidden, inPop: !!$('#rptop').closest('#hlpanel'), left: !!$('#rpanel .scsong'), steps: pn.querySelectorAll('.scrow').length, q: !!pn.querySelector('#rlhint'),
@@ -34,5 +28,13 @@ const URL = process.argv[2] || 'http://localhost:8771/', SHOTS = process.argv[3]
   await p.mouse.move(300, 700); await p.waitForTimeout(800);
   const d = await p.evaluate(() => ({ tab: S.tab, inLeft: !!$('#rptop').closest('#rpanel'), home: !!$('#rptophome'), open: !$('#hlpanel').hidden, view: S.hlView }));
   ok('C8 Stop checking: the panel goes home, the pop-up closes and is the Lab again', d.tab !== 'learn' && d.inLeft && !d.home && !d.open && d.view === 'lab', d);
+  // the Lab, now that Check made the test
+  await p.hover('#hlbtn'); await p.waitForTimeout(800);  // still on the Lab: the pop-up opens on it
+  const lab = await p.evaluate(() => ({ txt: $('#hlpanel').innerText, tip: ($('#hlpanel .tname') || {}).title }));
+  ok('C1 the Lab is simple: test name, "N of M checked", no empty score rows, no black tip on the name', /LAB\n/i.test(lab.txt) && /\d+ of \d+\s+checked/.test(lab.txt) && !/Intro|Drums/.test(lab.txt) && !lab.tip, lab);
+  await p.click('#hlpanel .tname'); await p.waitForTimeout(400);
+  const z = await p.evaluate(() => { const m = $('#ctx'), r = m.getBoundingClientRect(), at = document.elementFromPoint(r.left + 20, r.top + 10); return { shown: m.style.display === 'block', onTop: !!(at && at.closest('#ctx')) }; });
+  ok('C2 the test menu opens on top of the pop-up (Andy Dec 26)', z.shown && z.onTop, z);
+  await p.keyboard.press('Escape');
   ok('C9 no page errors', !errs.length, errs);
   console.log(`${pass}/${pass + fail} check-in-pop-up checks passed`); await b.close(); process.exit(fail ? 1 : 0); })();
