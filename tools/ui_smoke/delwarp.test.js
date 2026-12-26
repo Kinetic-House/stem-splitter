@@ -8,7 +8,7 @@ const URL = process.argv[2] || 'http://localhost:8771/';
   let pass = 0, fail = 0; const ok = (n, c, x) => { if (c) pass++; else fail++; console.log((c ? 'ok   ' : 'FAIL ') + n + (c ? '' : '  ' + JSON.stringify(x))); };
   await p.click('#rppref'); await p.click('#ctx button:has-text("Lab")').catch(() => {});
   if (await p.evaluate(() => S.panel === 'tests')) { await p.click('#rpgo'); await p.waitForTimeout(5000); }
-  await p.evaluate(() => { if (!S.hand.bpm) handSetTempo(S.hand.guess); quantizeWhole('beat'); S.undo = []; zoomTo(-1, 24); buildTrack(); draw(); updateHdr(); });
+  await p.evaluate(() => { HAND_THIN = false; if (!S.hand.bpm) handSetTempo(S.hand.guess); quantizeWhole('beat');  /* a marker on every beat, so there are plenty to delete */ S.undo = []; zoomTo(-1, 24); buildTrack(); draw(); updateHdr(); });
   const n0 = await p.evaluate(() => S.warp.length);
   const pos = await p.evaluate(() => { const cv = $('#cv'), r = cv.getBoundingClientRect(); const k = S.warp.findIndex((m) => m[0] > 0 && !handHidden(m) && beatToX(m[0], r.width) > 20 && beatToX(m[0], r.width) < r.width - 20); return k < 0 ? null : { x: r.left + beatToX(S.warp[k][0], r.width), y: r.top + 6 }; });
   ok('D1 a warp marker is on screen', !!pos && n0 > 6, { n0, pos });
