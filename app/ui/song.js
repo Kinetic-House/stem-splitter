@@ -276,7 +276,7 @@ function buildTrack() {
     <span class="grp">
       ${i.key ? `<span style="position:relative;display:inline-flex"><button class="tb q ${keyAsk && !S.keyShut ? 'on' : ''}" id="keybtn" title="${kc ? 'Key (used in names and tags)\nClick: see the key check and change it' : 'Key from the file name (Keysh hasn\'t read this song yet)\nClick: pick the key by hand'}">${musicHtml(i.key)}${mk.key_by_andy ? ' ✓' : ''}</button></span>` : ''}
       <span id="tempotxt" class="mut"></span>
-      <span class="seg"><button class="tb q" id="tfprev" title="Previous tempo + time pair" aria-label="Previous option">${ic('left', 12)}</button><button class="tb q" id="tfbtn" title="Tempo and time signature\nClick: try other readings (3/4, 12/8, half, double)\nDrag up / down: 1 BPM faster / slower, Bar 1 stays put\nSet keeps it, Revert goes back">–</button><button class="tb q" id="tfnext" title="Next tempo + time pair" aria-label="Next option">${ic('right', 12)}</button><button class="tb q" id="tftap" title="Tap tempo (T)\nTap 4+ times: the closest tempo is tried on">Tap</button></span>
+      <span class="seg"><button class="tb q" id="tfprev" title="Previous tempo + time pair" aria-label="Previous option">${ic('left', 12)}</button><button class="tb q" id="tfbtn" title="Tempo and time signature\nClick: try other readings (3/4, 12/8, half, double)\nDrag up / down: 1 BPM faster / slower, Bar 1 stays put\nSet keeps it, Revert goes back">–</button><button class="tb q" id="tfnext" title="Next tempo + time pair" aria-label="Next option">${ic('right', 12)}</button><button class="tb q" id="tftap" title="Tap tempo (T)\nTap 4+ times: the closest tempo is tried on">Tap</button></span><span class="seg"><button class="tb q" id="warpbtn" title="Warp the whole song onto the grid from Bar 1 (Q in Check)\nOnly the warp markers it needs · ▾ picks the way">Warp</button><button class="tb q" id="warpdd" title="How Warp lines the song up" aria-label="Warp options">${ic('down', 12)}</button></span>
       <span class="sep"></span>
       <span id="spantxt" class="mut"></span>
     </span>
@@ -476,6 +476,8 @@ async function onSongbar(e) {
   if (b.id === 'tfprev') return tfStep(-1);
   if (b.id === 'tfnext') return tfStep(1);
   if (b.id === 'tftap') return tfTap();
+  if (b.id === 'warpbtn') return warpNow();  // Andy 20:12 Dec 26
+  if (b.id === 'warpdd') return warpMenu({ clientX: b.getBoundingClientRect().left, clientY: b.getBoundingClientRect().bottom + 2 });
 }
 function followOn() { return true; } // Andy 03:41: Follow is always on, no button // Live 12's Follow, on by default, remembered app-wide (ADR 0079)
 /* Andy 01:14 Dec 15 (everywhere): zooming out stops at the sound (first to last sound, a hair of margin), and the view can't scroll past it */

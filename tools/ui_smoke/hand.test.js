@@ -170,7 +170,7 @@ const URL = process.argv[2] || 'http://localhost:8771/', SHOTS = process.argv[3]
   const sv = saves[saves.length - 1] || {}, dur = await p.evaluate(() => S.full ? S.full.dur : 0);
   ok('H14 S saves his markers as they are, end markers as the app\'s own, no regrid', sv.markers && sv.markers.length > 10 && !sv.regrid && !sv.rebuild && !sv.tempo, { n: (sv.markers || []).length, regrid: sv.regrid, tempo: sv.tempo });
   ok('H14b the save carries his tapped tempo (the song\'s beat grid, not the file name\'s BPM)', Number.isInteger(sv.hand_bpm) && sv.hand_bpm > 40, { hand_bpm: sv.hand_bpm });
-  ok('H15 no Warp or By hand button in the song bar', !(await p.$('#warpbtn')) && !(await p.$('#handbtn')));
+  ok('H15 no By hand button and no Warp on/off switch in the song bar (the Warp button warps the song, Andy Dec 26)', !(await p.$('#handbtn')) && !(await p.$('#warpbtn[aria-pressed]')) && !!(await p.$('#warpdd')));
   // Andy 19:01 Dec 21: labels where the band really changes (speed, half-time / double time)
   const ch = await p.evaluate(() => { const keep = { b: S.info.beats, s: S.info.snares }, sn = [];
     for (let n = 0; n < 40; n++) { const half = n >= 16 && n < 24; for (const k of half ? [2] : [1, 3]) sn.push(secAt(n * 4 + k)); }
