@@ -313,6 +313,21 @@ var HAND_THIN = true;  // false = Q and Regrid put a marker on every beat's hit 
 // the hits within THIN_AVG beats either side (same side of Bar 1), read at its beat; the 5 ms rule then runs on that.
 // Markers go only where the band itself pushes or drags; each hit keeps the drummer's feel (38 markers on that song).
 const THIN_AVG = 8;
+// Andy 20:12 UTC Dec 26 ("A, but can we add these others as options? maybe make a warp button that drop down its options"):
+// the Warp button in the song bar warps the whole song with the picked way; its ▾ picks the way (remembered app-wide).
+const WARP_MODES = { bars2: { avg: 8, name: 'Follow the band, 2 bars', tip: 'Fewest markers. Each hit keeps the drummer\'s feel.' },
+  bars1: { avg: 4, name: 'Follow the band, 1 bar', tip: 'A few more markers, a little tighter.' },
+  pin: { avg: 0, name: 'Pin every hit', tip: 'Every hit within 5 ms of its beat. Many markers.' } };
+const warpMode = () => { try { const m = localStorage.getItem('stemapp.warpMode'); return WARP_MODES[m] ? m : 'bars2'; } catch (x) { return 'bars2'; } };
+const warpAvg = () => WARP_MODES[warpMode()].avg;
+function warpNow() {  // the Warp button: Q's markers come off and the whole song is warped again from Bar 1 the picked way
+  if (isLocked()) return toast(VER_MSG, 3000, VER_TIP); if (!S.warp) return;
+  if (handOn()) return handRegrid(false);
+  quantizeWhole('beat'); }
+function warpMenu(e) {
+  const cur = warpMode(), items = [['Warp the whole song', null]].concat(Object.entries(WARP_MODES).map(([k, v]) => [`${ic(k === cur ? 'dot' : 'circle', 12)} ${v.name}<span class="mut" style="display:block;margin-left:18px;font-size:11px">${v.tip}</span>`,
+    () => { try { localStorage.setItem('stemapp.warpMode', k); } catch (x) { /* kept for this visit */ } updateHdr(); warpNow(); }]));
+  showCtx(items, e); }
 function thinSmooth(pts, canGo, avg) {
   const on = pts.filter((m) => Math.abs(m[0] - Math.round(m[0])) < 1e-6 && !handEdgeAt(m));
   return pts.map((m) => { if (!canGo(m) || !avg) return m;
@@ -393,13 +408,13 @@ function quantize(kind, range, quiet, thin) { handWarpOn();  // quiet: part of a
   // in order on both sides (beats and seconds), so no stretch runs backwards; a new marker crossing one of his loses
   const all = mine.map((m) => [m[0], m[1], 1]).concat(add.map((m) => [m[0], m[1], 0])).sort((p, q) => p[0] - q[0]), out = [];
   for (const m of all) { const prev = out[out.length - 1]; if (prev && m[1] <= prev[1] + 0.01) { if (m[2] && !prev[2]) out.pop(); else continue; } out.push(m); }
-  const dense = out.filter((m) => !m[2]).length, outT = thin ? thinMarks(out, (m) => !m[2]) : out;
+  const dense = out.filter((m) => !m[2]).length, outT = thin ? thinMarks(out, (m) => !m[2], null, warpAvg()) : out;
   if (thin) { out.length = 0; out.push(...outT); }
   const n = out.filter((m) => !m[2]).length;
   if (!n) return quiet ? 0 : toast(`${HQUANT[kind]}: nothing to add`, 3000, 'No hit sits within a 16th of a beat there, or your markers already cover it.');
   if (!quiet) partUndo(); S.warp = out.map((m) => [m[0], m[1]]); if (handOn()) { handFix(); const q = handQSet(); out.forEach((m) => { if (!m[2]) q.add(m[1]); }); handQKeep(q); }
   S.edit.markers = true; S.dirty = true; if (quiet) return n; buildTrack(); draw(); updateHdr();
-  if (thin) return toast(`Lined up with ${n} warp marker${n > 1 ? 's' : ''}`, 3000, `Only where the band drifts more than ${THIN_MS} ms off the beat on average (a marker on every beat would be ${dense}). ⌘Z undoes it.`);
+  if (thin) return toast(`Lined up with ${n} warp marker${n > 1 ? 's' : ''} · ${WARP_MODES[warpMode()].name}`, 3000, `${warpAvg() ? `Only where the band drifts more than ${THIN_MS} ms off the beat on average` : `Every hit within ${THIN_MS} ms`} (a marker on every beat would be ${dense}). Warp ▾ picks the way. ⌘Z undoes it.`);
   toast(`Quantized: ${n} warp marker${n > 1 ? 's' : ''} added (${HQUANT[kind].toLowerCase()})`, 3000, '⌘Z undoes it. ⌘U repeats it on another stretch.');
 }
 // Q / Shift-Q on the warp step: the whole song from Bar 1, every beat / every bar (Andy's card 23:06 Dec 20)
@@ -416,7 +431,7 @@ function quantizeWhole(kind) { if (!S.warp || !handDur()) return; quantize(kind,
 // thins Q's own markers (thin ticks) the same way. His own markers and Bar 1 stay; ⌘Z undoes it.
 function thinWarpItem() {
   if (!S.warp || !(S.handQ[S.song] || []).length) return null;
-  const now = S.warp.filter((m) => !handEdgeAt(m)), thinned = thinMarks(now, handThin), gone = now.length - thinned.length;
+  const now = S.warp.filter((m) => !handEdgeAt(m)), thinned = thinMarks(now, handThin, null, warpAvg()), gone = now.length - thinned.length;
   if (gone < 1) return null;
   return [`Use fewer warp markers (${now.length - 1} → ${thinned.length - 1})`, () => {
     if (isLocked()) return toast(VER_MSG, 3000, VER_TIP); partUndo();
