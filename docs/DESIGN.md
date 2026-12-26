@@ -483,10 +483,7 @@ A **Warp** toggle sits after Tap in the song strip's tempo group (same `.tb.q` c
 - No Scores page. The Lab tab's "Scan right so far" bars (Beats, Bar 1, Intro, Parts, Drums) are the one place Scan's
   scores show. Each bar has a thin `--grey-300` tick (2x10px) at the last earlier test that scored that step; hover says
   "Last test (name): N%". No tick when no earlier test scored it.
-- The test's name starts the grey line under the big count ("Beats + Bar 1 test ⌄ · 25 test songs first, then 6 of
-  yours", `--grey-200`, body size, no caps). Click = the test menu (the `#ctx` menu, `.tmenu`): each test with a check on
-  the shown one, "N of M" and its overall %, then Rename this test… (the name turns into a box: Enter keeps, Esc drops)
-  and + Make the next test.
+- (Replaced Dec 26, §36 "One Check test": no test menu, no rename; one test, "+ Add 50 more songs".)
 - Fix songs (Check keys…, Sort N songs into piles…) are on a folder's right-click menu,
   under Rescan this folder, and work on that folder. Only the ones with songs to fix show; none while a scan runs.
 
@@ -654,7 +651,13 @@ Pictures: `app-mockups/overview-2026-12-24/` in the project files.
 - **The Lab, simpler** (Andy's card, Dec 26 2026, thread "Move Check into the health slide-out"): "Lab", the test's name
   (its menu, no black tip), a big "26 of 26 checked", "Scan right so far" with ONLY the steps Check has scored (Beats,
   Bar 1 today; Intro/Parts/Drums come back once scored), then one quiet line "Then 4,710 of your songs to check". The
-  test menu (`#ctx.tmenu`) sits one layer above the pop-up (`--z-pop-2`).
+  test name is a plain label (`.tnm`, `--grey-200`).
+- **One Check test** (Andy's card 22:58 UTC Dec 26 2026, same thread, "lets simplify this"): every beat test shows as
+  ONE test named "Check test" (the server merges them in `testruns._one_test`; test-runs.json keeps each run, and his
+  answers are per song, so nothing is lost and it can be undone). The Parts test stays apart (parts are parked) and isn't
+  shown. No test menu and no rename. "Make the next test" is a quiet text button at the bottom, **"+ Add 50 more
+  songs"** (`.tadd`, `--grey-350`, hover `--grey-0`), which grows the same test. Check walks its unchecked songs, newest
+  batch first.
 - **Check runs in this pop-up** (Andy's grill, Dec 26 2026, same thread). "Check next test song" opens Check here, top
   right; it **stays open** until he stops or finishes (hover-out, clicks and Esc on the pop-up don't close it; Esc still
   leaves Check as before). The left panel shows no Check (its `#rptop` moves into the pop-up whole, a `#rptophome`

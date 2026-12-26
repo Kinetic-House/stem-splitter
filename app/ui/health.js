@@ -95,9 +95,9 @@ function hlTick() { clearTimeout(HL_TIMER); HL_TIMER = setTimeout(async () => { 
 function hlShow() { clearTimeout(HL_CLOSE); const p = $('#hlpanel'), b = $('#hlbtn'); if (!p || !b) return;
   if (p.hidden) { S.hlView = S.tab === 'learn' ? 'check' : S.panel === 'tests' ? 'lab' : 'health'; S.hlStep = null; const r = b.getBoundingClientRect(); p.style.top = (r.bottom + 4) + 'px'; p.hidden = false; b.classList.add('on'); b.setAttribute('aria-expanded', 'true');
     p.dataset.h = ''; hlMark(); hlRender(); hlLoad(); hlTick(); } }
-// the Lab's test menu, the name box and the ask box sit outside the pop-up: it stays open while one is up (Andy Dec 24)
-const hlBusy = () => { const c = $('#ctx'), a = document.activeElement, p = $('#hlpanel'), b = $('#hlbtn');
-  return (c && c.style.display === 'block') || !!$('#askbox') || !!(a && a.closest && a.closest('#hlpanel .tren')) || !!(p && p.matches(':hover')) || !!(b && b.matches(':hover')); };
+// a menu or the ask box sits outside the pop-up: it stays open while one is up (Andy Dec 24)
+const hlBusy = () => { const c = $('#ctx'), p = $('#hlpanel'), b = $('#hlbtn');
+  return (c && c.style.display === 'block') || !!$('#askbox') || !!(p && p.matches(':hover')) || !!(b && b.matches(':hover')); };
 // while he checks it stays open (Andy's card Dec 26)
 function hlHide(now) { clearTimeout(HL_CLOSE); if (S.tab === 'learn') return; if (!now && S.hlView === 'lab' && hlBusy()) { HL_CLOSE = setTimeout(() => hlHide(), 400); return; } const go = () => { const p = $('#hlpanel'), b = $('#hlbtn'); if (!p) return; p.hidden = true; if (b) { b.classList.remove('on'); b.setAttribute('aria-expanded', 'false'); } hlRender(); };
   if (now) go(); else HL_CLOSE = setTimeout(go, 250); }

@@ -647,7 +647,7 @@ def _library(rel: str, run: int | None = None):
         rels = songs_under(rel)
     else:
         import testruns
-        want = next((r["rels"] for r in testruns._read()["runs"] if r["id"] == run), [])
+        want = testruns.rels_of(run)  # the merged Check test holds every beat run's songs (Andy's card Dec 26)
         rels = [r for r in want if (not rel or r.startswith(rel + "/")) and rel_to_path(r).is_file()]
     try:
         import train
