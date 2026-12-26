@@ -648,6 +648,12 @@ Pictures: `app-mockups/overview-2026-12-24/` in the project files.
   "Check next test song". **Back to Library health leaves the Lab** (and Check, if he is checking) and puts the list back
   where it was. While the Lab is in the pop-up it stays open over its own menus and boxes. The left panel has no Lab block
   any more; ⋯ has no Lab item. §27-§30's "Lab tab" means this pop-up.
+- **The Lab is its own tab again** (Andy's card 23:14 UTC Dec 26, same thread as below, "should we just have a lab tab
+  button"; replaces the Lab button and "‹ Library health" above). The flask is a **fourth tab, always shown**, after
+  Exports (⌘4). Opening it lists the test songs (wide, like the Library; shift-click / ⌘-click picking works as there)
+  and opens the Lab box top right, **pinned open** while the tab is on (mouse-away doesn't close it; hovering the %
+  button shows the Lab). The box has no Back link; another tab leaves the Lab and closes it. The health pop-up has no
+  Lab row.
 - **The Lab, simpler** (Andy's card, Dec 26 2026, thread "Move Check into the health slide-out"): "Lab", the test's name
   (its menu, no black tip), a big "26 of 26 checked", "Scan right so far" with ONLY the steps Check has scored (Beats,
   Bar 1 today; Intro/Parts/Drums come back once scored), then one quiet line "Then 4,710 of your songs to check". The

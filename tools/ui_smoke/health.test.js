@@ -61,25 +61,29 @@ const py = (code, pid) => execFileSync('python3', ['-c', `import sys; sys.path.i
   await p.click('#hlpanel [data-hlst="Old scan"]'); await p.waitForTimeout(1500);  // the old-tracker song says Old scan (PR 546)
   const lib = await p.evaluate(() => ({ panel: S.panel, top: slStTop('home') }));
   ok('H14 clicking Old scan opens the Library with Old scan on top', lib.panel === 'home' && lib.top === 'Old scan', lib);
-  // the Lab inside the pop-up (Andy 14:36-14:38 Chicago Dec 24): a Lab button, the same pop-up shows the Lab, Back leaves it
+  // the Lab is its own tab (Andy's card 23:14 UTC Dec 26): a flask after Exports, no Lab row in the health pop-up
   await p.mouse.move(400, 500); await p.waitForTimeout(400);
-  await p.evaluate(() => { const tr = $('#tray'); if (tr) tr.scrollTop = 0; });
   await p.hover('#hlbtn'); await p.waitForTimeout(600);
-  ok('L1 the health pop-up has a Lab button', !!(await p.$('#hlpanel [data-hllab]')) && !!(await p.$('#hlpanel .hlbig')));
-  ok('L2 the ⋯ menu has no Lab any more', await p.evaluate(() => { moreMenu($('#rppref')); const t = $('#ctx').innerText; $('#ctx').style.display = 'none'; return !/Lab/.test(t); }));
-  await p.hover('#hlbtn'); await p.waitForTimeout(400);
-  await p.click('#hlpanel [data-hllab]'); await p.waitForTimeout(1500);
+  ok('L1 the health pop-up has no Lab row; the flask tab is always there', !(await p.$('#hlpanel [data-hllab]')) && !!(await p.$('#hlpanel .hlbig')) && !!(await p.$('#rphd [data-rp=tests]')));
+  ok('L2 the ⋯ menu has no Lab', await p.evaluate(() => { moreMenu($('#rppref')); const t = $('#ctx').innerText; $('#ctx').style.display = 'none'; return !/Lab/.test(t); }));
+  await p.mouse.move(400, 500); await p.waitForTimeout(600);
+  await p.click('#rphd [data-rp=tests]'); await p.waitForTimeout(1500);
   const lb = await p.evaluate(() => ({ panel: S.panel, open: !$('#hlpanel').hidden, rows: document.querySelectorAll('#hlpanel .tsrow').length, big: /^lab/im.test($('#hlpanel').innerText), health: !!document.querySelector('#hlpanel .hlbig'),
-    left: !!document.querySelector('#rptop .tnew'), go: $('#rpgo').textContent }));
-  ok('L3 the Lab button turns the same pop-up into the Lab (N of M checked, only scored steps: none yet) and lists the test songs (Andy Dec 26)', lb.panel === 'tests' && lb.open && lb.rows === 0 && lb.big && !lb.health && !lb.left && lb.go === 'Check next test song', lb);
+    back: !!document.querySelector('#hlpanel [data-hlback]'), left: !!document.querySelector('#rptop .tnew'), go: $('#rpgo').textContent }));
+  ok('L3 the Lab tab lists the test songs and opens the Lab box top right (no Back link)', lb.panel === 'tests' && lb.open && lb.rows === 0 && lb.big && !lb.health && !lb.back && !lb.left && lb.go === 'Check next test song', lb);
+  await p.mouse.move(400, 500); await p.waitForTimeout(1200);
+  ok('L3b on the Lab tab the box stays open with the mouse away', await p.evaluate(() => !$('#hlpanel').hidden && S.hlView === 'lab'));
   await p.evaluate(() => { window.testsLoad = () => {}; S.tests = { size: 50, current: 9, runs: [{ id: 9, name: 'Fake test', rels: ['a', 'b'], done: ['a'], score: { parts: [1, 2] } }] }; $('#hlpanel').dataset.h = ''; hlRender(); });  // a scored step shows (only scored ones do)
   await p.click('#hlpanel [data-hlstep=parts]'); await p.waitForTimeout(400);
   ok('L4 a score opens how Scan finds it, in the pop-up', await p.evaluate(() => !!document.querySelector('#hlpanel .tstep .stp') && !!document.querySelector('#hlpanel [data-hlback=lab]')));
   if (SHOTS) await p.screenshot({ path: SHOTS + '/health-lab-step.png' });
   await p.click('#hlpanel [data-hlback=lab]'); await p.waitForTimeout(300);
-  await p.click('#hlpanel [data-hlback=health]'); await p.waitForTimeout(1500);
-  const bk = await p.evaluate(() => ({ panel: S.panel, health: !!document.querySelector('#hlpanel .hlbig') }));
-  ok('L5 Back leaves the Lab: the list goes back to where it was (the Library), the pop-up shows health', bk.panel === 'home' && bk.health, bk);
+  await p.click('#rphd [data-rp=home]'); await p.waitForTimeout(1500);
+  const bk = await p.evaluate(() => ({ panel: S.panel, open: !$('#hlpanel').hidden, view: S.hlView }));
+  ok('L5 another tab leaves the Lab and closes its box', bk.panel === 'home' && !bk.open && bk.view === 'health', bk);
+  await p.keyboard.press('Escape'); await p.evaluate(() => { const t = $('#tray'); if (t) t.focus(); S.libActive = true; });
+  await p.keyboard.press(process.platform === 'darwin' ? 'Meta+4' : 'Control+4'); await p.waitForTimeout(1200);
+  ok('L6 ⌘4 opens the Lab tab', await p.evaluate(() => S.panel === 'tests' && !$('#hlpanel').hidden && S.hlView === 'lab'));
   ok('H15 no page errors', !errs.length, errs);
   await b.close(); console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
 })();
