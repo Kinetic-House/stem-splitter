@@ -69,9 +69,10 @@ const py = (code, pid) => execFileSync('python3', ['-c', `import sys; sys.path.i
   ok('L2 the ⋯ menu has no Lab any more', await p.evaluate(() => { moreMenu($('#rppref')); const t = $('#ctx').innerText; $('#ctx').style.display = 'none'; return !/Lab/.test(t); }));
   await p.hover('#hlbtn'); await p.waitForTimeout(400);
   await p.click('#hlpanel [data-hllab]'); await p.waitForTimeout(1500);
-  const lb = await p.evaluate(() => ({ panel: S.panel, open: !$('#hlpanel').hidden, rows: document.querySelectorAll('#hlpanel .tsrow').length, big: !!document.querySelector('#hlpanel .tbig'), health: !!document.querySelector('#hlpanel .hlbig'),
+  const lb = await p.evaluate(() => ({ panel: S.panel, open: !$('#hlpanel').hidden, rows: document.querySelectorAll('#hlpanel .tsrow').length, big: /^lab/im.test($('#hlpanel').innerText), health: !!document.querySelector('#hlpanel .hlbig'),
     left: !!document.querySelector('#rptop .tnew'), go: $('#rpgo').textContent }));
-  ok('L3 the Lab button turns the same pop-up into the Lab (songs to check + 5 scores) and lists the test songs', lb.panel === 'tests' && lb.open && lb.rows === 5 && lb.big && !lb.health && !lb.left && lb.go === 'Check next test song', lb);
+  ok('L3 the Lab button turns the same pop-up into the Lab (N of M checked, only scored steps: none yet) and lists the test songs (Andy Dec 26)', lb.panel === 'tests' && lb.open && lb.rows === 0 && lb.big && !lb.health && !lb.left && lb.go === 'Check next test song', lb);
+  await p.evaluate(() => { window.testsLoad = () => {}; S.tests = { size: 50, current: 9, runs: [{ id: 9, name: 'Fake test', rels: ['a', 'b'], done: ['a'], score: { parts: [1, 2] } }] }; $('#hlpanel').dataset.h = ''; hlRender(); });  // a scored step shows (only scored ones do)
   await p.click('#hlpanel [data-hlstep=parts]'); await p.waitForTimeout(400);
   ok('L4 a score opens how Scan finds it, in the pop-up', await p.evaluate(() => !!document.querySelector('#hlpanel .tstep .stp') && !!document.querySelector('#hlpanel [data-hlback=lab]')));
   if (SHOTS) await p.screenshot({ path: SHOTS + '/health-lab-step.png' });

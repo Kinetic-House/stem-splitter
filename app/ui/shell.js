@@ -87,7 +87,9 @@ function shellInit() {
 }
 function rpFit() { const lib = $('#lib'), tb = $('#topbar'), hd = $('#rphd'), top = $('#rptop'); if (!lib || !tb || !hd || !top) return;
   const tall = !S.padsFold && S.stepOpen && S.panel === 'tests' && S.tab !== 'learn' && innerHeight >= 1000 ? Math.round(0.6 * innerHeight - $('#rphd').offsetHeight) : 0;  // Andy 20:28 Dec 18: a score bar's page gets a taller panel on a big monitor (the pads shrink)
-  hd.style.height = tb.offsetHeight + 'px'; top.style.height = Math.max(120, tall, lib.offsetHeight) + 'px'; if (typeof rkFit === 'function') rkFit(); }
+  hd.style.height = tb.offsetHeight + 'px'; const h = Math.max(120, tall, lib.offsetHeight) + 'px', home = $('#rptophome');
+  if (home) { top.style.height = ''; home.style.height = h; } else top.style.height = h;  // checking (Andy Dec 26): #rptop sits in the health pop-up at its own height; its stand-in keeps the left panel's shape
+  if (typeof rkFit === 'function') rkFit(); }
 function wrapHooks() {
   // hooks into the other screens (hooks.js; the frame is order 30: after train and process, before rails)
   // Home lists only the finished songs (Andy 17:44: "home is where user can listen to everything that is confirmed")
@@ -157,7 +159,7 @@ function setTab(k, init) {
   const prev = S.tab; S.tab = k; localStorage.setItem('stemapp.tab', k); document.body.dataset.tab = k;
   // Andy's grill Dec 23 05:06-05:44: Downloads, Library and Exports are each one wide list (no left panel list); Lab and
   // Check keep the left panel
-  document.body.classList.toggle('wide', WIDE_TABS.includes(k)); if (typeof fitCols === 'function') requestAnimationFrame(() => fitCols());
+  document.body.classList.toggle('wide', WIDE_TABS.includes(k) || k === 'learn');  /* Andy Dec 26: Check runs in the health pop-up, so its list is wide too */ if (typeof fitCols === 'function') requestAnimationFrame(() => fitCols());
   if (k !== 'learn') { S.panel = k; localStorage.setItem('stemapp.panel', k); }
   // leaving a panel stops a song that can't play in the next one (Andy 17:07: only songs in each panel can play)
   if (!init && prev !== k) { if (S.playing && typeof stop === 'function' && (prev === 'learn' || k === 'learn')) stop(); }

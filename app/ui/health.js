@@ -84,7 +84,8 @@ function hlRender() {
   const b = $('#hlbtn'); if (!b) return; const h = S.health, bh = hlBtnHtml(h);
   if (b.dataset.h !== bh) { b.dataset.h = bh; b.innerHTML = bh; }
   b.removeAttribute('title');  // no black tip over its own pop-up (Andy 14:35 Dec 24); the words stay for screen readers
-  const p = $('#hlpanel'); if (p) p.classList.toggle('lab', S.hlView === 'lab'); if (p && !p.hidden) { const ph = hlPanelHtml(h); if (p.dataset.h !== ph) { p.dataset.h = ph; p.innerHTML = ph; } }
+  const p = $('#hlpanel'); if (p) { p.classList.toggle('lab', S.hlView === 'lab'); p.classList.toggle('check', S.hlView === 'check'); } if (S.hlView === 'check') return;  // Check's own panel lives in it (hlCheckSync)
+  if (p && !p.hidden) { const ph = hlPanelHtml(h); if (p.dataset.h !== ph) { p.dataset.h = ph; p.innerHTML = ph; } }
 }
 async function hlLoad() { if (HL_LOADING) return; HL_LOADING = true;
   try { S.health = await api('/api/health', undefined, true); } catch (_) { /* the next poll tries again */ }
@@ -92,13 +93,32 @@ async function hlLoad() { if (HL_LOADING) return; HL_LOADING = true;
 const hlOpen = () => { const p = $('#hlpanel'); return !!(p && !p.hidden); };
 function hlTick() { clearTimeout(HL_TIMER); HL_TIMER = setTimeout(async () => { await hlLoad(); hlTick(); }, hlOpen() ? HL_POLL_OPEN : HL_POLL); }
 function hlShow() { clearTimeout(HL_CLOSE); const p = $('#hlpanel'), b = $('#hlbtn'); if (!p || !b) return;
-  if (p.hidden) { S.hlView = S.panel === 'tests' ? 'lab' : 'health'; S.hlStep = null; const r = b.getBoundingClientRect(); p.style.top = (r.bottom + 4) + 'px'; p.hidden = false; b.classList.add('on'); b.setAttribute('aria-expanded', 'true');
+  if (p.hidden) { S.hlView = S.tab === 'learn' ? 'check' : S.panel === 'tests' ? 'lab' : 'health'; S.hlStep = null; const r = b.getBoundingClientRect(); p.style.top = (r.bottom + 4) + 'px'; p.hidden = false; b.classList.add('on'); b.setAttribute('aria-expanded', 'true');
     p.dataset.h = ''; hlMark(); hlRender(); hlLoad(); hlTick(); } }
 // the Lab's test menu, the name box and the ask box sit outside the pop-up: it stays open while one is up (Andy Dec 24)
 const hlBusy = () => { const c = $('#ctx'), a = document.activeElement, p = $('#hlpanel'), b = $('#hlbtn');
   return (c && c.style.display === 'block') || !!$('#askbox') || !!(a && a.closest && a.closest('#hlpanel .tren')) || !!(p && p.matches(':hover')) || !!(b && b.matches(':hover')); };
-function hlHide(now) { clearTimeout(HL_CLOSE); if (!now && S.hlView === 'lab' && hlBusy()) { HL_CLOSE = setTimeout(() => hlHide(), 400); return; } const go = () => { const p = $('#hlpanel'), b = $('#hlbtn'); if (!p) return; p.hidden = true; if (b) { b.classList.remove('on'); b.setAttribute('aria-expanded', 'false'); } hlRender(); };
+// while he checks it stays open (Andy's card Dec 26)
+function hlHide(now) { clearTimeout(HL_CLOSE); if (S.tab === 'learn') return; if (!now && S.hlView === 'lab' && hlBusy()) { HL_CLOSE = setTimeout(() => hlHide(), 400); return; } const go = () => { const p = $('#hlpanel'), b = $('#hlbtn'); if (!p) return; p.hidden = true; if (b) { b.classList.remove('on'); b.setAttribute('aria-expanded', 'false'); } hlRender(); };
   if (now) go(); else HL_CLOSE = setTimeout(go, 250); }
+// ---------- Check inside the pop-up (Andy 14:30-14:38 Chicago Dec 26, thread "Move Check into the health slide-out") ----------
+// "Check next test song" opens Check in this pop-up, not the left panel: it stays open, top right, until he stops or
+// finishes, and the song list runs full width. The left panel's #rptop (the test line, this song's steps, the question
+// and the next-test box) moves in here whole, so Check draws exactly as before; a stand-in keeps the left panel's shape.
+// Wider, without the song name line (the song bar has it), so it ends above the waveform on his M1 screen (Andy's card).
+function hlCheckSync() { const p = $('#hlpanel'), b = $('#hlbtn'), top = $('#rptop'); if (!p || !b || !top) return;
+  const inPop = !!top.closest('#hlpanel');
+  if (S.tab === 'learn') {
+    if (!inPop) { top.insertAdjacentHTML('beforebegin', '<div id="rptophome" aria-hidden="true"></div>'); p.innerHTML = ''; p.dataset.h = ''; p.append(top); }
+    S.hlView = 'check'; S.hlStep = null; clearTimeout(HL_CLOSE);
+    const r = b.getBoundingClientRect(); p.style.top = (r.bottom + 4) + 'px';
+    if (p.hidden) { p.hidden = false; b.classList.add('on'); b.setAttribute('aria-expanded', 'true'); hlTick(); }
+    p.setAttribute('aria-label', 'Check'); p.classList.add('check'); p.classList.remove('lab'); if (typeof rpFit === 'function') rpFit(); return; }
+  if (!inPop) return;
+  const home = $('#rptophome'); if (home) home.replaceWith(top); else { const rp = $('#rpanel'), bot = $('#rpbot'); if (rp) rp.insertBefore(top, bot); }
+  p.setAttribute('aria-label', 'Library health'); p.classList.remove('check'); p.dataset.h = '';
+  S.hlView = S.panel === 'tests' ? 'lab' : 'health'; if (typeof rpFit === 'function') rpFit(); hlRender();
+  if (!p.matches(':hover') && !b.matches(':hover')) hlHide(true); }
 // click a line: open that tab with those songs on top, the way the Status menu does it (songlist.js slStMenu)
 function hlGo(tab, st) { hlHide(true); if (S.tab === 'learn') return status('Leave Check first (Esc)', 3000);
   if (S.panel !== tab) setTab(tab);
@@ -129,7 +149,7 @@ function hlInit() {
   const place = () => { const tb = go.parentElement, gr = go.getBoundingClientRect(); if (!gr.width) return;
     b.style.right = Math.round(tb.getBoundingClientRect().right - gr.left + 12) + 'px'; };  // room from the orange button (Andy 14:35 Dec 24)
   new ResizeObserver(place).observe(go); window.addEventListener('resize', place); place();
-  if (typeof onAfter === 'function') onAfter('shellRender', 'health', 40, () => { if (hlOpen() && S.hlView === 'lab') hlRender(); });  // a new check, a renamed test
+  if (typeof onAfter === 'function') onAfter('shellRender', 'health', 40, () => { hlCheckSync(); if (hlOpen() && S.hlView === 'lab') hlRender(); });  // a new check, a renamed test
   hlRender(); hlLoad(); hlTick();
 }
 hlInit();

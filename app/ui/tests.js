@@ -66,21 +66,20 @@ function testsHtml() {
   if (learn) { const line = S.checkMine ? `Your songs · ${plN(mine || 0, 'song')} left` : run ? `${esc(run.name)} · ${run.done.length} of ${run.rels.length} checked` : '';
     return `<div class="rpbody tnew tsmall"><div class="tlab" style="margin-top:0">Check</div><div class="tline"><span>${line}</span></div>${S.checkMine ? '' : bar}</div>`; }  // while checking the song's steps take the room
   if (S.stepOpen && STEP_INFO[S.stepOpen]) return stepHtml(S.stepOpen, run);  // Andy 20:00 Dec 18: a bar opens its details in this same panel, back arrow on top
-  const wait = mine == null, sub = !cur ? `No test yet. Check makes one first: ${T.size} songs with stems, spread across your folders.`
-    : tLeft && mine ? `${plN(tLeft, 'test song')} first, then ${mine} of yours` : tLeft ? `${plN(tLeft, 'test song')}${wait ? '' : ', none of yours'}` : mine ? `${plN(mine, 'song')} of yours (the test is done)` : 'All checked. Check makes the next test.';
-  // Andy's card 04:13 Dec 20 (thread "Find what in the app could be unified"): the scores live here only. A tick on each bar is
-  // the last test that scored that step, so he sees at a glance if Scan got better; the test's name opens the past tests.
-  const rows = SCAN_ROWS.map(([k, l]) => { const v = (run && run.score[k]) || [0, 0], p = testPct(v), c = pctCls(p), pv = testPrev(run, k), pp = pv && testPct(pv.score[k]);
-    const tick = pv ? `<i class="tprev" style="left:${pp}%"></i>` : '', was = pv ? ` Last test (${esc(pv.name)}): ${pp}%.` : '';
-    return `<button class="tsrow" data-step="${k}" title="${v[1] ? `Scan was right on ${v[0]} of ${v[1]} songs you checked` : 'Nothing checked yet'}${was}\nClick: see how Scan finds ${l}"><span>${l}</span><span class="tsb"><i class="${c}" style="width:${p || 0}%"></i>${tick}</span><b class="${c}">${p == null ? '–' : p + '%'}</b></button>`; }).join('');
-  const name = !run ? '' : S.tRenaming === run.id ? `<input class="tren" data-tren="${run.id}" value="${esc(run.name)}" maxlength="60" aria-label="Test name" spellcheck="false">`
-    : `<button class="tname" data-tmenu aria-haspopup="menu" title="Your tests\nClick: switch, rename or make the next one">${esc(run.name)}${ic('down', 10)}</button>${sub ? ' · ' : ''}`;
-  return `<div class="rpbody tnew"><div class="tlab" style="margin-top:0">Check</div><div class="tbig"><b>${wait ? '…' : total}</b><span class="of">${total === 1 ? 'song' : 'songs'} to check</span></div><div class="tsub">${name}${sub}</div>${bar}
-    <div class="tlab tlabrow"><span>Scan right so far</span></div>${lastLessonHtml()}${rows}</div>`;
+  // Andy Dec 26 ("can we make this more simple?", card): the Lab shows the test, not his whole library. The test's name
+  // (its menu: switch, rename, make the next), a big "26 of 26 checked", then only the steps Check has scored; his own
+  // songs Check walks after the test are one quiet line. No black tip on the name: the menu says what it does.
+  if (!run) return `<div class="rpbody tnew"><div class="tlab" style="margin-top:0">Lab</div><div class="tsub">No test yet. Check makes one first: ${T.size} songs with stems, spread across your folders.</div></div>`;
+  const name = S.tRenaming === run.id ? `<input class="tren" data-tren="${run.id}" value="${esc(run.name)}" maxlength="60" aria-label="Test name" spellcheck="false">`
+    : `<button class="tname" data-tmenu aria-haspopup="menu" aria-label="${esc(run.name)}: switch, rename or make the next test">${esc(run.name)}${ic('down', 10)}</button>`;
+  const rows = SCAN_ROWS.filter(([k]) => run.score[k] && run.score[k][1]).map(([k, l]) => { const v = run.score[k], p = testPct(v), c = pctCls(p);
+    return `<button class="tsrow" data-step="${k}" aria-label="${l}: Scan right on ${v[0]} of ${v[1]} songs you checked. See how Scan finds it"><span>${l}</span><span class="tsb"><i class="${c}" style="width:${p}%"></i></span><b class="${c}">${p}%</b></button>`; }).join('');
+  const then = mine ? `<div class="tthen">${tLeft ? 'Then ' : ''}${hlNumL(mine)} of your songs to check</div>` : '';
+  return `<div class="rpbody tnew"><div class="tlab" style="margin-top:0">Lab</div><div class="tsub">${name}</div>
+    <div class="tbig"><b>${run.done.length} of ${run.rels.length}</b><span class="of">checked</span></div>
+    <div class="tlab tlabrow"><span>Scan right so far</span></div>${rows || '<div class="tsub">Nothing checked yet</div>'}${then}</div>`;
 }
-// the newest test made before this one that scored step k (runs come newest first)
-function testPrev(run, k) { const R = (S.tests && S.tests.runs) || [], i = run ? R.findIndex((r) => r.id === run.id) : -1; if (i < 0) return null;
-  return R.slice(i + 1).find((r) => r.score && r.score[k] && r.score[k][1]) || null; }
+const hlNumL = (n) => Number(n || 0).toLocaleString('en-US');
 // the test name's menu (was the Scores page's Tests list): each test with how far it got and its score, rename, make the next
 function testsMenu(e) { const R = (S.tests && S.tests.runs) || [], run = testsShownRun();
   const items = R.map((r) => { const p = runPct(r), on = run && r.id === run.id;
@@ -123,10 +122,6 @@ function lessonMoved(ls) { const n = {}; for (const c of ls.changes || []) n[c.m
   return Object.entries(n).map(([k, v]) => `moved ${LESSON_WHAT[k] || k} on ${plN(v, 'song')}`).join(', '); }
 const lessonUndoable = (ls) => !!ls.applied && !ls.undone && (ls.changed > 0 || (ls.use || []).length > 0);
 const lessonUndoBtn = (ls) => (lessonUndoable(ls) ? `<button class="tundo" data-lnundo="${ls.id}" title="Undo this lesson\nScan and the songs it moved go back (unless you changed them since)">Undo</button>` : '');
-function lastLessonHtml() { const L = S.tuning && S.tuning.learner, ls = L && (L.lessons || [])[0]; if (!ls || !ls.applied || (L.run || {}).running) return '';
-  const kept = (ls.results || []).filter((r) => (ls.use || []).includes(r.id)).map((r) => r.label), moved = lessonMoved(ls);
-  const what = ls.undone ? 'undone' : kept.length ? `better at ${kept.join(', ')}${moved ? `; ${moved}` : '; no songs changed'}` : 'nothing better found, nothing changed';
-  return `<div class="tlesson"><span>Learned ${lessonWhen(ls.at)}: ${esc(what)}</span>${lessonUndoBtn(ls)}</div>`; }
 function stepLearned(info) { const L = S.tuning && S.tuning.learner; if (!L) return '<div class="trsub">Loading…</div>';
   const res = []; for (const ls of L.lessons || []) for (const r of ls.results || []) if (info.marks.includes(r.marker)) res.push([ls, r]);
   if (!res.length) return `<div class="trsub">Nothing learned for ${info.name} yet. Scan uses its starting numbers.</div>`;
