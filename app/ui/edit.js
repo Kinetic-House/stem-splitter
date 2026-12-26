@@ -161,13 +161,13 @@ const tfPend = () => (S.edit.half ? 0.5 : S.edit.double ? 2 : S.edit.tempoMult |
 function tfBase() { const x = trayOf(S.song), t = timeNow(), was = x && x.feel === 'in3' ? 'slow128' : (x && x.feel); return { mult: tfPend(), time: t, feel: feelOfTime(t, was), live: false }; }  // Andy 08:27 Dec 18: no Live tempo
 function tfCur() { return S.tf || tfBase(); }
 const tfSame = (a, b) => a && b && Math.abs(a.mult - b.mult) < 1e-6 && a.time === b.time;
-function tfLabel(o) { return `${Math.round(tfBpm(o))} · ${o.time || '4/4'}`; }
+function tfLabel(o) { return `${wpBpmTxt(tfBpm(o))} · ${o.time || '4/4'}`; }
 // The readings of a song as tempo + time pairs, the given one first: as heard in 4/4, a waltz in 3/4, a ballad at its
 // big beat (12/8, 6/8), half, double, two thirds and three halves (swung notes counted as beats). 40-220 BPM (big beats
 // from 30). Each {bpm (exact), time, label}.
 function tsPairs(bpm, time) {
   const P = isTriple(time) ? bpm * 3 : bpm, seen = new Set(), out = [];
-  const add = (v, t) => { const r = Math.round(v), lo = isTriple(t) ? 30 : 40; if (!(r >= lo && r <= 220) || seen.has(r + t)) return; seen.add(r + t); out.push({ bpm: v, time: t, label: `${r} · ${t}` }); };
+  const add = (v, t) => { const r = Math.round(v * 100) / 100, lo = isTriple(t) ? 30 : 40; if (!(r >= lo && r <= 220) || seen.has(r + t)) return; seen.add(r + t); out.push({ bpm: v, time: t, label: `${wpBpmTxt(r)} · ${t}` }); };  // Andy 23:33 Dec 26: Scan's tempos keep their hundredths
   add(bpm, time || '4/4'); add(P, '4/4'); add(P, '3/4'); add(P / 3, '12/8'); add(P / 2, '4/4'); add(P * 2, '4/4'); add(P * 2 / 3, '4/4'); add(P * 1.5, '4/4'); add(P / 3, '6/8');
   return out; }
 // Scan's own pair for the song: its tempo as heard (a ballad already at its big beat) and its guessed time
@@ -176,7 +176,7 @@ function tfList() {  // the pairs for the open song, the one on now first
   const b = tfBase(), per = tfRaw() / tfPend();
   return tsPairs(tfBpm(b), b.time).map((p) => ({ mult: p.bpm / per, time: p.time, feel: feelOfTime(p.time, b.feel), live: false })); }
 function tfPick(o) { o = { ...o, time: o.time || tfCur().time }; o.feel = feelOfTime(o.time, tfBase().feel);
-  if (typeof handOn === 'function' && handOn()) { const tc = o.time !== tfCur().time; if (tc) tsTime(o.time); if (Math.abs(o.mult - tfBase().mult) > 1e-6 || !S.hand.bpm) return handSetTempo(tfBpm(o)); if (tc) { buildTrack(); draw(); updateHdr(); } return; }  // by hand: the grid's tempo + the time, at once
+  if (typeof handOn === 'function' && handOn()) { const tc = o.time !== tfCur().time; if (tc) tsTime(o.time); if (Math.abs(o.mult - tfBase().mult) > 1e-6 || !S.hand.bpm) return handSetTempo(tfBpm(o));  /* to the hundredth (hand.js handSetTempo) */ if (tc) { buildTrack(); draw(); updateHdr(); } return; }  // by hand: the grid's tempo + the time, at once
   S.tf = tfSame(o, tfBase()) ? null : o; updateHdr(); if (typeof PUSH !== 'undefined') PUSH.leds();
   toast((S.tf ? 'Trying ' : 'Back to ') + tfLabel(o), 2500, S.tf ? 'Set keeps it, Revert goes back' : ''); clearTimeout(S.tfT); S.tfT = setTimeout(tfPreview, 1500); }
 function tfStep(d) { if (!S.info) return; const l = tfList(), i = l.findIndex((o) => tfSame(o, tfCur())); tfPick(l[((i < 0 ? 0 : i) + d + l.length) % l.length]); }
@@ -204,7 +204,7 @@ function tfMenuTempo(b) { const cur = tfCur(), l = tfList(), per = tfRaw() / tfP
   // Scan's own pair carries "Scan" (it heard the song at today's grid unless he changed it)
   // Andy 01:08 Dec 23 ("more balanced and legible"): columns, tempo | time | what it is | Scan
   const b0 = tfBpm(tfBase()), sp = (o) => { const r = tfBpm(o) / b0; return [[0.5, 'half'], [2, 'double'], [2 / 3, '⅔ speed'], [1.5, '1½ speed']].reduce((a, [v, w]) => (Math.abs(r - v) < 0.02 ? w : a), ''); };
-  const items = l.map((o) => ({ cols: [Math.round(tfBpm(o)), o.time || '4/4', TS_HINT[o.time] || sp(o), o.time === st && Math.abs(o.mult - tfBase().mult) < 1e-6 && !S.edit.tempo && !S.edit.half && !S.edit.double ? 'Scan' : ''], on: tfSame(o, cur), go: () => tfPick(o) }));
+  const items = l.map((o) => ({ cols: [wpBpmTxt(tfBpm(o)), o.time || '4/4', TS_HINT[o.time] || sp(o), o.time === st && Math.abs(o.mult - tfBase().mult) < 1e-6 && !S.edit.tempo && !S.edit.half && !S.edit.double ? 'Scan' : ''], on: tfSame(o, cur), go: () => tfPick(o) }));
   // Andy 04:45 Dec 21: the tempos Scan hears in other parts of the song, with where they play (same time signature)
   const pt = typeof handPartTempos === 'function' ? handPartTempos(null, tfBpm(cur)) : [];
   pt.forEach((o, i) => items.push({ sep: i === 0, cols: [o.bpm, cur.time, `${hMSS(o.t0)}–${hMSS(o.t1)}`, ''], on: false, go: () => (typeof handOn === 'function' && handOn() ? handSetTempo(o.bpm) : tfPick({ ...cur, mult: o.bpm / per })) }));
@@ -247,19 +247,22 @@ addEventListener('keydown', (e) => { const k = $('#keypop'), r = $('#revask'); i
 addEventListener('keydown', (e) => { if (!$('#tappop') || !['Enter', 'Escape'].includes(e.key)) return; e.preventDefault(); e.stopImmediatePropagation(); tapPopAnswer(e.key === 'Enter'); }, true);
 // Andy 19:01 Dec 24: nudge the tempo 1 BPM, Bar 1 held where it is (dragging the tempo box, below). By hand (Check) the grid moves at once
 // (hand.js handNudge); on any other song it is tried on like a pick from the tempo list: Set keeps it, Revert goes back.
-function tempoNudge(d, first) { if (!S.info || !S.warp) return;
-  if (typeof handOn === 'function' && handOn()) { handNudge(d, first); if (typeof rlBar === 'function' && typeof railsOn === 'function' && railsOn()) rlBar(); return; }
-  const cur = tfCur(), now = tfBpm(cur), want = Math.max(30, Math.min(250, d > 0 ? Math.floor(now + 1e-6) + d : Math.ceil(now - 1e-6) + d));
+// Andy 23:28 Dec 26 ("tempos be able to be 88.23 ... shift drag the tempo to adjust finely"): fine = 0.01 BPM a step.
+function tempoNudge(d, first, fine) { if (!S.info || !S.warp) return;
+  if (typeof handOn === 'function' && handOn()) { handNudge(d, first, fine); if (typeof rlBar === 'function' && typeof railsOn === 'function' && railsOn()) rlBar(); return; }
+  const cur = tfCur(), now = tfBpm(cur), want = Math.max(30, Math.min(250, fine ? Math.round((now + d * 0.01) * 100) / 100 : d > 0 ? Math.floor(now + 1e-6) + d : Math.ceil(now - 1e-6) + d));
   tfPick({ ...cur, mult: want * tfPend() / tfRaw() }); }
 // Andy 19:05 Dec 24 ("do it by clicking and holding tempo box and dragging up or down"): as in Live, press on the tempo
 // box and drag: up = faster, down = slower, 1 BPM every few pixels, Bar 1 held. A press without a drag still opens the list.
-const TF_DRAG_PX = 5;
+// Holding Shift (at any point of the drag) makes it fine: 0.01 BPM every TF_FINE_PX pixels.
+const TF_DRAG_PX = 5, TF_FINE_PX = 2;
 let tfDrag = null;
 document.addEventListener('pointerdown', (e) => { const b = e.target.closest('#tfbtn'); if (!b || e.button !== 0 || !S.info || !S.warp) return;
-  tfDrag = { y: e.clientY, n: 0, moved: false, id: e.pointerId }; try { b.setPointerCapture(e.pointerId); } catch (x) { /* fine */ } });
+  tfDrag = { y: e.clientY, last: e.clientY, acc: 0, moved: false, id: e.pointerId }; try { b.setPointerCapture(e.pointerId); } catch (x) { /* fine */ } });
 document.addEventListener('pointermove', (e) => { if (!tfDrag || e.pointerId !== tfDrag.id) return; const dy = tfDrag.y - e.clientY;
   if (!tfDrag.moved && Math.abs(dy) < TF_DRAG_PX) return; tfDrag.moved = true; document.body.classList.add('tfdragging');
-  const n = Math.trunc(dy / TF_DRAG_PX); while (tfDrag.n !== n) { const d = n > tfDrag.n ? 1 : -1; tfDrag.n += d; tempoNudge(d, !tfDrag.done); tfDrag.done = true; } e.preventDefault(); });
+  tfDrag.acc += tfDrag.last - e.clientY; tfDrag.last = e.clientY; const fine = e.shiftKey, px = fine ? TF_FINE_PX : TF_DRAG_PX;
+  while (Math.abs(tfDrag.acc) >= px) { const d = tfDrag.acc > 0 ? 1 : -1; tfDrag.acc -= d * px; tempoNudge(d, !tfDrag.done, fine); tfDrag.done = true; } e.preventDefault(); });
 let tfDragAt = 0;  // when the last drag ended: the click that follows it is not a click on the box
 const tfDragEnd = (e) => { if (!tfDrag || e.pointerId !== tfDrag.id) return; if (tfDrag.moved) tfDragAt = performance.now(); tfDrag = null; document.body.classList.remove('tfdragging'); };
 addEventListener('click', (c) => { if (performance.now() - tfDragAt < 400 && c.target.closest && c.target.closest('#tfbtn')) { c.stopImmediatePropagation(); c.preventDefault(); } }, true);
