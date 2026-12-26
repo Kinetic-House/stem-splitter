@@ -686,3 +686,15 @@ All in `app/ui/search.js`; looks in `app.css` "search chips + Filters". Pictures
   `--grey-400` at the right), a 1px `--gap` line, right column 190px x 208px (8 rows) of tags with counts, scrolling inside.
 - The same box shows the "#" tag suggestions (`.suggest`, 260px wide, tag left, group · count right).
 
+
+## 39. UI/UX Pro Max audit picks (Andy, Dec 26 2026: "Do 1-11")
+
+Report: `audits/uiux-pro-max-audit-2026-12-26.md` in the project files.
+
+- **Health %:** green only when nothing needs you; plain light grey while the slide-out lists anything under Needs you. Opened from the keyboard, the slide-out closes when the keyboard moves on. Its headings are `--text-quiet`.
+- **Tab key walks the window in screen order:** tabs, top bar, song list, fold + Set, song bar, pads, waveform, footer (`TAB_AREAS` in shell.js). The volume and metronome sliders are not Tab stops; ↑/↓ on their buttons changes the level.
+- **Keyboard ring on the search box and waveform** only after Tab (`body.kbd`, cleared by the mouse), so a click or Space never draws it; the waveform's ring sits inside its edge.
+- **Downloads and Exports hide a tag column that's empty for every song** in the list, as the Library does.
+- **An empty Exports tab** says it once at the top; the rack and waveform below stay blank.
+- **24 px** row play buttons, Filters and Set (section 12's rule).
+- **A line above "Delete … from everywhere"** in the song right-click menu.

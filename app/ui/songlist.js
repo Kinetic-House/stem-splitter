@@ -91,6 +91,13 @@ function slCols(tab, c, hidden = []) {
 }
 function slMinW(tab, c, hidden = []) { return 13 + slLeftW(c, hidden) + SL_SONG_MIN + SL_GAP + slTagsW(c, hidden) + SL_GAP * 2 + (hidden.includes('date') ? 0 : c.date); }
 const SL_NOSCAN = ['scan'];  // Downloads and Exports have no Scan column
+// Downloads and Exports also hide a tag column that's empty for every song in the list, as the Library does (tray.js
+// fitCols): songs not split yet have no BPM, key, chords, groove or time (UI/UX Pro Max audit Dec 26, item 5)
+const SL_HAS = { bpm: (d) => !!(d && d.bpm), key: (d) => !!(d && d.key), chords: (d) => !!(d && (d.chords || (d.cparts || []).length)), drums: (d) => !!(d && d.drums),
+  feel: (d, rel) => { const x = typeof trayOf === 'function' && rel ? trayOf(rel) : null; return !!(x && x.time); } };
+S.slHide = {};
+function slHidden(tab, rows) { const h = SL_NOSCAN.concat(Object.keys(SL_HAS).filter((k) => !rows.some((r) => SL_HAS[k](libItem(r.rel), r.rel)))); S.slHide[tab] = h; return h; }
+const slHideCls = (h) => h.map((k) => 'h-' + k).join(' ');
 function slVars(tab, c, hidden) { return `--cols:${slCols(tab, c, hidden)};--minw:${slMinW(tab, c, hidden)}px`; }
 // Status heading: "Status" in process order, or "Status: Set" while that status is on top
 S.stTop = JSON.parse(localStorage.getItem('stemapp.stTop') || '{}');
@@ -254,7 +261,7 @@ function slViewInit(el, tab, rerender) {
   el.addEventListener('pointerdown', (e) => {
     const g = e.target.closest('.colgrip'); if (!g) return; e.preventDefault(); e.stopPropagation();
     const k = g.dataset.col, x0 = e.clientX, w0 = colW()[k], body = el.querySelector('.lbody');
-    const mv = (m) => { S.colW[k] = Math.max(30, Math.min(800, w0 + m.clientX - x0)); if (body) body.style.cssText = slVars(tab, colW(), SL_NOSCAN); };
+    const mv = (m) => { S.colW[k] = Math.max(30, Math.min(800, w0 + m.clientX - x0)); if (body) body.style.cssText = slVars(tab, colW(), S.slHide[tab] || SL_NOSCAN); };
     const up = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); localStorage.setItem('colW2', JSON.stringify(S.colW)); S.gripUp = Date.now(); rerender(); };
     addEventListener('pointermove', mv); addEventListener('pointerup', up);
   });

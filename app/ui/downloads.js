@@ -47,7 +47,8 @@ function dlTreeHtml() {
   else if (rows.length > 3000) out.push(`<div class="hnote">And ${(rows.length - 3000).toLocaleString()} more. Sort by a column to see others.</div>`);
   // the Soulseek folder note (was in the status buttons row) is the footer now
   const foot = `<div class="xvfoot dlfoot"><span class="dlwhere ${d.found ? '' : 'bad'}" title="${esc(d.complete)}">${d.found ? `Soulseek folder: ${esc(where)}` : `Can’t find Soulseek’s folder (${esc(where)}). <button class="xlink" data-pref="downloads">Set it in Settings › Downloads</button>`}${d.auto ? '' : ' · filing is off (<button class="xlink" data-pref="general">turn it on in Settings</button>)'}</span><span class="mut">${(d.rows || []).length.toLocaleString()} songs</span></div>`;
-  return `<div class="lbody slist h-scan" style="${slVars('downloads', c, SL_NOSCAN)}">${slHeadHtml('downloads', slArrow(S.dlSort), SL_NOSCAN)}${out.join('')}</div>${foot}`;
+  const hide = slHidden('downloads', rows);
+  return `<div class="lbody slist ${slHideCls(hide)}" style="${slVars('downloads', c, hide)}">${slHeadHtml('downloads', slArrow(S.dlSort), hide)}${out.join('')}</div>${foot}`;
 }
 function dlRender() {
   const panes = $('#panes'); if (!panes) return; let v = $('#dlview');

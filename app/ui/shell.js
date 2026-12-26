@@ -42,8 +42,8 @@ function shellInit() {
   const main = document.querySelector('main');
   const tb = document.createElement('div'); tb.id = 'topbar';
   tb.innerHTML = `<div id="tleft"></div>
-    <div id="tlev"><span id="tright"></span><i class="tdiv" aria-hidden="true"></i><span class="lvb" id="lvvol"><button class="tb" id="volbtn" aria-label="Volume: click to mute" title="Volume\nClick: mute">${ICON.vol}</button><span class="lvpop"><b class="lvv"></b><input type="range" min="0" max="100" orient="vertical" data-shlv="pvVol" aria-label="Volume"></span></span>
-    <span class="lvb" id="lvmet"><button class="tb" id="metbtn" aria-label="Metronome on or off (K)" aria-pressed="false" title="Metronome (K)">${ICON.met}</button><span class="lvpop"><b class="lvv"></b><input type="range" min="0" max="100" orient="vertical" data-shlv="pvClick" aria-label="Metronome level"></span></span></div>`;
+    <div id="tlev"><span id="tright"></span><i class="tdiv" aria-hidden="true"></i><span class="lvb" id="lvvol"><button class="tb" id="volbtn" aria-label="Volume: click to mute, ↑ ↓ to change" title="Volume\nClick: mute">${ICON.vol}</button><span class="lvpop"><b class="lvv"></b><input type="range" min="0" max="100" orient="vertical" data-shlv="pvVol" aria-label="Volume"></span></span>
+    <span class="lvb" id="lvmet"><button class="tb" id="metbtn" aria-label="Metronome on or off (K), ↑ ↓ to change its level" aria-pressed="false" title="Metronome (K)">${ICON.met}</button><span class="lvpop"><b class="lvv"></b><input type="range" min="0" max="100" orient="vertical" data-shlv="pvClick" aria-label="Metronome level"></span></span></div>`;
   // the frame: right panel | [top bar + list + waveform] (Andy v21; mirrored 06:38 Dec 17: Home/Tests/Export + pads on the left edge)
   const frame = document.createElement('div'); frame.id = 'frame'; const lcol = document.createElement('div'); lcol.id = 'lcol';
   main.parentElement.insertBefore(frame, main); lcol.append(tb, main);
@@ -64,6 +64,11 @@ function shellInit() {
   // levels: one value each, shared with the song and the list preview
   for (const inp of tb.querySelectorAll('[data-shlv]')) { inp.value = S[inp.dataset.shlv]; inp.addEventListener('input', () => lvSet(inp.dataset.shlv, +inp.value)); }
   lvShow(); S.lvEls = [$('#lvvol'), $('#lvmet')];
+  // the sliders sit in hover pop-ups, so Tab skipped into a hidden slider and looked lost; the keyboard turns the level with
+  // ↑/↓ on the button instead (UI/UX Pro Max audit Dec 26, item 3)
+  for (const el of S.lvEls) { if (!el) continue; const inp = el.querySelector('[data-shlv]'); if (!inp) continue; inp.tabIndex = -1;
+    el.querySelector('button').addEventListener('keydown', (e) => { if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return; e.preventDefault(); e.stopPropagation();
+      const k = inp.dataset.shlv; lvSet(k, Math.max(0, Math.min(100, (S[k] || 0) + (e.key === 'ArrowUp' ? 5 : -5)))); }); }
   document.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('#volbtn,#metbtn')) topClick(e); });  // they live in the song bar now
   bp.addEventListener('click', panelClick); rp.addEventListener('click', panelClick); rp.addEventListener('change', rpChange);
   rp.addEventListener('dragover', (e) => { if (S.panel === 'export' && e.target.closest('#xbatch,#rptop')) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; const z = $('#xbatch'); if (z) z.classList.add('over'); } });
@@ -296,6 +301,8 @@ function shellRender(force) {
   if (S.tab === 'learn') { const hn = $('#rlhint'); if ((!hn || hn.dataset.h === DONE_H) && typeof rlHint === 'function') rlHint(null); }
   rpRender(force);
   if (S.panel === 'export' && S.tab === 'export') xvRender();
+  // an empty Exports tab says it once, at the top: no empty rack or "Click a song" below (UI/UX Pro Max audit Dec 26, item 6)
+  document.body.classList.toggle('xempty', S.panel === 'export' && S.xCount === 0 && !S.song);
 }
 // the right panel's header and top half (the bottom half is the song rack: rack.js)
 // Andy 02:52 Dec 23: three word tabs, Downloads | Library | Exports; Lab opens from the health pop-up's Lab button (Dec 24) and shows as a fourth
@@ -420,13 +427,14 @@ function xvHtml() {
     .concat((V.sent || []).map((x) => ({ rel: x.rel, st: ST.exported, at: x.at, x })), un.map((r) => ({ rel: r, st: ST.set, at: (libItem(r) || {}).mtime })));
   S.xCount = all.length; xvNames(all.map((r) => r.rel));
   const val = (r, k) => { const [t, a] = nm(r.rel); return k === 'title' ? fold(t) : k === 'artist' ? fold(a) || '~' : k === 'date' ? -(r.at || 0) : slTagVal(libItem(r.rel), r.rel, k); };
-  const rows = slSort('export', all.filter((r) => srMatch(libItem(r.rel), { rel: r.rel, texts: [...nm(r.rel), r.st, S.xnames[r.rel]] })), S.xSort, val, (r) => r.st).map((r) => { const [t, a] = nm(r.rel);
+  const shown = slSort('export', all.filter((r) => srMatch(libItem(r.rel), { rel: r.rel, texts: [...nm(r.rel), r.st, S.xnames[r.rel]] })), S.xSort, val, (r) => r.st), hide = shown.length ? slHidden('export', shown) : SL_NOSCAN;
+  const rows = shown.map((r) => { const [t, a] = nm(r.rel);
     return slRowHtml({ cls: `song ${S.song === r.rel ? 'cur' : ''}`, attrs: `data-brel="${esc(r.rel)}"`, tab: 'export', status: r.st,
       stTip: [r.st === ST.exported ? `Sent to Live ${sentAgo(r.at)}` : r.st === ST.set && r.at ? `Set ${fmtDate(r.at * 1000)}` : '', S.xnames[r.rel] ? `Rack in Live: ${S.xnames[r.rel]}` : '', tags(r.x)],
       rel: r.rel, play: true, title: t, artist: a, songTip: `${r.rel}\nClick: open it below`, d: libItem(r.rel), mtime: r.at,
       dateTip: r.at ? `${r.st} · ${fmtDate(r.at * 1000)}` : '' }); }).join('');
   // Andy's card 06:34 Dec 24: no bottom strip; the main button (top right) exports, the how-to shows only when the list is empty
-  return `<div class="lbody slist h-scan" style="${slVars('export', c, SL_NOSCAN)}">${slHeadHtml('export', slArrow(S.xSort), SL_NOSCAN)}${rows || '<div class="hnote">No set songs yet. Set a song in the Library and it shows up here; the orange Export button sends it to Live.</div>'}</div>`;
+  return `<div class="lbody slist ${slHideCls(hide)}" style="${slVars('export', c, hide)}">${slHeadHtml('export', slArrow(S.xSort), hide)}${rows || '<div class="hnote xvempty">No set songs yet. Set a song in the Library and it shows up here; the orange Export button sends it to Live.</div>'}</div>`;
 }
 function xvRender() {
   const panes = $('#panes'); if (!panes) return; let v = $('#xview');
@@ -667,3 +675,24 @@ addEventListener('resize', alignSearchSoon);
 new ResizeObserver(alignSearchSoon).observe(document.body);
 { const tb = $('#topbar'); if (tb) new ResizeObserver(alignSearchSoon).observe(tb); }  // the top bar moves when the left panel changes width
 alignSearchSoon();
+
+// ---------- Tab key in screen order (UI/UX Pro Max audit Dec 26, item 3) ----------
+// The left column (tabs, fold + Set, pads) comes first in the page, so Tab went tabs > fold + Set > search > list > song
+// bar. Tab now walks the window as it looks: tabs, top bar, song list, fold + Set, song bar, pads, waveform, footer.
+// Inside each area the page order stands; only the jump from one area to the next is steered.
+const TAB_AREAS = ['#rphd', '#topbar', '#lib', '#rksong', '#songbar', '#rpbot', '#track', '#footbar'];
+const tabArea = (el) => { for (let x = el; x && x !== document.body; x = x.parentElement) { const i = TAB_AREAS.findIndex((s) => x.matches(s)); if (i >= 0) return i; } return -1; };
+const tabbable = (el) => el.tabIndex >= 0 && !el.disabled && !el.closest('[hidden],[inert]') && el.getClientRects().length > 0 && getComputedStyle(el).visibility === 'visible';
+function tabStops(i) { const box = $(TAB_AREAS[i]); if (!box) return [];
+  return [...box.querySelectorAll('a[href],button,input,select,textarea,[tabindex]')].filter((el) => tabArea(el) === i && tabbable(el)); }
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Tab' || e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || S.settingsOpen) return;
+  const a = document.activeElement, i = a ? tabArea(a) : -1; if (i < 0) return;
+  const here = tabStops(i), back = e.shiftKey; if (here.length && here[back ? 0 : here.length - 1] !== a) return;  // not the area's edge: the page order stands
+  for (let j = i + (back ? -1 : 1); j >= 0 && j < TAB_AREAS.length; j += back ? -1 : 1) {
+    const s = tabStops(j); if (s.length) { e.preventDefault(); s[back ? s.length - 1 : 0].focus(); return; } }
+});
+// keyboard mode: set by Tab, cleared by the mouse. The search box and the waveform show the white ring only then, so a
+// click or Space never draws it (Andy Dec 18 21:31) but Tab always shows where you are (UI/UX Pro Max audit Dec 26, item 4)
+addEventListener('keydown', (e) => { if (e.key === 'Tab') document.body.classList.add('kbd'); }, true);
+addEventListener('pointerdown', () => document.body.classList.remove('kbd'), true);
