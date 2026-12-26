@@ -1,0 +1,25 @@
+songs 2049, artists 383
+app key (today)
+  <0.4     n=531 same 30% rel 9% par 10% fifth 16% other 35%
+  0.4-0.6  n=818 same 52% rel 16% par 10% fifth 12% other 10%
+  0.6+     n=700 same 82% rel 7% par 5% fifth 2% other 3%
+  all      n=2049 same 57% rel 11% par 8% fifth 10% other 14%
+Keysh whole-song argmax
+  <0.4     n=531 same 34% rel 8% par 8% fifth 16% other 35%
+  0.4-0.6  n=818 same 54% rel 14% par 10% fifth 12% other 11%
+  0.6+     n=700 same 83% rel 7% par 4% fifth 3% other 3%
+  all      n=2049 same 59% rel 10% par 7% fifth 10% other 14%
+(a) recalibrated
+  <0.4     n=531 same 42% rel 3% par 3% fifth 21% other 32%
+  0.4-0.6  n=818 same 63% rel 8% par 6% fifth 14% other 9%
+  0.6+     n=700 same 83% rel 6% par 4% fifth 3% other 3%
+  all      n=2049 same 64% rel 6% par 5% fifth 12% other 13%
+(b) add-on
+  <0.4     n=531 same 43% rel 3% par 3% fifth 20% other 31%
+  0.4-0.6  n=818 same 63% rel 8% par 6% fifth 14% other 9%
+  0.6+     n=700 same 83% rel 7% par 4% fifth 3% other 3%
+  all      n=2049 same 65% rel 6% par 4% fifth 12% other 12%
+(a) Unsure songs (n=841) with add-on >= 80%: 147, held-out same 80%; app key on those 61%
+(a) Unsure songs (n=841) with add-on >= 90%: 11, held-out same 91%; app key on those 73%
+(b) Unsure songs (n=841) with add-on >= 80%: 193, held-out same 78%; app key on those 56%
+(b) Unsure songs (n=841) with add-on >= 90%: 37, held-out same 89%; app key on those 62%
