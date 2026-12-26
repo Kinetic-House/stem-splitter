@@ -159,6 +159,16 @@ def test_bar1_after_free_time_intro():
     assert E.steady_intro(band, None, band[0], band[40])
 
 
+def test_steady_intro_with_few_hits_starts_bar1():
+    # Dec 26 scoring (Sagittarius - Living Here): 7 bars of even guitar before the drums, only a few band hits on the
+    # beats. Andy put Bar 1 at the start; the old hit test called it free time and jumped to the drums.
+    b = 0.1 + np.arange(0, 200) * 0.46
+    d = b[::4]
+    sparse = list(b[:28:8] + 0.01) + list(b[28:] + 0.01)  # 1 hit in 8 beats during the intro, then the drums
+    assert E.steady_intro(b, sparse, 0.1, float(b[28]))
+    assert E.scan_bar1(Path("x"), b, d, firsts={"ton": 0.1, "drm": float(b[28])}, hits=sparse) == pytest.approx(0.11)
+
+
 def test_unsure_spots():
     b = np.arange(0, 200) * 0.5
     d = list(b[0:40:4]) + list(b[39:200:4])  # a 3-beat bar at 18.0 s (beats 36-38), then 1s every 4 beats from 19.5
