@@ -194,9 +194,9 @@ function renderSettings() {
     + H('Flags') + dd('Grid misses the drums by', 'A flag goes under the waveform when the beats sit this far off the drum hits on average.', 'offDrumsMs', ms([5, 10, 15, 20, 25, 30, 40, 50]), s.offDrumsMs ?? 20);
   P.bar1 = head('Bar 1 guess', 'md_beat_this') + desc('Guesses Bar 1: the first bar line where the Drums or Tonal stem plays (vocals don’t count). You set the real one in Check.') + score('bar1')
     + model('bar1', 'md_beat_this · shared with Beats and tempo', 'Bar 1 uses the same listen as Beats and tempo. Change the model there.', true)
-    + rules([['Skip a pickup before the drums', 'bar1SkipPickup', 'Music this short before the drums come in is a pickup: Bar 1 is where the drums start.'],
+    + rules([['Skip a short lead-in before the drums', 'bar1SkipPickup', 'Up to 2 bars of music before the drums come in: Bar 1 is where the drums start. This matches where you set Bar 1 most often.'],
       ['Land on a hit', 'bar1Snap', 'The guess moves onto a band hit when one is within 70 ms.']])
-    + dd('Pickup up to', 'How much music before the drums counts as a pickup (also used for parts).', 'pickupBars', [[1, '1 bar'], [2, '2 bars'], [4, '4 bars']], s.pickupBars || 2);
+    + dd('Pickup up to', 'Music before Bar 1 this short is a pickup. Longer is an Intro part, warped to the song’s tempo.', 'pickupBars', [[1, '1 bar'], [2, '2 bars'], [4, '4 bars']], s.pickupBars || 1);
   P.hits = head('Hits', 'Kick + snare finder') + desc('Marks the hits the grid lines up to: kick and snare first.') + score('hits')
     + rules([['Hats fill the gaps', 'hitsHats', 'Hats and light percussion mark the beats where no kick or snare plays.'],
       ['No drums: Tonal attacks', 'hitsTonal', 'Where the drums are quiet, clear Tonal attacks (a strum, a piano chord) count as hits.']]);

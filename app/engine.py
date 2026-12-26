@@ -4630,8 +4630,8 @@ def scan_bar1(song: Path, b, d, firsts: dict | None = None, hits=None, early: fl
         dd = np.r_[dd[0] - bar, dd]
     td, tt = firsts.get("drm"), firsts.get("ton")
     import pickup
-    import stepset  # Settings › Bar 1 guess › "Skip a pickup before the drums" / "Land on a hit"
-    if stepset.on("bar1SkipPickup") and tt is not None and td is not None and td > tt + early and (pickup.is_pickup(pickup.lead_beats(tt, td, bb, bar / 4))
+    import stepset  # Settings › Bar 1 guess › "Skip a short lead-in before the drums" / "Land on a hit"
+    if stepset.on("bar1SkipPickup") and tt is not None and td is not None and td > tt + early and (0 < pickup.lead_beats(tt, td, bb, bar / 4) <= BAR1_SKIP_BEATS
                                                                    or not steady_intro(bb, hits, tt, td)):
         # Andy's card 09:38 Dec 21: music of up to 2 bars before the drums is a pickup, skipped. Andy 09:32: a
         # free-time intro of any length sits before Bar 1. Either way Bar 1 is where the beat (the drums) starts.
@@ -4702,6 +4702,11 @@ def drums_settle(hits, downs, bars: int = 4, per_bar: int = 3):
     return None
 
 
+# How much Tonal music before the drums Scan's Bar 1 guess skips (Bar 1 = where the drums start). Kept at 2 bars and half
+# a beat when Andy made the pickup 4 beats (02:28 UTC Dec 26, "make the bar 1 how I've been setting them"): on his 77
+# checked songs 2 bars matches where he put Bar 1 best (1 bar: Wonder People, Friends Of Mine, Beast of Burden wrong,
+# 2 others right, one fewer overall). The music it skips is still an Intro before Bar 1 when longer than a pickup.
+BAR1_SKIP_BEATS = 8.5
 STEADY_SPREAD = 0.03  # Dec 26 scoring on 77 checked songs: 3% kept every steady lead-in he counts as Bar 1
 
 

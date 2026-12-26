@@ -24,7 +24,7 @@ TABLE = {
     "cloudKeepWarmS": (60, "engine"), "cloudTimeoutMin": (15, "engine"),
     # Beats and tempo, Bar 1, Hits, Key
     "mdModels": (1, "tools/format_proof"), "mdSteps": (8, "tools/format_proof"),
-    "bar1SkipPickup": (True, "engine"), "bar1Snap": (True, "engine"), "pickupBars": (2, "pickup"),
+    "bar1SkipPickup": (True, "engine"), "bar1Snap": (True, "engine"), "pickupBars": (1, "pickup"),
     "hitsHats": (True, "hits"), "hitsTonal": (True, "hits"), "keyChordFit": (True, "keys"),
     # Chords, Parts, Drum groove names, Vocal kind, Fills
     "chordsOn": (True, "lanes"), "partsOn": (True, "engine"), "partsUnsureBeats": (1, "songformer"),
