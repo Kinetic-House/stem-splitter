@@ -170,6 +170,9 @@ function mineCount() { if (S.checkMine && S.tab === 'learn') return trainRows(S.
 // 4 lines (Bar 1 · Intro · Parts · Drums): green Scan right, orange Scan missed, grey not scored. Server: testruns._marks.
 const SCAN_KEYS = [['beats', 'Beats'], ['one', 'Bar 1'], ['intro', 'Intro'], ['parts', 'Parts'], ['drums', 'Drums']];
 function scanMarks(rel) { if (!testsOnly()) return null; const r = testsShownRun(); return (r && r.marks && r.marks[rel]) || null; }
+// Andy 19:46 UTC Dec 27: on the Lab, a Test column names the round each song belongs to ("Loose acoustic songs"); the server's run.rounds
+function testRoundOf(rel) { if (!testsOnly()) return ''; const r = testsShownRun(); const x = r && (r.rounds || []).find((q) => q.rels.includes(rel)); return x ? x.name : ''; }
+function testCellHtml(rel) { const n = testRoundOf(rel); return n ? `<span class="tstname" title="Test: ${esc(n)}">${esc(n)}</span>` : ''; }
 function scanRank(rel) { const m = scanMarks(rel); return m ? -SCAN_KEYS.filter(([k]) => m[k] === 'ok').length : 1; }  // most right on top, unset songs last
 function scanCellHtml(rel) { const m = scanMarks(rel); if (!m) return '';
   const tip = SCAN_KEYS.map(([k, l]) => `${l}: ${m[k] === 'ok' ? 'Scan right' : m[k] === 'fix' ? 'Scan missed' : 'not scored'}`).join(' · ');

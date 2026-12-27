@@ -92,7 +92,7 @@ function libGroupOf(rel) { const k = stepKeyOf(rel), x = trayOf(rel); return k =
 function libFolded() { return S.lfold || (S.lfold = new Set(JSON.parse(localStorage.getItem('stemapp.lfold') || '["done","problems"]'))); }
 function libHeadHtml(h) { const shut = libFolded().has(h.head);
   return `<div class="lrow lgh ${h.need ? 'need' : ''}" data-head="${h.head}" role="presentation" title="${shut ? 'Show' : 'Hide'} these songs"><span class="car">${ic(shut ? 'right' : 'down', 12)}</span><span class="ghn">${esc(h.label)}</span><span class="ghc">${h.n}</span></div>`; }
-const LIB_COLS = ['status', 'scan', 'bpm', 'key', 'chords', 'genre', 'drums', 'feel', 'date'];  // songlist.js: Status | ▶ Song | the tags | Date Modified (Andy's grill Dec 24 00:56-02:16; Era and Vocals stay Live tags, not columns)  // scan: on Tests only (tests.js scanCellHtml)
+const LIB_COLS = ['status', 'scan', 'test', 'bpm', 'key', 'chords', 'genre', 'drums', 'feel', 'date'];  // songlist.js: Status | ▶ Song | the tags | Date Modified (Andy's grill Dec 24 00:56-02:16; Era and Vocals stay Live tags, not columns)  // scan: on Tests only (tests.js scanCellHtml)
 // Andy's words (Dec 23 05:37-05:42): a Library song is Ready (scanned with Beat This, ready to check), Set, Exported,
 // or has a Problem
 function libStatus(d) { const k = stepKeyOf(d.rel), x = trayOf(d.rel); return k === 'problems' ? ST.problem : d.locked ? (x && x.exported ? ST.exported : inSendQueue(d.rel) ? ST.exporting : ST.set) : d.oldscan ? ST.oldScan : d.unscanned ? ST.notScanned : ST.ready; }  // Andy's card 17:15 Dec 24: a song with an out-of-date scan says Old scan  // Dec 24: Exporting while it goes to Live; Andy's card 05:25 Dec 24: a song Scan hasn't heard says Not scanned
@@ -107,6 +107,7 @@ function libRowHtml(d, tick) { if (d.head) return libHeadHtml(d); const byArtist
   return `<div class="lrow ${S.song === d.rel ? 'cur' : ''} ${S.libRel === d.rel ? 'lsel' : ''} ${typeof pvNow === 'function' && pvNow() === d.rel ? 'pvrow' : ''} ${tick.has(d.rel) ? 'picked' : ''}" role="option" aria-selected="${S.libRel === d.rel}" data-rel="${esc(d.rel)}"><span class="pkmark" aria-hidden="true"></span>`
     + stCellHtml('home', st, libStTip(d, st), d.rel)  /* songlist.js: one look per status word (Andy's grill Dec 24 evening) */
     + `<span class="c-scan">${typeof scanCellHtml === 'function' ? scanCellHtml(d.rel) : ''}</span>`
+    + `<span class="c-test">${typeof testCellHtml === 'function' ? testCellHtml(d.rel) : ''}</span>`
     + `<span class="pvc">${slPlayHtml(d.rel, d.title)}</span>`
     + `<span class="c-song" title="${esc([d.name, (d.inst_all || d.inst || []).length ? 'Instruments: ' + (d.inst_all || d.inst).join(', ') : '', d.vocals ? 'Vocals: ' + d.vocals : ''].filter(Boolean).join('\n'))}">${name}${rl}</span>`  /* Instruments and Vocals on hover of the song */
     + slTagsHtml(d, d.rel)  /* songlist.js: BPM Key Chords Genre Drums Time, as Live tags (Andy's grill Dec 24) */
@@ -172,7 +173,7 @@ function renderTray() {
   S.inStep = new Set(topR.map((d) => d.rel)); S.stepTop = topR.length ? topR[0].rel : null;
   let rows = topR.concat(rest);
   const pileRank = (d) => { const x = trayOf(d.rel), p = pileOf(x); return p === 'hard' ? 0 : p === 'check' ? 1 : p === 'easy' ? 2 : x && x.reviewed ? 3 : 4; };  // Andy 2026-12-12 11:19: sort by pile
-  if (S.lsort) { const [k, dir] = S.lsort; const sv = (d) => k === 'step' ? STEP_RANK[SK[d.rel]] : k === 'pile' ? pileRank(d) : k === 'feel' ? (trayOf(d.rel) || {}).time || '~' : k === 'bpm' ? (d.bpm ? +d.bpm : 1e9) : k === 'date' ? -(d.mtime || 0) : k === 'scan' ? scanRank(d.rel) : k === 'inst' ? (d.inst || []).join(' ') || '~' : k === 'title' ? fold(d.title || d.name) : k === 'artist' ? fold(d.artist) || '~' : k === 'genre' ? libGenre(d.rel) || '~' : k === 'era' ? d.era || libEra(d.rel) || '~' : k === 'status' ? libStatus(d) : k === 'chords' ? d.chords || ((d.cparts || [])[0] || {}).c || '~' : d[k] ?? '~'; rows = plainLib() ? slKeyed(lib, sv, dir) : slKeyed(topR, sv, dir).concat(slKeyed(rest, sv, dir)); }  // a header sort sorts within: the picked step's songs stay on top
+  if (S.lsort) { const [k, dir] = S.lsort; const sv = (d) => k === 'step' ? STEP_RANK[SK[d.rel]] : k === 'pile' ? pileRank(d) : k === 'feel' ? (trayOf(d.rel) || {}).time || '~' : k === 'bpm' ? (d.bpm ? +d.bpm : 1e9) : k === 'date' ? -(d.mtime || 0) : k === 'scan' ? scanRank(d.rel) : k === 'test' ? (testRoundOf(d.rel) || '~') : k === 'inst' ? (d.inst || []).join(' ') || '~' : k === 'title' ? fold(d.title || d.name) : k === 'artist' ? fold(d.artist) || '~' : k === 'genre' ? libGenre(d.rel) || '~' : k === 'era' ? d.era || libEra(d.rel) || '~' : k === 'status' ? libStatus(d) : k === 'chords' ? d.chords || ((d.cparts || [])[0] || {}).c || '~' : d[k] ?? '~'; rows = plainLib() ? slKeyed(lib, sv, dir) : slKeyed(topR, sv, dir).concat(slKeyed(rest, sv, dir)); }  // a header sort sorts within: the picked step's songs stay on top
   const plainTests = plainLib();  // Andy 06:01 Dec 17: on Tests the run's songs are one plain list in run order, no To check / Ready to export headings
   if (plainTests) { if (!S.lsort) rows = lib.slice(); }
   else { const by = {}; for (const d of rows) (by[libGroupOf(d.rel)] = by[libGroupOf(d.rel)] || []).push(d);
@@ -247,7 +248,7 @@ function fitCols() {
   const body = tray.querySelector('.lbody'); if (!body) return; const c = colW(), W = body.clientWidth;
   // a column with nothing in it in this folder is hidden (Andy 22:27 Dec 16: Drums, Instruments, Vocals appear once their listeners fill them)
   const rows = (S.rowData || S.lib || []).filter((d) => !d.head), has = (f) => rows.some(f);
-  const HAS = { scan: (d) => typeof scanMarks === 'function' && !!scanMarks(d.rel), chords: (d) => !!(d.chords || (d.cparts || []).length), feel: (d) => { const x = trayOf(d.rel); return !!(x && (x.time || x.feel === 'nobeat')); }, drums: (d) => !!d.drums, date: (d) => !!d.mtime };
+  const HAS = { scan: (d) => typeof scanMarks === 'function' && !!scanMarks(d.rel), test: (d) => typeof testRoundOf === 'function' && !!testRoundOf(d.rel), chords: (d) => !!(d.chords || (d.cparts || []).length), feel: (d) => { const x = trayOf(d.rel); return !!(x && (x.time || x.feel === 'nobeat')); }, drums: (d) => !!d.drums, date: (d) => !!d.mtime };
   let h = Object.keys(HAS).filter((k) => !has(HAS[k]));
   for (const k of HIDE_ORDER) { if (colNeed(c, h) <= W) break; if (!h.includes(k)) h = h.concat(k); }
   if (JSON.stringify(h) !== JSON.stringify(colHidden())) S.colHide = h;
@@ -263,7 +264,7 @@ function shortFlags(f) { return (f || []).map((t) => oneTxt(t)
   .replace(/^key: MIK (\S+) vs Keysh (\S+).*/i, 'key $1 or $2?').replace(/^key: Keysh unsure \([\d.]+\): (\S+) or (\S+)\?.*/i, 'key $1 or $2?')
   .replace(/^can't decode the audio.*/i, "damaged: can't decode audio").replace(/["']?\/(Volumes|Users)\/[^"']*["']?/g, '…')
   .replace(/^(.{70}).+/, '$1…')).join(' · '); }
-function colW() { return Object.assign({ song: 400, scan: 76, status: 110, bpm: 46, key: 42, chords: 170, genre: 88, drums: 80, feel: 36, date: 120, inst: 190 }, S.colW || (S.colW = JSON.parse(localStorage.getItem('colW2') || '{}'))); }  // colW2: the Dec 24 tag layout (old saved widths were for the Dec 23 columns)
+function colW() { return Object.assign({ song: 400, scan: 76, test: 140, status: 110, bpm: 46, key: 42, chords: 170, genre: 88, drums: 80, feel: 36, date: 120, inst: 190 }, S.colW || (S.colW = JSON.parse(localStorage.getItem('colW2') || '{}'))); }  // colW2: the Dec 24 tag layout (old saved widths were for the Dec 23 columns)
 tray.addEventListener('pointerdown', (e) => {
   const g = e.target.closest('.colgrip'); if (!g) return; e.preventDefault(); e.stopPropagation();
   const k = g.dataset.col, x0 = e.clientX, w0 = colW()[k], body = tray.querySelector('.lbody');
