@@ -17,16 +17,19 @@ function gridList() {
 }
 // Andy 20:40 UTC Dec 27 (Amel Larrieux - Make Me Whole, 69: "why does plpdp go double time?"): PLPDP follows the strongest
 // pulse a few seconds at a time, so a busy eighth-note stretch (1:30-2:00 there) or a whole song (BeatNet+ at 143) comes
-// out at double Scan's tempo. Wherever its beats run under 0.6 of Scan's beat, only the one nearest each of Scan's beats
-// stays; wherever a gap is over 1.6 Scan beats (half time), a beat goes in between. Its 1s stay where they're still beats.
+// out at double Scan's tempo. Only the finder beat nearest each of Scan's beats stays (Scan's count, the finder's spots);
+// a Scan beat with no finder beat of its own (the finder at half time there) keeps Scan's. Its 1s stay where they're still beats.
 function gridFit(g, sc) {
   const B = (sc.beats || []).slice().sort((a, b) => a - b), P = g.beats.map(Number).sort((a, b) => a - b);
   if (B.length < 8 || P.length < 8) return g;
   const d = B.slice(1).map((x, i) => x - B[i]).sort((x, y) => x - y), spb = d[d.length >> 1];
   const idx = (a, t) => { let lo = 0, hi = a.length; while (lo < hi) { const m = (lo + hi) >> 1; if (a[m] < t) lo = m + 1; else hi = m; } return [lo - 1, lo].filter((k) => k >= 0 && k < a.length).sort((x, y) => Math.abs(a[x] - t) - Math.abs(a[y] - t))[0]; };
-  const keep = new Set(B.map((t) => idx(P, t)));
-  let out = P.filter((t, i) => keep.has(i) || (i > 0 ? t - P[i - 1] : Infinity) >= 0.6 * spb && (i + 1 < P.length ? P[i + 1] - t : Infinity) >= 0.6 * spb);
-  const fill = []; out.forEach((t, i) => { fill.push(t); const n = out[i + 1]; if (n != null && n - t > 1.6 * spb && n - t < 2.6 * spb) fill.push((t + n) / 2); }); out = fill;
+  // Andy 20:50 (Harry Nilsson - Never Leave, bar 53.5): where the band drags, PLPDP fit 3 beats in Scan's 2 and Q lost the
+  // count for 2 bars. Scan keeps the count: inside Scan's beats, one finder beat each (the one nearest it)
+  const lo = B[0] - 0.5 * spb, hi = B[B.length - 1] + 0.5 * spb, k = B.map((t) => idx(P, t)), own = new Map();
+  B.forEach((t, j) => { const c = own.get(k[j]); if (c == null || Math.abs(P[k[j]] - t) < Math.abs(P[k[j]] - B[c])) own.set(k[j], j); });
+  const inside = B.map((t, j) => (own.get(k[j]) === j ? P[k[j]] : t));  // a Scan beat with no finder beat of its own keeps Scan's
+  let out = P.filter((t, i) => (t < lo || t > hi) && (i > 0 ? t - P[i - 1] : Infinity) >= 0.6 * spb && (i + 1 < P.length ? P[i + 1] - t : Infinity) >= 0.6 * spb).concat(inside).sort((a, b) => a - b);
   if (out.length === P.length && out.every((t, i) => t === P[i])) return g;
   const bs = new Set(out.map((t) => t.toFixed(4))), dn = g.downs.filter((t) => bs.has((+t).toFixed(4)));
   const downs = dn.length >= out.length / 8 ? dn : out.filter((_, i) => i % 4 === 0);
