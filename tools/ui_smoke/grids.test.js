@@ -32,10 +32,10 @@ const URL = process.argv[2] || 'http://localhost:8771/', SHOTS = process.argv[3]
   ok('G4 1 puts Scan\'s grid back (tempo, Bar 1, its warp, its hits)', e.pick === 'scan' && Math.abs(e.guess - a.guess) < 0.01 && Math.abs(e.b1 - a.b1) < 0.01 && gridHitsOff, { e, a });
   const L = await p.evaluate(() => { RL.qs = RL.qs.filter((q) => q.k !== 'grid'); GR.asked = null; S.info.loose = true; gridMaybeAsk(); const k = gridPicked(); gridUse('scan'); S.info.loose = false; return k; });
   ok('G9 a loose song opens on PLPDP\'s beats (Andy 20:10)', L === 'plpdp', L);
-  const Q = await p.evaluate(() => { gridUse('plpdp'); S.info.loose = true; const kind = wholeKind(); quantizeWhole('beat');
+  const Q = await p.evaluate(() => { gridUse('plpdp'); S.info.loose = true; const kind = wholeKind(), mode = warpMode(); quantizeWhole('beat');
     const pl = S.info.grids.plpdp.beats, mk = handMine(S.warp).filter((m) => m[0] > 0), on = mk.filter((m) => pl.some((t) => Math.abs(t - m[1]) < 1e-3)).length;
-    S.info.loose = false; gridUse('scan'); return { kind, n: mk.length, on }; });
-  ok('G10 then Q puts the warp markers on PLPDP\'s beats, every beat (Andy 20:12)', Q.kind === 'beat' && Q.n > 3 && Q.on === Q.n, Q);
+    S.info.loose = false; gridUse('scan'); return { kind, mode, back: warpMode(), n: mk.length, on }; });
+  ok('G10 then Q pins a warp marker on PLPDP\'s beats, every beat (Andy 20:12, 20:25)', Q.kind === 'beat' && Q.mode === 'pin' && Q.back === 'bars2' && Q.n > 3 && Q.on === Q.n, Q);
   await p.keyboard.press('Enter'); await p.waitForTimeout(800);
   const f = await p.evaluate(() => ({ q: (rlQ() || {}).k, rows: gridAsking() }));
   ok('G5 Enter goes on to the tempo; the rows leave the waveform', f.q === 'count' && !f.rows, f);
