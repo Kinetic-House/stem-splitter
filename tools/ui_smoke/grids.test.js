@@ -36,6 +36,11 @@ const URL = process.argv[2] || 'http://localhost:8771/', SHOTS = process.argv[3]
     const pl = S.info.grids.plpdp.beats, mk = handMine(S.warp).filter((m) => m[0] > 0), on = mk.filter((m) => pl.some((t) => Math.abs(t - m[1]) < 1e-3)).length;
     S.info.loose = false; gridUse('scan'); return { kind, mode, back: warpMode(), n: mk.length, on }; });
   ok('G10 then Q pins a warp marker on PLPDP\'s beats, every beat (Andy 20:12, 20:25)', Q.kind === 'beat' && Q.mode === 'pin' && Q.back === 'bars2' && Q.n > 3 && Q.on === Q.n, Q);
+  const F = await p.evaluate(() => { const was = S.info.grids, sc = gridList()[0][1], B = sc.beats.slice().sort((a, b) => a - b), P = [];
+    B.forEach((t, i) => { P.push(t + 0.01); if (i >= 40 && i < 60 && B[i + 1]) P.push((t + B[i + 1]) / 2); });  // a stretch at double time
+    S.info.grids = { ...was, plpdp: { ...was.plpdp, beats: P, downs: P.filter((_, i) => i % 4 === 0) } }; const f = gridList().find((x) => x[0] === 'plpdp')[1];
+    S.info.grids = was; return { n: P.length, got: f.beats.length, want: B.length, bpm: f.bpm, sc: sc.bpm }; });
+  ok('G11 a stretch where PLPDP goes double time keeps one beat per Scan beat (Andy 20:40, Make Me Whole)', F.got === F.want && Math.abs(F.bpm - F.sc) / F.sc < 0.03, F);
   await p.keyboard.press('Enter'); await p.waitForTimeout(800);
   const f = await p.evaluate(() => ({ q: (rlQ() || {}).k, rows: gridAsking() }));
   ok('G5 Enter goes on to the tempo; the rows leave the waveform', f.q === 'count' && !f.rows, f);
