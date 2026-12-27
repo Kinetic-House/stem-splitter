@@ -438,8 +438,18 @@ function quantize(kind, range, quiet, thin, dry) { if (!dry) handWarpOn();  // d
 // from Bar 1 at his tempo (his own tabs stay; "drop my markers" clears those too).
 function handRegrid(clean) {
   if (!handOn() || !S.warp) return; if (!S.hand.bpm) return toast('Set the tempo first', 3000, 'Pick one from the tempo box, or Tap (T).');
-  partUndo(); S.warp = S.warp.filter((m) => m[0] === 0 || (!clean && !handThin(m) && !handEdge(m))); handQKeep(new Set()); handFix();
+  partUndo(); S.warp = handRebeat(S.warp.filter((m) => m[0] === 0 || (!clean && !handThin(m) && !handEdge(m)))); handQKeep(new Set()); handFix();
   quantizeWhole('beat');
+}
+// Andy 01:11 Dec 27 ("regrid ... its showing 102 after the tempo on the toolbar says 97", You Ain't Right): the markers a
+// regrid keeps stay on their hits, but their beat numbers were counted at the old tempo (beat 395 at 4:29 pinned the song
+// to 102). Each one is counted again on the straight grid at his tempo from Bar 1 (nearest beat); two on one beat keep the closer.
+function handRebeat(w) {
+  const one = w.find((m) => m[0] === 0); if (!one || !S.hand || !S.hand.bpm) return w;
+  const k = S.hand.bpm / 60, by = new Map();
+  for (const m of w) { if (m[0] === 0) continue; const x = (m[1] - one[1]) * k, b = Math.round(x); if (b === 0) continue;
+    const was = by.get(b); if (!was || Math.abs(x - b) < was.off) by.set(b, { m: [b, m[1]], off: Math.abs(x - b) }); }
+  return [one, ...[...by.values()].map((o) => o.m)].sort((p, r) => p[0] - r[0]);
 }
 function quantizeWhole(kind) { if (!S.warp || !handDur()) return; quantize(kind, [0, beatAt(handDur()) - 0.01], false, HAND_THIN && kind === 'beat'); }  // Q (every beat) = fewest markers; ⇧Q every bar as before
 // Andy's card 01:51 Dec 26: songs warped before keep their markers; right-click a warp marker > "Use fewer warp markers"
