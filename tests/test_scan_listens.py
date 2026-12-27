@@ -332,3 +332,21 @@ def test_strum_rule_skips_silent_drums_and_vocal_band(monkeypatch):
     monkeypatch.setattr(E, "stem_path", lambda s, t: None if t == "drm" else Path("t.flac"))
     monkeypatch.setattr(E, "strum_start", lambda song: 150.0)
     assert E.scan_bar1(Path("x"), b, d, firsts={"ton": 120.0, "vox": 0.4}) < 10
+
+
+def test_drumless_songs_show_softer_tonal_attacks(monkeypatch, tmp_path):
+    # Andy 19:19 UTC Dec 27: acoustic songs showed almost no hits; with no drums the Tonal attacks need only 4 dB
+    import soundfile as sf
+    f = tmp_path / "s.flac"
+    sf.write(str(f), np.zeros(22050 * 8, np.float32), 22050)
+    seen = []
+    monkeypatch.setattr(H, "drum_kinds", lambda s: None)
+    monkeypatch.setattr(H, "clear_attacks", lambda s, rise=H.CLEAR_DB: seen.append(rise) or [1.0, 2.0])
+    monkeypatch.setattr(H, "_cache", lambda s, what, make: make())
+    monkeypatch.setattr(E, "stem_hits", lambda s, t: [])
+    out = H.song_hits(f, beats=list(np.arange(0, 8, 0.5)), downs=[0.0, 2.0])
+    assert seen == [H.CLEAR_DB_DRUMLESS] and out["ful"] == [1.0, 2.0] and out["ton"] == [1.0, 2.0]
+    seen.clear()
+    monkeypatch.setattr(H, "drum_rule", lambda *a, **k: [0.5, 1.5])  # a song with drums keeps the 9 dB rule
+    H.song_hits(f, beats=list(np.arange(0, 8, 0.5)), downs=[0.0, 2.0])
+    assert seen == [H.CLEAR_DB]
