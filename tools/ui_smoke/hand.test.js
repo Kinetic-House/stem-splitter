@@ -63,6 +63,12 @@ const URL = process.argv[2] || 'http://localhost:8771/', SHOTS = process.argv[3]
     const n = handMine(S.warp).length; S.warp = S.warp.slice(); const r = { b0, bpm: S.hand.bpm, n, ticks: (S.handQ[S.song] || []).length, one2: S.warp.find((m) => m[0] === 0)[1], one, mono: S.warp.every((m, i) => !i || (m[0] > S.warp[i - 1][0] && m[1] > S.warp[i - 1][1])) };
     handSetTempo(b0); handRegrid(false); return r; });
   ok('H10a by hand, Regrid from this 1 warps the whole song again at his tempo from the same 1', rg.bpm === rg.b0 - 2 && rg.n >= 0.8 * qw.n && rg.ticks === rg.n - 1 && rg.one2 === rg.one && rg.mono, { ...rg, qn: qw.n });
+  // Andy 01:11 Dec 27 ("regrid ... its showing 102 after the tempo on the toolbar says 97"): a kept marker counted at an old tempo is counted again at his
+  const rb = await p.evaluate(() => { const b0 = S.hand.bpm, one = S.warp.find((m) => m[0] === 0)[1], old = b0 + 5, n = Math.floor((handDur() - one - 2) * old / 60 * 0.9);
+    const was = S.warp; S.warp = [[0, one], [n, one + n * 60 / old]]; handQKeep(new Set()); handRegrid(false);
+    const t = handTempoOf(handMine(S.warp).filter((m) => m[0] === 0 || Math.abs(m[1] - (one + n * 60 / old)) < 1e-6)), r = { b0, old, n, t, mono: S.warp.every((m, i) => !i || (m[0] > S.warp[i - 1][0] && m[1] > S.warp[i - 1][1])) };
+    S.warp = was; handFix(); return r; });
+  ok('H10r Regrid counts a marker kept from an old tempo again at his tempo (the song no longer adds up to the old one)', Math.abs(rb.t / rb.b0 - 1) < 0.01 && rb.mono, rb);
   // Andy 05:17 Dec 21: drum fills play as recorded: Q puts no markers inside a fill, the 1 after it still gets one
   const fq = await p.evaluate(() => { const keep = fillsNow, b8 = secAt(8 * barLen()), b9 = secAt(9 * barLen()), a = secAt(8 * barLen() + 2);
     fillsNow = () => [{ kind: 'fill', t: [a, b9], by: 'andy' }]; handRegrid(false); fillsNow = keep;
