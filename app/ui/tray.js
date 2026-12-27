@@ -229,6 +229,11 @@ function renderTray() {
   drawMinis(); scanRows();
   renderJob();
 }
+// Andy 02:09 Dec 27 ("where it lags"): clicking a song redrew the whole 5,000-song list first (0.2-0.37 s frozen on his Mac).
+// Opening a song only moves the highlight; the rest of the list is redrawn a moment later when the page is idle (never
+// while a song plays: Stop draws it, as the 2-second poll does).
+function trayAfterOpen() { markCurRow(); clearTimeout(S.trayOpenT);
+  S.trayOpenT = setTimeout(() => { const go = () => { if (S.playing) S.trayLater = true; else renderTray(); }; if (window.requestIdleCallback) requestIdleCallback(go, { timeout: 2000 }); else go(); }, 600); }
 function markCurRow() {
   if (S.trayCur === S.song) return; const row = (rel) => rel ? tray.querySelector(`.lrow[data-rel="${CSS.escape(rel)}"]`) : null;
   for (const rel of [S.trayCur, S.song]) { const r = row(rel); if (r) { r.classList.toggle('cur', rel === S.song); } }

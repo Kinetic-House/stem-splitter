@@ -43,7 +43,7 @@ function testPartsRun() { const r = testsShownRun(); return r && r.kind === 'par
 function testDone(r) { const T = (S.train && S.train.songs) || {};
   { const pr = testPartsRun(); if (pr && pr.rels.includes(r)) return !!((T[r] || {}).done || [])[2] || pr.done.includes(r); }
   if (!(typeof WARP_FIRST !== 'undefined' && WARP_FIRST)) return false;
-  return !!((T[r] || {}).done || [])[DONE_BAR1] || !!((S.lib || []).find((d) => d.rel === r) || {}).locked; }
+  return !!((T[r] || {}).done || [])[DONE_BAR1] || !!(libItem(r) || {}).locked; }  // libItem: one lookup (the list search ran once per song, 0.3 s per list redraw on 4,700 songs, Dec 27)
 function testNextRel(cur) { const run = testsShownRun(); if (!run) return null; const T = (S.train && S.train.songs) || {};
   const left = run.rels.filter((r) => r !== cur && inTestRun(r) && !testDone(r)), sk = (r) => (T[r] || {}).skipped_at || 0;
   return left.find((r) => !sk(r)) || left.sort((a, b) => sk(a) - sk(b))[0] || null; }

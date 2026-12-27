@@ -29,21 +29,27 @@ async function preloadNext(cur) {
     if (check && !preFull[nx]) { if (info.has_grid) { const p = api('/api/song/heard?rel=' + encodeURIComponent(nx), undefined, true); p.catch(() => {}); preFull = { [nx]: p }; }
       else api('/api/grids-ahead', { rels: [nx], first: true }, true).catch(() => {}); }
     const files = [nx, ...info.stems.map((st) => st.rel)];
-    for (const r of files) { if (S.song !== cur) return; audioKeep.add(r); await decode(r, true); }
-    if (home) return;  // a plain Home row: no warp copies or parts guess ahead
-    // the open song's copies first, so its Play never waits behind the next song's
-    const open = wpPts(), ahead = info.warp && info.warp.markers;
+    // the open song's copies first, so its Play never waits behind the next song's (and never waits for a Stop)
+    const open = !home && wpPts(), ahead = info.warp && info.warp.markers;
     if (open) { await wpWarm(wpSongAudio(), open, true); if (S.song !== cur) return; }  // warp.js: the open song first, so its Play never waits
-    if (ahead && ahead.length >= 2) { const list = []; for (const r of files) { list.push([(info.stems.find((st) => st.rel === r) || {}).tag || 'ful', await decode(r, true)]); if (S.song !== cur) return; }
+    for (const r of files) { if (!(await aheadQuiet(() => S.song === cur))) return; audioKeep.add(r); await decode(r, true); }
+    if (home) return;  // a plain Home row: no warp copies or parts guess ahead
+    if (ahead && ahead.length >= 2 && (await aheadQuiet(() => S.song === cur))) { const list = []; for (const r of files) { list.push([(info.stems.find((st) => st.rel === r) || {}).tag || 'ful', await decode(r, true)]); if (S.song !== cur) return; }
       await wpWarm(list, ahead.map((m) => [m[0], m[1]]), true); }
     if (S.song === cur && !prePred[nx]) prePred[nx] = await api('/api/cut/predict', { rel: nx }, true);
   } catch (x) { delete preInfo[nx]; }
 }
+// Andy 02:09 + 02:32 Dec 27 ("notice where it's glitchy"; picked "all"): the next song is made ready only while nothing plays,
+// so its unpacking never lands while he listens (on his Mac it froze the play line 3 times right after a song started).
+// After 20 s of playing without a break it goes ahead anyway (in small slices), so Check's next song is still quick.
+async function aheadQuiet(still) {
+  for (let t0 = Date.now(); still() && S.playing && Date.now() - t0 < 20000;) await new Promise((r) => setTimeout(r, 400));
+  return still(); }
 const audioKeep = new Set();
 // Andy 22:33 Dec 22 (speed): resting the mouse on a song row for a moment gets that song (quick details, audio, stems) ready,
 // so the click shows the waveform and stems at once. Only the last hovered song is kept; it never asks for beats or saves.
 let hoverRel = null, hoverFiles = [], hoverT = 0;
-function preHover(rel) { clearTimeout(hoverT); if (!rel || rel === S.song || rel === hoverRel) return;
+function preHover(rel) { clearTimeout(hoverT); if (!rel || rel === S.song || rel === hoverRel || S.playing) return;  // not while a song plays (Dec 27)
   hoverT = setTimeout(async () => {
     for (const r of hoverFiles) if (!(S.info && (r === S.song || (S.info.stems || []).some((st) => st.rel === r)))) { audioKeep.delete(r); delete audioCache[r]; }
     hoverRel = rel; hoverFiles = [];
@@ -77,14 +83,28 @@ async function decode1(rel) {
   for (let c = 0; c < ch; c++) data.push(ab.getChannelData(c));
   // the waveform's summaries: every 32 samples' lowest and highest (fine), and every 256 (B), for all channels and for each
   // of the first two (Live's L/R view); the fine level keeps the per-column edge scan short while the song plays
-  const B = 256, F = 32, sumOf = (chs) => { const nf = Math.ceil(n / F), fmn = new Float32Array(nf), fmx = new Float32Array(nf);
-    for (let i = 0; i < nf; i++) { let lo = 1, hi = -1; const a = i * F, z = Math.min(n, a + F); for (const d of chs) for (let j = a; j < z; j++) { const v = d[j]; if (v < lo) lo = v; if (v > hi) hi = v; } fmn[i] = lo; fmx[i] = hi; }
-    const k = B / F, nb = Math.ceil(n / B), mn = new Float32Array(nb), mx = new Float32Array(nb);
-    for (let i = 0; i < nb; i++) { let lo = 1, hi = -1; for (let j = i * k, z = Math.min(nf, j + k); j < z; j++) { if (fmn[j] < lo) lo = fmn[j]; if (fmx[j] > hi) hi = fmx[j]; } mn[i] = lo; mx[i] = hi; }
-    return { mn, mx, fmn, fmx }; };
-  const all = sumOf(data), per = ch > 1 ? [sumOf([data[0]]), sumOf([data[1]])] : null;
+  const B = 256, F = 32, { all, per } = await wavSums(data, n, F, B);
   const r = { ab, sr: ab.sampleRate, n, data, B, F, mn: all.mn, mx: all.mx, fmn: all.fmn, fmx: all.fmx, per, mnc: per ? per.map((x) => x.mn) : null, mxc: per ? per.map((x) => x.mx) : null, dur: ab.duration, sig };
   if (!audioKeep.size || audioKeep.has(rel)) audioCache[rel] = r; return r;
+}
+// Andy 02:09 Dec 27 ("notice where it's glitchy or freezes"): the summaries used to be made in one go, three passes over
+// every sample (0.15-0.3 s frozen per file on his Mac, 8 files per song with the next one loading). Now one pass per
+// channel, in slices with a break whenever ~8 ms have gone by, so the play line and the mouse keep moving. Same numbers.
+let wavSumsQ = Promise.resolve();  // one file at a time, in the order asked: the open song's outline is done first, not last
+function wavSums(data, n, F, B) { const p = wavSumsQ.then(() => wavSums1(data, n, F, B)); wavSumsQ = p.catch(() => {}); return p; }
+async function wavSums1(data, n, F, B) {
+  const nf = Math.ceil(n / F), lo = data.map(() => new Float32Array(nf)), hi = data.map(() => new Float32Array(nf));
+  let t = performance.now();
+  for (let i0 = 0; i0 < nf; i0 += 2048) { const i1 = Math.min(nf, i0 + 2048);
+    for (let c = 0; c < data.length; c++) { const d = data[c], L = lo[c], H = hi[c];
+      for (let i = i0; i < i1; i++) { let a = 1, b = -1; for (let j = i * F, z = Math.min(n, j + F); j < z; j++) { const v = d[j]; if (v < a) a = v; if (v > b) b = v; } L[i] = a; H[i] = b; } }
+    if (performance.now() - t > 8) { await new Promise((r) => setTimeout(r, 0)); t = performance.now(); } }
+  const coarse = (fmn, fmx) => { const k = B / F, nb = Math.ceil(n / B), mn = new Float32Array(nb), mx = new Float32Array(nb);
+    for (let i = 0; i < nb; i++) { let a = 1, b = -1; for (let j = i * k, z = Math.min(nf, j + k); j < z; j++) { if (fmn[j] < a) a = fmn[j]; if (fmx[j] > b) b = fmx[j]; } mn[i] = a; mx[i] = b; }
+    return { mn, mx, fmn, fmx }; };
+  let fmn = lo[0], fmx = hi[0];
+  if (data.length > 1) { fmn = new Float32Array(nf); fmx = new Float32Array(nf); for (let i = 0; i < nf; i++) { let a = 1, b = -1; for (let c = 0; c < data.length; c++) { if (lo[c][i] < a) a = lo[c][i]; if (hi[c][i] > b) b = hi[c][i]; } fmn[i] = a; fmx[i] = b; } }
+  return { all: coarse(fmn, fmx), per: data.length > 1 ? [coarse(lo[0], hi[0]), coarse(lo[1], hi[1])] : null };
 }
 // Andy 00:33 Dec 15 (card): switching to a folder the open song isn't in closes the song (empty waveform)
 function closeSong() { if (!S.song) return; stop(); if (S.pv) pvStop(); clearTimeout(S.tfT);
@@ -164,7 +184,7 @@ async function openSong(rel, keepView, force, plain) {
   // Andy Dec 24: Downloads songs (no grid) start with the click off; the saved setting comes back on the next Library song
   if (S.plain) { if (S.click) { S.clickWas = true; S.click = false; showClick(); } } else if (S.clickWas) { S.clickWas = false; S.click = true; showClick(); }
   S.version = null;  // ADR 0089: an earlier version is only ever shown until the song is opened again
-  clearTimeout(S.tfT); S.tf = null; S.tfOrig = null; S.tfTrip = null; S.tfMeter = null; S.song = rel; S.keyOpen = false; S.keyShut = false; S.selRange = null; S.edit = {}; S.wmulti = []; S.dispPts = null; S.clip = 'ful'; S.dirty = false; S.undo = []; S.redo = []; renderFiles(); renderTray();
+  clearTimeout(S.tfT); S.tf = null; S.tfOrig = null; S.tfTrip = null; S.tfMeter = null; S.song = rel; S.keyOpen = false; S.keyShut = false; S.selRange = null; S.edit = {}; S.wmulti = []; S.dispPts = null; S.clip = 'ful'; S.dirty = false; S.undo = []; S.redo = []; renderFiles(); trayAfterOpen();
   setLibSel(rel);  // audit 2026-12-13: the library selection follows the opened song, so L locks the song you see
   { const tr = $('#track'); if (tr.querySelector('#cv')) tr.classList.add('loading'); else tr.innerHTML = '<div class="empty">Loading the song…</div>'; }
   try {

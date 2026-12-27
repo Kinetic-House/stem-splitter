@@ -33,6 +33,7 @@ def test_check_queue_done_and_next():
     fn = src[src.index("const DONE_BAR1"):src.index("function testPct(")]
     js = """const WARP_FIRST = true;
 const S = { train: { songs: { a: { done: [1,0,0,0,0,0,0,true] }, c: { skipped_at: 5 } } }, lib: [{ rel: 'b', locked: true }] };
+const libItem = (r) => S.lib.find((d) => d.rel === r);  // songlist.js libItem (a memoised lookup)
 const testsShownRun = () => ({ rels: ['a', 'b', 'c', 'd', 'e'] }), inTestRun = () => true;
 """ + fn + """
 console.log(JSON.stringify([['a','b','c','d'].map(testDone), testNextRel(null), testNextRel('d'), testNextRel('e')]));"""
