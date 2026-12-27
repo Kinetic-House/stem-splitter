@@ -4629,6 +4629,8 @@ def scan_bar1(song: Path, b, d, firsts: dict | None = None, hits=None, early: fl
     while len(dd) and dd[0] - bar >= t0 - early and dd[0] - bar > -0.05:  # carry back to the music's start
         dd = np.r_[dd[0] - bar, dd]
     td, tt = firsts.get("drm"), firsts.get("ton")
+    if td is not None and tt is not None and td > tt + early and drums_spill(song, td):
+        td = None  # All Right Now (Soul Stirrers, Dec 27): no real drums, the Drums stem is bleed from the band
     import pickup
     import stepset  # Settings › Bar 1 guess › "Skip a short lead-in before the drums" / "Land on a hit"
     if stepset.on("bar1SkipPickup") and tt is not None and td is not None and td > tt + early:
@@ -4646,6 +4648,29 @@ def scan_bar1(song: Path, b, d, firsts: dict | None = None, hits=None, early: fl
         if j >= 0 and abs(H[j] - t) <= snap:
             t = float(H[j])
     return max(0.0, t)
+
+
+SPILL_SHARE, SPILL_P90 = 0.15, -15.0  # Mac Dec 27 (114 songs): catches All Right Now + Another Fool only
+
+
+def drums_spill(song: Path, t0: float) -> bool:
+    """Andy 06:14 UTC Dec 27 ("fix quiet drums"): a Drums stem that is only bleed from the band, from its first
+    sound to the end: fewer than SPILL_SHARE of its 50 ms frames peak within 20 dB of the full mix, and its loud
+    frames (90th percentile) stay SPILL_P90 dB under it. Scan's Bar 1 then ignores the drums. False when unknown."""
+    import numpy as np
+    try:
+        f = stem_path(song, "drm")
+        if not f or not Path(song).exists():
+            return False
+        ps, pf = _aps()._peak50(f), _aps()._peak50(song)
+    except Exception:  # noqa: BLE001
+        return False
+    i = int(max(0.0, t0) / 0.05)
+    n = min(len(ps), len(pf))
+    if n - i < 20:
+        return False
+    d = 20 * np.log10(ps[i:n] / pf[i:n])
+    return bool((d >= -20).mean() < SPILL_SHARE and np.percentile(d, 90) < SPILL_P90)
 
 
 def unsure_spots(b, d, fills=None, drum_first=None, start=None) -> list:
