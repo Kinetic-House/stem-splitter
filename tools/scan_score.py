@@ -32,12 +32,28 @@ def scan_grid(nb, song):
 
 
 def firsts_of(E, song):
+    """Each stem's first sound: what Scan kept, else heard now (nothing saved). Songs scanned before Dec 21 kept none,
+    and without it the scoreboard took every one of them for a song with no drums (Mac run, Dec 27)."""
     log = {e["stem"]: e for e in E._read(E._aps().undo_dir(song.parent) / "warp-stems.json", [])}
-    out = {}
+    out, sdb = {}, None
     for typ in ("drm", "ton", "vox"):
         f = E.stem_path(song, typ)
-        if f and "Silent stems" not in str(f.parent) and log.get(f.name, {}).get("first_sound") is not None:
-            out[typ] = float(log[f.name]["first_sound"])
+        if not f or "Silent stems" in str(f.parent):
+            continue
+        e = log.get(f.name, {})
+        if e.get("first_sound") is not None:
+            out[typ] = float(e["first_sound"])
+        elif not e.get("silent"):
+            try:
+                if sdb is None:
+                    import tuning
+                    sdb = dict(E._aps().START_DB)
+                    sdb.update({k: float(tuning.current(song)["start"][k]) for k in ("drm", "ton", "vox")})
+                t0 = E._aps().stem_first_sound(f, song, float(sdb[typ]))
+                if t0 is not None:
+                    out[typ] = float(t0)
+            except Exception:  # noqa: BLE001
+                pass
     return out
 
 
