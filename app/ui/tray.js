@@ -102,7 +102,7 @@ function libStTip(d, st) { const x = trayOf(d.rel) || {};
     d.mtime ? [d.mwhy, fmtDate(d.mtime * 1000)].filter(Boolean).join(' ') : '', [d.bpm ? Math.round(+d.bpm) + ' BPM' : '', d.key || x.key || ''].filter(Boolean).join(' · ')]; }
 function libRowHtml(d, tick) { if (d.head) return libHeadHtml(d); const byArtist = S.lsort && S.lsort[0] === 'artist';
   const a = esc(d.artist || ''), t = esc(d.title || d.name), rl = d.relearned ? ` <span class="relrn" title="Redone by Scan\nWhen Scan learned (#${d.relearned})'s markers (see History)">${ic('redo', 11)}</span>` : '';
-  const name = byArtist ? `<b>${a}</b>${t ? `<span class="sart"> · ${t}</span>` : ''}` : `<b>${t}</b>${a ? `<span class="sart"> · ${a}</span>` : ''}`;
+  const name = byArtist ? `<b>${a}</b>${t ? `<span class="sart"> · ${t}</span>` : ''}${cutHtml(d.cut)}` : `<b>${t}</b>${cutHtml(d.cut)}${a ? `<span class="sart"> · ${a}</span>` : ''}`;
   const st = libStatus(d);
   return `<div class="lrow ${S.song === d.rel ? 'cur' : ''} ${S.libRel === d.rel ? 'lsel' : ''} ${typeof pvNow === 'function' && pvNow() === d.rel ? 'pvrow' : ''} ${tick.has(d.rel) ? 'picked' : ''}" role="option" aria-selected="${S.libRel === d.rel}" data-rel="${esc(d.rel)}"><span class="pkmark" aria-hidden="true"></span>`
     + stCellHtml('home', st, libStTip(d, st), d.rel)  /* songlist.js: one look per status word (Andy's grill Dec 24 evening) */

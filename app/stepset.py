@@ -15,7 +15,8 @@ _C = {"at": 0.0, "s": {}}
 # row names a reader that doesn't read it. Switches are On by default (Andy: "Switches, On by default").
 # "waits: ..." = drawn in Settings but read by no step yet; the test lists them so they can't hide.
 TABLE = {
-    # Lossless check, Rename and file
+    # Live and alternate check (before the file check), Lossless check, Rename and file
+    "cutCheck": (True, "cuts"), "cutLength": (True, "cuts"), "cutCrowd": (True, "cuts"),
     "losslessCheck": (True, "downloads"), "lossBoth": (True, "downloads"), "remixRule": (True, "placement"),
     # Split
     "splitOverlap": (2, "engine"), "splitTonal": (["bass", "other", "guitar", "piano"], "engine"),

@@ -85,7 +85,7 @@ async function openPanel() {  // one set of settings for every song (Andy's gril
 // App | Downloads | Library | Exports, each page the same shape: name + tool (+ On/Off), one line on what it does, the Lab
 // score, then Model, Rules and Flags. Every setting has an ⓘ hint. Same settings for every song (no folder presets).
 const PREF_GROUPS = [['App', [['general', 'General']]],
-  ['Downloads', [['download', 'Download'], ['lossless', 'Lossless check'], ['rename', 'Rename and file'], ['split', 'Split']]],
+  ['Downloads', [['download', 'Download'], ['cuts', 'Live and alternate'], ['lossless', 'Lossless check'], ['rename', 'Rename and file'], ['split', 'Split']]],
   ['Library', [['beats', 'Beats and tempo'], ['bar1', 'Bar 1 guess'], ['hits', 'Hits'], ['key', 'Key'], ['chords', 'Chords'], ['marks', 'Problem marks'],
     ['parts', 'Parts'], ['groove', 'Drum groove names'], ['vocal', 'Vocal kind'], ['fills', 'Fills'], ['check', 'Check']]],
   ['Exports', [['export', 'Export'], ['rack', 'Drum rack'], ['clips', 'Clips']]]];
@@ -165,6 +165,9 @@ function renderSettings() {
     + folder('Downloads folder', 'Your Soulseek folder. The app looks inside it for “downloading” and “completed”.', V.soulseek, 'soulseek')
     + (V.complete && V.found === false ? '<div class="pwarn">Can’t find the completed folder in it. Pick the folder Soulseek saves into.</div>' : '')
     + row('File downloads by themselves', 'Finished downloads are renamed and filed into Music Library without you pressing anything.', onoff('data-autofile', !!V.autoFile));
+  P.cuts = head('Live and alternate', 'Names · Deezer · crowd noise', 'cutCheck') + desc('Runs before the file check. Marks live versions and alternate studio cuts; the song still files and scans as usual. A “?” is a guess: right-click the song to say what it is.')
+    + rules([['Compare the length on Deezer', 'cutLength', 'A song as long as a live or alternate release, or far from every studio release, gets a “?”.'],
+      ['Listen for a crowd', 'cutCrowd', 'Applause at the start or end marks the song “Live?”.']]);
   P.lossless = head('Lossless check', 'Wall + flicker test', 'losslessCheck') + desc('Catches FLACs made from MP3s. Those go to Stem App › Problems › Not lossless.') + score('lossless')
     + rules([['Wall and flicker must agree', 'lossBoth', 'Not lossless only when the top end is cut off like a wall AND flickers frame to frame. Off: a wall alone is enough.']]);
   P.rename = head('Rename and file', 'Discogs · Deezer') + desc('Gives each download a clean name and files it into Music Library by era, genre, artist and album.') + H('Settings')
@@ -241,7 +244,7 @@ function renderSettings() {
     + H('Fills') + dd('Fill quantize', 'When a fill pad starts. None: right away, so fills can come in off the bar.', 'fillQuant', QUANT, s.fillQuant || 'None')
     + dd('Fill velocity', 'How much a hit’s strength changes a fill’s volume.', 'fillVelocity', [0, 25, 50, 75, 100].map((n) => [n, n + '%']), s.fillVelocity ?? 100);
   const cur = prefSec(), scoreTxt = (k) => { const v = LS[LAB_KEY[k]]; return v ? `${v[0]}/${v[1]}` : ''; };
-  const STEP_ON = { lossless: 'losslessCheck', chords: 'chordsOn', parts: 'partsOn', groove: 'grooveOn', vocal: 'vocalKindOn', fills: 'fillsOn' };
+  const STEP_ON = { cuts: 'cutCheck', lossless: 'losslessCheck', chords: 'chordsOn', parts: 'partsOn', groove: 'grooveOn', vocal: 'vocalKindOn', fills: 'fillsOn' };
   $('#settings').innerHTML = `<div class="phead"><b>Settings</b><span style="flex:1"></span><button class="tb" id="setclose" aria-label="Close">${ic('x')}</button></div>
     <div class="prefs"><nav class="pnav" aria-label="Settings pages">${PREF_GROUPS.map(([g, xs]) => `<div class="pscope">${g}</div>` + xs.map(([k, l]) => `<button class="pnb ${cur === k ? 'on' : ''} ${STEP_ON[k] && !isOn(STEP_ON[k]) ? 'off' : ''}" data-psec="${k}"><span>${l}</span><span class="pnsc">${scoreTxt(k)}</span></button>`).join('')).join('')}</nav><div class="pbody">
     ${PREF_SECS.map(([k]) => `<div class="card" data-sec="${k}">${P[k]}</div>`).join('')}

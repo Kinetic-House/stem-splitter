@@ -505,6 +505,9 @@ class H(BaseHTTPRequestHandler):
             elif u.path == "/api/song/unflag":
                 import flags
                 self._json({"andy_flags": flags.remove(body["rel"], int(body["i"]))})
+            elif u.path == "/api/song/cut":  # right-click > Live version / Alternate cut / Studio version (Andy Dec 27)
+                import cuts
+                self._json(cuts.pick(body["rel"], body.get("kind")))
             elif u.path == "/api/song/tags":  # the Tags pop-up in the waveform header (Andy's grill Dec 24)
                 import songtags
                 self._json(songtags.save(body["rel"], body["kind"], body.get("vals") or []))

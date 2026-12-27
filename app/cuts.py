@@ -19,14 +19,12 @@ from __future__ import annotations
 import os
 import re
 import threading
-import time
 import urllib.parse
 from pathlib import Path
 
 import catalog as C
 import engine as E
 
-FILE = E.STATE / "cuts.json"
 LABEL = {"live": "Live", "alt": "Alt cut"}
 _LK = threading.RLock()
 
@@ -89,7 +87,7 @@ _OWN = re.compile(r"remix|\bmix\b|\bdub\b|\bvip\b|instrumental|acapella|a cappel
 def releases(artist: str, title: str, cache: dict | None = None) -> list | None:
     """[[seconds, "studio" | "live" | "alt", what the release calls it]] for every release of this song by this artist on
     Deezer; None when Deezer can't be asked (switched off in Settings, offline), which is never kept."""
-    if "deezer" in C.LOOKUP_OFF or not artist or not title:
+    if os.environ.get("STEMAPP_CUTS") == "offline" or E.settings().get("lookDeezer") == "Off" or not artist or not title:
         return None
     k = f"cut1|{C._norm(artist)}|{C._norm(title)}"
     if cache is not None and k in cache:
@@ -127,13 +125,18 @@ def _sort(hits: list, artist: str, title: str) -> list:
     return sorted([s, k, n] for (s, k), n in out.items())
 
 
+def is_studio(secs: float | None, rel: list | None) -> bool:
+    """Its length is a studio release's length."""
+    return bool(secs and rel) and any(r[1] == "studio" and abs(r[0] - secs) <= SAME_S for r in rel)
+
+
 def by_length(secs: float | None, rel: list | None) -> dict | None:
     """Studio when its length is a studio release's. Else live / alternate when it is one of those releases' lengths, or
     when it is far from every studio release. Always "maybe": a length alone proves nothing."""
     if not secs or not rel:
         return None
     studio = [r for r in rel if r[1] == "studio"]
-    if any(abs(r[0] - secs) <= SAME_S for r in studio):
+    if is_studio(secs, rel):
         return None
     other = min((r for r in rel if r[1] != "studio"), key=lambda r: abs(r[0] - secs), default=None)
     if other and abs(other[0] - secs) <= LIVE_S:
@@ -216,3 +219,137 @@ def names(path: str | Path, tags: dict | None = None) -> tuple:
     title = (t.get("title") or n.get("title") or p.stem).strip()
     album = (t.get("album") or "").strip()
     return artist, title, album, t
+
+
+CROWD_S = 3.0    # applause this long without a break
+
+
+def crowd(path: str | Path) -> dict | None:
+    """Applause at the start or end: loud enough, no notes in it, and no low end (a cymbal wash or a wind sound has the
+    band's bass under it; tape hiss is far quieter)."""
+    for x, where in zip(edges(path), ("start", "end")):
+        if not len(x):
+            continue
+        on = (x[:, 0] > -35) & (x[:, 1] < 1.6) & (x[:, 2] < 6)
+        run = best = 0
+        for v in on:
+            run = run + 1 if v else 0
+            best = max(best, run)
+        if best * FRAME_S >= CROWD_S:
+            return _cut("live", False, f"Sounds like a crowd at the {where}")
+    return None
+
+
+# ---------- all three, in order ----------
+def cache_file() -> Path:
+    return E.app_home() / "Catalog" / "cuts-deezer.json"
+
+
+def check(path: str | Path, online: bool = True, cache: dict | None = None) -> dict:
+    """The step itself: the words, then the length, then the crowd. A length that is a studio release's settles it, so
+    a studio record with party noise on it (Marvin Gaye's "Got to Give It Up") is never called live."""
+    import stepset
+    none = {"kind": None, "sure": True, "why": ""}
+    try:
+        artist, title, album, tags = names(path)
+        w = words(title, album, tags)
+        if w:
+            return w
+        rel = None
+        if online and stepset.on("cutLength"):
+            import samesong
+            own = cache if cache is not None else dict(E._read(cache_file(), {}))
+            had = set(own)
+            rel = releases(artist, title, own)
+            if cache is None and set(own) != had:
+                with _LK:  # three songs are checked at once: add to what the others saved
+                    cache_file().parent.mkdir(parents=True, exist_ok=True)
+                    E._write(cache_file(), {**E._read(cache_file(), {}), **{k: own[k] for k in set(own) - had}})
+            secs = samesong.length(Path(path))
+            if is_studio(secs, rel):
+                return none
+            got = by_length(secs, rel)
+            if got:
+                return got
+        if stepset.on("cutCrowd"):
+            return crowd(path) or none
+    except Exception as e:  # noqa: BLE001  never in the way of filing or a scan
+        E._log(f"{Path(path).name}: live / alternate check skipped ({e})")
+    return none
+
+
+# ---------- what's kept: one line per song, found by the file itself so a rename or move keeps it ----------
+def _id(path: str | Path, size: int | None = None) -> str:
+    import songname
+    p = Path(path)
+    n = songname.parse(p.stem)
+    return f"{p.stat().st_size if size is None else size}|{C._norm(n.get('title') or p.stem)}"
+
+
+def _all() -> dict:
+    m = E._mtime(_file())
+    if _KEPT["at"] != (str(_file()), m):
+        _KEPT.update(at=(str(_file()), m), d=E._read(_file(), {}))
+    return _KEPT["d"]
+
+
+_KEPT: dict = {"at": None, "d": {}}
+
+
+def _file() -> Path:
+    return E.STATE / "cuts.json"
+
+
+def keep(path: str | Path, cut: dict, by: str = "app") -> None:
+    keep_many([(path, cut)], by)
+
+
+def keep_many(pairs, by: str = "app") -> None:
+    """Save answers in one write. The app's never replaces one of Andy's."""
+    with _LK:
+        d = dict(_all())
+        for path, cut in pairs:
+            k = _id(path)
+            if by == "app" and (d.get(k) or {}).get("by") == "andy":
+                continue
+            d[k] = {"kind": cut.get("kind"), "sure": bool(cut.get("sure")), "why": cut.get("why") or "", "by": by}
+        E._write(_file(), d)
+
+
+def of(path: str | Path) -> dict | None:
+    """The kept answer for a song's file: {"kind", "sure", "why", "by"}, or None when it was never checked."""
+    try:
+        return _all().get(_id(path))
+    except OSError:
+        return None
+
+
+def mark(path: str | Path) -> dict | None:
+    """What the song lists draw, or None (studio version, or not checked)."""
+    c = of(path)
+    return {**c, "label": LABEL[c["kind"]]} if c and c.get("kind") in LABEL else None
+
+
+def any_marks() -> bool:
+    return any(c.get("kind") for c in _all().values())
+
+
+def step(path: str | Path, online: bool = True) -> dict:
+    """The step before the file check, for one song: checked once, kept."""
+    import stepset
+    had = of(path)
+    if had or not stepset.on("cutCheck"):
+        return had or {"kind": None}
+    cut = check(path, online)
+    keep(path, cut)
+    if cut["kind"]:
+        E._log(f"{Path(path).name}: {'' if cut['sure'] else 'maybe '}{'a live version' if cut['kind'] == 'live' else 'an alternate cut'} ({cut['why']})")
+    return cut
+
+
+def pick(rel: str, kind: str | None) -> dict:
+    """Andy's own answer from the right-click menu: "live", "alt" or None (the studio version)."""
+    if kind not in (None, "live", "alt"):
+        raise ValueError("pick live, alt or studio")
+    keep(E.rel_to_path(rel), {"kind": kind, "sure": True, "why": "You marked it"}, by="andy")
+    return {"cut": mark(E.rel_to_path(rel))}

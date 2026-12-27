@@ -1386,6 +1386,7 @@ body.shell #statusmsg:not(:empty)+#jobline:not(:empty){border-left:0;padding-lef
 .lrow:not(.lhead) .c-feel{color:var(--tag-text)}.lrow.cur .c-feel,.lrow.lsel .c-feel{color:var(--picked-ink)}
 .lrow>.c-chords{display:flex;gap:var(--sp-1);overflow:hidden;scrollbar-width:none;overscroll-behavior-x:contain}.lrow:not(.lhead):hover>.c-chords{overflow:auto hidden}.lrow>.c-chords::-webkit-scrollbar{display:none}  /* slides sideways over the mouse (songlist.js). Only the row under the mouse is a scroller: a scroller in every row made ~90 layers the browser rebuilt on each fast scroll, so the list showed grey (Andy Dec 24). Hidden cells still follow scrollLeft */
 .tg{display:inline-block;background:var(--tag-bg);color:var(--tag-text);border-radius:var(--radius);padding:3px 6px;line-height:14px;font-size:12px;white-space:nowrap;font-variant-numeric:tabular-nums;vertical-align:middle}
+.tg.cut{padding:1px 5px;font-size:11px;margin-left:4px}  /* Live / Alt cut after a song's name (Andy Dec 27) */
 .tg.edge{box-shadow:inset 0 0 0 var(--tag-edge) var(--edge)}
 .lrow.cur .tg,.lrow.lsel .tg{background:var(--picked-box);color:var(--picked-ink)}
 /* the ▶: always there (quiet), lit on the row under the mouse, a white pause button while that song plays (Andy 02:16 Dec 24) */
@@ -1529,7 +1530,7 @@ body.shell #statusmsg:not(:empty)+#jobline:not(:empty){border-left:0;padding-lef
 #lsfbox button:hover,#lsfbox button.cur{background:var(--grey-700);color:var(--grey-0)}
 #lsfbox button.on{background:var(--picked);color:var(--picked-ink)}#lsfbox button.on em{color:inherit}
 #lsfbox .sfgroups{width:178px;flex:0 0 auto}
-#lsfbox .sfvals{width:190px;height:208px;overflow-y:auto;border-left:1px solid var(--gap);margin-left:2px}
+#lsfbox .sfvals{width:190px;height:234px;overflow-y:auto;border-left:1px solid var(--gap);margin-left:2px}
 #lsfbox .sfvals::-webkit-scrollbar{width:6px}#lsfbox .sfvals::-webkit-scrollbar-thumb{background:var(--grey-700);border-radius:3px}
 #lsfbox .sfnone{padding:0 16px;color:var(--grey-400);white-space:normal;line-height:18px;padding-top:4px}
 #lsfbox.suggest{display:block;width:260px;max-height:320px;overflow-y:auto}
