@@ -194,20 +194,25 @@ def _one_test(out: list) -> list:
     beat = [r for r in out if r.get("kind") != "parts"]
     if not beat:
         return out
-    seen, rels, done, marks = set(), [], [], {}
+    seen, rels, done, marks, rounds = set(), [], [], {}, []
     score = {k: [0, 0] for k in beat[0]["score"]}
     for r in beat:  # newest first
+        own = []
         for x in r["rels"]:
             if x not in seen:
                 seen.add(x)
                 if _here(x):
                     rels.append(x)
+                    own.append(x)
+        if own:  # Andy 17:58 UTC Dec 27 ("show the round"): Check names the round the open song came from
+            rounds.append({"name": r.get("name") or "", "rels": own})
         done += [x for x in r["done"] + r.get("bar1", []) if x not in done]
         marks.update(r.get("marks") or {})
         for k, v in r["score"].items():
             score[k] = [score[k][0] + v[0], score[k][1] + v[1]]
     one = {"id": beat[0]["id"], "name": ONE_NAME, "for": "", "made": beat[-1].get("made"), "rels": rels,
-           "done": done, "bar1": [], "score": score, "marks": marks, "runs": [r["id"] for r in beat]}
+           "done": done, "bar1": [], "score": score, "marks": marks, "runs": [r["id"] for r in beat],
+           "rounds": rounds}
     return [one] + [r for r in out if r.get("kind") == "parts"]
 
 

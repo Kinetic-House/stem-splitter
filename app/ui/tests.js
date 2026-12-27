@@ -62,8 +62,11 @@ function testsHtml() {
   const T = S.tests; if (!T) return '<div class="rpbody"><div class="hnote">Loading the tests…</div></div>';
   const run = testsShownRun(), cur = testRun(), learn = S.tab === 'learn';
   const tLeft = cur ? cur.rels.filter((r) => !testDone(r)).length : 0, mine = mineCount(), total = tLeft + (mine || 0);
-  const bar = run ? `<div class="tbar" aria-hidden="true"><i style="width:${run.rels.length ? Math.round(100 * run.done.length / run.rels.length) : 0}%"></i></div>` : '';
-  if (learn) { const line = S.checkMine ? `Your songs · ${plN(mine || 0, 'song')} left` : run ? `${esc(run.name)} · ${run.done.length} of ${run.rels.length} checked` : '';
+  // Andy 17:58 UTC Dec 27 ("show the round"): while checking, the line and bar count the round the open song came from
+  const rd = learn && run && S.song ? (run.rounds || []).find((x) => x.rels.includes(S.song)) : null;
+  const nAll = rd ? rd.rels.length : run ? run.rels.length : 0, nDone = rd ? rd.rels.filter((x) => run.done.includes(x)).length : run ? run.done.length : 0;
+  const bar = run ? `<div class="tbar" aria-hidden="true"><i style="width:${nAll ? Math.round(100 * nDone / nAll) : 0}%"></i></div>` : '';
+  if (learn) { const line = S.checkMine ? `Your songs · ${plN(mine || 0, 'song')} left` : run ? `${esc(rd ? rd.name : run.name)} · ${nDone} of ${nAll} checked` : '';
     return `<div class="rpbody tnew tsmall"><div class="tlab" style="margin-top:0">Check</div><div class="tline"><span>${line}</span></div>${S.checkMine ? '' : bar}</div>`; }  // while checking the song's steps take the room
   if (S.stepOpen && STEP_INFO[S.stepOpen]) return stepHtml(S.stepOpen, run);  // Andy 20:00 Dec 18: a bar opens its details in this same panel, back arrow on top
   // Andy Dec 26 ("can we make this more simple?", card): the Lab shows the test, not his whole library. The test's name
