@@ -560,6 +560,21 @@ def grid_markers(y, sr, beats, downs, t_drop, fixed_one, half, checks=None, stra
     return mk
 
 
+def _stem_envelope(path, fmax):
+    """The stem's onset envelope, remembered per file (size + change time): a Regrid or Bar 1 move re-read and
+    re-analysed the same Drums/Tonal stem every time (0.5 s; Andy 02:09 Dec 27, "where it lags")."""
+    st = os.stat(path)
+    return _stem_envelope_of(path, st.st_size, st.st_mtime_ns, fmax)
+
+
+@functools.lru_cache(maxsize=8)
+def _stem_envelope_of(path, size, mtime_ns, fmax):
+    src, ssr = sf.read(path, always_2d=True, dtype="float32")
+    env, dt = onset_envelope(src, ssr, fmax=fmax)
+    env.flags.writeable = False  # shared between calls: nothing may change it
+    return env, dt, ssr
+
+
 def anchor_markers(beats, t_drop, drm=None, ton=None, fixed_one=False, tol=0.03, win=0.06, min_rise=1.5,
                    min_share=0.35, low_hz=200.0):
     """Andy 08:03 Dec 18: "warp markers placed wherever they need to to make the song align to the grid; if the song
@@ -578,10 +593,9 @@ def anchor_markers(beats, t_drop, drm=None, ton=None, fixed_one=False, tol=0.03,
         if path is None or "Silent stems" in str(path) or not Path(path).exists():
             continue
         try:
-            src, ssr = sf.read(str(path), always_2d=True, dtype="float32")
+            env, dt, ssr = _stem_envelope(str(path), fmax)
         except Exception:  # noqa: BLE001
             continue
-        env, dt = onset_envelope(src, ssr, fmax=fmax)
         times, hit = [float(x) for x in rb], [False] * len(rb)
         for k in range(len(rb)):
             t = float(rb[k])

@@ -72,8 +72,32 @@ def stem_type(name):
 DETECT = {"delta": 0.07, "gap_ms": 30.0, "k": 8}
 
 
+_TRANSIENTS = {}  # (file, size, mtime, settings) -> onsets; Andy 02:09 Dec 27 ("where it lags"), see transients
+
+
 def transients(path, hop=256, n_fft=1024, delta=None, gap_ms=None, k=None):
-    """Spectral-flux onsets, backtracked to the attack start. Returns [[frame, energy 0..1], ...]."""
+    """Spectral-flux onsets, backtracked to the attack start. Returns [[frame, energy 0..1], ...].
+    Remembered per file (by size and change time) and settings: every Bar 1 move or Regrid re-wrote the .asd files
+    and found the same onsets again (0.8 s of a 1.7 s save on a 4-minute song). The last 64 are kept."""
+    delta = DETECT["delta"] if delta is None else delta
+    gap_ms = DETECT["gap_ms"] if gap_ms is None else gap_ms
+    k = DETECT["k"] if k is None else k
+    try:
+        st = os.stat(path)
+        key = (str(path), st.st_size, st.st_mtime_ns, hop, n_fft, float(delta), float(gap_ms), int(k))
+    except OSError:
+        key = None
+    if key is not None and key in _TRANSIENTS:
+        return [list(x) for x in _TRANSIENTS[key]]
+    out = _transients(path, hop, n_fft, delta, gap_ms, k)
+    if key is not None:
+        if len(_TRANSIENTS) >= 64:
+            _TRANSIENTS.pop(next(iter(_TRANSIENTS)))
+        _TRANSIENTS[key] = [list(x) for x in out]
+    return out
+
+
+def _transients(path, hop, n_fft, delta, gap_ms, k):
     y, sr = sf.read(path, dtype="float32", always_2d=True)
     m = y.mean(axis=1)
     if len(m) < n_fft:
@@ -87,9 +111,6 @@ def transients(path, hop=256, n_fft=1024, delta=None, gap_ms=None, k=None):
         return []
     flux /= flux.max()
     # adaptive threshold: local mean + delta, local maximum within ±3 frames, at least 30 ms apart
-    delta = DETECT["delta"] if delta is None else delta
-    gap_ms = DETECT["gap_ms"] if gap_ms is None else gap_ms
-    k = DETECT["k"] if k is None else k
     pad = np.pad(flux, k, mode="edge")
     local_mean = np.convolve(pad, np.ones(2 * k + 1) / (2 * k + 1), mode="valid")
     local_max = np.maximum.reduce([np.roll(flux, s) for s in range(-3, 4)])
