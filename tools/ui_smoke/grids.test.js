@@ -15,7 +15,7 @@ const URL = process.argv[2] || 'http://localhost:8771/', SHOTS = process.argv[3]
   ok('G1 Check opens on "Which beat grid is closest?" with Scan, BeatNet+ and PLPDP', a.q === 'grid' && a.rows === 3 && /Which beat grid/.test(a.hint) && /BeatNet\+/.test(a.hint) && /PLPDP/.test(a.hint), a);
   if (SHOTS) await p.screenshot({ path: SHOTS + '/grids-ask.png' });
   await p.keyboard.press('2'); await p.waitForTimeout(800);
-  const c = await p.evaluate(() => { const g = S.info.grids.beatnet, b1 = S.warp.find((m) => m[0] === 0)[1];
+  const c = await p.evaluate(() => { const g = gridList().find((x) => x[0] === 'beatnet')[1], b1 = S.warp.find((m) => m[0] === 0)[1];
     return { pick: gridPicked(), guess: S.hand.guess, bpm: S.hand.bpm, b1, onBeat: g.beats.some((t) => Math.abs(t - b1) < 1e-3), q: (rlQ() || {}).k, w: handMine(S.warp).length, hits: hitList().length === g.beats.length && hitList()[5] === [...g.beats].sort((x, y) => x - y)[5] }; });
   ok('G2 2 uses BeatNet+\'s beats: Scan\'s tempo kept, Bar 1 on its nearest beat, its beats are the hits, no warp markers (Andy 20:11)', c.pick === 'beatnet' && Math.abs(c.guess - a.guess) < 0.01 && c.bpm === c.guess && c.onBeat && c.hits && c.w === 1 && c.q === 'grid', { c, a });
   const k = await p.evaluate(() => { const got = [], was = window.clickAt; window.clickAt = (w, acc) => got.push(w); try { clicksIn(0, 20, 0); } finally { window.clickAt = was; }
@@ -23,7 +23,7 @@ const URL = process.argv[2] || 'http://localhost:8771/', SHOTS = process.argv[3]
   ok('G7 the click stays on one steady tempo on another finder\'s grid (Andy 20:43)', k.n > 10 && k.spread < 0.002, k);
   const r = await p.evaluate(() => { const cv = $('#cv').getBoundingClientRect(), row = gridRows()[2]; return { x: cv.left + 300, y: cv.top + row.y + 8 }; });
   await p.mouse.click(r.x, r.y); await p.waitForTimeout(800);
-  const d = await p.evaluate(() => ({ pick: gridPicked(), guess: S.hand.guess, hits: hitList().length === S.info.grids.plpdp.beats.length }));
+  const d = await p.evaluate(() => ({ pick: gridPicked(), guess: S.hand.guess, hits: hitList().length === gridList().find((x) => x[0] === 'plpdp')[1].beats.length }));
   ok('G3 a click on the PLPDP row uses PLPDP\'s beats', d.pick === 'plpdp' && Math.abs(d.guess - a.guess) < 0.01 && d.hits, d);
   await p.keyboard.press('1'); await p.waitForTimeout(800);
   const e = await p.evaluate(() => ({ pick: gridPicked(), guess: S.hand.guess, b1: S.warp.find((m) => m[0] === 0)[1], noGh: gridHits() === null, w: handMine(S.warp).length }));
@@ -32,13 +32,18 @@ const URL = process.argv[2] || 'http://localhost:8771/', SHOTS = process.argv[3]
   const L = await p.evaluate(() => { RL.qs = RL.qs.filter((q) => q.k !== 'grid'); GR.asked = null; S.info.loose = true; gridMaybeAsk(); const k = gridPicked(); gridUse('scan'); S.info.loose = false; return k; });
   ok('G9 a loose song opens on PLPDP\'s beats (Andy 20:10)', L === 'plpdp', L);
   const Q = await p.evaluate(() => { gridUse('plpdp'); S.info.loose = true; const kind = wholeKind(), mode = warpMode(); quantizeWhole('beat');
-    const pl = S.info.grids.plpdp.beats, mk = handMine(S.warp).filter((m) => m[0] > 0), on = mk.filter((m) => pl.some((t) => Math.abs(t - m[1]) < 1e-3)).length;
+    const pl = gridList().find((x) => x[0] === 'plpdp')[1].beats, mk = handMine(S.warp).filter((m) => m[0] > 0), on = mk.filter((m) => pl.some((t) => Math.abs(t - m[1]) < 1e-3)).length;
     S.info.loose = false; gridUse('scan'); return { kind, mode, back: warpMode(), n: mk.length, on }; });
   ok('G10 then Q pins a warp marker on PLPDP\'s beats, every beat (Andy 20:12, 20:25)', Q.kind === 'beat' && Q.mode === 'pin' && Q.back === 'bars2' && Q.n > 3 && Q.on === Q.n, Q);
   const F = await p.evaluate(() => { const was = S.info.grids, sc = gridList()[0][1], B = sc.beats.slice().sort((a, b) => a - b), P = [];
     B.forEach((t, i) => { P.push(t + 0.01); if (i >= 40 && i < 60 && B[i + 1]) P.push((t + B[i + 1]) / 2); });  // a stretch at double time
     S.info.grids = { ...was, plpdp: { ...was.plpdp, beats: P, downs: P.filter((_, i) => i % 4 === 0) } }; const f = gridList().find((x) => x[0] === 'plpdp')[1];
     S.info.grids = was; return { n: P.length, got: f.beats.length, want: B.length, bpm: f.bpm, sc: sc.bpm }; });
+  const N = await p.evaluate(() => { const was = S.info.grids, sc = gridList()[0][1], B = sc.beats.slice().sort((a, b) => a - b), P = B.map((t) => t + 0.02);
+    P.push((B[50] + B[51]) / 2 + 0.1); P.sort((a, b) => a - b);  // one extra beat where the band drags (Never Leave 2:37)
+    S.info.grids = { ...was, plpdp: { ...was.plpdp, beats: P, downs: P.filter((_, i) => i % 4 === 0) } }; const f = gridList().find((x) => x[0] === 'plpdp')[1];
+    S.info.grids = was; return { got: f.beats.length, want: B.length, off: Math.max(...f.beats.map((t, i) => Math.abs(t - B[i] - 0.02))) }; });
+  ok('G12 an extra finder beat inside Scan\'s count is dropped (Andy 20:50, Never Leave bar 53.5)', N.got === N.want && N.off < 1e-6, N);
   ok('G11 a stretch where PLPDP goes double time keeps one beat per Scan beat (Andy 20:40, Make Me Whole)', F.got === F.want && Math.abs(F.bpm - F.sc) / F.sc < 0.03, F);
   await p.keyboard.press('Enter'); await p.waitForTimeout(800);
   const f = await p.evaluate(() => ({ q: (rlQ() || {}).k, rows: gridAsking() }));
