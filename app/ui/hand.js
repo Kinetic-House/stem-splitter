@@ -324,7 +324,7 @@ const WARP_MODES = { bars2: { avg: 8, name: 'Follow the band, 2 bars', tip: 'Few
   pin: { avg: 0, name: 'Pin every hit', tip: 'Every hit within 5 ms of its beat. Many markers.' } };
 // Andy 20:23 Dec 26 "by default its average over 2 bars": a plain Warp / Q / Regrid is always 2 bars; a pick in ▾ warps once that way, not remembered
 let warpPick = null; try { localStorage.removeItem('stemapp.warpMode'); } catch (x) { /* nothing kept */ }
-const warpMode = () => warpPick && WARP_MODES[warpPick] ? warpPick : 'bars2';
+const warpMode = () => warpPick && WARP_MODES[warpPick] ? warpPick : (typeof gridHits === 'function' && gridHits() ? 'pin' : 'bars2');  // on PLPDP's (or BeatNet+'s) beats Q pins every one (Andy 20:25 Dec 27, Feel It: "could now be gridded tighter")
 const warpAvg = () => WARP_MODES[warpMode()].avg;
 function warpNow() {  // the Warp button: Q's markers come off and the whole song is warped again from Bar 1 the picked way
   if (isLocked()) return toast(VER_MSG, 3000, VER_TIP); if (!S.warp) return;
