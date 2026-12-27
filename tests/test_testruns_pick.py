@@ -131,3 +131,34 @@ def test_a_rescanned_test_takes_songs_not_yet_heard_by_md(monkeypatch):
     assert testruns.pick(25) == []
     testruns.next_run(25, "Next", "x", scan=True)
     assert len(store["runs"][-1]["rels"]) == 25
+
+
+def test_intro_pick_only_songs_with_an_intro_before_scans_bar1(monkeypatch):
+    """Andy 00:51 UTC Dec 27: "a check test for songs the scan thinks are intros": more than 4 beats (a pickup) of music
+    before Scan's Bar 1, still spread across the folders."""
+    _patch(monkeypatch)
+    lead = lambda x, logs=None: 12.0 if int(x["rel"].rsplit(" ", 1)[1].split(".")[0]) % 3 == 0 else 3.0  # noqa: E731
+    monkeypatch.setattr(testruns, "intro_lead", lead)
+    got = testruns.pick(kind="intro")
+    assert got and all(int(r.rsplit(" ", 1)[1].split(".")[0]) % 3 == 0 for r in got)
+    assert len({testruns.folder_of(r) for r in got}) == 5
+    assert len(testruns.pick()) == 50  # the plain add is unchanged
+
+
+def test_intro_lead_from_scans_guess(monkeypatch, tmp_path):
+    import numpy as np
+    song = tmp_path / "F" / "a.flac"
+    monkeypatch.setattr(E, "rel_to_path", lambda r: song)
+    monkeypatch.setattr(E, "mark_of", lambda p: {"drop": 10.0})
+    monkeypatch.setattr(E, "stem_path", lambda p, t: tmp_path / f"a ({t}).flac" if t != "vox" else None)
+    monkeypatch.setattr(E, "_read", lambda f, d: [{"stem": "a (ton).flac", "first_sound": 2.0}, {"stem": "a (drm).flac", "first_sound": 10.0}])
+
+    class NB:
+        @staticmethod
+        def grid(p):
+            return np.arange(0, 60) * 0.5, np.arange(0, 60, 4) * 0.5, ""
+    monkeypatch.setattr(E, "_nb", lambda: NB)
+    monkeypatch.setattr(E, "_aps", lambda: type("A", (), {"undo_dir": staticmethod(lambda d: tmp_path)}))
+    assert testruns.intro_lead({"rel": "F/a.flac"}) == 16.0  # 8 s at 0.5 s a beat: 4 bars of Tonal before Bar 1
+    monkeypatch.setattr(E, "mark_of", lambda p: {"drop": 10.0, "confirmed": True})
+    assert testruns.intro_lead({"rel": "F/a.flac"}) is None  # set songs: his, not Scan's

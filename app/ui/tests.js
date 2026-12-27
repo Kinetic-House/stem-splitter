@@ -76,7 +76,9 @@ function testsHtml() {
   const rows = SCAN_ROWS.filter(([k]) => run.score[k] && run.score[k][1]).map(([k, l]) => { const v = run.score[k], p = testPct(v), c = pctCls(p);
     return `<button class="tsrow" data-step="${k}" aria-label="${l}: Scan right on ${v[0]} of ${v[1]} songs you checked. See how Scan finds it"><span>${l}</span><span class="tsb"><i class="${c}" style="width:${p}%"></i></span><b class="${c}">${p}%</b></button>`; }).join('');
   const then = mine ? `<div class="tthen">${tLeft ? 'Then ' : ''}${hlNumL(mine)} of your songs to check</div>` : '';
-  const add = S.testsMaking ? `<div class="tadd mut">Adding ${T.size} songs…</div>` : `<button class="tadd" data-tnext>+ Add ${T.size} more songs</button>`;
+  // Andy 00:51 UTC Dec 27: a second add, only songs where Scan hears an Intro (more than 4 beats before its Bar 1)
+  const add = S.testsMaking ? `<div class="tadd mut">Adding ${T.size} ${S.testsMaking === 'intro' ? 'intro ' : ''}songs…</div>`
+    : `<button class="tadd" data-tnext>+ Add ${T.size} more songs</button><button class="tadd" data-tnext="intro" title="Songs where Scan hears more than 4 beats of music before its Bar 1">+ Add ${T.size} intro songs</button>`;
   return `<div class="rpbody tnew"><div class="tlab" style="margin-top:0">Lab</div><div class="tsub">${name}</div>
     <div class="tbig"><b>${run.done.length} of ${run.rels.length}</b><span class="of">checked</span></div>
     <div class="tlab tlabrow"><span>Scan right so far</span></div>${rows || '<div class="tsub">Nothing checked yet</div>'}${then}${add}</div>`;
@@ -148,10 +150,11 @@ function testsOpenRun() { const run = testsShownRun(); if (!run || !run.rels.len
 document.addEventListener('click', async (e) => {
   const un = e.target.closest('[data-lnundo]'); if (un) return lessonUndo(un.dataset.lnundo);
   const st = e.target.closest('[data-step]'); if (st) { S.stepOpen = st.dataset.step || null; shellRender(true); if (typeof rpFit === 'function') rpFit(); return; }
-  if (e.target.closest('[data-tnext]')) { e.stopPropagation(); return testsMakeNext(); }
+  const tn = e.target.closest('[data-tnext]'); if (tn) { e.stopPropagation(); return testsMakeNext(tn.dataset.tnext || null); }
 });
-async function testsMakeNext() { if (S.testsMaking) return; S.testsMaking = true; shellRender(true);
-  try { S.tests = await api('/api/tests/next', {}); S.testsAt = Date.now(); S.testPick = null; status(`${S.tests.size} songs added to the Check test`, 3500); listChanged(); renderTray(); testsOpenRun(); }
+async function testsMakeNext(kind) { if (S.testsMaking) return; S.testsMaking = kind || true; shellRender(true);
+  try { const n0 = ((testRun() || {}).rels || []).length; S.tests = await api('/api/tests/next', kind ? { kind } : {}); S.testsAt = Date.now(); S.testPick = null;
+    const got = ((testRun() || {}).rels || []).length - n0; status(`${got > 0 ? got : S.tests.size} ${kind === 'intro' ? 'intro ' : ''}songs added to the Check test`, 3500); listChanged(); renderTray(); testsOpenRun(); }
   catch (x) { status(x.message, 5000); } finally { S.testsMaking = false; } shellRender(true); procRender(true); }
 // Andy 23:32 Dec 18: his own songs come after the test, in the same Check. Count = the songs Check would walk now (Bar 1
 // not checked yet, not set), outside the test; null while the folder is still loading or only the test's songs are read.

@@ -365,7 +365,11 @@ class H(BaseHTTPRequestHandler):
                 self._json({"parts": E.keep_part_guess(body["rel"], body.get("parts"))})
             elif u.path == "/api/tests/next":  # the Tests tab: make the next test run
                 import testruns
-                self._json(testruns.next_run(int(body.get("n") or testruns.RUN_SIZE), body.get("name"), body.get("for"), bool(body.get("scan"))))
+                try:
+                    self._json(testruns.next_run(int(body.get("n") or testruns.RUN_SIZE), body.get("name"), body.get("for"), bool(body.get("scan")),
+                                                 "intro" if body.get("kind") == "intro" else None))
+                except ValueError as e:
+                    self._json({"error": str(e)}, 400)
             elif u.path.startswith("/api/train/"):  # the 4-step training
                 import train
                 act = u.path.rsplit("/", 1)[1]
