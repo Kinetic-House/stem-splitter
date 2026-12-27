@@ -807,7 +807,19 @@ function onWaveHover(e) {
 function delAllWarpItem() {
   if (!S.warp) return null; const keep = (m) => m[0] === 0 || handHidden(m), gone = S.warp.filter((m, i) => !keep(m, i)).length;
   if (!gone) return null;
-  return [`Delete all warp markers (${gone})`, () => { if (isLocked()) return toast(VER_MSG, 3000, VER_TIP); partUndo(); S.warp = S.warp.filter(keep); S.wmulti = []; S.edit.markers = true; S.dirty = true; S.sel = 'drop'; buildTrack(); draw(); updateHdr(); toast(`Deleted ${gone} warp marker${gone > 1 ? 's' : ''}`, 2500, '⌘Z undoes'); }];
+  return [`Delete all warp markers (${gone})`, () => { if (isLocked()) return toast(VER_MSG, 3000, VER_TIP); const bpm = tempoNow(); partUndo(); S.warp = delAllKeep(S.warp.filter(keep), bpm); S.wmulti = []; S.edit.markers = true; S.dirty = true; S.sel = 'drop'; buildTrack(); draw(); updateHdr(); toast(`Deleted ${gone} warp marker${gone > 1 ? 's' : ''}`, 2500, '⌘Z undoes'); }];
+}
+// Andy 01:52 Dec 27 ("why when i delete all warp markers does the bar 1 marker move?", and Ooh Boy's tempo box read
+// 11538462): Bar 1 alone is no warp map, so the page fell back to the tracker's beats and Bar 1 jumped. Bar 1 stays where it is
+// and the song runs on a straight line at its tempo through it: a marker on the file's first and last sample (hidden by hand,
+// where hand.js handFix makes the same two).
+function delAllKeep(w, bpm) {  // bpm: the song's tempo before the markers went
+  if (w.length >= 2 || (typeof handOn === 'function' && handOn())) return w;
+  const one = w.find((m) => m[0] === 0), dur = S.full && S.full.dur; if (!one || !(dur > 0) || !(bpm > 0 && bpm < 400)) return w;
+  const k = bpm / 60, r3 = (x) => Math.round(x * 1000) / 1000, out = [];
+  if (one[1] > 0.05) out.push([r3(-k * one[1]), 0]);
+  out.push([0, one[1]]); if (one[1] < dur - 0.05) out.push([r3(k * (dur - one[1])), +dur.toFixed(4)]);
+  return out;
 }
 // right-click a warp marker: its label menu; anywhere else on the waveform: the type box
 function onWaveMenu(e) {
