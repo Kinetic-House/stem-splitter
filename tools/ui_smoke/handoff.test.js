@@ -22,5 +22,16 @@ const URL = process.argv[2] || 'http://localhost:8771/';
   ok('H1 Play starts on the part warped around Bar 1, then the whole copy is made', r.startedOnPart && r.ready && r.whole, r);
   ok('H2 it hands over without starting again (no new Play) and keeps playing', r.plays === 0 && r.playing, r);
   ok('H3 the play line moves at the song\'s tempo through the hand-over', Math.abs(r.rate / r.want - 1) < 0.02, r);
+  // Andy 02:11 Dec 27: the line moves every frame (not in the audio clock's 5 ms steps) and starts on the playhead
+  const q = await p.evaluate(async () => { const w = WP.cache.get(S.full); for (let i = 0; i < 100 && !(w && w.ready); i++) await new Promise((res) => setTimeout(res, 50));
+    S.sel = 'cursor'; S.cursor = 8; play(); for (let i = 0; i < 100 && !S.playing; i++) await new Promise((res) => setTimeout(res, 10));
+    const fr = []; let pbv = S.playBeat; delete S.playBeat;  // each value the play line gets, with the moment it got it
+    Object.defineProperty(S, 'playBeat', { configurable: true, get: () => pbv, set: (v) => { pbv = v; if (v != null && S.playing) fr.push([v, performance.now()]); } });
+    await new Promise((res) => setTimeout(res, 1600)); delete S.playBeat; S.playBeat = pbv;
+    stop(); const sp = fr.slice(15).map((x, i, a) => (i ? (x[0] - a[i - 1][0]) / (x[1] - a[i - 1][1]) : null)).slice(1).filter((v) => v != null);
+    const mean = sp.reduce((x, y) => x + y, 0) / sp.length, worst = Math.max(...sp.map((v) => Math.abs(v / mean - 1)));
+    return { first: +fr[0][0].toFixed(3), still: sp.filter((v) => v <= 0).length, worst: +worst.toFixed(3) }; });
+  ok('H5 the play line starts on the playhead', q.first >= 8 && q.first < 8.1, q);
+  ok('H6 the play line moves smoothly, every frame at the same speed', q.still === 0 && q.worst < 0.25, q);
   ok('H4 no page errors', errs.length === 0, errs);
   console.log(`${pass}/${pass + fail} hand-over checks passed`); await b.close(); process.exit(fail ? 1 : 0); })();
