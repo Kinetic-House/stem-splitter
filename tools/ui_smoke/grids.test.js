@@ -18,10 +18,9 @@ const URL = process.argv[2] || 'http://localhost:8771/', SHOTS = process.argv[3]
   const c = await p.evaluate(() => { const g = S.info.grids.beatnet, b1 = S.warp.find((m) => m[0] === 0)[1];
     return { pick: gridPicked(), guess: S.hand.guess, bpm: S.hand.bpm, b1, onBeat: g.beats.some((t) => Math.abs(t - b1) < 1e-3), q: (rlQ() || {}).k, w: handMine(S.warp).length, hits: hitList().length === g.beats.length && hitList()[5] === [...g.beats].sort((x, y) => x - y)[5] }; });
   ok('G2 2 uses BeatNet+\'s beats: Scan\'s tempo kept, Bar 1 on its nearest beat, its beats are the hits, no warp markers (Andy 20:11)', c.pick === 'beatnet' && Math.abs(c.guess - a.guess) < 0.01 && c.bpm === c.guess && c.onBeat && c.hits && c.w === 1 && c.q === 'grid', { c, a });
-  const k = await p.evaluate(() => { const got = [], was = window.clickAt; window.clickAt = (w, acc) => got.push([w, acc]); try { clicksIn(0, 20, 0); } finally { window.clickAt = was; }
-    const g = S.info.grids.beatnet, u = (S.pm && S.pm.u) || ((x) => x), want = g.beats.map(u).filter((x) => x >= 0 && x < 20);
-    return { n: got.length, want: want.length, acc: got.filter((x) => x[1]).length, off: Math.max(...got.map((x, i) => Math.abs(x[0] - want[i]))) }; });
-  ok('G7 the click plays the picked grid\'s own beats, its 1s accented (Andy 19:49)', k.n === k.want && k.n > 10 && k.acc > 0 && k.acc < k.n && k.off < 1e-6, k);
+  const k = await p.evaluate(() => { const got = [], was = window.clickAt; window.clickAt = (w, acc) => got.push(w); try { clicksIn(0, 20, 0); } finally { window.clickAt = was; }
+    const d = got.slice(1).map((x, i) => x - got[i]); return { n: got.length, spread: Math.max(...d) - Math.min(...d) }; });
+  ok('G7 the click stays on one steady tempo on another finder\'s grid (Andy 20:43)', k.n > 10 && k.spread < 0.002, k);
   const r = await p.evaluate(() => { const cv = $('#cv').getBoundingClientRect(), row = gridRows()[2]; return { x: cv.left + 300, y: cv.top + row.y + 8 }; });
   await p.mouse.click(r.x, r.y); await p.waitForTimeout(800);
   const d = await p.evaluate(() => ({ pick: gridPicked(), guess: S.hand.guess, hits: hitList().length === S.info.grids.plpdp.beats.length }));
@@ -44,6 +43,5 @@ const URL = process.argv[2] || 'http://localhost:8771/', SHOTS = process.argv[3]
   await p.keyboard.press('Enter'); await p.waitForTimeout(800);
   const f = await p.evaluate(() => ({ q: (rlQ() || {}).k, rows: gridAsking() }));
   ok('G5 Enter goes on to the tempo; the rows leave the waveform', f.q === 'count' && !f.rows, f);
-  ok('G8 past the question the click is the grid\'s own again', await p.evaluate(() => gridClickBeats() === null));
   ok('G6 no page errors', errs.length === 0, errs);
   console.log(`${pass}/${pass + fail} beat grid checks passed`); await b.close(); process.exit(fail ? 1 : 0); })();
