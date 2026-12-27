@@ -4630,7 +4630,11 @@ def scan_bar1(song: Path, b, d, firsts: dict | None = None, hits=None, early: fl
         dd = np.r_[dd[0] - bar, dd]
     td, tt = firsts.get("drm"), firsts.get("ton")
     if td is not None and tt is not None and td > tt + early and drums_spill(song, td):
-        td = None  # All Right Now (Soul Stirrers, Dec 27): no real drums, the Drums stem is bleed from the band
+        # All Right Now / Another Fool (Dec 27): drums so soft next to the band that the mix test misses them (Andy
+        # 06:34: "the drums are just really soft for these type of songs"). Judge them against their own level.
+        td = drums_soft_start(song, bb)
+        if td is not None:
+            firsts = dict(firsts, drm=td)
     import pickup
     import stepset  # Settings › Bar 1 guess › "Skip a short lead-in before the drums" / "Land on a hit"
     if stepset.on("bar1SkipPickup") and tt is not None and td is not None and td > tt + early:
@@ -4671,6 +4675,31 @@ def drums_spill(song: Path, t0: float) -> bool:
         return False
     d = 20 * np.log10(ps[i:n] / pf[i:n])
     return bool((d >= -20).mean() < SPILL_SHARE and np.percentile(d, 90) < SPILL_P90)
+
+
+def drums_soft_start(song: Path, b, own_db: float = 20.0, need: int = 6, of: int = 8):
+    """Where soft drums start playing steadily, judged against the Drums stem's OWN level (Mac Dec 27: on All Right
+    Now and Another Fool this lands within half a bar of Andy's Bar 1): the first bar from which `need` of the next
+    `of` bars hold a 50 ms peak within `own_db` dB of the stem's 95th-percentile peak. None when unknown."""
+    import numpy as np
+    try:
+        f = stem_path(song, "drm")
+        if not f:
+            return None
+        ps = _aps()._peak50(f)
+    except Exception:  # noqa: BLE001
+        return None
+    bb = np.asarray(b, float)
+    if len(bb) < 8 or not len(ps):
+        return None
+    loud = ps >= np.percentile(ps, 95) * 10 ** (-own_db / 20)
+    bars = bb[::4]
+    has = np.array([loud[int(a / 0.05):max(int(a / 0.05) + 1, int(z / 0.05))].any() for a, z in zip(bars[:-1], bars[1:])])
+    for i in range(len(has) - of + 1):
+        if has[i] and has[i:i + of].sum() >= need:
+            j = int(np.flatnonzero(loud[int(bars[i] / 0.05):])[0]) + int(bars[i] / 0.05)
+            return j * 0.05
+    return None
 
 
 def unsure_spots(b, d, fills=None, drum_first=None, start=None) -> list:
