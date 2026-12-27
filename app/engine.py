@@ -4644,7 +4644,8 @@ def scan_bar1(song: Path, b, d, firsts: dict | None = None, hits=None, early: fl
     t0 = min(ts)
     bb = np.asarray(b, float)
     tv = firsts.get("vox")
-    if tv is not None and len(bb) > 2 and t0 > float(tv) + 8 * 4 * float(np.median(np.diff(bb))):
+    vox_band = tv is not None and len(bb) > 2 and t0 > float(tv) + 8 * 4 * float(np.median(np.diff(bb)))
+    if vox_band:
         # It Won't Be Very Long (Sam Cooke, Dec 21): no drums stem and the whole band split into Vocals, so Tonal is
         # near silent until 120 s. Drums and Tonal quiet for 8+ bars after the vocal stem plays = the band is in the
         # vocal stem: the music starts where it does.
@@ -4660,7 +4661,7 @@ def scan_bar1(song: Path, b, d, firsts: dict | None = None, hits=None, early: fl
     while len(dd) and dd[0] - bar >= t0 - early and dd[0] - bar > -0.05:  # carry back to the music's start
         dd = np.r_[dd[0] - bar, dd]
     td, tt = firsts.get("drm"), firsts.get("ton")
-    if td is None and tt is not None and not stem_path(song, "drm"):
+    if td is None and tt is not None and not vox_band and not drum_stem(song):
         # Andy 17:14 UTC Dec 27 ("first strong strum that's the downbeat"): no drum part at all -> Bar 1 on the first
         # strong strum of the Tonal stem (Mac test: 9 of 18 drumless/soft-drum songs vs 7; soft drums keep the drums rule)
         ts_ = strum_start(song)
@@ -4741,7 +4742,13 @@ def strum_start(song: Path):
         return None
 
 
-LOOSE_SPREAD = 0.08  # Andy's card 17:16 UTC Dec 27: a drumless song whose beat wanders more than this gets a warp marker every bar
+LOOSE_SPREAD = 0.08
+
+
+def drum_stem(song: Path):
+    """The song's Drums stem, or None when it has none or it was set aside in Silent stems (bleed only)."""
+    f = stem_path(song, "drm")
+    return None if not f or "Silent stems" in str(Path(f).parent) else f  # Andy's card 17:16 UTC Dec 27: a drumless song whose beat wanders more than this gets a warp marker every bar
 
 
 def loose_song(song: Path, b) -> bool:
@@ -4753,7 +4760,7 @@ def loose_song(song: Path, b) -> bool:
         return False
     if float(np.std(g) / np.median(g)) <= LOOSE_SPREAD:
         return False
-    if not stem_path(song, "drm"):
+    if not drum_stem(song):
         return True
     try:
         log = {e["stem"]: e for e in _read(_aps().undo_dir(song.parent) / "warp-stems.json", [])}
