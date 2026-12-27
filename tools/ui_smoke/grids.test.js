@@ -29,8 +29,8 @@ const URL = process.argv[2] || 'http://localhost:8771/', SHOTS = process.argv[3]
   const e = await p.evaluate(() => ({ pick: gridPicked(), guess: S.hand.guess, b1: S.warp.find((m) => m[0] === 0)[1], noGh: gridHits() === null, w: handMine(S.warp).length }));
   const gridHitsOff = e.noGh && e.w > 2;
   ok('G4 1 puts Scan\'s grid back (tempo, Bar 1, its warp, its hits)', e.pick === 'scan' && Math.abs(e.guess - a.guess) < 0.01 && Math.abs(e.b1 - a.b1) < 0.01 && gridHitsOff, { e, a });
-  const L = await p.evaluate(() => { RL.qs = RL.qs.filter((q) => q.k !== 'grid'); GR.asked = null; S.info.loose = true; gridMaybeAsk(); const k = gridPicked(); gridUse('scan'); S.info.loose = false; return k; });
-  ok('G9 a loose song opens on PLPDP\'s beats (Andy 20:10)', L === 'plpdp', L);
+  const L = await p.evaluate(() => { RL.qs = RL.qs.filter((q) => q.k !== 'grid'); GR.asked = null; S.info.loose = false; gridMaybeAsk(); const k = gridPicked(); gridUse('scan'); return k; });
+  ok('G9 a song with grids opens on PLPDP\'s beats, loose or not (Andy 20:10, 21:03)', L === 'plpdp', L);
   const Q = await p.evaluate(() => { gridUse('plpdp'); S.info.loose = true; const kind = wholeKind(), mode = warpMode(); quantizeWhole('beat');
     const pl = gridList().find((x) => x[0] === 'plpdp')[1].beats, mk = handMine(S.warp).filter((m) => m[0] > 0), on = mk.filter((m) => pl.some((t) => Math.abs(t - m[1]) < 1e-3)).length;
     S.info.loose = false; gridUse('scan'); return { kind, mode, back: warpMode(), n: mk.length, on }; });

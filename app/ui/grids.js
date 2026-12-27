@@ -62,9 +62,11 @@ function gridUse(k) {
 // the question joins Check's first step once the other grids arrive (they come with what Scan heard, after the song opens)
 function gridMaybeAsk() {
   if (!gridsOn() || typeof railsOn !== 'function' || !railsOn() || RL.rel !== S.song || RL.step !== 0 || RL.i !== 0 || RL.qs.some((q) => q.k === 'grid')) return;
-  if (GR.asked === S.song) return; GR.asked = S.song;
+  if (GR.asked === RL.qs) return; GR.asked = RL.qs;  // once per opening of the song (Andy 21:03: reopened Dream of Sheep went straight to Tempo)
   RL.qs.unshift({ k: 'grid' }); RL.i = 0; rlBar();
-  if (S.info.loose && S.info.grids.plpdp && gridPicked() === 'scan') gridUse('plpdp');  // loose songs open on PLPDP's beats (Andy 20:10)
+  // songs with other finders' grids open on PLPDP's beats (Andy 20:10; they're only worked out for loose or drumless songs,
+  // and "loose" itself flips once his own markers are saved)
+  if (S.info.grids.plpdp && gridPicked() === 'scan') gridUse('plpdp');
 }
 // the picked finder's beats as the song's hits (song.js hitList), for the whole Check of that song
 function gridHits() {
