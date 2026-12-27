@@ -396,6 +396,8 @@ function clickAt(when, accent, vol) {
 }
 // playback seconds [s, e) played starting at context time `at`
 function clicksIn(s, e, at) {
+  const gb = typeof gridClickBeats === 'function' ? gridClickBeats() : null;  // Andy 19:49 Dec 27: on "Which beat grid is closest?" the click plays the picked finder's own beats (grids.js)
+  if (gb) { const u = (S.pm && S.pm.u) || ((x) => x); for (const [t, acc] of gb) { const x = u(t); if (x >= s && x < e) clickAt(at + (x - s), acc); } return; }
   const st = 1 / (S.clickRate || 1); // the tempo question clicks at half (every 2 beats) or double time
   const pm = S.pm || { beat: (u) => beatAt(u), ub: (b) => secAt(b) };  // s, e: seconds of what's playing (warped or not)
   let b = Math.ceil(pm.beat(s) / st - 1e-6) * st;
