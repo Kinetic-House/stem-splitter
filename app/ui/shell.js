@@ -455,12 +455,6 @@ function xvRender() {
 const ERA_RX = /^(\d0'?s|\d{4}'?s|Unknown( era)?)$/i;
 function libEra(rel) { const p = String(rel).split('/'); return p.slice(0, 2).find((x, i) => i < p.length - 1 && ERA_RX.test(x)) || ''; }
 function libGenre(rel) { const p = String(rel).split('/'); if (p.length < 2) return ''; const e = libEra(rel); if (!e) return p[0]; const i = p.indexOf(e); return i === 0 ? (p.length > 2 ? p[1] : '') : p[0]; }
-async function sendToLive(rels) {
-  const set = rels.filter((r) => (libItem(r) || {}).locked);
-  if (!set.length) return status(rels.length === 1 ? 'Can’t send · Set it first' : 'Can’t send · Set them first', 4000);
-  try { const r = await api('/api/rack/send', { rels: set }); status(`Sending ${r.queued} song${r.queued === 1 ? '' : 's'} to Live…${set.length < rels.length ? ` · ${rels.length - set.length} not set, left out` : ''}`, 5000); } catch (x) { status(x.message, 6000); }
-  sentLoad(true);
-}
 function rpChange(e) { const t = e.target; if (!t.dataset || !t.dataset.xs) return;
   setRkExp(t.dataset.xs, t.value.trim(), (undone) => { batchNames(); if (undone) shellRender(true); }); }  // panels.js: saved behind, put back if it fails
 

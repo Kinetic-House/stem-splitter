@@ -181,8 +181,6 @@ function slChMenu(e) { showCtx([['Chords column shows', null], ...SL_CHMODES.map
 document.addEventListener('contextmenu', (e) => { const h = e.target.closest && e.target.closest('[data-chhd]'); if (!h) return; e.preventDefault(); e.stopPropagation(); slChMenu(e); }, true);
 // hover a chord box: a small card, 4 chords to a row, each number exactly under its chord (Andy Dec 24)
 const SL_DEG = ['1', 'b2', '2', 'b3', '3', '4', 'b5', '5', 'b6', '6', 'b7', '7'];
-function chordNum(c, key) { const r = /^([A-G][#b]?)/.exec(c || ''), k = /^([A-G][#b]?)/.exec(key || ''); if (!r || !k || SL_PC[r[1]] == null || SL_PC[k[1]] == null) return '';
-  return SL_DEG[((SL_PC[r[1]] - SL_PC[k[1]]) % 12 + 12) % 12].replace(/^b/, '\u266D'); }
 // a little piano under each chord: its notes lit, root position, two octaves from C (bass of a slash chord lit too)
 const SL_IV = { '': [0, 4, 7], m: [0, 3, 7], dim: [0, 3, 6], aug: [0, 4, 8], sus2: [0, 2, 7], sus4: [0, 5, 7], sus: [0, 5, 7], 6: [0, 4, 7, 9], m6: [0, 3, 7, 9], 7: [0, 4, 7, 10], maj7: [0, 4, 7, 11], m7: [0, 3, 7, 10],
   mmaj7: [0, 3, 7, 11], m7b5: [0, 3, 6, 10], dim7: [0, 3, 6, 9], '7sus4': [0, 5, 7, 10], 9: [0, 4, 7, 10, 14], maj9: [0, 4, 7, 11, 14], m9: [0, 3, 7, 10, 14], add9: [0, 4, 7, 14] };

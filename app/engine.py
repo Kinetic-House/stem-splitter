@@ -456,16 +456,6 @@ def song_status(p: Path) -> str:
     return ""
 
 
-def ls(rel: str):
-    d = rel_to_path(rel)
-    files = []
-    if d.is_dir():
-        for p in sorted(d.iterdir(), key=lambda q: q.name.lower()):
-            if p.is_file() and is_full_song(p):
-                files.append({"rel": path_to_rel(p), "name": p.name, "status": song_status(p)})
-    return {"rel": rel, "name": d.name, "files": files}
-
-
 _DIRS: dict = {}  # folder -> (its mtime_ns, [song file names], [sub folders], read at): the library walk's memory
 DIRS_FRESH_S = 1800  # a folder is read again after this anyway (a drive whose folder times don't move); Refresh folders now
 

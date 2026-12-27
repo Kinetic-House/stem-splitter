@@ -467,7 +467,6 @@ addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('#log').style.d
 function logToggle(on) { const l = $('#log'); l.style.display = (on ?? l.style.display !== 'block') ? 'block' : 'none'; l.scrollTop = 1e9; }
 
 // pop-ups that sit just above the footer (History)
-function popBottom(el) { const ft = $('#footbar') || $('#jobline'); el.style.bottom = (ft ? Math.max(8, innerHeight - ft.getBoundingClientRect().top + 4) : 34) + 'px'; }
 
 // ---------- the one Undo list (Andy's card 17:22 Dec 20, thread "Find what in the app could be unified", DESIGN.md §32)
 // Footer > Undo… opens it. Top: the open song (⌘Z still steps back through unsaved edits; Revert; every saved version

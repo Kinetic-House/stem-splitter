@@ -257,7 +257,6 @@ main{flex:1 1 auto;display:flex;flex-direction:column;gap:0;padding:10px;min-hei
 .tctl{display:flex;flex-direction:column;gap:var(--sp-1);margin-top:8px;border-top:1px solid var(--line-row);padding-top:8px}
 .tctl label{display:grid;grid-template-columns:88px minmax(0,1fr);align-items:center;gap:var(--sp-2);font-size:12px;color:var(--grey-350)}
 .tctl input.sel{height:22px;padding:0 4px}
-.tscore{border-top:1px solid var(--line-row);padding-top:6px}
 body.training .lhead .sh:nth-of-type(n){overflow:visible}body.training #qzone{display:none}
 #tsub{display:inline-flex;gap:2px;margin-left:6px}#tsub .tb{min-height:22px;font-size:12px}
 #drumrows{flex:0 0 auto;order:9;background:var(--grey-900);border-top:1px solid var(--line-panel);user-select:none}
@@ -754,15 +753,7 @@ body.rails #songbar #sbmid > #lvvol,body.rails #songbar #sbmid > #lvmet,body.rai
 /* ---------- Tests tab (Andy 2026-12-16 16:30-17:00): the test run, its live score, earlier runs ---------- */
 #rpgo[hidden]{display:none}
 #rpgo.xp{width:auto;padding:0 10px;gap:var(--sp-2);font-weight:400;font-size:var(--fs-body)}
-.trh{display:flex;align-items:baseline;gap:var(--sp-2)}.trh b{font-size:var(--fs-title);color:var(--grey-0);flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.trh .mut{font-size:var(--fs-body);font-variant-numeric:tabular-nums}
 .tbar{height:4px;background:var(--grey-700);border-radius:var(--radius);overflow:hidden}.tbar i{display:block;height:100%;background:var(--ring-done)}
-.tscore{display:flex;gap:var(--sp-3);flex-wrap:wrap;font-size:var(--fs-body);color:var(--text-quiet)}
-.tscore .tsc{display:inline-flex;align-items:baseline;gap:var(--sp-1);white-space:nowrap}
-.tscore b{font-variant-numeric:tabular-nums}.tscore b.ok{color:var(--ring-done-text)}.tscore b.need{color:var(--needs)}.tscore b.mut{color:var(--grey-500)}
-.tscore small{color:var(--grey-500);font-size:var(--fs-label);font-variant-numeric:tabular-nums}
-.tscore.big{display:grid;grid-template-columns:repeat(4,1fr);gap:var(--sp-2)}
-.tscore.big .tsc{flex-direction:column;align-items:flex-start;gap:0;background:var(--grey-850);border-radius:var(--radius);padding:5px 8px;color:var(--grey-400);font-size:var(--fs-label);text-transform:uppercase;letter-spacing:.04em}
-.tscore.big .tsc b{font-size:14px;text-transform:none;letter-spacing:0}
 .tfoot{display:flex;justify-content:flex-end}
 /* Andy 01:28 Dec 17: the learner's overall score (songs set, Start, Parts, Scores ▸) moved here from the song bar */
 .tall{display:flex;align-items:center;gap:var(--sp-3);padding:6px 12px;border-top:1px solid var(--line-row);font-size:var(--fs-body);color:var(--text-quiet);white-space:nowrap}
@@ -801,8 +792,6 @@ body.gridbusy #saveov{background:rgba(0,0,0,.88)}  /* Andy 20:50 Dec 16: black w
 #wavewrap>#partsband.stembar .sb{cursor:grab}#wavewrap>#partsband .sb.picked{outline:2px solid var(--grey-0);outline-offset:-2px;z-index:2}
 #wavewrap>#partsband .sb.dropok{outline:2px dashed var(--grey-0);outline-offset:-2px}
 /* the stage icon (Andy 22:08-22:17 Dec 16): line icons, yellow = done, grey = not yet */
-.stg{display:inline-grid;place-items:center;width:24px;height:24px;padding:0;border:0;border-radius:var(--radius);background:transparent;cursor:pointer;color:var(--grey-500)}
-.stg:hover{background:var(--grey-700)}.stg.on{color:var(--lock)}.stg.off{color:#6b6b6b}.stg.bad{color:var(--bad)}.stg.wait{cursor:default}
 /* the song bar's Set lock (Andy 22:08 Dec 16): yellow when set, grey open lock = click to set */
 .settag.lk{display:inline-grid;place-items:center;width:26px;padding:0;border-radius:var(--radius);background:transparent}
 .settag.lk.on{color:var(--lock)}.settag.lk.chg{color:var(--needs);cursor:pointer}.settag.lk.chg:hover{color:var(--needs-soft)}.settag.lk.off{color:#6b6b6b;cursor:pointer}.settag.lk.off:hover{color:var(--grey-300)}.settag.lk,.settag.lk:hover{background:none;box-shadow:none}/* line icon, no box (Andy 17:36 Dec 17) */
@@ -944,8 +933,7 @@ body.shell #songbar .nm{max-width:100%;line-height:20px}
 #lvlist button.ts{display:grid;grid-template-columns:3ch 4ch 10ch 4ch;column-gap:var(--sp-2);align-items:baseline;font-variant-numeric:tabular-nums}
 #lvlist button.ts .c0{text-align:right;color:var(--grey-0)}
 #lvlist button.ts .c2{color:var(--grey-400)}
-#lvlist button.ts .c3{text-align:right;color:var(--grey-400);font-size:var(--fs-label);text-transform:uppercase;letter-spacing:.04em}
-#lvlist button.ts.on .c2,#lvlist button.ts.on .c3{color:inherit}
+#lvlist button.ts.on .c2{color:inherit}
 #lvlist .key{float:right;color:var(--grey-400);margin-left:var(--sp-2)}
 /* Andy 05:33 Dec 17: the bar count keeps one width, so changing numbers never shift the controls (blank when stopped, space kept) */
 #songbar #sbmid #barctr{display:inline-block;flex:0 0 auto;width:84px;min-width:84px;padding:0;text-align:center;font:400 var(--fs-body)/20px var(--font);font-variant-numeric:tabular-nums;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -984,7 +972,6 @@ body.shell #songbar{background:var(--tool-strip)}
 #tleft #lsearch{border-color:transparent}#tleft #lsearch:focus-within{border-color:var(--grey-200)}  /* search: no outline at rest, like Live */
 .rpbody .rptr{border-top:1px solid var(--line-row)}  /* folders get the same faint row line as songs */
 .lrow:not(:hover):not(.cur):not(.pvrow) .pvplay{visibility:hidden}  /* play button only on the row under the mouse, the picked row, or the one playing */
-.trh b,.trh .n{font-weight:400}  /* one weight (DESIGN s13): Test run title and counts were 700 */
 /* Andy 16:33 Dec 17: the Song rack and the waveform are ONE panel with ONE header bar. The rack runs on over the gap
    to the waveform (square inner corners); the rack's "Song rack" strip and the song bar read as one 32px strip; a thin
    panel line under the strip divides the pads from the waveform. */
@@ -1091,7 +1078,7 @@ body.shell #jobline{padding:0;flex:1 1 auto;font-size:13px}body.shell #jobline:e
 /* Footer, one look (Andy 00:09 Dec 18 "unify these"): every word in one grey, only a problem in amber; every button the same
    plain text button on the right, Log always last; the bar is the only colour while a job runs. */
 body.shell #jobline{color:var(--grey-150)}body.shell #jobline .jwarn{color:var(--needs-soft)}
-body.shell #jobline>span:first-child{order:1}body.shell #jobline>.bar{order:2}body.shell #jobline>div[style*="flex:1"]{order:3}body.shell #jobline>.tb,body.shell #jobline>.mut{order:4}body.shell #jobline>#logbtn{order:9}
+body.shell #jobline>span:first-child{order:1}body.shell #jobline>.bar{order:2}body.shell #jobline>div[style*="flex:1"]{order:3}body.shell #jobline>.tb,body.shell #jobline>.mut{order:4}
 body.shell #footbar .tb{background:transparent;border:0;color:var(--grey-300);min-height:20px;height:20px;padding:0 8px;font-size:12px;border-radius:var(--radius)}
 body.shell #footbar .tb:hover{background:var(--grey-750);color:var(--grey-0)}
 body.shell #statusmsg:not(:empty)+#jobline:not(:empty){border-left:1px solid var(--grey-750);padding-left:var(--sp-3)}
@@ -1152,8 +1139,6 @@ body.shell #songbar{z-index:var(--z-bar)}  /* above the ruler + slide-outs so th
 .tlab{font-size:var(--fs-label);letter-spacing:.08em;text-transform:uppercase;color:var(--grey-400);margin-top:var(--sp-2)}
 .tsrow{display:grid;grid-template-columns:64px 1fr 48px;align-items:center;gap:var(--sp-3);font-size:15px;color:var(--grey-200);padding:3px 0}
 .tsrow .tsb{position:relative;height:4px;border-radius:2px;background:var(--grey-700)}.tsrow .tsb i{display:block;height:100%;border-radius:2px}
-.tsrow .tsb i.tprev{position:absolute;top:-3px;width:2px;height:10px;margin-left:-1px;border-radius:1px;background:var(--grey-300)}  /* the last test's score (Andy 04:13 Dec 20) */
-.tsub .tname{display:inline-flex;align-items:center;gap:2px;background:none;border:0;padding:0;font:inherit;color:var(--grey-200);cursor:pointer}.tsub .tname:hover{color:var(--grey-0)}.tsub .tname svg.ic{color:var(--grey-350)}  /* the test name: opens the past tests (Andy 04:13 Dec 20) */
 .tsrow .tsb i.ok{background:var(--ring-done)}.tsrow .tsb i.no{background:var(--needs)}
 .tsrow b{font-weight:400;text-align:right;font-variant-numeric:tabular-nums}
 .tnew .ok{color:var(--ring-done-text)}.tnew .no{color:var(--needs)}.tnew .mu{color:var(--grey-500)}
@@ -1161,8 +1146,6 @@ body.shell #songbar{z-index:var(--z-bar)}  /* above the ruler + slide-outs so th
 .tnew.tsmall .tline{font-size:var(--fs-body);color:var(--grey-300)}.tnew.tsmall .tcheck{height:32px;margin-top:var(--sp-1)}
 /* one Check (Andy 23:32 Dec 18): the line under the big count, and Teach Scan by the scores (23:33) */
 .tnew .tsub{color:var(--grey-350);font-size:var(--fs-body);margin-top:-2px}
-.tteach{margin-left:auto;margin-right:var(--sp-3);height:22px;padding:0;border:0;background:none;color:var(--needs);font-size:var(--fs-body);letter-spacing:0;text-transform:none;cursor:pointer}
-.tteach:hover{color:var(--needs-soft)}.tteach:disabled{color:var(--grey-500);cursor:default}.tteach.on{color:var(--grey-300);cursor:default}
 #wavewrap>#rlhint.bubble.dock{position:fixed}  /* Andy 05:31 Dec 18: docked bottom left of the library, above the waveform toolbar */
 /* Andy 16:19 Dec 18: while checking, the question box sits in the left panel under the step it asks about, and the
    "Next: … Continue / Stay" box takes the Checking button's place (shell.js hintPlace / batchPlace) */
@@ -1199,12 +1182,10 @@ body[data-tab=learn] #rptop>.rpbody.tnew+.scsong{padding-top:8px}body[data-tab=l
 .strow .stx{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.strow b{font-weight:500;color:var(--grey-150)}
 .strow .stbar{position:absolute;left:0;bottom:0;height:2px;background:var(--needs)}
 .tlabrow{display:flex;align-items:center;justify-content:space-between}
-.tscores{display:inline-flex;align-items:center;gap:var(--sp-1);height:22px;padding:0;border:0;background:none;color:var(--grey-300);font-size:var(--fs-body);letter-spacing:0;text-transform:none}
-.tscores:hover{color:var(--grey-0)}
-body:not([data-tab=learn]) #rptop .rpbody.tnew:not(.tsmall):not(.tmine){padding-top:var(--sp-2);gap:var(--sp-1)}
-body:not([data-tab=learn]) .tnew:not(.tmine):not(.tsmall) .tbig b{font-size:40px}body:not([data-tab=learn]) .tnew:not(.tmine):not(.tsmall) .tbig .of{font-size:16px}
-body:not([data-tab=learn]) .tnew:not(.tmine):not(.tsmall) .tsrow{min-height:22px}body:not([data-tab=learn]) .tnew:not(.tmine):not(.tsmall) .tcheck{height:32px;margin-top:var(--sp-1)}
-body:not([data-tab=learn]) .tnew:not(.tmine):not(.tsmall) .tsrow{font-size:14px;padding:1px 0}
+body:not([data-tab=learn]) #rptop .rpbody.tnew:not(.tsmall){padding-top:var(--sp-2);gap:var(--sp-1)}
+body:not([data-tab=learn]) .tnew:not(.tsmall) .tbig b{font-size:40px}body:not([data-tab=learn]) .tnew:not(.tsmall) .tbig .of{font-size:16px}
+body:not([data-tab=learn]) .tnew:not(.tsmall) .tsrow{min-height:22px}body:not([data-tab=learn]) .tnew:not(.tsmall) .tcheck{height:32px;margin-top:var(--sp-1)}
+body:not([data-tab=learn]) .tnew:not(.tsmall) .tsrow{font-size:14px;padding:1px 0}
 
 /* click a score bar: its details open in the same left panel (Andy 20:00 Dec 18) */
 button.tsrow{width:100%;background:none;border:0;border-radius:var(--radius);padding:3px 4px;margin:0 -4px;cursor:pointer;text-align:left;font-family:inherit}

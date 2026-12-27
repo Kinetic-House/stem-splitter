@@ -118,8 +118,6 @@ class H(BaseHTTPRequestHandler):
                 self.wfile.write(b)
             elif u.path == "/api/tree":
                 self._json(E.tree(fresh=q.get("fresh") == "1"))
-            elif u.path == "/api/ls":
-                self._json(E.ls(q.get("rel", "")))
             elif u.path == "/api/library":
                 self._json(E.library(q.get("rel", ""), int(q["run"]) if q.get("run") else None))
             elif u.path == "/api/downloads":  # the Downloads tab (Andy's grill Dec 23)
@@ -349,12 +347,6 @@ class H(BaseHTTPRequestHandler):
                     except Exception as e:  # noqa: BLE001
                         E._log(f"padlock: questions not answered ({e})")
                 self._json(out)
-            elif u.path == "/api/tests/rename":  # Andy 04:28 Dec 18: a test named after what it is for
-                import testruns
-                try:
-                    self._json(testruns.rename_run(body["id"], body.get("name"), body.get("for")))
-                except ValueError as e:
-                    self._json({"error": str(e)}, 400)
             elif u.path == "/api/tests/parts":  # Andy 2026-12-22: a Parts test on songs already checked for Beats + Bar 1
                 import testruns
                 try:
