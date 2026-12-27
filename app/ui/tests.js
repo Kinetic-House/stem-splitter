@@ -57,13 +57,20 @@ const pctCls = (p) => (p == null ? 'mu' : p >= 80 ? 'ok' : 'no');
 // Andy 23:32 Dec 18 (thread "Simplify how Scan, Check and Teach work"): ONE Check on the Lab tab. One count of every song
 // to check (the test's songs first, then his own), one orange button, then "Scan right so far" with Teach Scan (Andy
 // 23:33: the button sits by the scores) and Scores. Andy 23:37: every song asks Beats + Bar 1 (warp first).
+// Andy 17:57 UTC Dec 27 ("how am i suppose to know which songs are for that check?"): Check merges every round into one
+// list, so its top line names the round the open song comes from and where it sits in it: "Loose acoustic songs · 3 of 20".
+function testRoundLine(run) {
+  const r = S.song && (run.rounds || []).find((x) => x.rels.includes(S.song));
+  if (!r) return '';
+  return `${esc(r.name)} · ${r.rels.indexOf(S.song) + 1} of ${r.rels.length}`;
+}
 function testsHtml() {
   testsLoad();
   const T = S.tests; if (!T) return '<div class="rpbody"><div class="hnote">Loading the tests…</div></div>';
   const run = testsShownRun(), cur = testRun(), learn = S.tab === 'learn';
   const tLeft = cur ? cur.rels.filter((r) => !testDone(r)).length : 0, mine = mineCount(), total = tLeft + (mine || 0);
   const bar = run ? `<div class="tbar" aria-hidden="true"><i style="width:${run.rels.length ? Math.round(100 * run.done.length / run.rels.length) : 0}%"></i></div>` : '';
-  if (learn) { const line = S.checkMine ? `Your songs · ${plN(mine || 0, 'song')} left` : run ? `${esc(run.name)} · ${run.done.length} of ${run.rels.length} checked` : '';
+  if (learn) { const line = S.checkMine ? `Your songs · ${plN(mine || 0, 'song')} left` : run ? (testRoundLine(run) || `${esc(run.name)} · ${run.done.length} of ${run.rels.length} checked`) : '';
     return `<div class="rpbody tnew tsmall"><div class="tlab" style="margin-top:0">Check</div><div class="tline"><span>${line}</span></div>${S.checkMine ? '' : bar}</div>`; }  // while checking the song's steps take the room
   if (S.stepOpen && STEP_INFO[S.stepOpen]) return stepHtml(S.stepOpen, run);  // Andy 20:00 Dec 18: a bar opens its details in this same panel, back arrow on top
   // Andy Dec 26 ("can we make this more simple?", card): the Lab shows the test, not his whole library. The test's name

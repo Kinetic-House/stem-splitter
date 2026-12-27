@@ -206,8 +206,12 @@ def _one_test(out: list) -> list:
         marks.update(r.get("marks") or {})
         for k, v in r["score"].items():
             score[k] = [score[k][0] + v[0], score[k][1] + v[1]]
+    here = set(rels)
     one = {"id": beat[0]["id"], "name": ONE_NAME, "for": "", "made": beat[-1].get("made"), "rels": rels,
-           "done": done, "bar1": [], "score": score, "marks": marks, "runs": [r["id"] for r in beat]}
+           "done": done, "bar1": [], "score": score, "marks": marks, "runs": [r["id"] for r in beat],
+           # Andy 17:57 UTC Dec 27 ("how am i suppose to know which songs are for that check?"): each round's own name
+           # and songs, newest first, so Check's top line can name the round the open song comes from
+           "rounds": [{"name": r.get("name", ""), "rels": [x for x in r["rels"] if x in here]} for r in beat]}
     return [one] + [r for r in out if r.get("kind") == "parts"]
 
 
