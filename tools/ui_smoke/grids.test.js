@@ -17,10 +17,12 @@ const URL = process.argv[2] || 'http://localhost:8771/', SHOTS = process.argv[3]
   await p.keyboard.press('2'); await p.waitForTimeout(800);
   const c = await p.evaluate(() => { const g = gridList().find((x) => x[0] === 'beatnet')[1], b1 = S.warp.find((m) => m[0] === 0)[1];
     return { pick: gridPicked(), guess: S.hand.guess, bpm: S.hand.bpm, b1, onBeat: g.beats.some((t) => Math.abs(t - b1) < 1e-3), q: (rlQ() || {}).k, w: handMine(S.warp).length, hits: hitList().length === g.beats.length && hitList()[5] === [...g.beats].sort((x, y) => x - y)[5] }; });
-  ok('G2 2 uses BeatNet+\'s beats: Scan\'s tempo kept, Bar 1 on its nearest beat, its beats are the hits, no warp markers (Andy 20:11)', c.pick === 'beatnet' && Math.abs(c.guess - a.guess) < 0.01 && c.bpm === c.guess && c.onBeat && c.hits && c.w === 1 && c.q === 'grid', { c, a });
+  ok('G2 2 uses BeatNet+\'s beats: Scan\'s tempo kept, Bar 1 on its nearest beat, its beats are the hits, warped onto them at once (Andy 20:11, 21:51)', c.pick === 'beatnet' && Math.abs(c.guess - a.guess) < 0.01 && c.bpm === c.guess && c.onBeat && c.hits && c.w > 1 && c.q === 'grid', { c, a });
+  await p.keyboard.press('Space'); await p.waitForTimeout(2500);  // the play map (S.pm) is made when it plays
   const k = await p.evaluate(() => { const got = [], was = window.clickAt; window.clickAt = (w, acc) => got.push(w); try { clicksIn(0, 20, 0); } finally { window.clickAt = was; }
     const d = got.slice(1).map((x, i) => x - got[i]); return { n: got.length, spread: Math.max(...d) - Math.min(...d) }; });
   ok('G7 the click stays on one steady tempo on another finder\'s grid (Andy 20:43)', k.n > 10 && k.spread < 0.002, k);
+  await p.keyboard.press('Space'); await p.waitForTimeout(300);
   const r = await p.evaluate(() => { const cv = $('#cv').getBoundingClientRect(), row = gridRows()[2]; return { x: cv.left + 300, y: cv.top + row.y + 8 }; });
   await p.mouse.click(r.x, r.y); await p.waitForTimeout(800);
   const d = await p.evaluate(() => ({ pick: gridPicked(), guess: S.hand.guess, hits: hitList().length === gridList().find((x) => x[0] === 'plpdp')[1].beats.length }));

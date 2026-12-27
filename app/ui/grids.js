@@ -50,11 +50,11 @@ function gridUse(k) {
   S.info.beats = g.beats.slice(); S.info.downs = g.downs.slice(); S.info.suggested = { ...(S.info.suggested || {}), t: +g.bar1 };
   S.warp = [[0, +g.bar1]]; S.wmulti = []; S.edit.markers = true; S.edit.drop = +g.bar1;
   // Andy 20:11 UTC Dec 27 ("PLPDP getting the hits and then i manually line up the downbeats"): another finder's grid
-  // keeps Scan's tempo, its beats become the hits his markers snap to, and no warp markers are put in: he places each 1
+  // keeps Scan's tempo, its beats become the hits his markers snap to, and Q pins them from Scan's Bar 1 at once
   const sc = l[0][1], own = k !== 'scan';
   S.hand.guess = own && sc.bpm > 0 ? sc.bpm : g.bpm; S.hand.bpm = null; S.hand.scan = false; handFix();
   GR.pick = { rel: S.song, k }; GR.hits = null; S.dirty = true;
-  handScanDone(0, own);
+  handScanDone(0);  // Q runs at once (Andy 21:51: "some songs are loading off the grid"); he moves Bar 1 or a 1 and Q again
   if (typeof rlBar === 'function') rlBar();
   toast(own ? `${g.name}'s beats · Scan's tempo ${wpBpmTxt(hR2(S.hand.guess))} BPM` : `Scan's grid · ${wpBpmTxt(hR2(g.bpm))} BPM`, 3000,
     own ? `Its beats are the hit marks now. Drop a marker on each 1; it snaps to the nearest one. Press 1 for Scan\u2019s again.` : 'Tempo, Bar 1 and the warp redone from it.');
