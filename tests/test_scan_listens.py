@@ -248,7 +248,11 @@ def test_bar1_ignores_drums_that_are_only_bleed(monkeypatch):
     b = np.arange(0, 400) * 0.5
     d = b[::4]
     monkeypatch.setattr(E, "drums_spill", lambda song, t0: True)
+    monkeypatch.setattr(E, "drums_soft_start", lambda song, b: None)
     assert E.scan_bar1(Path("x"), b, d, firsts={"ton": 0.0, "drm": 112.0}) == 0.0
+    # Another Fool: soft drums steady from 40 s against their own level -> Bar 1 there
+    monkeypatch.setattr(E, "drums_soft_start", lambda song, b: 39.98)
+    assert E.scan_bar1(Path("x"), b, d, firsts={"ton": 0.0, "drm": 112.0}) == 40.0
     monkeypatch.setattr(E, "drums_spill", lambda song, t0: False)
     assert E.scan_bar1(Path("x"), b, d, firsts={"ton": 0.0, "drm": 112.0}) == 112.0
 
@@ -265,3 +269,15 @@ def test_drums_spill_measure(tmp_path, monkeypatch):
     for drums, want in ((spill, True), (real, False)):
         monkeypatch.setattr(aps, "_peak50", lambda p, drums=drums: full if p == song else drums)
         assert E.drums_spill(song, 0.0) is want
+
+
+def test_drums_soft_start(tmp_path, monkeypatch):
+    b = np.arange(0, 200) * 0.5  # 2 s bars
+    ps = np.full(2000, 1e-4)  # 100 s of near silence
+    ps[int(1.0 / 0.05)] = 0.05  # one lone tick at 1 s
+    for k in range(20, 50):  # soft but steady drums from 40 s, a hit every quarter of the bar
+        for q in range(8):
+            ps[int(k * 2.0 / 0.05) + 1 + 5 * q] = 0.05
+    monkeypatch.setattr(E, "stem_path", lambda s, t: tmp_path / "d.flac")
+    monkeypatch.setattr(E._aps(), "_peak50", lambda p: ps)
+    assert E.drums_soft_start(tmp_path / "s.flac", b) == pytest.approx(40.05)
