@@ -49,7 +49,7 @@ const URL = process.argv[2] || 'http://localhost:8771/', SHOTS = process.argv[3]
   await clear(); await p.click('#lsf'); await p.waitForTimeout(250);
   const box = await p.evaluate(() => { const f = $('#lsfbox'), b = f.getBoundingClientRect(), s = $('#lsearch').getBoundingClientRect(); return { open: !f.hidden, mid: (b.left + b.right) / 2 - (s.left + s.right) / 2, below: b.top - s.bottom, groups: [...f.querySelectorAll('[data-sfg]')].map((e) => e.dataset.sfg), h: b.height, on: $('#lsf').classList.contains('on') }; });
   ok('P1 the Filters icon opens one box centred under the search bar', box.open && Math.abs(box.mid) <= 1 && box.below >= 2 && box.below <= 10 && box.on, box);
-  ok('P2 groups: Genre, Era, Key, Tempo, Drums, Instrument, Vocals, Mood', box.groups.join() === 'Genre,Era,Key,Tempo,Drums,Instrument,Vocals,Mood', box.groups);
+  ok('P2 groups: Genre, Era, Key, Tempo, Drums, Instrument, Vocals, Mood, Version', box.groups.join() === 'Genre,Era,Key,Tempo,Drums,Instrument,Vocals,Mood,Version', box.groups);
   await p.click('[data-sfg="Instrument"]'); await p.waitForTimeout(150);
   const h2 = await p.evaluate(() => $('#lsfbox').getBoundingClientRect().height), sc = await p.evaluate(() => { const v = $('#lsfbox .sfvals'); return v.scrollHeight > v.clientHeight; });
   ok('P3 the box keeps its size and the long tag list scrolls inside', Math.abs(h2 - box.h) < 1 && sc, { h2, h: box.h, sc });
