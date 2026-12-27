@@ -29,6 +29,7 @@ node "$HERE/bar1one.test.js" "http://localhost:$PORT/" || rc=1  # a new 1 always
 node "$HERE/delwarp.test.js" "http://localhost:$PORT/" || rc=1  # right-click a warp marker > delete all (Andy Dec 24)
 node "$HERE/delall.test.js" "http://localhost:$PORT/" || rc=1  # delete all warp markers keeps Bar 1 and the tempo (Andy Dec 27)
 node "$HERE/stutter.test.js" "http://localhost:$PORT/" || rc=1  # the list poll never freezes the play line (Andy Dec 27)
+node "$HERE/handoff.test.js" "http://localhost:$PORT/" || rc=1  # Play moves onto the whole warped copy without starting again (Andy Dec 27)
 pkill -f sandbox_server.py; sleep 0.5; rm -rf "$SB"; tar xzf "$BASE" -C "$(dirname "$SB")"  # Check by hand needs songs nobody checked yet
 ( export STEMAPP_ROOT="$SB/Music Stems" STEMAPP_STATE="$SB/state" STEMAPP_HOME="$SB/Stem App" STEMAPP_NOTEBOOKS="$SB/nb" STEMAPP_SINGERS=off STEMAPP_PORT=$PORT
   cd "$HERE/../../app" && exec python3 "$HERE/sandbox_server.py" > "$SB/server.log" 2>&1 ) &

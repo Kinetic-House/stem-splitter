@@ -364,11 +364,14 @@ function wpGet(a, pts, mode = wpMode(a)) {  // mode: given for a song loaded ahe
     wpSend(a, { id, mode, near, pts: tl.pts, bpm: tl.bpm, oldPts: base ? base.tl.pts : null, oldBpm: base ? base.tl.bpm : null, st: base ? base.st : null, dur: a.dur, sr: a.sr }, (r) => { if (!r || !r.near) return res(r);
       const ab = actx.createBuffer(r.out.length, Math.max(1, Math.ceil(tl.len * a.sr)), a.sr); r.out.forEach((d, k) => ab.copyToChannel(d, k, r.r0));
       c.near = { ab, u0: r.r0 / a.sr, u1: (r.r0 + r.out[0].length) / a.sr }; gotNear(c); }, !own); })
-    .then((r) => {
+    .then(async (r) => {
       const out = r && r.out;
       if (out && out.length) {
         const n = r.part ? base.ab.length : out[0].length, ab = actx.createBuffer(out.length, n, a.sr);
-        out.forEach((d, k) => { if (r.part) { const old = base.ab.getChannelData(k); wpXfade(d, old, r.r0, r.xf); ab.copyToChannel(old, k); ab.copyToChannel(d.subarray(0, Math.max(0, Math.min(d.length, n - r.r0))), k, r.r0); } else ab.copyToChannel(d, k); });  // the old copy, then the changed stretch over it
+        // one channel at a time, letting the page draw in between (Andy 02:09 Dec 27: copying a whole song's channels in
+        // one go held the play line ~0.1 s about 1.5 s after Play)
+        for (let k = 0; k < out.length; k++) { const d = out[k]; if (r.part) { const old = base.ab.getChannelData(k); wpXfade(d, old, r.r0, r.xf); ab.copyToChannel(old, k); ab.copyToChannel(d.subarray(0, Math.max(0, Math.min(d.length, n - r.r0))), k, r.r0); } else ab.copyToChannel(d, k);  // the old copy, then the changed stretch over it
+          await new Promise((res) => setTimeout(res, 0)); }
         c.ab = ab; c.st = r.st;
       } else c.tl = null;
       c.ready = true; c.base = null; c.near = null; gotNear(c); return c; });

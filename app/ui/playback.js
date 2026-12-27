@@ -49,11 +49,11 @@ function play(tag, at, loopSecs, pre, mix) {  // pre: seconds of silence first (
   // u = seconds of what's playing: the warped copy's own time, or the original's when it plays as it is
   S.pm = tl ? { u: tl.u, beat: tl.beat, ub: tl.uOfBeat, sig: wpSigH(pts) } : { u: (x) => x, beat: (u) => beatAt(u), ub: (b) => secAt(b), sig: pts ? wpSigH(pts) : null };  // sig: the warp map it was made for
   const u0 = S.pm.u(t0), LU = L ? [S.pm.u(L[0]), S.pm.u(L[1])] : null;
-  actx.resume(); src = actx.createBufferSource(); src.buffer = tl ? buf(w) : a.ab; S.rkNodes = mix ? {} : null; src.connect(mix ? mixNode('ful', mix) : outNode());
+  actx.resume(); src = actx.createBufferSource(); src.buffer = tl ? buf(w) : a.ab; S.rkNodes = mix ? {} : null; src._dest = mix ? mixNode('ful', mix) : outNode(); src._w = tl ? w : null; src.connect(src._dest);
   if (LU) { src.loop = true; src.loopStart = LU[0]; src.loopEnd = LU[1]; }
   const c0 = actx.currentTime + (pre > 0 ? pre : 0); src.start(c0, Math.max(0, u0));
   if (mixAs.length) { const g = mix ? null : actx.createGain(); if (g) { g.gain.value = 0.5; g.connect(outNode()); }
-    mixAs.forEach((b, i) => { const o = actx.createBufferSource(); o.buffer = (tl && buf(mw[i])) || b.ab; o.connect(g || mixNode(mixT[i], mix)); if (LU) { o.loop = true; o.loopStart = LU[0]; o.loopEnd = LU[1]; } o.start(c0, Math.max(0, u0)); mixSrcs.push(o); }); }
+    mixAs.forEach((b, i) => { const o = actx.createBufferSource(); o.buffer = (tl && buf(mw[i])) || b.ab; o._dest = g || mixNode(mixT[i], mix); o._w = tl ? mw[i] : null; o.connect(o._dest); if (LU) { o.loop = true; o.loopStart = LU[0]; o.loopEnd = LU[1]; } o.start(c0, Math.max(0, u0)); mixSrcs.push(o); }); }
   S.playing = true; S.playT0 = t0; S.playU0 = u0; S.playC0 = c0; S.playL = L; S.playLU = LU; S.playTag = tag; S.playLoopArg = loopSecs; S.playMix = mix || null;  /* the drum take reads exact times off these */ { const pb = document.getElementById('playbtn'); if (pb) pb.classList.add('on'); }
   S.followPaused = false; // Play turns Follow back on after a manual scroll (Live)
   const tick = () => { if (!S.playing) return; let u = u0 + actx.currentTime - c0; if (LU && u >= LU[1]) u = LU[0] + ((u - LU[0]) % (LU[1] - LU[0])); S.playBeat = S.pm.beat(u);
@@ -65,8 +65,14 @@ function play(tag, at, loopSecs, pre, mix) {  // pre: seconds of silence first (
   startClicks(u0, c0, LU);
   // playing the part around Bar 1: move onto the whole copy, from where it is, as soon as that is made
   const part = [w, ...mw].filter((x) => x && !x.ready);
-  if (tl && part.length) Promise.all(part.map((x) => x.p)).then(() => { if (playTok !== tok || !S.playing) return; let u = u0 + Math.max(0, actx.currentTime - c0); if (LU && u >= LU[1]) u = LU[0] + ((u - LU[0]) % (LU[1] - LU[0]));  // the clock, not the last drawn frame
-    play(tag, Math.max(0, secAt(S.pm.beat(u))), loopSecs, 0, mix); });
+  // Andy 02:09 Dec 27 (a hitch ~1.5 s after Play): once the whole warped copies are made, the sources playing the part
+  // around Bar 1 hand over to them at one exact moment on the audio clock (no stop and restart, nothing else redone)
+  if (tl && part.length) Promise.all(part.map((x) => x.p)).then(() => { if (playTok !== tok || !S.playing) return;
+    const c1 = Math.max(actx.currentTime + 0.05, c0 + 0.05); let u = u0 + (c1 - c0); if (LU && u >= LU[1]) u = LU[0] + ((u - LU[0]) % (LU[1] - LU[0]));
+    if ([src, ...mixSrcs].some((o) => o && o._w && !(o._w.ab && o._w.tl))) return play(tag, Math.max(0, secAt(S.pm.beat(u0 + Math.max(0, actx.currentTime - c0)))), loopSecs, 0, mix);  // the copy came out different: start again as before
+    const swap = (o) => { if (!o || !o._w || o.buffer === o._w.ab) return o; const n = actx.createBufferSource(); n.buffer = o._w.ab; n._dest = o._dest; n._w = o._w; n.connect(o._dest);
+      if (LU) { n.loop = true; n.loopStart = LU[0]; n.loopEnd = LU[1]; } n.start(c1, Math.max(0, u)); o.onended = null; try { o.stop(c1); } catch (x) { /* already stopped */ } return n; };
+    const n0 = swap(src); if (n0 !== src) { src = n0; const me2 = src; src.onended = () => { if (S.playing && src === me2) stop(); }; } mixSrcs = mixSrcs.map(swap); });
 }
 // Andy 04:45 Dec 21 "why when I warp and play back it's very sluggish": every frame while a song played used to draw the whole
 // song view again (waveform, ruler, parts, the header and its question box), over half of each frame. Now the play line
