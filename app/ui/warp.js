@@ -381,7 +381,7 @@ function wpXfade(d, old, r0, xf) { if (!(xf > 0) || d.length < 2 * xf) return;
 // ---------- GETTING A SONG READY TO PLAY (Dec 18 architecture idea 4) ----------
 // One place for the warm-up: which files a song plays from, warping them ahead (the open song after a move, the next
 // Check song while he works), and when a copy is far enough along to start playing. wpGet above makes one copy.
-const WP_NEAR = [-2, 20];  // seconds around the play line (Bar 1 at first) warped first, so Play can start before the whole copy is made
+const WP_NEAR = [-1, 10];  // (Andy 01:59 Dec 27: "after i move bar 1 have to wait a moment": was [-2, 20], half the work before Play) seconds around the play line (Bar 1 at first) warped first, so Play can start before the whole copy is made
 const WP_PLAY_AHEAD = 8;   // seconds a not-yet-whole copy must hold past the play point (when not looping)
 // the open song's audio, [[tag, audio], ...]: the full song first, then its stems (Play waits for the ones that sound together)
 function wpSongAudio() { return [['ful', S.full], ...Object.entries(S.stemAudio || {})].filter(([, a]) => hasSamples(a)); }  // fake: the quick outline, no samples yet
