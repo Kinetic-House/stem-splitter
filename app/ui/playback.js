@@ -17,6 +17,14 @@ S.warpOff = false;  // no button any more (Andy Dec 21): Tap turns it off, Set t
 function toggleWarp() { S.warpOff = !S.warpOff;
   toast(S.warpOff ? 'Warp off: plays as recorded' : 'Warp on: plays at one steady tempo');
   if (S.playing && S.playBeat != null) play(S.playTag, Math.max(0, secAt(S.playBeat)), S.playLoopArg, 0, S.playMix || undefined); }
+// Andy 02:11 Dec 27 ("the play line is still not smooth", "it appears a beat later than where I put the playhead"): the audio
+// clock moves in 5 ms steps and runs ahead of what the speakers play by the output delay (0.1-0.3 s on Bluetooth or an
+// interface). The play line follows the moment being HEARD, read smoothly off the page's own clock between those steps.
+function heardNow() {
+  const ts = actx.getOutputTimestamp ? actx.getOutputTimestamp() : null;
+  if (ts && ts.contextTime > 0 && ts.performanceTime > 0) return ts.contextTime + Math.max(0, Math.min(0.1, (performance.now() - ts.performanceTime) / 1000));
+  return actx.currentTime - (actx.outputLatency || 0) - (actx.baseLatency || 0);
+}
 function play(tag, at, loopSecs, pre, mix) {  // pre: seconds of silence first (a count-in before the song's start)
   // mix (a song rack pad, rack.js rkMixFor): all four song files play at once, each through its own level (the pad's Stems knob,
   // as the chain zones do in the exported rack) and high-pass, like the pad in Live
@@ -56,7 +64,11 @@ function play(tag, at, loopSecs, pre, mix) {  // pre: seconds of silence first (
     mixAs.forEach((b, i) => { const o = actx.createBufferSource(); o.buffer = (tl && buf(mw[i])) || b.ab; o._dest = g || mixNode(mixT[i], mix); o._w = tl ? mw[i] : null; o.connect(o._dest); if (LU) { o.loop = true; o.loopStart = LU[0]; o.loopEnd = LU[1]; } o.start(c0, Math.max(0, u0)); mixSrcs.push(o); }); }
   S.playing = true; S.playT0 = t0; S.playU0 = u0; S.playC0 = c0; S.playL = L; S.playLU = LU; S.playTag = tag; S.playLoopArg = loopSecs; S.playMix = mix || null;  /* the drum take reads exact times off these */ { const pb = document.getElementById('playbtn'); if (pb) pb.classList.add('on'); }
   S.followPaused = false; // Play turns Follow back on after a manual scroll (Live)
-  const tick = () => { if (!S.playing) return; let u = u0 + actx.currentTime - c0; if (LU && u >= LU[1]) u = LU[0] + ((u - LU[0]) % (LU[1] - LU[0])); S.playBeat = S.pm.beat(u);
+  // the line's clock: the page's own steady clock, eased toward the heard time (never steps back; snaps on a big jump)
+  let hA = null, pA = 0;
+  const heardSmooth = () => { const now = performance.now(), m = heardNow(); if (hA == null) { hA = m; pA = now; return m; }
+    const pred = hA + (now - pA) / 1000, d = m - pred; hA = Math.abs(d) > 0.05 ? m : pred + Math.max(0, d * 0.05) + Math.min(0, d * 0.05 * 0.5); pA = now; return hA; };
+  const tick = () => { if (!S.playing) return; const h = heardSmooth(); let u = u0 + Math.max(0, h - c0); if (LU && u >= LU[1]) u = LU[0] + ((u - LU[0]) % (LU[1] - LU[0])); S.playBeat = S.pm.beat(u);
     if (followOn() && !S.followPaused && !ptrDown && !creep) { const pb = S.playBeat; // ADR 0079 item 5: turn one page at the right edge, jump if off screen
       if (pb < S.p0 || pb > S.p0 + S.span) S.p0 = pb - S.span * 0.25; else if (pb > S.p0 + S.span * 0.75) S.p0 = pb - S.span * 0.75; }  /* Andy 19:54: scroll smoothly once the playhead passes 3/4 of the screen, so it never reaches the edge */
     wpFollowEdit(); drawPlaying(); rafId = requestAnimationFrame(tick); };
