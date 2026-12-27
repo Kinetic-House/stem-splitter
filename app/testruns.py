@@ -176,6 +176,16 @@ def _view() -> dict:
 ONE_NAME = "Check test"
 
 
+def _here(rel: str) -> bool:
+    """Andy 16:32 Dec 27 ("buggy"): the 36 Test Mixed 4 songs at the end of the Check test were deleted from the drive,
+    so Check stalled on them (the audio can't be opened). A test lists only songs still on the drive; test-runs.json
+    keeps them, so a song that comes back shows again."""
+    try:
+        return E.rel_to_path(rel).exists()
+    except Exception:  # noqa: BLE001
+        return False
+
+
 def _one_test(out: list) -> list:
     """Andy's card 22:58 UTC Dec 26 ("lets simplify this"): every beat test is ONE big Check test; the Parts test stays
     apart. Only the view merges them: test-runs.json keeps each run (so this can be undone), and his answers were always
@@ -190,7 +200,8 @@ def _one_test(out: list) -> list:
         for x in r["rels"]:
             if x not in seen:
                 seen.add(x)
-                rels.append(x)
+                if _here(x):
+                    rels.append(x)
         done += [x for x in r["done"] + r.get("bar1", []) if x not in done]
         marks.update(r.get("marks") or {})
         for k, v in r["score"].items():
@@ -206,7 +217,7 @@ def rels_of(run_id: int) -> list:
     runs = _read()["runs"]
     beat = [r for r in reversed(runs) if r.get("kind") != "parts"]
     if beat and beat[0]["id"] == run_id:
-        return list(dict.fromkeys(x for r in beat for x in r["rels"]))
+        return [x for x in dict.fromkeys(x for r in beat for x in r["rels"]) if _here(x)]
     return next((r["rels"] for r in runs if r["id"] == run_id), [])
 
 

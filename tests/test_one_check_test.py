@@ -14,7 +14,8 @@ def _run(i, rels, done=(), bar1=(), kind=None, sc=(0, 0)):
     return r
 
 
-def test_beat_tests_merge_newest_first_parts_apart():
+def test_beat_tests_merge_newest_first_parts_apart(monkeypatch):
+    monkeypatch.setattr(testruns, "_here", lambda r: True)  # these stand-in songs aren't on a drive
     out = [_run(3, ["c1", "c2"], done=["c1"], sc=(1, 1)), _run(2, ["p1", "a1"], kind="parts"),
            _run(1, ["a1", "a2", "c2"], bar1=["a2"], sc=(2, 3))]
     got = testruns._one_test(out)
@@ -28,6 +29,7 @@ def test_beat_tests_merge_newest_first_parts_apart():
 
 
 def test_rels_of_merged_id(tmp_path, monkeypatch):
+    monkeypatch.setattr(testruns, "_here", lambda r: True)
     monkeypatch.setattr(testruns, "_read", lambda: {"runs": [
         {"id": 1, "name": "a", "rels": ["x", "y"]}, {"id": 2, "name": "p", "kind": "parts", "rels": ["x"]},
         {"id": 3, "name": "b", "rels": ["z", "x"]}]})

@@ -73,6 +73,12 @@ DETECT = {"delta": 0.07, "gap_ms": 30.0, "k": 8}
 
 
 _TRANSIENTS = {}  # (file, size, mtime, settings) -> onsets; Andy 02:09 Dec 27 ("where it lags"), see transients
+CACHE_DIR = None  # set by the app (engine._fp): onsets kept on disk too, so a restart or the idle warm-up keeps them (Dec 27)
+
+
+def _disk_key(key):
+    import hashlib
+    return Path(CACHE_DIR) / (hashlib.sha1(repr(key).encode()).hexdigest()[:24] + ".json") if CACHE_DIR else None
 
 
 def transients(path, hop=256, n_fft=1024, delta=None, gap_ms=None, k=None):
@@ -84,12 +90,28 @@ def transients(path, hop=256, n_fft=1024, delta=None, gap_ms=None, k=None):
     k = DETECT["k"] if k is None else k
     try:
         st = os.stat(path)
-        key = (str(path), st.st_size, st.st_mtime_ns, hop, n_fft, float(delta), float(gap_ms), int(k))
+        key = (os.path.realpath(str(path)), st.st_size, st.st_mtime_ns, hop, n_fft, float(delta), float(gap_ms), int(k))
     except OSError:
         key = None
     if key is not None and key in _TRANSIENTS:
         return [list(x) for x in _TRANSIENTS[key]]
-    out = _transients(path, hop, n_fft, delta, gap_ms, k)
+    dk = _disk_key(key) if key is not None else None
+    out = None
+    if dk is not None:
+        try:
+            out = json.loads(dk.read_text())
+        except (OSError, ValueError):
+            out = None
+    if out is None:
+        out = _transients(path, hop, n_fft, delta, gap_ms, k)
+        if dk is not None:
+            try:
+                dk.parent.mkdir(parents=True, exist_ok=True)
+                tmp = dk.with_suffix(".tmp")
+                tmp.write_text(json.dumps([[int(f), float(e)] for f, e in out]))
+                tmp.replace(dk)
+            except OSError:
+                pass
     if key is not None:
         if len(_TRANSIENTS) >= 64:
             _TRANSIENTS.pop(next(iter(_TRANSIENTS)))

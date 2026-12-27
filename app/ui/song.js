@@ -179,6 +179,7 @@ function outlineAudio(rel) {
 }
 async function openSong(rel, keepView, force, plain) {
   if (!force && hasMoves() && rel !== S.song && S.info) return leaveAsk(rel);
+  if (S.leave && typeof leaveDone === 'function') leaveDone();  // Dec 27: the "You moved things" box never stays over another song (it hid the ruler's 1)
   stop(); if (S.pv && !(S.pv.hand && S.pv.rel === rel)) pvStop();  // a library preview never keeps playing under the opened song (a row's ▶ hands over to the waveform: rowPlay)
   S.plain = !!plain; document.body.classList.toggle('plainsong', S.plain);
   // Andy Dec 24: Downloads songs (no grid) start with the click off; the saved setting comes back on the next Library song

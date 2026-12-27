@@ -79,3 +79,76 @@ def test_onsets_and_stem_envelope_are_remembered(tmp_path, monkeypatch):
     assert len(calls) == 1
     e1, e2 = app_steps._stem_envelope(str(p), None), app_steps._stem_envelope(str(p), None)
     assert e1[0] is e2[0] and not e1[0].flags.writeable
+
+
+# ---- round 2 (Andy 16:32 + 16:54 Dec 27, "build 1-4") ----
+
+def test_draft_saves_make_the_stems_live_files_after_answering():
+    sys.path.insert(0, str(UI.parents[1] / "app"))
+    import engine as E
+    assert E._stems_later({"stems_later": True, "draft": True})
+    assert E._stems_later({"stems_later": True, "grid_only": True})
+    assert not E._stems_later({"draft": True}) and not E._stems_later({"stems_later": True})  # Set itself still waits
+    assert "edit.draft = true; edit.stems_later = true;" in (UI / "edit.js").read_text()
+
+
+@node
+def test_enter_opens_the_next_check_song_before_the_save_is_back():
+    src = (UI / "train.js").read_text()
+    fn = src[src.index("async function trainWarpDone("):src.index("// Andy 2026-12-22: a Parts test's last Enter")]
+    js = fn + """
+const S = { song: 'a', dirty: true }, log = [], rec = { a: { done: [] } };
+let release; const saved = new Promise((r) => { release = r; });
+const isLocked = () => false, saveSong = (...a) => { log.push('save ' + JSON.stringify(a)); return saved; };
+const trec = (r) => rec[r], trecSet = () => {}, rlPos = () => ({}), localStorage = { setItem() {} }, rlNext = () => 'b';
+const listChanged = () => {}, renderTray = () => {}, rlName = (r) => r, toast = (t) => log.push('toast ' + t);
+const api = async (p) => { log.push('api ' + p); return {}; }, rlOpen = (r) => { log.push('open ' + r); S.song = r; };
+trainWarpDone(1).then(() => { log.push('done ' + rec.a.done.join(',')); console.log(JSON.stringify(log)); });
+setTimeout(() => { log.push('save back'); release(true); }, 50);"""
+    out = json.loads(subprocess.run(["node", "-e", js], capture_output=True, text=True, check=True).stdout)
+    assert out[0] == 'save [true,false,true,true]'  # a draft, no reload of whatever song is open by then
+    assert out.index('open b') < out.index('save back') < out.index('api /api/train/step')
+    assert out[-1] == 'done true,true'
+
+
+@node
+def test_a_failed_save_unticks_the_song_and_says_so():
+    src = (UI / "train.js").read_text()
+    fn = src[src.index("async function trainWarpDone("):src.index("// Andy 2026-12-22: a Parts test's last Enter")]
+    js = fn + """
+const S = { song: 'a', dirty: true }, log = [], rec = { a: { done: [] } };
+const isLocked = () => false, saveSong = async () => false;
+const trec = (r) => rec[r], trecSet = () => {}, rlPos = () => ({}), localStorage = { setItem() {} }, rlNext = () => 'b';
+const listChanged = () => {}, renderTray = () => {}, rlName = (r) => r, toast = (t) => log.push(t);
+const api = async (p) => { log.push('api ' + p); return {}; }, rlOpen = (r) => { S.song = r; };
+trainWarpDone(1).then(() => console.log(JSON.stringify({ log, done: rec.a.done })));"""
+    out = json.loads(subprocess.run(["node", "-e", js], capture_output=True, text=True, check=True).stdout)
+    assert out["done"] == [False, False] and any("NOT saved" in t for t in out["log"])
+    assert not any(t.startswith("api ") for t in out["log"])
+
+
+def test_attacks_are_kept_on_disk(tmp_path, monkeypatch):
+    import format_proof as fp
+    sr, y = 22050, np.zeros(22050 * 3, np.float32)
+    y[:: sr // 3] = 1.0
+    p = tmp_path / "b.wav"
+    sf.write(p, y, sr)
+    monkeypatch.setattr(fp, "CACHE_DIR", str(tmp_path / "cache"))
+    first = fp.transients(str(p))
+    fp._TRANSIENTS.clear()  # as after a restart, or in the idle warm-up's other process
+    monkeypatch.setattr(fp, "_transients", lambda *a: (_ for _ in ()).throw(AssertionError("found again")))
+    assert fp.transients(str(p)) == first and len(list((tmp_path / "cache").glob("*.json"))) == 1
+
+
+def test_check_lists_only_songs_still_on_the_drive(monkeypatch):
+    sys.path.insert(0, str(UI.parents[1] / "app"))
+    import testruns
+    monkeypatch.setattr(testruns.E, "rel_to_path", lambda r: Path("/") if r != "gone" else Path("/no/such/file.flac"))
+    runs = [{"id": 2, "rels": ["a", "gone"], "done": [], "score": {"one": [0, 0]}}, {"id": 1, "rels": ["b"], "done": [], "score": {"one": [0, 0]}}]
+    assert testruns._one_test(runs)[0]["rels"] == ["a", "b"]
+
+
+def test_opening_a_song_closes_the_you_moved_things_box():
+    src = (UI / "song.js").read_text()
+    body = src[src.index("async function openSong("):]
+    assert body.index("leaveDone()") < body.index("stop();")
