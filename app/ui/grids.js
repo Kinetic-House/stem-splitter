@@ -52,6 +52,15 @@ function gridDraw() {
   c.restore();
 }
 onAfter('draw', 'grids', 45, gridDraw);
+// Andy 19:49 Dec 27 ("when i switch grids can the click also match that grid"): while the question is up, the click plays
+// the picked finder's own beats (original seconds, the 1s accented), so each grid is heard as it was found
+function gridClickBeats() {
+  if (!gridAsking()) return null; const e = gridList().find((x) => x[0] === gridPicked()); if (!e) return null;
+  const g = e[1], key = S.song + '|' + e[0];
+  if (GR.clk && GR.clk.key === key) return GR.clk.list;
+  const downs = new Set(g.downs.map((t) => (+t).toFixed(3)));
+  GR.clk = { key, list: g.beats.map((t) => [+t, downs.has((+t).toFixed(3))]) }; return GR.clk.list;
+}
 // a click on a row uses that grid (before the waveform's own click)
 addEventListener('pointerdown', (e) => {
   if (!gridAsking() || e.button !== 0) return; const cv = $('#cv'); if (!cv || e.target !== cv) return;

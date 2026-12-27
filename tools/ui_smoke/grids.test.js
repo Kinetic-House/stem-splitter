@@ -17,6 +17,10 @@ const URL = process.argv[2] || 'http://localhost:8771/', SHOTS = process.argv[3]
   await p.keyboard.press('2'); await p.waitForTimeout(800);
   const c = await p.evaluate(() => ({ pick: gridPicked(), guess: S.hand.guess, bpm: S.hand.bpm, b1: S.warp.find((m) => m[0] === 0)[1], q: (rlQ() || {}).k, w: S.warp.length }));
   ok('G2 2 uses BeatNet+\'s grid: its tempo and Bar 1, the song warped again, still on the question', c.pick === 'beatnet' && Math.abs(c.guess - S_BN) < 0.01 && c.bpm === c.guess && Math.abs(c.b1 - a.b1) > 0.01 && c.w > 2 && c.q === 'grid', { c, a });
+  const k = await p.evaluate(() => { const got = [], was = window.clickAt; window.clickAt = (w, acc) => got.push([w, acc]); try { clicksIn(0, 20, 0); } finally { window.clickAt = was; }
+    const g = S.info.grids.beatnet, u = (S.pm && S.pm.u) || ((x) => x), want = g.beats.map(u).filter((x) => x >= 0 && x < 20);
+    return { n: got.length, want: want.length, acc: got.filter((x) => x[1]).length, off: Math.max(...got.map((x, i) => Math.abs(x[0] - want[i]))) }; });
+  ok('G7 the click plays the picked grid\'s own beats, its 1s accented (Andy 19:49)', k.n === k.want && k.n > 10 && k.acc > 0 && k.acc < k.n && k.off < 1e-6, k);
   const r = await p.evaluate(() => { const cv = $('#cv').getBoundingClientRect(), row = gridRows()[2]; return { x: cv.left + 300, y: cv.top + row.y + 8 }; });
   await p.mouse.click(r.x, r.y); await p.waitForTimeout(800);
   const d = await p.evaluate(() => ({ pick: gridPicked(), guess: S.hand.guess }));
@@ -27,6 +31,7 @@ const URL = process.argv[2] || 'http://localhost:8771/', SHOTS = process.argv[3]
   await p.keyboard.press('Enter'); await p.waitForTimeout(800);
   const f = await p.evaluate(() => ({ q: (rlQ() || {}).k, rows: gridAsking() }));
   ok('G5 Enter goes on to the tempo; the rows leave the waveform', f.q === 'count' && !f.rows, f);
+  ok('G8 past the question the click is the grid\'s own again', await p.evaluate(() => gridClickBeats() === null));
   ok('G6 no page errors', errs.length === 0, errs);
   console.log(`${pass}/${pass + fail} beat grid checks passed`); await b.close(); process.exit(fail ? 1 : 0); })();
 const S_BN = 98.04;
