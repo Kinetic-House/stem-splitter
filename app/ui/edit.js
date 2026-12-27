@@ -95,7 +95,7 @@ async function saveSong(silent, auto, noReload, draft) {  // draft: a Learn step
   if (isLocked()) { if (!silent && !auto) toast(VER_MSG, 3000, VER_TIP); return false; }
   if (!auto && !draft) { S.answeredHere = (S.answeredHere || []).filter((r) => r !== S.song).concat([S.song]); const t0 = openTopics(trayOf(S.song))[0]; if (t0) (S.answeredQ = S.answeredQ || {})[S.song] = { drop: 'Bar 1', section: 'Section', intro: 'Intro', tempo: 'Tempo', meter: 'Feel', key: 'Key' }[t0] || ''; }  // ticked in the Analyze tray's answer list
   const edit = Object.assign({}, S.edit); delete edit.tempoMult;  // tempoMult is only for the page's tempo box
-  if (auto) { edit.grid_only = true; edit.snapshot = true; } if (draft) edit.draft = true;
+  if (auto) { edit.grid_only = true; edit.snapshot = true; } if (draft) { edit.draft = true; edit.stems_later = true; }  // a draft (Check, Keep my moves): the stems' Live files are made after the answer (Dec 27)
   // the Intro is a warp marker too: pin its hit to its whole beat before the Drop (counted on the screen's grid)
   const mi = M(); if (mi.intro && mi.intro !== 'none' && mi.intro_time != null) { const ib = beatAt(mi.intro_time) - beatAt(dropTime()); edit.intro_beat = edit.fit_intro ? Math.round(ib / barLen()) * barLen() : Math.round(ib); }  // ADR 0083: an Intro on any whole beat; Fix (Andy 02:32 Dec 15) = on a 1
   if (mi.pickup_time != null) edit.pickup_beat = Math.round(2 * (beatAt(mi.pickup_time) - beatAt(dropTime()))) / 2;

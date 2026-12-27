@@ -100,6 +100,8 @@ def _aps():
 
 def _fp():
     import format_proof
+    if format_proof.CACHE_DIR is None:
+        format_proof.CACHE_DIR = str(STATE / "cache" / "transients")
     if format_proof.FEEL is None:  # ADR 0071: feel detection settles 70 vs 140 and 3:2, from the drum stem when there is one
         import feel
         format_proof.FEEL = lambda p, b, d, bpm: feel.decide(p, b, d, bpm, stem_path(Path(p), "drm"))
@@ -2285,15 +2287,34 @@ _ALOCK = threading.Lock()
 
 def _grid_child(rel: str) -> bool:
     song = rel_to_path(rel)
-    if _nb().grid(song) is not None:
-        return False
-    b, d, _note = beats_for(song)
+    found = _nb().grid(song) is None
+    if found:
+        b, d, _note = beats_for(song)
+        try:
+            import hits as H
+            H.song_hits(song, b, d)
+        except Exception:  # noqa: BLE001  (the page finds them again on open)
+            pass
+    _warm_child(rel)
+    return found
+
+
+def _warm_child(rel: str):
+    """Andy 16:32 + 16:54 Dec 27 ("why it works so slow"; "build 1-4"): everything Check works out from the audio alone is
+    worked out ahead and kept on disk: what Scan heard (hits, drum kinds, fills; 1-6 s the first time a song opened) and
+    each file's attacks for its Live file (2.7 s of a 4-6 s save). Nothing about the song itself is saved."""
+    song = rel_to_path(rel)
     try:
-        import hits as H
-        H.song_hits(song, b, d)
-    except Exception:  # noqa: BLE001  (the page finds them again on open)
+        heard(rel)
+    except Exception:  # noqa: BLE001
         pass
-    return True
+    fp = _fp()
+    for f, t in [(song, "ful")] + [(stem_path(song, t), t) for t in ("drm", "ton", "vox")]:
+        if f is not None and Path(f).exists():
+            try:  # the same settings the Live files use (app_steps.warp_stems: the Drums stem finds closer hits)
+                fp.transients(str(f), **({"delta": 0.005, "gap_ms": 20.0, "k": 4} if t == "drm" else {}))
+            except Exception:  # noqa: BLE001  (a damaged file: the save says so when it gets there)
+                pass
 
 
 def _ahead_worker():
@@ -2311,11 +2332,10 @@ def _ahead_worker():
                     return
                 rel = _AHEAD["q"].pop(0)
             try:
-                if _nb().grid(rel_to_path(rel)) is None:
-                    if ex is None:
-                        ex = _pred_pool()
-                    if ex.submit(_grid_child, rel).result(timeout=600):
-                        _log(f"{Path(rel).name}: beat grid found ahead for Check")
+                if ex is None:
+                    ex = _pred_pool()
+                if ex.submit(_grid_child, rel).result(timeout=600):  # also warms what Check opens and saves with (Dec 27)
+                    _log(f"{Path(rel).name}: beat grid found ahead for Check")
             except Exception as e:  # noqa: BLE001
                 if ex is not None:
                     _stop_pool(ex)
@@ -2562,13 +2582,20 @@ def record_answer(rel: str, source="touched"):
 _SAVE_LOCKS: dict = {}
 
 
+def _stems_later(edit: dict) -> bool:
+    """The stems' Live files (clips) are made after the answer: the live Bar 1 rebuild (grid_only) and, since Andy's
+    Dec 27 "why it works so slow", every draft save (Check's Enter, Keep my moves). Those re-read and re-analyse all
+    4 files (4-6 s on his Mac) while the next song waited."""
+    return bool(edit.get("stems_later") and (edit.get("grid_only") or edit.get("draft")))
+
+
 def save_song(rel: str, edit: dict, bulk: bool = False):
     """Saves, then (unless it's the instant grid rebuild or a bulk Easy confirm) keeps the song's markers as an
     answer for tuning (Andy 2026-12-12 18:50).
     Andy 20:51 Dec 16 ("as instant as possible"): the live Groove rebuild (grid_only + stems_later) answers once the
     full-song grid is written; the stem copies and the feel clues follow in the background. One save per song at a
     time: the next save waits for that background work."""
-    later = bool(edit.get("stems_later") and edit.get("grid_only"))
+    later = _stems_later(edit)
     lk = _SAVE_LOCKS.setdefault(rel, threading.Lock())
     lk.acquire()
     try:
@@ -2825,7 +2852,7 @@ def _save_song(rel: str, edit: dict):
                 save_mark(song, **moved)
         except Exception as e:  # noqa: BLE001
             _log(f"{song.name}: parts, chords and stem bars didn't follow the new grid ({e})")
-    if not (edit.get("stems_later") and edit.get("grid_only")):  # the live Groove rebuild does these after answering (save_song)
+    if not _stems_later(edit):  # the live Groove rebuild and drafts do these after answering (save_song)
         clips(song, folder_answers(song.parent))
     if not edit.get("grid_only"):  # Andy 05:42: fill and tonA/tonB come after the grid is confirmed, never before
         if "fill" in edit:

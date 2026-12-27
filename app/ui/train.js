@@ -256,13 +256,18 @@ async function trainEnter(btn) { if (!S.song) return; const i = S.tstep || 0;
   trainGo(n);
 }
 async function trainWarpDone(i) { const rel = S.song; if (!rel) return;  // warp first: keep Beats + Bar 1, open the next test song
-  if (S.dirty && !isLocked()) { if (!(await saveSong(true, false, false, true))) return; if (S.song !== rel) return; }
+  // Andy 16:32 + 16:54 Dec 27 ("why it works so slow"; "build 1-4"): Enter waited 4-6 s for the save before the next song
+  // opened. Now the save starts (it reads the edits at once), the next song opens straight away, and a failed save says so.
+  const save = S.dirty && !isLocked() ? saveSong(true, false, true, true) : Promise.resolve(true); S.dirty = false; S.draft = null;
   const r = trec(rel); r.done[0] = true; r.done[i] = true; trecSet(rel, { done: r.done });
-  try { await api('/api/train/step', { rel, step: i, done: true, at: 2 }); } catch (y) { return toast('Not saved: ' + y.message, 3000); }
   const p = rlPos(); delete p[rel]; localStorage.setItem('stemapp.railsPos', JSON.stringify(p));
   const nx = typeof rlNext === 'function' ? rlNext(rel) : null; listChanged(); renderTray();
-  if (nx && nx !== rel) { toast(`Beats and Bar 1 kept · next: ${rlName(nx)}`, 2200); rlOpen(nx); }
-  else if (!S.checkMine && typeof checkMine === 'function' && typeof testsOnly === 'function' && testsOnly()) { toast('Beats and Bar 1 kept · the test is done, now your own songs', 3000); checkMine(); }  // one Check: the test, then his songs (Andy 23:32 Dec 18)
+  const fail = (why) => { const t = trec(rel); t.done[0] = false; t.done[i] = false; trecSet(rel, { done: t.done }); listChanged(); renderTray();
+    toast(`${rlName(rel)} was NOT saved (${why}). Open it and press Enter again.`, 10000); };
+  const kept = save.then((ok) => { if (!ok) return fail('the save failed'); return api('/api/train/step', { rel, step: i, done: true, at: 2 }).catch((y) => fail(y.message)); });
+  if (nx && nx !== rel) { toast(`Beats and Bar 1 kept · next: ${rlName(nx)}`, 2200); rlOpen(nx); return kept; }
+  await kept;
+  if (!S.checkMine && typeof checkMine === 'function' && typeof testsOnly === 'function' && testsOnly()) { toast('Beats and Bar 1 kept · the test is done, now your own songs', 3000); checkMine(); }  // one Check: the test, then his songs (Andy 23:32 Dec 18)
   else toast('Beats and Bar 1 kept. Nothing left to check here.', 4000); }
 // Andy 2026-12-22: a Parts test's last Enter keeps his parts and Scan's guess (for the score), the song stays unset
 async function trainPartsDone() { const rel = S.song; if (!rel) return;
