@@ -319,3 +319,16 @@ def test_strum_start(tmp_path, monkeypatch):
     import hits as H
     monkeypatch.setattr(H, "_cache", lambda song, what, make: make())
     assert abs(E.strum_start(tmp_path / "s.flac") - 3.0) < 0.05
+
+
+def test_strum_rule_skips_silent_drums_and_vocal_band(monkeypatch):
+    b = np.arange(0, 400) * 0.5
+    d = b[::4]
+    monkeypatch.setattr(E, "strum_start", lambda song: 7.9)
+    # a drum stem set aside in Silent stems counts as no drums
+    monkeypatch.setattr(E, "stem_path", lambda s, t: Path("/x/Silent stems/a/d.flac") if t == "drm" else Path("t.flac"))
+    assert E.scan_bar1(Path("x"), b, d, firsts={"ton": 0.5}) == 8.0
+    # the band is in the vocal stem (It Won't Be Very Long): the near-silent Tonal is not listened to
+    monkeypatch.setattr(E, "stem_path", lambda s, t: None if t == "drm" else Path("t.flac"))
+    monkeypatch.setattr(E, "strum_start", lambda song: 150.0)
+    assert E.scan_bar1(Path("x"), b, d, firsts={"ton": 120.0, "vox": 0.4}) < 10
