@@ -51,6 +51,13 @@ const URL = process.argv[2] || 'http://localhost:8771/', SHOTS = process.argv[3]
     const H = gridHits(), b1 = S.warp.find((m) => m[0] === 0)[1], i1 = H.findIndex((t) => Math.abs(t - b1) < 1e-3), mk = handMine(S.warp).filter((m) => m[0] > 0 && m[0] <= 60);
     const bad = mk.filter((m) => Math.abs(H[i1 + m[0]] - m[1]) > 2e-3).length, n = mk.length, at42 = mk.some((m) => Math.abs(m[1] - P[42]) < 2e-3);
     S.info.grids = was; GR.fit = null; gridUse('scan'); return { i1, n, bad, at42 }; });
+  const T = await p.evaluate(() => { const was = S.info.grids, sc = gridList()[0][1], B = sc.beats.slice().sort((a, b) => a - b), P = [];
+    B.forEach((t, i) => { P.push(t); if (B[i + 1]) P.push((t + B[i + 1]) / 2); });  // PLPDP hears it twice as fast all through (Books)
+    S.info.grids = { ...was, plpdp: { ...was.plpdp, beats: P, downs: P.filter((_, i) => i % 8 === 0), bpm: 2 * sc.bpm } }; const hb = S.hand.bpm;
+    S.hand.bpm = null; const atScan = gridList().find((x) => x[0] === 'plpdp')[1].beats.length;
+    S.hand.bpm = 2 * sc.bpm; const atDouble = gridList().find((x) => x[0] === 'plpdp')[1].beats.length;
+    S.hand.bpm = hb; S.info.grids = was; GR.fit = null; return { n: P.length, B: B.length, atScan, atDouble }; });
+  ok('G14 PLPDP follows the tempo he picks: at Scan\'s it\'s fitted to Scan\'s count, at its own double tempo all its beats stay (Andy 22:42, Books)', T.atScan === T.B && T.atDouble === T.n, T);
   ok('G13 Q pins each counted beat even where the band drags hard (Andy 20:50, Never Leave)', D.i1 >= 0 && D.n >= 3 && D.bad === 0 && D.at42, D);
   ok('G12 an extra finder beat inside Scan\'s count is dropped (Andy 20:50, Never Leave bar 53.5)', N.got === N.want && N.off < 1e-6, N);
   ok('G11 a stretch where PLPDP goes double time keeps one beat per Scan beat (Andy 20:40, Make Me Whole)', F.got === F.want && Math.abs(F.bpm - F.sc) / F.sc < 0.03, F);
