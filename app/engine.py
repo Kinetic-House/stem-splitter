@@ -4631,10 +4631,10 @@ def scan_bar1(song: Path, b, d, firsts: dict | None = None, hits=None, early: fl
     td, tt = firsts.get("drm"), firsts.get("ton")
     import pickup
     import stepset  # Settings › Bar 1 guess › "Skip a short lead-in before the drums" / "Land on a hit"
-    if stepset.on("bar1SkipPickup") and tt is not None and td is not None and td > tt + early and (0 < pickup.lead_beats(tt, td, bb, bar / 4) <= BAR1_SKIP_BEATS
-                                                                   or not steady_intro(bb, hits, tt, td)):
-        # Andy's card 09:38 Dec 21: music of up to 2 bars before the drums is a pickup, skipped. Andy 09:32: a
-        # free-time intro of any length sits before Bar 1. Either way Bar 1 is where the beat (the drums) starts.
+    if stepset.on("bar1SkipPickup") and tt is not None and td is not None and td > tt + early:
+        # Andy 04:50 + 05:35 UTC Dec 27 ("build it"): Bar 1 = where the drums' steady beat comes in, whatever plays
+        # before it (pickup, free-time or steady intro). Scored on his re-set answers: 75 of 116 exact vs 68 for the
+        # old "skip up to 2 bars / free-time intro only" rule. No drums: Bar 1 stays on the first Tonal 1.
         t0 = float(td)
     # Bar 1 = the first strong 1 (the tracker's downbeat) at or after the start, so a few notes before it are skipped
     # too (replaces the Dec 21 04:21 "first note" rule: The Song Is Over's first piano note is a pickup on beat 2).
