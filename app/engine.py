@@ -4644,7 +4644,8 @@ def scan_bar1(song: Path, b, d, firsts: dict | None = None, hits=None, early: fl
     t0 = min(ts)
     bb = np.asarray(b, float)
     tv = firsts.get("vox")
-    if tv is not None and len(bb) > 2 and t0 > float(tv) + 8 * 4 * float(np.median(np.diff(bb))):
+    vox_band = tv is not None and len(bb) > 2 and t0 > float(tv) + 8 * 4 * float(np.median(np.diff(bb)))
+    if vox_band:
         # It Won't Be Very Long (Sam Cooke, Dec 21): no drums stem and the whole band split into Vocals, so Tonal is
         # near silent until 120 s. Drums and Tonal quiet for 8+ bars after the vocal stem plays = the band is in the
         # vocal stem: the music starts where it does.
@@ -4679,6 +4680,14 @@ def scan_bar1(song: Path, b, d, firsts: dict | None = None, hits=None, early: fl
         # before it (pickup, free-time or steady intro). Scored on his re-set answers: 75 of 116 exact vs 68 for the
         # old "skip up to 2 bars / free-time intro only" rule. No drums: Bar 1 stays on the first Tonal 1.
         t0 = float(td)
+    fd = stem_path(song, "drm")
+    if td is None and tt is not None and not vox_band and (not fd or "Silent stems" in str(fd.parent)):
+        # Andy 17:14 UTC Dec 27 ("first strong strum, that's the downbeat"; "build it" 17:18): no drum part at all ->
+        # Bar 1 from the Tonal stem's first strong attack. 9 of 18 drumless songs exact vs 7 (Embryonic Journey,
+        # Failure). Soft-drum songs keep the drums rule: there his Bar 1 is where the drums or band come in.
+        ts = _aps().first_strum(stem_path(song, "ton"))
+        if ts is not None and ts > t0:
+            t0 = ts
     # Bar 1 = the first strong 1 (the tracker's downbeat) at or after the start, so a few notes before it are skipped
     # too (replaces the Dec 21 04:21 "first note" rule: The Song Is Over's first piano note is a pickup on beat 2).
     later = dd[dd >= t0 - early]

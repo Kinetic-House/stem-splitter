@@ -520,11 +520,13 @@ def grid_markers(y, sr, beats, downs, t_drop, fixed_one, half, checks=None, stra
     straight = STRAIGHT_FIT if straight is None else straight
     live = LIVE_BAR if live is None else live
     if (not live or LIVE_AUTO) and (LIVE_DRM is not None or ANCHOR_TON is not None):  # Andy 08:03 Dec 18: markers wherever the music drifts
-        got = anchor_markers(beats, t_drop, LIVE_DRM, ANCHOR_TON, fixed_one=fixed_one, tol=DRIFT_TOL)
+        # Andy's card 17:16 UTC Dec 27 ("only songs that wander"): drumless songs only; steady ones stay straight
+        loose = (LIVE_DRM is None or "Silent stems" in str(LIVE_DRM)) and loose_beats(beats)
+        got = anchor_markers(beats, t_drop, LIVE_DRM, ANCHOR_TON, fixed_one=fixed_one, tol=0.0 if loose else DRIFT_TOL)
         if got:
             mk, label, share = got
-            checks.append(f"markers where the music drifts over {DRIFT_TOL * 1000:.0f} ms, timed from the {label} "
-                          f"({len(mk)} markers, an attack on {share:.0%} of the beats)")
+            how = "on every bar (loose tempo)" if loose else f"where the music drifts over {DRIFT_TOL * 1000:.0f} ms"
+            checks.append(f"markers {how}, timed from the {label} ({len(mk)} markers, an attack on {share:.0%} of the beats)")
             return mk
         checks.append("no pattern on the Drums or Tonal stem: markers from the beat tracker")
     if not half and straight and straight < 1.0 and changes_tempo(beats, t_drop):
@@ -589,7 +591,8 @@ def anchor_markers(beats, t_drop, drm=None, ton=None, fixed_one=False, tol=0.03,
     rb, kd = fp.regular_beats(beats, t_drop)
     if len(rb) - kd < 16:
         return None
-    for path, label, fmax in ((drm, "drums", None), (ton, "tonal low end", low_hz)):
+    # The whole Tonal band last: soft acoustic guitar has no low-end attacks (Outro, India.Arie, Dec 27)
+    for path, label, fmax in ((drm, "drums", None), (ton, "tonal low end", low_hz), (ton, "tonal", None)):
         if path is None or "Silent stems" in str(path) or not Path(path).exists():
             continue
         try:
@@ -816,6 +819,32 @@ def _peak50_of(path, size, mtime):
     hop = int(0.05 * sr)
     n = len(m) // hop
     return m[: n * hop].reshape(n, hop).max(axis=1) + 1e-9
+
+
+def first_strum(stem, share=0.7):
+    """Andy 17:14 UTC Dec 27 ("first strong strum, that's the downbeat"): seconds of the Tonal stem's first attack
+    at least `share` of its loud attacks (99th percentile of librosa's onset strength, the measure it was scored
+    with: 9 of 18 drumless songs exact). None when unreadable or silent."""
+    try:
+        import librosa
+        y, sr = librosa.load(str(stem), sr=22050, mono=True)
+        env = librosa.onset.onset_strength(y=y, sr=sr, hop_length=256)
+    except Exception:  # noqa: BLE001
+        return None
+    ref = float(np.percentile(env, 99)) if len(env) else 0.0
+    if ref <= 0:
+        return None
+    return float(librosa.frames_to_time(int(np.argmax(env >= share * ref)), sr=sr, hop_length=256))
+
+
+LOOSE_SPREAD = 0.08  # Andy 17:11 UTC Dec 27: beats whose gaps vary over 8% (std / median) = a loose, free-played song
+
+
+def loose_beats(beats) -> bool:
+    """True when the beat tracker's gaps wander more than LOOSE_SPREAD: acoustic or free-played songs drift, so their
+    warp gets a marker on every bar's 1 (Andy 17:11 UTC Dec 27: "yes, one per bar")."""
+    ib = np.diff(np.asarray(beats, float))
+    return len(ib) >= 16 and float(np.std(ib) / np.median(ib)) > LOOSE_SPREAD
 
 
 def stem_first_sound(stem, full, thr_db, min_s=None, bleed_db=20.0):
