@@ -26,6 +26,8 @@ def test_beat_tests_merge_newest_first_parts_apart(monkeypatch):
     assert set(one["done"]) == {"c1", "a2"}  # set or Beats + Bar 1 checked
     assert one["score"]["beats"] == [3, 4]
     assert one["runs"] == [3, 1] and "c1" in one["marks"]
+    # Check's top line names the round the open song comes from (Andy 17:57 UTC Dec 27)
+    assert one["rounds"] == [{"name": "T3", "rels": ["c1", "c2"]}, {"name": "T1", "rels": ["a1", "a2", "c2"]}]
 
 
 def test_rels_of_merged_id(tmp_path, monkeypatch):
