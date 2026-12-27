@@ -281,3 +281,41 @@ def test_drums_soft_start(tmp_path, monkeypatch):
     monkeypatch.setattr(E, "stem_path", lambda s, t: tmp_path / "d.flac")
     monkeypatch.setattr(E._aps(), "_peak50", lambda p: ps)
     assert E.drums_soft_start(tmp_path / "s.flac", b) == pytest.approx(40.05)
+
+
+def test_bar1_first_strong_strum_without_drums(monkeypatch):
+    # Andy 17:14 UTC Dec 27: no drum part at all -> Bar 1 on the first strong strum (soft notes before it are skipped)
+    b = np.arange(0, 200) * 0.5
+    d = b[::4]
+    monkeypatch.setattr(E, "stem_path", lambda s, t: None if t == "drm" else Path("ton.flac"))
+    monkeypatch.setattr(E, "strum_start", lambda song: 7.9)
+    assert E.scan_bar1(Path("x"), b, d, firsts={"ton": 0.5}) == 8.0
+    monkeypatch.setattr(E, "strum_start", lambda song: None)
+    assert E.scan_bar1(Path("x"), b, d, firsts={"ton": 0.5}) == 2.0
+
+
+def test_loose_song(monkeypatch):
+    rng = np.random.default_rng(3)
+    steady = np.cumsum(np.full(200, 0.5))
+    loose = np.cumsum(0.5 * (1 + rng.normal(0, 0.15, 200)))
+    monkeypatch.setattr(E, "stem_path", lambda s, t: None)
+    assert not E.loose_song(Path("x"), steady)
+    assert E.loose_song(Path("x"), loose)
+    monkeypatch.setattr(E, "stem_path", lambda s, t: Path("d.flac"))  # real drums: never "loose"
+    monkeypatch.setattr(E, "_read", lambda *a, **k: [])
+    assert not E.loose_song(Path("x"), loose)
+
+
+def test_strum_start(tmp_path, monkeypatch):
+    import soundfile as sf
+    sr = 22050
+    y = np.zeros(sr * 6, np.float32)
+    y[int(0.5 * sr):int(0.5 * sr) + 200] = 0.05  # a soft pick
+    for t in (3.0, 3.5, 4.0, 4.5, 5.0):  # strong strums from 3 s
+        y[int(t * sr):int(t * sr) + 800] = 0.8 * np.sin(np.arange(800) * 0.3)
+    f = tmp_path / "s (ton).flac"
+    sf.write(f, y, sr)
+    monkeypatch.setattr(E, "stem_path", lambda s, t: f if t == "ton" else None)
+    import hits as H
+    monkeypatch.setattr(H, "_cache", lambda song, what, make: make())
+    assert abs(E.strum_start(tmp_path / "s.flac") - 3.0) < 0.05

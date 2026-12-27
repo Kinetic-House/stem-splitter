@@ -1873,6 +1873,10 @@ def heard(rel: str) -> dict:
         out["beats"] = [round(float(x), 4) for x in b]
         out["downs"] = [round(float(x), 4) for x in d]
         out["tempo_note"] = note
+        try:
+            out["loose"] = loose_song(song, b)
+        except Exception as e:  # noqa: BLE001
+            out["loose_error"] = f"{type(e).__name__}: {e}"
         try:  # Andy's grill Dec 21: the hits each stem shows (hits.py); drum_hits = the band's, for snapping and Q
             import hits as H
             sh = H.song_hits(song, b, d)
@@ -4656,6 +4660,12 @@ def scan_bar1(song: Path, b, d, firsts: dict | None = None, hits=None, early: fl
     while len(dd) and dd[0] - bar >= t0 - early and dd[0] - bar > -0.05:  # carry back to the music's start
         dd = np.r_[dd[0] - bar, dd]
     td, tt = firsts.get("drm"), firsts.get("ton")
+    if td is None and tt is not None and not stem_path(song, "drm"):
+        # Andy 17:14 UTC Dec 27 ("first strong strum that's the downbeat"): no drum part at all -> Bar 1 on the first
+        # strong strum of the Tonal stem (Mac test: 9 of 18 drumless/soft-drum songs vs 7; soft drums keep the drums rule)
+        ts_ = strum_start(song)
+        if ts_ is not None and ts_ >= t0:
+            t0 = float(ts_)
     if td is not None and tt is not None and td > tt + early and drums_spill(song, td):
         # All Right Now / Another Fool (Dec 27): drums so soft next to the band that the mix test misses them (Andy
         # 06:34: "the drums are just really soft for these type of songs"). Judge them against their own level.
@@ -4702,6 +4712,55 @@ def drums_spill(song: Path, t0: float) -> bool:
         return False
     d = 20 * np.log10(ps[i:n] / pf[i:n])
     return bool((d >= -20).mean() < SPILL_SHARE and np.percentile(d, 90) < SPILL_P90)
+
+
+STRUM_SHARE = 0.7  # a strum at least this loud next to the Tonal stem's strong ones (99th percentile) is "strong"
+
+
+def strum_start(song: Path):
+    """Seconds of the Tonal stem's first strong strum: the first spectral-flux onset frame at STRUM_SHARE x the
+    stem's 99th percentile (Mac test Dec 27 on his drumless songs; 0.5 and 0.9 scored worse). Kept in the hits
+    cache. None when unknown."""
+    f = stem_path(song, "ton")
+    if not f:
+        return None
+
+    def make():
+        import numpy as np
+        import soundfile as sf
+        y, sr = sf.read(str(f), always_2d=True, dtype="float32")
+        env, dt = _aps().onset_envelope(y, sr)
+        if not len(env):
+            return {"t": None}
+        hit = np.flatnonzero(env >= STRUM_SHARE * float(np.percentile(env, 99)))
+        return {"t": round(float(hit[0]) * dt, 4) if len(hit) else None}
+    try:
+        import hits as H
+        return H._cache(song, "strum", make).get("t")
+    except Exception:  # noqa: BLE001
+        return None
+
+
+LOOSE_SPREAD = 0.08  # Andy's card 17:16 UTC Dec 27: a drumless song whose beat wanders more than this gets a warp marker every bar
+
+
+def loose_song(song: Path, b) -> bool:
+    """A drumless song (no Drums stem, or one that is only bleed) whose beats wander: the beat gaps' spread (std over
+    median) is over LOOSE_SPREAD. Check warps these with a marker on every bar (Andy 17:11: "one per bar")."""
+    import numpy as np
+    g = np.diff(np.asarray(b, float))
+    if len(g) < 16 or float(np.median(g)) <= 0:
+        return False
+    if float(np.std(g) / np.median(g)) <= LOOSE_SPREAD:
+        return False
+    if not stem_path(song, "drm"):
+        return True
+    try:
+        log = {e["stem"]: e for e in _read(_aps().undo_dir(song.parent) / "warp-stems.json", [])}
+        t = (log.get(stem_path(song, "drm").name) or {}).get("first_sound")
+        return t is not None and drums_spill(song, float(t))
+    except Exception:  # noqa: BLE001
+        return False
 
 
 def drums_soft_start(song: Path, b, own_db: float = 20.0, need: int = 6, of: int = 8):
