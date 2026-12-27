@@ -22,6 +22,8 @@ import engine as E
 
 VERSION = 6
 CLEAR_DB = 9.0     # a clear Tonal attack: this much louder just after the hit than just before it
+CLEAR_DB_DRUMLESS = 4.0  # Andy 19:19 UTC Dec 27 ("im not seeing any hit markers, use the tonal track"): with no drums
+# at all, strummed guitar and piano rarely jump 9 dB (33 hits in Visions' 4 min); at 4 dB about one every 1-2 beats
 CLEAR_FLOOR = 30.0  # ... and no more than this far under the stem's loud level (not a quiet ghost note)
 DRUMLESS = (2.0, 3)  # drums are quiet where fewer than 3 drum hits fall within 2 s either side (warpmap.fill_quiet)
 
@@ -172,7 +174,7 @@ def song_hits(song: Path, beats=None, downs=None) -> dict:
         if kinds and not hats:  # Settings › Hits › "Hats fill the gaps" Off: kick and snare only
             kinds = {**kinds, "other": []}
         drm = drum_rule(kinds, bar, beats)
-        ton_whole = clear_attacks(song)
+        ton_whole = clear_attacks(song, rise=CLEAR_DB if drm else CLEAR_DB_DRUMLESS)
         quiet = drumless_spans(drm, dur) if drm else [(0.0, dur)]
         ton_quiet = [t for t in ton_whole if any(a <= t < z for a, z in quiet)] if tonal else []  # "No drums: Tonal attacks"
         try:
@@ -182,7 +184,7 @@ def song_hits(song: Path, beats=None, downs=None) -> dict:
         return {"ful": sorted(drm + ton_quiet), "drm": drm, "ton": ton_whole, "vox": vox,
                 "drumless": [[round(a, 2), round(z, 2)] for a, z in quiet]}
     key = hashlib.sha1(json.dumps([round(beats[0], 3) if beats else 0, len(beats), len(downs)]).encode()).hexdigest()[:8]
-    return _cache(song, f"songhits-{key}" + ("" if hats and tonal else f"-{int(hats)}{int(tonal)}"), make)
+    return _cache(song, f"songhits2-{key}" + ("" if hats and tonal else f"-{int(hats)}{int(tonal)}"), make)
 
 
 def band_hits(song: Path, beats=None, downs=None) -> list:
