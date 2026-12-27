@@ -12,7 +12,27 @@ function gridList() {
   if (!gridsOn()) return [];
   const rel = S.song;
   if (!GR.scan[rel]) GR.scan[rel] = { name: 'Scan', beats: (S.info.beats || []).slice(), downs: (S.info.downs || []).slice(), bpm: S.hand.guess, bar1: S.info.suggested && S.info.suggested.t != null ? +S.info.suggested.t : ((S.warp || []).find((m) => m[0] === 0) || [])[1] };
-  return [['scan', GR.scan[rel]], ...Object.entries(S.info.grids)];
+  const sc = GR.scan[rel]; if (!GR.fit || GR.fit.g !== S.info.grids) GR.fit = { g: S.info.grids, l: Object.entries(S.info.grids).map(([k, g]) => [k, gridFit(g, sc)]) };
+  return [['scan', sc], ...GR.fit.l];
+}
+// Andy 20:40 UTC Dec 27 (Amel Larrieux - Make Me Whole, 69: "why does plpdp go double time?"): PLPDP follows the strongest
+// pulse a few seconds at a time, so a busy eighth-note stretch (1:30-2:00 there) or a whole song (BeatNet+ at 143) comes
+// out at double Scan's tempo. Wherever its beats run under 0.6 of Scan's beat, only the one nearest each of Scan's beats
+// stays; wherever a gap is over 1.6 Scan beats (half time), a beat goes in between. Its 1s stay where they're still beats.
+function gridFit(g, sc) {
+  const B = (sc.beats || []).slice().sort((a, b) => a - b), P = g.beats.map(Number).sort((a, b) => a - b);
+  if (B.length < 8 || P.length < 8) return g;
+  const d = B.slice(1).map((x, i) => x - B[i]).sort((x, y) => x - y), spb = d[d.length >> 1];
+  const idx = (a, t) => { let lo = 0, hi = a.length; while (lo < hi) { const m = (lo + hi) >> 1; if (a[m] < t) lo = m + 1; else hi = m; } return [lo - 1, lo].filter((k) => k >= 0 && k < a.length).sort((x, y) => Math.abs(a[x] - t) - Math.abs(a[y] - t))[0]; };
+  const keep = new Set(B.map((t) => idx(P, t)));
+  let out = P.filter((t, i) => keep.has(i) || (i > 0 ? t - P[i - 1] : Infinity) >= 0.6 * spb && (i + 1 < P.length ? P[i + 1] - t : Infinity) >= 0.6 * spb);
+  const fill = []; out.forEach((t, i) => { fill.push(t); const n = out[i + 1]; if (n != null && n - t > 1.6 * spb && n - t < 2.6 * spb) fill.push((t + n) / 2); }); out = fill;
+  if (out.length === P.length && out.every((t, i) => t === P[i])) return g;
+  const bs = new Set(out.map((t) => t.toFixed(4))), dn = g.downs.filter((t) => bs.has((+t).toFixed(4)));
+  const downs = dn.length >= out.length / 8 ? dn : out.filter((_, i) => i % 4 === 0);
+  const bar1 = out.reduce((a, t) => (Math.abs(t - g.bar1) < Math.abs(a - g.bar1) ? t : a), out[0]);
+  const o = out.slice(1).map((x, i) => x - out[i]).sort((x, y) => x - y);
+  return { ...g, beats: out, downs, bpm: 60 / o[o.length >> 1], bar1, fit: P.length - out.length };
 }
 const gridPicked = () => (GR.pick && GR.pick.rel === S.song ? GR.pick.k : 'scan');
 const gridAsking = () => typeof railsOn === 'function' && railsOn() && typeof rlQ === 'function' && (rlQ() || {}).k === 'grid';
@@ -46,7 +66,7 @@ function gridMaybeAsk() {
 // the picked finder's beats as the song's hits (song.js hitList), for the whole Check of that song
 function gridHits() {
   if (!GR.pick || GR.pick.rel !== S.song || GR.pick.k === 'scan' || !S.info || !S.info.grids) return null;
-  const g = S.info.grids[GR.pick.k]; if (!g) return null;
+  const e = gridList().find((x) => x[0] === GR.pick.k), g = e && e[1]; if (!g) return null;
   if (!GR.hits || GR.hits.g !== g) GR.hits = { g, l: g.beats.map(Number).sort((a, b) => a - b) }; return GR.hits.l;
 }
 function gridRows() { const W = ($('#cv') || {}).clientWidth || 0; return gridList().map(([k, g], i) => ({ k, g, y: GR_TOP + i * (GR_ROW + GR_GAP), W })); }
