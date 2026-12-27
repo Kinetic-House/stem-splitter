@@ -240,3 +240,28 @@ def test_new_test_run_skips_songs_he_set_or_worked_on(monkeypatch):
     monkeypatch.setattr(E, "mark_of", lambda p: marks[p])
     tray = [{"rel": r, "st": "done", "beats_by": "md"} for r in marks]
     assert [x["rel"] for x in testruns._candidates(tray, set())] == ["A/free"]
+
+
+def test_bar1_ignores_drums_that_are_only_bleed(monkeypatch):
+    # All Right Now (Soul Stirrers, Dec 27): the Drums stem is band bleed 20-45 dB down; a louder spot at 112 s is not
+    # the drums coming in, so Bar 1 stays on the music's first 1.
+    b = np.arange(0, 400) * 0.5
+    d = b[::4]
+    monkeypatch.setattr(E, "drums_spill", lambda song, t0: True)
+    assert E.scan_bar1(Path("x"), b, d, firsts={"ton": 0.0, "drm": 112.0}) == 0.0
+    monkeypatch.setattr(E, "drums_spill", lambda song, t0: False)
+    assert E.scan_bar1(Path("x"), b, d, firsts={"ton": 0.0, "drm": 112.0}) == 112.0
+
+
+def test_drums_spill_measure(tmp_path, monkeypatch):
+    full = np.full(2000, 0.5)
+    spill = full * 10 ** (-35 / 20)
+    spill[1000:1100] = 0.4  # one louder spot
+    real = full * 10 ** (-6 / 20)
+    song = tmp_path / "s.flac"
+    song.write_bytes(b"")
+    aps = E._aps()
+    monkeypatch.setattr(E, "stem_path", lambda s, t: tmp_path / "d.flac")
+    for drums, want in ((spill, True), (real, False)):
+        monkeypatch.setattr(aps, "_peak50", lambda p, drums=drums: full if p == song else drums)
+        assert E.drums_spill(song, 0.0) is want
