@@ -392,7 +392,37 @@ def _mix(items: list, n: int) -> list:
     return out
 
 
-def pick(n: int = RUN_SIZE, md_only: bool = True) -> list:
+def intro_lead(x: dict, _logs: dict | None = None) -> float | None:
+    """Beats of music before Scan's Bar 1 guess (Andy 00:51 UTC Dec 27, "a check test for songs the scan thinks are
+    intros"): from the first sound of any stem (Drums, Tonal or Vocals, as Scan heard it) to Scan's parked Bar 1,
+    counted on Scan's own beats (pickup.lead_beats). None when Scan has no guess or never heard the stems' starts.
+    Reads only what Scan saved: the song's marks, its notebook grid and the folder's warp-stems log."""
+    import pickup
+    try:
+        p = E.rel_to_path(x["rel"])
+        m = E.mark_of(p) or {}
+        if m.get("confirmed") or m.get("drop") is None:
+            return None
+        logs = _logs if _logs is not None else {}
+        key = str(p.parent)
+        if key not in logs:
+            logs[key] = {e["stem"]: e for e in E._read(E._aps().undo_dir(p.parent) / "warp-stems.json", [])}
+        log = logs[key]
+        firsts = []
+        for typ in ("drm", "ton", "vox"):
+            f = E.stem_path(p, typ)
+            t = (log.get(f.name) or {}).get("first_sound") if f and "Silent stems" not in str(f.parent) else None
+            if t is not None:
+                firsts.append(float(t))
+        g = E._nb().grid(p)
+        if not firsts or g is None:
+            return None
+        return pickup.lead_beats(min(firsts), float(m["drop"]), g[0])
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def pick(n: int = RUN_SIZE, md_only: bool = True, kind: str | None = None) -> list:
     """The next test (Andy 04:11 Dec 18, "Spread across your folders"): n songs shared out evenly across the genre
     folders (a folder with fewer songs gives all it has and the rest go to the others), and within each folder a mix
     of how songs open, their feel and their tempo. Not "least sure first" any more: the test should look like the
@@ -400,7 +430,12 @@ def pick(n: int = RUN_SIZE, md_only: bool = True) -> list:
     tray = E.tray()
     taken = {r for run in _read()["runs"] for r in run["rels"]}
     by: dict[str, list] = {}
-    for x in _candidates(tray, taken, md_only):
+    cands = _candidates(tray, taken, md_only)
+    if kind == "intro":  # Andy 00:51 UTC Dec 27: only songs where Scan hears an Intro (more than a pickup before its Bar 1)
+        import pickup
+        logs: dict = {}
+        cands = [x for x in cands if (intro_lead(x, logs) or 0) > pickup.longest()]
+    for x in cands:
         by.setdefault(folder_of(x["rel"]), []).append(x)
     if not by:
         return []
@@ -422,19 +457,27 @@ BEATS_FOR = ("Scores Scan's tempo, feel, warp markers and Bar 1 on songs scanned
              "(Andy 03:03 Dec 20).")
 
 
-def next_run(n: int = RUN_SIZE, name: str | None = None, what: str | None = None, scan: bool = False) -> dict:
+INTRO_FOR = "Songs where Scan hears more than 4 beats of music before its Bar 1, for learning where you put Bar 1 after an intro."
+
+
+def next_run(n: int = RUN_SIZE, name: str | None = None, what: str | None = None, scan: bool = False,
+             kind: str | None = None) -> dict:
     """Make the next run. Andy 04:11 Dec 18: a fresh test may start while an older one is unfinished (Test Mixed 4);
     the newest unfinished run is the current one, and the older one keeps what was done.
     scan: rescan its songs straight away with today's Scan (Andy 03:03 Dec 20, "New test": songs scanned before Dec 19
     kept no tempo / feel / warp-marker guesses, so their Beats can't score). The rescan has an undo, like any rescan."""
-    rels = pick(int(n), md_only=not scan)  # a test rescanned straight away re-tracks its songs with md_beat_this, so any song can go in
+    rels = pick(int(n), md_only=not scan, kind=kind)  # a test rescanned straight away re-tracks its songs with md_beat_this, so any song can go in
     if not rels:
-        raise ValueError("No songs left to test: every scanned song is set or already in a run.")
+        raise ValueError("No intro songs left to add: none of the unchecked songs has more than 4 beats before Scan's Bar 1."
+                         if kind == "intro" else "No songs left to test: every scanned song is set or already in a run.")
     with _LOCK:
         d = _read()
         rid = max([r["id"] for r in d["runs"]] or [0]) + 1
-        d["runs"].append({"id": rid, "name": _free_name(d, name or AI_NAME), "for": what or AI_FOR,
-                          "made": time.strftime("%Y-%m-%d %H:%M"), "rels": rels})
+        run = {"id": rid, "name": _free_name(d, name or AI_NAME), "for": what or (INTRO_FOR if kind == "intro" else AI_FOR),
+               "made": time.strftime("%Y-%m-%d %H:%M"), "rels": rels}
+        if kind:
+            run["pick"] = kind
+        d["runs"].append(run)
         _write(d)
     _tag(rels, rid)
     if scan:
