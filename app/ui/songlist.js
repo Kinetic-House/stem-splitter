@@ -14,10 +14,10 @@ const SL_GAP = 6;        // .lrow column-gap
 const SL_PICK = 6;       // the picked mark at the row's left
 const SL_PLAY_W = 28;    // the ▶ column (its 20 px button centred, clear of the song name: Andy Dec 24)
 const SL_SONG_MIN = 200; // Song · Artist never gets narrower than this
-const SL_LEFT = ['status', 'scan'];  // scan: Lab only (tests.js scanCellHtml)
+const SL_LEFT = ['status', 'scan', 'test'];  // scan: Lab only (tests.js scanCellHtml)
 const SL_TAGS = ['bpm', 'key', 'chords', 'genre', 'drums', 'feel'];
-const SL_HEAD = { status: 'Status', scan: 'Scan', bpm: 'BPM', key: 'Key', feel: 'Time', chords: 'Chords', drums: 'Drums', genre: 'Genre', date: 'Date Modified' };
-const SL_TIP = { bpm: 'Live tag Tempo', key: 'Live tag Key\nBlue major, red minor', chords: 'Live tags Chords and Chord names\nOne box per part, in the part’s colour\nHover a box: its chords\nScroll sideways: see more\nRight-click: switch what the row shows',
+const SL_HEAD = { status: 'Status', scan: 'Scan', test: 'Test', bpm: 'BPM', key: 'Key', feel: 'Time', chords: 'Chords', drums: 'Drums', genre: 'Genre', date: 'Date Modified' };
+const SL_TIP = { test: 'Test\nWhich Check test the song is part of', bpm: 'Live tag Tempo', key: 'Live tag Key\nBlue major, red minor', chords: 'Live tags Chords and Chord names\nOne box per part, in the part’s colour\nHover a box: its chords\nScroll sideways: see more\nRight-click: switch what the row shows',
   genre: 'Live tag Genre', drums: 'Live tag Groove', feel: 'Live tag Time', date: 'Date modified\nThe song’s last change: downloaded, filed, scanned, set or exported\nHover a date: which' };
 // The status words of the Library and Exports lists, in one place (Dec 24 architecture review idea 2): libStatus
 // (tray.js), the Exports list (shell.js), the main button (maingo.js) and the status menu all use these.
@@ -90,7 +90,7 @@ function slCols(tab, c, hidden = []) {
     ['minmax(0,1fr)'], hidden.includes('date') ? [] : [c.date + 'px']).join(' ');
 }
 function slMinW(tab, c, hidden = []) { return 13 + slLeftW(c, hidden) + SL_SONG_MIN + SL_GAP + slTagsW(c, hidden) + SL_GAP * 2 + (hidden.includes('date') ? 0 : c.date); }
-const SL_NOSCAN = ['scan'];  // Downloads and Exports have no Scan column
+const SL_NOSCAN = ['scan', 'test'];  // Downloads and Exports have no Scan column
 // Downloads and Exports also hide a tag column that's empty for every song in the list, as the Library does (tray.js
 // fitCols): songs not split yet have no BPM, key, chords, groove or time (UI/UX Pro Max audit Dec 26, item 5)
 const SL_HAS = { bpm: (d) => !!(d && d.bpm), key: (d) => !!(d && d.key), chords: (d) => !!(d && (d.chords || (d.cparts || []).length)), drums: (d) => !!(d && d.drums),
