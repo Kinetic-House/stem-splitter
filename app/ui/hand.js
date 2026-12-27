@@ -135,15 +135,15 @@ function handOpen() {
 // song opens with Scan's work done: the grid at Scan's tempo, the 1 on Scan's guess, the whole song warped by Q. He
 // fixes only what's wrong; any fix counts against Scan (a new tempo or a moved 1), untouched = Scan was right.
 var HAND_SCAN_FIRST = true;  // false = test songs start from scratch too (the by-hand test turns it off)
-function handScanDone(tries = 0) {
+function handScanDone(tries = 0, noQ = false) {  // noQ: tempo and Bar 1 only, no warp markers (he lines up the 1s himself: grids.js)
   if (!handOn() || !(S.hand.guess > 0)) return;
   if (!hitList().length || !(S.info && S.info.hits)) {  // the hits come with the song's beats, a moment after it opens
-    const rel = S.song; if (tries < 40) setTimeout(() => { if (S.song === rel && S.hand && !S.hand.scan) handScanDone(tries + 1); }, 250); return;
+    const rel = S.song; if (tries < 40) setTimeout(() => { if (S.song === rel && S.hand && !S.hand.scan) handScanDone(tries + 1, noQ); }, 250); return;
   }
   const sg = S.info.suggested && S.info.suggested.t, b1 = S.warp.find((m) => m[0] === 0);  // the 1 on Scan's guess (it may come late too)
   if (sg != null && b1 && Math.abs(b1[1] - sg) > 5e-4) { S.warp = S.warp.map((m) => (m[0] === 0 ? [0, hR3(+sg)] : m)); S.edit.drop = hR3(+sg); }
   S.hand.bpm = S.hand.guess; S.hand.scan = true; handBpmKeep(S.song, S.hand.bpm); handFix(); handWarpOn();
-  quantizeWhole(wholeKind());  // Next saves it as his answer: unchanged = Scan was right
+  if (!noQ) quantizeWhole(wholeKind());  // Next saves it as his answer: unchanged = Scan was right
   buildTrack(); draw(); updateHdr();
 }
 const handEdgeAt = (m) => { const d = handDur(); return m[0] !== 0 && (Math.abs(m[1]) < 1e-4 || (!!d && Math.abs(m[1] - d) < 1e-3)); };
@@ -453,7 +453,7 @@ function handRebeat(w) {
 }
 // Andy's grill 17:11-17:16 UTC Dec 27: a drumless song whose beat wanders (server's "loose") is warped with a marker on
 // every bar, following the guitar; every other song keeps Q's fewest markers (2-bar averaging)
-const wholeKind = () => (S.info && S.info.loose ? 'bar' : 'beat');
+const wholeKind = () => (S.info && S.info.loose && !(typeof gridHits === 'function' && gridHits()) ? 'bar' : 'beat');  // on PLPDP's beats Q follows every one of them (Andy 20:12: "i set the beat 1 and then q grids those pdpdp beats")
 function quantizeWhole(kind) { if (!S.warp || !handDur()) return; quantize(kind, [0, beatAt(handDur()) - 0.01], false, HAND_THIN && kind === 'beat'); }  // Q (every beat) = fewest markers; ⇧Q every bar as before
 // Andy's card 01:51 Dec 26: songs warped before keep their markers; right-click a warp marker > "Use fewer warp markers"
 // thins Q's own markers (thin ticks) the same way. His own markers and Bar 1 stay; ⌘Z undoes it.
