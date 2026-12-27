@@ -350,3 +350,19 @@ def test_drumless_songs_show_softer_tonal_attacks(monkeypatch, tmp_path):
     monkeypatch.setattr(H, "drum_rule", lambda *a, **k: [0.5, 1.5])  # a song with drums keeps the 9 dB rule
     H.song_hits(f, beats=list(np.arange(0, 8, 0.5)), downs=[0.0, 2.0])
     assert seen == [H.CLEAR_DB]
+
+
+def test_alt_grids(tmp_path, monkeypatch):
+    # Andy's card 19:35 UTC Dec 27: Check shows other beat finders' grids with the tempo and Bar 1 Scan would take from them
+    import json
+    monkeypatch.setattr(E, "STATE", tmp_path)
+    rel = "a/b.flac"
+    f = E.grids_file(rel)
+    f.parent.mkdir(parents=True)
+    b = [0.3 + 0.6 * i for i in range(64)]
+    f.write_text(json.dumps({"rel": rel, "plpdp": {"beats": b, "downs": b[1::4]}, "beatnet": {"beats": b[:4]}}))
+    monkeypatch.setattr(E, "scan_bar1", lambda song, bb, dd, hits=None: float(dd[0]))
+    g = E.alt_grids(Path("x"), rel)
+    assert list(g) == ["plpdp"]  # too few beats: left out
+    assert g["plpdp"]["name"] == "PLPDP" and g["plpdp"]["bpm"] == 100.0 and g["plpdp"]["bar1"] == 0.9
+    assert E.alt_grids(Path("x"), "other.flac") == {}

@@ -1848,6 +1848,39 @@ def read_asd(audio: Path):
     return out
 
 
+GRID_NAMES = {"beatnet": "BeatNet+", "plpdp": "PLPDP"}  # other beat finders Check can show beside Scan's
+
+
+def grids_file(rel: str) -> Path:
+    """Where the other beat finders' beats for a song are kept: STATE/alt-grids/<hash>.json, {"rel", "<name>": {beats,
+    downs}}. Worked out ahead of time on the Mac (their own Python: BeatNet+ needs madmom), never by the app itself."""
+    import hashlib
+    return STATE / "alt-grids" / (hashlib.sha1(rel.encode()).hexdigest()[:20] + ".json")
+
+
+def alt_grids(song: Path, rel: str, hits=None) -> dict:
+    """Andy 19:32 UTC Dec 27 ("a check where i can see all checks and choose which one is closest", card: all three on
+    the waveform): each other finder's beats and downbeats with the tempo and Bar 1 Scan would guess from them, the same
+    way it does from its own (scan_bar1). Empty when none were worked out for this song."""
+    import numpy as np
+    d = _read(grids_file(rel), {})
+    out = {}
+    for k, name in GRID_NAMES.items():
+        g = d.get(k) or {}
+        bb = sorted(float(x) for x in g.get("beats") or [])
+        if len(bb) < 8:
+            continue
+        dd = sorted(float(x) for x in g.get("downs") or []) or bb[::4]
+        bpm = 60.0 / float(np.median(np.diff(bb)))
+        try:
+            b1 = scan_bar1(song, np.asarray(bb), np.asarray(dd), hits=hits)
+        except Exception:  # noqa: BLE001
+            b1 = None
+        out[k] = {"name": name, "beats": [round(x, 4) for x in bb], "downs": [round(x, 4) for x in dd],
+                  "bpm": round(bpm, 2), "bar1": round(float(b1 if b1 is not None else dd[0]), 4)}
+    return out
+
+
 def heard(rel: str) -> dict:
     """Everything Scan heard in a song, for the page: beats, downs, tempo_note, hits, drum_hits, drm_all, snares,
     fills_all, unsure, suggested (Scan's Bar 1 when the song has no warp yet), and an <name>_error for each part that
@@ -1905,6 +1938,12 @@ def heard(rel: str) -> dict:
                 g1 = scan_bar1(song, b, d, hits=out.get("drum_hits"))
             if g1 is not None:
                 out["suggested"] = {"t": round(float(g1), 4), "how": "md_beat_this's first 1 with music"}
+        try:
+            ag = alt_grids(song, rel, hits=out.get("drum_hits"))
+            if ag:
+                out["grids"] = ag
+        except Exception as e:  # noqa: BLE001
+            out["grids_error"] = f"{type(e).__name__}: {e}"
     except Exception as e:  # shown in the page
         out["beats_error"] = f"{type(e).__name__}: {e}"
     return out

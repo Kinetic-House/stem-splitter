@@ -1,0 +1,60 @@
+// Pick the closest beat grid (Andy 19:32 UTC Dec 27: "a check where i can see all checks and choose which one is closest
+// then make modifications if i need to"; card 19:35: all three on the waveform). Songs that other beat finders were run
+// on (engine.alt_grids: BeatNet+, PLPDP, worked out ahead of time on the Mac) open Check on a "Beat grid" question: three
+// thin rows of ticks under the bar numbers, one per finder, the 1 of each bar taller. 1, 2, 3 or a click on a row uses
+// that finder's grid: Scan's work is redone from it (its tempo, its Bar 1, Q's warp), and Enter goes on to Tempo, Bar 1
+// and the warp as always. 1 puts Scan's back.
+const GR = { scan: {}, pick: null };
+const GR_ROW = 16, GR_GAP = 2, GR_TOP = 4;  // the rows' height, gap and top on the waveform (px)
+function gridsOn() { return !!(S.song && S.info && S.info.grids && Object.keys(S.info.grids).length && typeof handOn === 'function' && handOn() && S.hand && S.hand.guess > 0); }
+// [[key, grid]], Scan's first: its grid as the song opened (kept, so it can be picked again after another)
+function gridList() {
+  if (!gridsOn()) return [];
+  const rel = S.song;
+  if (!GR.scan[rel]) GR.scan[rel] = { name: 'Scan', beats: (S.info.beats || []).slice(), downs: (S.info.downs || []).slice(), bpm: S.hand.guess, bar1: S.info.suggested && S.info.suggested.t != null ? +S.info.suggested.t : ((S.warp || []).find((m) => m[0] === 0) || [])[1] };
+  return [['scan', GR.scan[rel]], ...Object.entries(S.info.grids)];
+}
+const gridPicked = () => (GR.pick && GR.pick.rel === S.song ? GR.pick.k : 'scan');
+const gridAsking = () => typeof railsOn === 'function' && railsOn() && typeof rlQ === 'function' && (rlQ() || {}).k === 'grid';
+function gridUse(k) {
+  const l = gridList(), e = l.find((x) => x[0] === k); if (!e) return;
+  const g = e[1]; if (!(g.bpm > 0) || g.bar1 == null) return;
+  if (isLocked()) return toast(VER_MSG, 3000, VER_TIP);
+  partUndo();
+  S.info.beats = g.beats.slice(); S.info.downs = g.downs.slice(); S.info.suggested = { ...(S.info.suggested || {}), t: +g.bar1 };
+  S.warp = [[0, +g.bar1]]; S.wmulti = []; S.edit.markers = true; S.edit.drop = +g.bar1;
+  S.hand.guess = g.bpm; S.hand.bpm = null; S.hand.scan = false; handFix();
+  GR.pick = { rel: S.song, k }; S.dirty = true;
+  handScanDone();
+  if (typeof rlBar === 'function') rlBar();
+  toast(`${g.name}'s grid · ${wpBpmTxt(hR2(g.bpm))} BPM`, 2000, 'Tempo, Bar 1 and the warp redone from it. Press 1 for Scan\u2019s again.');
+}
+// the question joins Check's first step once the other grids arrive (they come with what Scan heard, after the song opens)
+function gridMaybeAsk() {
+  if (!gridsOn() || typeof railsOn !== 'function' || !railsOn() || RL.rel !== S.song || RL.step !== 0 || RL.i !== 0 || RL.qs.some((q) => q.k === 'grid')) return;
+  if (GR.asked === S.song) return; GR.asked = S.song;
+  RL.qs.unshift({ k: 'grid' }); RL.i = 0; rlBar();
+}
+function gridRows() { const W = ($('#cv') || {}).clientWidth || 0; return gridList().map(([k, g], i) => ({ k, g, y: GR_TOP + i * (GR_ROW + GR_GAP), W })); }
+function gridDraw() {
+  gridMaybeAsk(); if (!gridAsking()) return;
+  const cv = $('#cv'); if (!cv) return; const c = cv.getContext('2d'), W = cv.clientWidth, on = gridPicked();
+  const col = { scan: tok('grey-150'), beatnet: tok('vox'), plpdp: tok('ton') };
+  c.save(); c.font = `12px ${tok('font')}`; c.textBaseline = 'middle';
+  for (const { k, g, y } of gridRows()) {
+    c.fillStyle = k === on ? 'rgba(255,255,255,.10)' : 'rgba(0,0,0,.35)'; c.fillRect(0, y, W, GR_ROW);
+    if (k === on) { c.fillStyle = col.scan; c.fillRect(0, y, 3, GR_ROW); }
+    c.fillStyle = col[k] || tok('grey-300'); const downs = new Set(g.downs.map((t) => t.toFixed(3)));
+    for (const t of g.beats) { const x = Math.round(beatToX(beatAt(t), W)); if (x < 0 || x > W) continue; const big = downs.has(t.toFixed(3)); c.fillRect(x, y + (big ? 1 : 3), big ? 3 : 1.5, big ? GR_ROW - 2 : GR_ROW - 6); }
+    const i = gridList().findIndex((x) => x[0] === k), lab = `${i + 1}  ${g.name}${k === on ? '  ✓' : ''}`, tw = c.measureText(lab).width;
+    c.fillStyle = tok('grey-950'); c.fillRect(6, y + 1, tw + 10, GR_ROW - 2); c.fillStyle = col[k] || tok('grey-300'); c.fillText(lab, 11, y + GR_ROW / 2);
+  }
+  c.restore();
+}
+onAfter('draw', 'grids', 45, gridDraw);
+// a click on a row uses that grid (before the waveform's own click)
+addEventListener('pointerdown', (e) => {
+  if (!gridAsking() || e.button !== 0) return; const cv = $('#cv'); if (!cv || e.target !== cv) return;
+  const y = e.clientY - cv.getBoundingClientRect().top, r = gridRows().find((x) => y >= x.y && y < x.y + GR_ROW); if (!r) return;
+  e.preventDefault(); e.stopImmediatePropagation(); gridUse(r.k);
+}, true);
