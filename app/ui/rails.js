@@ -85,7 +85,7 @@ function rlStart(step, at) { if (!railsOn() || !S.song || !S.info) return; rlSto
 const rlQ = () => (RL.review ? RL.review.items[RL.review.i] : RL.qs[RL.i]) || null;
 function rlGo() { const q = rlQ(); if (!q || !railsOn() || S.railsPause) return rlBar(); rlStopChord(); rlSavePos(); rlFocus(q);
   if (typeof tWarpOnly === 'function' && tWarpOnly() && typeof shellRender === 'function') shellRender(true);  // the Tempo / Bar 1 / end rows follow the question (Andy 23:43 Dec 19)
-  if ((q.k === 'count' || q.k === 'end' || q.k === 'grid') && !S.click) { RL.clickWas = false; toggleClick(); }  // grid: hear each finder's beats (grids.js)
+  if ((q.k === 'count' || q.k === 'end' || q.k === 'grid') && !S.click) { RL.clickWas = false; toggleClick(); }  // grid: hear Bar 1 and the tempo against the song
   if (q.k === 'count' && rlIsLive() && (((S.info && S.info.mark) || {}).live === true || ((S.info && S.info.mark) || {}).feel === 'live') && (!RL.follow || RL.follow.rel !== S.song) && S.warp && S.warp.length < 0.5 * ((S.info.beats || []).length / barLen())) rlFollow(true);  // a song he set to Live tempo opens following the drummer (a guessed Live tempo is tested on the server first: Andy 15:50)
   if (q.k === 'drums') { rlBar(); return setTimeout(() => { if (railsOn() && rlQ() === q && S.tstep === 1 && !S.ttake) tRecTake(); }, 400); }
   if (q.k === 'play') return rlPlayThrough();
