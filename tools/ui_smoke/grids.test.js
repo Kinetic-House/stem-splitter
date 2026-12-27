@@ -43,6 +43,13 @@ const URL = process.argv[2] || 'http://localhost:8771/', SHOTS = process.argv[3]
     P.push((B[50] + B[51]) / 2 + 0.1); P.sort((a, b) => a - b);  // one extra beat where the band drags (Never Leave 2:37)
     S.info.grids = { ...was, plpdp: { ...was.plpdp, beats: P, downs: P.filter((_, i) => i % 4 === 0) } }; const f = gridList().find((x) => x[0] === 'plpdp')[1];
     S.info.grids = was; return { got: f.beats.length, want: B.length, off: Math.max(...f.beats.map((t, i) => Math.abs(t - B[i] - 0.02))) }; });
+  const D = await p.evaluate(() => { const was = S.info.grids, sc = gridList()[0][1], B = sc.beats.slice().sort((a, b) => a - b);
+    const sp = B[1] - B[0], P = B.map((t, i) => t + (i === 41 ? 0.28 : i === 42 ? -0.2 : i === 43 ? 0.25 : 0) * sp);  // a stretch where one beat runs 1.5x and the next 0.5x (Never Leave 2:37)
+    S.info.grids = { ...was, plpdp: { ...was.plpdp, beats: P, downs: P.filter((_, i) => i % 4 === 0) } }; GR.fit = null; gridUse('plpdp'); quantizeWhole('beat');
+    const H = gridHits(), b1 = S.warp.find((m) => m[0] === 0)[1], i1 = H.findIndex((t) => Math.abs(t - b1) < 1e-3), mk = handMine(S.warp).filter((m) => m[0] > 0 && m[0] <= 60);
+    const bad = mk.filter((m) => Math.abs(H[i1 + m[0]] - m[1]) > 2e-3).length, n = mk.length, at42 = mk.some((m) => Math.abs(m[1] - P[42]) < 2e-3);
+    S.info.grids = was; GR.fit = null; gridUse('scan'); return { i1, n, bad, at42 }; });
+  ok('G13 Q pins each counted beat even where the band drags hard (Andy 20:50, Never Leave)', D.i1 >= 0 && D.n >= 3 && D.bad === 0 && D.at42, D);
   ok('G12 an extra finder beat inside Scan\'s count is dropped (Andy 20:50, Never Leave bar 53.5)', N.got === N.want && N.off < 1e-6, N);
   ok('G11 a stretch where PLPDP goes double time keeps one beat per Scan beat (Andy 20:40, Make Me Whole)', F.got === F.want && Math.abs(F.bpm - F.sc) / F.sc < 0.03, F);
   await p.keyboard.press('Enter'); await p.waitForTimeout(800);

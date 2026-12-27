@@ -400,8 +400,16 @@ function quantize(kind, range, quiet, thin, dry) { if (!dry) handWarpOn();  // d
   const sbt = ((S.info && S.info.beats) || []).slice().sort((a, b) => a - b);
   const nearIn = (arr, x, w) => { let lo = 0, hi = arr.length; while (lo < hi) { const m = (lo + hi) >> 1; if (arr[m] < x) lo = m + 1; else hi = m; }
     const c = [arr[lo - 1], arr[lo]].filter((h) => h != null).sort((p, q) => Math.abs(p - x) - Math.abs(q - x))[0]; return c != null && Math.abs(c - x) <= w ? c : null; };
+  // Andy 20:12 + 20:50 Dec 27 ("i set the beat 1 and then q grids those pdpdp beats"; Never Leave bar 53.5): on a finder's
+  // beats (grids.js, one per Scan beat) Q counts them from Bar 1, or from his last marker, and pins each beat on the next
+  // one: no 16th window, no speed limit, so a band dragging hard (1.5x a beat at 2:37) still lands
+  const GB = typeof gridHits === 'function' ? gridHits() : null, gbAt = (t) => GB.reduce((a, x, i) => (Math.abs(x - t) < Math.abs(GB[a] - t) ? i : a), 0);
+  let gA = GB && GB.length ? [prev[0], gbAt(prev[1])] : null;
   for (let b = b0; b <= sr[1] + 1e-6; b += g) {
     const B = hR3(Math.round(b / g) * g), own = mine.find((m) => Math.abs(m[0] - B) < 1e-6);
+    if (gA) { if (own) { gA = [own[0], gbAt(own[1])]; continue; }
+      if (B === 0 || keep.some((x) => Math.abs(x - B) < Math.min(g, 1) / 2 - 1e-6) || Math.abs(B - Math.round(B)) > 1e-6) continue;
+      const t = GB[gA[1] + Math.round(B - gA[0])]; if (t != null && (!add.length || t > add[add.length - 1][1])) add.push([B, hR3(t)]); continue; }
     { const G = gAt(prev[1]); if (Math.abs(G - grid) > 1e-9) { grid = G; spb = G; } }  // a stretch Scan hears at its own speed starts or ends
     if (own) { prev = [own[0], own[1]]; prevHis = !handThin(own); grid = gAt(own[1]); spb = grid; continue; }  // each marker already there starts the guess afresh at his tempo
     if (B === 0 || keep.some((x) => Math.abs(x - B) < Math.min(g, 1) / 2 - 1e-6)) continue;  // his markers stay
