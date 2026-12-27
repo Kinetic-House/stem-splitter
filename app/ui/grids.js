@@ -12,7 +12,11 @@ function gridList() {
   if (!gridsOn()) return [];
   const rel = S.song;
   if (!GR.scan[rel]) GR.scan[rel] = { name: 'Scan', beats: (S.info.beats || []).slice(), downs: (S.info.downs || []).slice(), bpm: S.hand.guess, bar1: S.info.suggested && S.info.suggested.t != null ? +S.info.suggested.t : ((S.warp || []).find((m) => m[0] === 0) || [])[1] };
-  const sc = GR.scan[rel]; if (!GR.fit || GR.fit.g !== S.info.grids) GR.fit = { g: S.info.grids, l: Object.entries(S.info.grids).map(([k, g]) => [k, gridFit(g, sc)]) };
+  // Andy 22:42 UTC Dec 27 (Books, ~133 heard by Scan at 67): a finder row follows the tempo he picks. When his tempo is the
+  // finder's own (and not Scan's), all its beats stay; otherwise they're fitted to Scan's count as before
+  const sc = GR.scan[rel], t = S.hand.bpm || S.hand.guess, near = (a, b) => a > 0 && b > 0 && Math.abs(a / b - 1) < 0.04;
+  const key = (t > 0 ? hR2(t) : 0) + '';
+  if (!GR.fit || GR.fit.g !== S.info.grids || GR.fit.t !== key) GR.fit = { g: S.info.grids, t: key, l: Object.entries(S.info.grids).map(([k, g]) => [k, near(+g.bpm, t) && !near(sc.bpm, t) ? g : gridFit(g, sc)]) };
   return [['scan', sc], ...GR.fit.l];
 }
 // Andy 20:40 UTC Dec 27 (Amel Larrieux - Make Me Whole, 69: "why does plpdp go double time?"): PLPDP follows the strongest
