@@ -720,3 +720,10 @@ Report: `audits/uiux-pro-max-audit-2026-12-26.md` in the project files.
 - **A line above "Delete … from everywhere"** in the song right-click menu.
 - **Dates** (Andy's card, Dec 26, replacing Dec 24's "never Today / Yesterday"): "Today 5:06 PM", "Yesterday 5:06 PM", "Dec 24 5:06 PM", the year only for another year. One look everywhere (`fmtDate`, `fmtDateCol` in core.js).
 - **Bar count says "bars"** (Andy's card, Dec 26): "4 bars", "1.2 of 4 bars", in a 112px cell.
+
+## 40. Pick the closest beat grid (Andy's card, Dec 27 2026)
+Songs that other beat finders were run on (BeatNet+, PLPDP; STATE/alt-grids, worked out on the Mac) open Check on
+"Which beat grid is closest?". Three thin rows (16 px, 2 px apart, from 4 px) sit over the top of the waveform, one per
+finder: Scan in `--grey-150`, BeatNet+ in `--vox`, PLPDP in `--ton`; each beat a thin tick, each 1 a tall 3 px one; the row
+in use is lighter with a 3 px bar at its left and a ✓. 1/2/3 or a click on a row uses it (tempo, Bar 1 and Q's warp
+redone from it); Enter goes on to the tempo and the rows leave. Code: ui/grids.js, engine.alt_grids.

@@ -95,6 +95,7 @@ function rlGo() { const q = rlQ(); if (!q || !railsOn() || S.railsPause) return 
 // where a question sits (beats) and what it loops
 function rlSpotOf(q) { const bl = barLen();
   if (q.k === 'one' || q.k === 'count' || q.k === 'key') return { at: 0, a: -2 * bl, b: 2 * bl };
+  if (q.k === 'grid') return { at: 0, a: 0, b: 8 * bl };  // the first 8 bars, to hear which grid sits on the music (grids.js)
   if (q.k === 'end') { const dur = S.full ? S.full.dur : null, last = typeof tLastSoundBeat === 'function' ? tLastSoundBeat() : (dur ? beatAt(dur) : 16 * bl);
     const e = Math.floor(last / bl) * bl, a = Math.max(0, e - 4 * bl); return { at: a, a, b: e }; }  // the last 4 bars with sound
   if (q.k === 'intro') { const f = Math.floor(tFirstSoundBeat() / bl) * bl; return { at: introBeat() ?? f, a: f, b: bl }; }  // the opening, up to a bar after Bar 1
@@ -142,6 +143,8 @@ const rlChip = (k, label, on) => [k, label, !!on];
 const rlPartPicks = () => (typeof handPartTempos === 'function' && S.hand ? handPartTempos(null, S.hand.guess).filter((o) => !handPicks().some((x) => x.bpm === o.bpm)).slice(0, 2) : []);  // keys 8, 9: tempos of other parts (Andy 04:45 Dec 21)
 function rlText(q) { const m = S.info ? M() : {};  // [question, fix line, chips]
   if (!q) return ['', '', []];
+  if (q.k === 'grid') { const l = typeof gridList === 'function' ? gridList() : [], on = gridPicked();  // grids.js (Andy's card 19:35 Dec 27)
+    return ['Which beat grid is closest?', 'Each row is one beat finder\u2019s beats; the tall ticks are its 1s. Press a number or click a row to use it, then Enter', l.map(([k, g], j) => rlChip(String(j + 1), esc(g.name), k === on))]; }
   if ((typeof handOn === 'function' && handOn()) && q.k === 'count' && !S.hand.bpm) { const pk = handPicks();  // Andy 01:24 Dec 21: pick from Scan's tempo, Tap if none fits
     // Andy's grill Dec 23: tempo + time signature as pairs (Scan's first); keys 2-7 the other readings
     return [pk.length ? `Scan hears ${pk[0].label}` : 'Tap the tempo', pk.length ? 'Enter takes it; or pick another reading, another part\u2019s tempo, Tap (T), or drag the tempo box up or down' : 'T along with the beat, then Set to N',
@@ -492,6 +495,7 @@ addEventListener('keydown', (e) => {
   if (k === 'Enter' && (e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && typeof tWarpOnly === 'function' && tWarpOnly()) { stop2(); if (!e.repeat) rlAllRight(); return; }  // Andy 19:08 Dec 24: one key when Scan got it all
   if (k === 'Enter' && plain) { stop2(); if (e.repeat) return; if (!e.shiftKey && typeof handNextUnsure === 'function' && handNextUnsure()) return; return e.shiftKey ? rlBack() : rlYes(); }
   if (!q || !plain) return;
+  if (q.k === 'grid' && /^[1-9]$/.test(k) && !e.shiftKey) { const l = gridList()[+k - 1]; if (l) { stop2(); return gridUse(l[0]); } }  // grids.js
   if (q.k === 'count' && (typeof handOn === 'function' && handOn()) && !S.hand.bpm && /^[1-7]$/.test(k)) { const o = handPicks()[+k - 1]; if (o) { stop2(); return handPickPair(o); } }  // Andy's grill Dec 23: 1 = Scan's pair (as Enter), 2-7 the other readings
   if (q.k === 'count' && /^[1-7]$/.test(k) && !e.shiftKey) { const o = tfList()[+k - 1]; if (o) { stop2(); tfPick(o); return rlBar(); } }
   if (q.k === 'count' && (typeof handOn === 'function' && handOn()) && !S.hand.bpm && /^[89]$/.test(k)) { const o = rlPartPicks()[+k - 8]; if (o) { stop2(); return handSetTempo(o.bpm); } }
