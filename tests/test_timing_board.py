@@ -80,3 +80,14 @@ def test_board_counts_by_kind_and_a_missing_answer_is_a_miss():
     assert bd["scan"]["all"] == {"n": 2, "tempo": 2, "half_double": 0, "one": 2, "exact": 2, "f": 1.0}
     assert bd["drums"]["all"]["n"] == 2 and bd["drums"]["all"]["one"] == 1 and bd["drums"]["no drums"]["tempo"] == 0
     assert "no drums (1 songs)" in TB.table(bd)
+
+
+def test_a_bar1_before_his_in_a_loose_intro_is_judged_from_his_bar1_on():
+    # he set Bar 1 at the groove (10 s) under the old rule; the intro before it runs a little slow, so a 1 at the first
+    # note is not whole bars back on his straight grid, yet the listener's bar lines from 10 s on are his
+    r = song(drop=10.0, ton=1.0, drm=10.0)
+    intro = 10.0 - np.arange(16, 0, -1) * 0.53
+    b = np.r_[intro, r["beats"]]
+    s = TB.score(r, b, b[::4], float(intro[0]))
+    assert s["one"] is True and s["exact"] is False
+    assert TB.score(r, b, b[1::4], float(intro[1]))["one"] is False

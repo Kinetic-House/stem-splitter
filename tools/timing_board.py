@@ -123,6 +123,27 @@ def f_measure(found, truth, tol: float = F_TOL) -> float | None:
     return 0.0 if p + r == 0 else 2 * p * r / (p + r)
 
 
+def ones_right(row: dict, beats, downs, bar1: float, bar: int = 4) -> bool:
+    """Is the listener's 1 a real 1? (Andy 23:32 UTC Dec 27: Bar 1 = the first real 1 where music plays; which bar
+    he called Bar 1, under whichever rule he had that day, no longer counts.) Judged from his Bar 1 ON, where his
+    grid is his answer: the listener's bar lines there (its Bar 1 carried forward in bars of its own beats) must sit
+    on his bar lines more often than not. Before his Bar 1 he set no grid (a free-time intro), so nothing is judged
+    there. With too few beats to carry forward, the Bar 1 itself must be whole bars from his."""
+    ht = his_tempo(row) or tempo_of(beats) or 120
+    tol = ONE_TOL * ht / 60
+    b = np.asarray(beats, float)
+    lines = []
+    if len(b) > 8:
+        i0 = int(np.argmin(np.abs(b - bar1)))
+        lines = [float(t) for t in b[i0 % bar::bar] if t >= row["his_drop"] - ONE_TOL]
+    if len(lines) < 4:
+        k = his_beat(row, bar1)
+        return bool(k is not None and abs(k - round(k)) <= tol and round(k) % bar == 0)
+    ks = [his_beat(row, t) for t in lines]
+    ok = [k is not None and abs(k - round(k)) <= tol and round(k) % bar == 0 for k in ks]
+    return bool(np.mean(ok) > 0.5)
+
+
 def score(row: dict, beats, downs, bar1=None, bar: int = 4) -> dict:
     """One listener's answer for one song against his: tempo 'ok' / 'half-double' / 'off', one (Bar 1 on a real 1 of
     his grid), exact (on his Bar 1), f (its beats on his grid). A field is None where he gave no answer."""
@@ -139,9 +160,7 @@ def score(row: dict, beats, downs, bar1=None, bar: int = 4) -> dict:
             out["one"] = out["exact"] = False
         else:
             out["exact"] = bool(abs(bar1 - row["his_drop"]) <= ONE_TOL)
-            k = his_beat(row, bar1)
-            tol_beats = ONE_TOL * (ht or bpm or 120) / 60
-            out["one"] = bool(k is not None and abs(k - round(k)) <= tol_beats and round(k) % bar == 0)
+            out["one"] = ones_right(row, beats, downs, bar1, bar)
         out["f"] = f_measure(beats, his_beats(row))
     return out
 
