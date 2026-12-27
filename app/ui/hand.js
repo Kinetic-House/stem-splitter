@@ -143,7 +143,7 @@ function handScanDone(tries = 0) {
   const sg = S.info.suggested && S.info.suggested.t, b1 = S.warp.find((m) => m[0] === 0);  // the 1 on Scan's guess (it may come late too)
   if (sg != null && b1 && Math.abs(b1[1] - sg) > 5e-4) { S.warp = S.warp.map((m) => (m[0] === 0 ? [0, hR3(+sg)] : m)); S.edit.drop = hR3(+sg); }
   S.hand.bpm = S.hand.guess; S.hand.scan = true; handBpmKeep(S.song, S.hand.bpm); handFix(); handWarpOn();
-  quantizeWhole('beat');  // Next saves it as his answer: unchanged = Scan was right
+  quantizeWhole(wholeKind());  // Next saves it as his answer: unchanged = Scan was right
   buildTrack(); draw(); updateHdr();
 }
 const handEdgeAt = (m) => { const d = handDur(); return m[0] !== 0 && (Math.abs(m[1]) < 1e-4 || (!!d && Math.abs(m[1] - d) < 1e-3)); };
@@ -329,7 +329,7 @@ const warpAvg = () => WARP_MODES[warpMode()].avg;
 function warpNow() {  // the Warp button: Q's markers come off and the whole song is warped again from Bar 1 the picked way
   if (isLocked()) return toast(VER_MSG, 3000, VER_TIP); if (!S.warp) return;
   if (handOn()) return handRegrid(false);
-  quantizeWhole('beat'); }
+  quantizeWhole(wholeKind()); }
 function warpCounts() {  // Andy 20:21 Dec 26 "can the options also show how many warp markers we would add": what each way would add from Bar 1, nothing changed
   if (!S.warp || !handDur()) return {}; const was = S.warp, out = {};
   try { if (handOn()) S.warp = S.warp.filter((m) => m[0] === 0 || (!handThin(m) && !handEdge(m)));  // as Warp starts: Q's ticks off, his own markers stay
@@ -439,7 +439,7 @@ function quantize(kind, range, quiet, thin, dry) { if (!dry) handWarpOn();  // d
 function handRegrid(clean) {
   if (!handOn() || !S.warp) return; if (!S.hand.bpm) return toast('Set the tempo first', 3000, 'Pick one from the tempo box, or Tap (T).');
   partUndo(); S.warp = handRebeat(S.warp.filter((m) => m[0] === 0 || (!clean && !handThin(m) && !handEdge(m)))); handQKeep(new Set()); handFix();
-  quantizeWhole('beat');
+  quantizeWhole(wholeKind());
 }
 // Andy 01:11 Dec 27 ("regrid ... its showing 102 after the tempo on the toolbar says 97", You Ain't Right): the markers a
 // regrid keeps stay on their hits, but their beat numbers were counted at the old tempo (beat 395 at 4:29 pinned the song
@@ -451,6 +451,9 @@ function handRebeat(w) {
     const was = by.get(b); if (!was || Math.abs(x - b) < was.off) by.set(b, { m: [b, m[1]], off: Math.abs(x - b) }); }
   return [one, ...[...by.values()].map((o) => o.m)].sort((p, r) => p[0] - r[0]);
 }
+// Andy's grill 17:11-17:16 UTC Dec 27: a drumless song whose beat wanders (server's "loose") is warped with a marker on
+// every bar, following the guitar; every other song keeps Q's fewest markers (2-bar averaging)
+const wholeKind = () => (S.info && S.info.loose ? 'bar' : 'beat');
 function quantizeWhole(kind) { if (!S.warp || !handDur()) return; quantize(kind, [0, beatAt(handDur()) - 0.01], false, HAND_THIN && kind === 'beat'); }  // Q (every beat) = fewest markers; ⇧Q every bar as before
 // Andy's card 01:51 Dec 26: songs warped before keep their markers; right-click a warp marker > "Use fewer warp markers"
 // thins Q's own markers (thin ticks) the same way. His own markers and Bar 1 stay; ⌘Z undoes it.
