@@ -52,7 +52,6 @@ function testPct([r, o]) { return o ? Math.round(100 * r / o) : null; }
 // done", one score (Bar 1 · Intro · Parts · Drums as bars), Check under it. Dec 20: the Scan page is gone; past tests
 // were the test name's menu (gone Dec 26: one Check test), Fix songs the folder right-click.
 const SCAN_ROWS = [['beats', 'Beats'], ['one', 'Bar 1'], ['intro', 'Intro'], ['parts', 'Parts'], ['drums', 'Drums']];  /* Beats: Andy 23:49 Dec 19 */
-function runPct(run) { let r = 0, o = 0; for (const [k] of SCAN_ROWS) { const v = run.score[k] || [0, 0]; r += v[0]; o += v[1]; } return o ? Math.round(100 * r / o) : null; }
 const pctCls = (p) => (p == null ? 'mu' : p >= 80 ? 'ok' : 'no');
 // Andy 23:32 Dec 18 (thread "Simplify how Scan, Check and Teach work"): ONE Check on the Lab tab. One count of every song
 // to check (the test's songs first, then his own), one orange button, then "Scan right so far" with Teach Scan (Andy
@@ -120,10 +119,7 @@ const STEP_INFO = {
 // last lesson shows under it (what it learned, what it changed, Undo); each bar's page lists every lesson for that step,
 // each with Undo. Undo = the lesson's numbers go back and the songs it moved go back (unless he changed them since).
 const VERDICT = { helping: ['Helps', 'var(--done)'], neutral: ['Kept old', 'var(--grey-400)'], worse: ['Making it worse', 'var(--bad-hi)'] };
-const LESSON_WHAT = { one: 'Bar 1', next: 'parts', fills: 'fills' };
 function lessonWhen(at) { return at ? fmtDate(String(at).replace(' ', 'T')) : ''; }
-function lessonMoved(ls) { const n = {}; for (const c of ls.changes || []) n[c.marker] = (n[c.marker] || 0) + 1;
-  return Object.entries(n).map(([k, v]) => `moved ${LESSON_WHAT[k] || k} on ${plN(v, 'song')}`).join(', '); }
 const lessonUndoable = (ls) => !!ls.applied && !ls.undone && (ls.changed > 0 || (ls.use || []).length > 0);
 const lessonUndoBtn = (ls) => (lessonUndoable(ls) ? `<button class="tundo" data-lnundo="${ls.id}" title="Undo this lesson\nScan and the songs it moved go back (unless you changed them since)">Undo</button>` : '');
 function stepLearned(info) { const L = S.tuning && S.tuning.learner; if (!L) return '<div class="trsub">Loading…</div>';

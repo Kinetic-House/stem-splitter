@@ -29,7 +29,6 @@ def voice_name(n: str) -> str:
 VERSION = 5  # 5: drum blocks keep their seconds (the drum model); 4: lead kind + BGV tag from the lead/backing split (Andy's grill Q11); 2: vocal blocks keep their pitch + poly (for Learn); 3: drum blocks rank the Dec 17 rhythm names, keep hits
 _CACHE: dict = {}
 FIX_KEY = {"ton": "chord_fix", "drm": "drum_fix", "vox": "vocal_fix"}
-STEM_OF = {"chords": "ton", "drums": "drm", "vocals": "vox"}
 
 
 # ---------- his fixes, drafts and finished sections (Andy 21:35-21:59 UTC Dec 16) ----------
