@@ -119,7 +119,7 @@ def _sort(hits: list, artist: str, title: str) -> list:
     for h in hits:
         name, al = h.get("title") or "", (h.get("album") or {}).get("title") or ""
         secs = int(h.get("duration") or 0)
-        if not secs or C._norm((h.get("artist") or {}).get("name", "")) != wa or C._norm(re.sub(r"\s[-–]\s.*$", "", re.sub(r"\s*[\(\[].*$", "", name))) != wt or _OWN.search(name):
+        if not secs or C._norm((h.get("artist") or {}).get("name", "")) != wa or C._norm(re.sub(r"\s[-–]\s.*$", "", re.sub(r"(?<=\S)\s*[\(\[].*$", "", name))) != wt or _OWN.search(name):
             continue
         w = words(name, al)
         kind = w["kind"] if w else "studio"
