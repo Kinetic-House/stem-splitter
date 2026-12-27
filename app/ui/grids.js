@@ -18,22 +18,36 @@ const gridPicked = () => (GR.pick && GR.pick.rel === S.song ? GR.pick.k : 'scan'
 const gridAsking = () => typeof railsOn === 'function' && railsOn() && typeof rlQ === 'function' && (rlQ() || {}).k === 'grid';
 function gridUse(k) {
   const l = gridList(), e = l.find((x) => x[0] === k); if (!e) return;
-  const g = e[1]; if (!(g.bpm > 0) || g.bar1 == null) return;
+  const g0 = e[1]; if (!(g0.bpm > 0) || g0.bar1 == null) return;
+  // another finder's grid: Scan's Bar 1 moved onto its nearest beat (Scan keeps the count, its beats give the spots)
+  const s1 = k !== 'scan' && l[0][1].bar1 != null ? +l[0][1].bar1 : null;
+  const g = s1 == null ? g0 : { ...g0, bar1: g0.beats.reduce((a, t) => (Math.abs(t - s1) < Math.abs(a - s1) ? t : a), g0.beats[0]) };
   if (isLocked()) return toast(VER_MSG, 3000, VER_TIP);
   partUndo();
   S.info.beats = g.beats.slice(); S.info.downs = g.downs.slice(); S.info.suggested = { ...(S.info.suggested || {}), t: +g.bar1 };
   S.warp = [[0, +g.bar1]]; S.wmulti = []; S.edit.markers = true; S.edit.drop = +g.bar1;
-  S.hand.guess = g.bpm; S.hand.bpm = null; S.hand.scan = false; handFix();
-  GR.pick = { rel: S.song, k }; S.dirty = true;
-  handScanDone();
+  // Andy 20:11 UTC Dec 27 ("PLPDP getting the hits and then i manually line up the downbeats"): another finder's grid
+  // keeps Scan's tempo, its beats become the hits his markers snap to, and no warp markers are put in: he places each 1
+  const sc = l[0][1], own = k !== 'scan';
+  S.hand.guess = own && sc.bpm > 0 ? sc.bpm : g.bpm; S.hand.bpm = null; S.hand.scan = false; handFix();
+  GR.pick = { rel: S.song, k }; GR.hits = null; S.dirty = true;
+  handScanDone(0, own);
   if (typeof rlBar === 'function') rlBar();
-  toast(`${g.name}'s grid · ${wpBpmTxt(hR2(g.bpm))} BPM`, 2000, 'Tempo, Bar 1 and the warp redone from it. Press 1 for Scan\u2019s again.');
+  toast(own ? `${g.name}'s beats · Scan's tempo ${wpBpmTxt(hR2(S.hand.guess))} BPM` : `Scan's grid · ${wpBpmTxt(hR2(g.bpm))} BPM`, 3000,
+    own ? `Its beats are the hit marks now. Drop a marker on each 1; it snaps to the nearest one. Press 1 for Scan\u2019s again.` : 'Tempo, Bar 1 and the warp redone from it.');
 }
 // the question joins Check's first step once the other grids arrive (they come with what Scan heard, after the song opens)
 function gridMaybeAsk() {
   if (!gridsOn() || typeof railsOn !== 'function' || !railsOn() || RL.rel !== S.song || RL.step !== 0 || RL.i !== 0 || RL.qs.some((q) => q.k === 'grid')) return;
   if (GR.asked === S.song) return; GR.asked = S.song;
   RL.qs.unshift({ k: 'grid' }); RL.i = 0; rlBar();
+  if (S.info.loose && S.info.grids.plpdp && gridPicked() === 'scan') gridUse('plpdp');  // loose songs open on PLPDP's beats (Andy 20:10)
+}
+// the picked finder's beats as the song's hits (song.js hitList), for the whole Check of that song
+function gridHits() {
+  if (!GR.pick || GR.pick.rel !== S.song || GR.pick.k === 'scan' || !S.info || !S.info.grids) return null;
+  const g = S.info.grids[GR.pick.k]; if (!g) return null;
+  if (!GR.hits || GR.hits.g !== g) GR.hits = { g, l: g.beats.map(Number).sort((a, b) => a - b) }; return GR.hits.l;
 }
 function gridRows() { const W = ($('#cv') || {}).clientWidth || 0; return gridList().map(([k, g], i) => ({ k, g, y: GR_TOP + i * (GR_ROW + GR_GAP), W })); }
 function gridDraw() {

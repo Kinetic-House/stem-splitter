@@ -1,6 +1,6 @@
 // Pick the closest beat grid in Check (Andy 19:32 UTC Dec 27; card 19:35: all three on the waveform): a song with other
 // finders' grids (STATE/alt-grids, engine.alt_grids) opens Check on "Which beat grid is closest?", three rows of ticks on
-// the waveform; 2 uses BeatNet+'s grid (its tempo and Bar 1, warp redone), a click on the PLPDP row uses PLPDP's, 1 puts
+// the waveform; 2 uses BeatNet+'s beats (Scan's tempo, they become the hits, no warp: he lines up the 1s), a click on the PLPDP row uses PLPDP's, 1 puts
 // Scan's back, Enter goes on to the tempo. Needs grids seeded: python3 tools/ui_smoke/seed_grids.py "$SB"
 // Usage: node tools/ui_smoke/grids.test.js http://localhost:8771/ [shots dir]
 const { chromium } = require('playwright');
@@ -15,23 +15,30 @@ const URL = process.argv[2] || 'http://localhost:8771/', SHOTS = process.argv[3]
   ok('G1 Check opens on "Which beat grid is closest?" with Scan, BeatNet+ and PLPDP', a.q === 'grid' && a.rows === 3 && /Which beat grid/.test(a.hint) && /BeatNet\+/.test(a.hint) && /PLPDP/.test(a.hint), a);
   if (SHOTS) await p.screenshot({ path: SHOTS + '/grids-ask.png' });
   await p.keyboard.press('2'); await p.waitForTimeout(800);
-  const c = await p.evaluate(() => ({ pick: gridPicked(), guess: S.hand.guess, bpm: S.hand.bpm, b1: S.warp.find((m) => m[0] === 0)[1], q: (rlQ() || {}).k, w: S.warp.length }));
-  ok('G2 2 uses BeatNet+\'s grid: its tempo and Bar 1, the song warped again, still on the question', c.pick === 'beatnet' && Math.abs(c.guess - S_BN) < 0.01 && c.bpm === c.guess && Math.abs(c.b1 - a.b1) > 0.01 && c.w > 2 && c.q === 'grid', { c, a });
+  const c = await p.evaluate(() => { const g = S.info.grids.beatnet, b1 = S.warp.find((m) => m[0] === 0)[1];
+    return { pick: gridPicked(), guess: S.hand.guess, bpm: S.hand.bpm, b1, onBeat: g.beats.some((t) => Math.abs(t - b1) < 1e-3), q: (rlQ() || {}).k, w: handMine(S.warp).length, hits: hitList().length === g.beats.length && hitList()[5] === [...g.beats].sort((x, y) => x - y)[5] }; });
+  ok('G2 2 uses BeatNet+\'s beats: Scan\'s tempo kept, Bar 1 on its nearest beat, its beats are the hits, no warp markers (Andy 20:11)', c.pick === 'beatnet' && Math.abs(c.guess - a.guess) < 0.01 && c.bpm === c.guess && c.onBeat && c.hits && c.w === 1 && c.q === 'grid', { c, a });
   const k = await p.evaluate(() => { const got = [], was = window.clickAt; window.clickAt = (w, acc) => got.push([w, acc]); try { clicksIn(0, 20, 0); } finally { window.clickAt = was; }
     const g = S.info.grids.beatnet, u = (S.pm && S.pm.u) || ((x) => x), want = g.beats.map(u).filter((x) => x >= 0 && x < 20);
     return { n: got.length, want: want.length, acc: got.filter((x) => x[1]).length, off: Math.max(...got.map((x, i) => Math.abs(x[0] - want[i]))) }; });
   ok('G7 the click plays the picked grid\'s own beats, its 1s accented (Andy 19:49)', k.n === k.want && k.n > 10 && k.acc > 0 && k.acc < k.n && k.off < 1e-6, k);
   const r = await p.evaluate(() => { const cv = $('#cv').getBoundingClientRect(), row = gridRows()[2]; return { x: cv.left + 300, y: cv.top + row.y + 8 }; });
   await p.mouse.click(r.x, r.y); await p.waitForTimeout(800);
-  const d = await p.evaluate(() => ({ pick: gridPicked(), guess: S.hand.guess }));
-  ok('G3 a click on the PLPDP row uses PLPDP\'s grid', d.pick === 'plpdp' && Math.abs(d.guess - c.guess) > 0.01, d);
+  const d = await p.evaluate(() => ({ pick: gridPicked(), guess: S.hand.guess, hits: hitList().length === S.info.grids.plpdp.beats.length }));
+  ok('G3 a click on the PLPDP row uses PLPDP\'s beats', d.pick === 'plpdp' && Math.abs(d.guess - a.guess) < 0.01 && d.hits, d);
   await p.keyboard.press('1'); await p.waitForTimeout(800);
-  const e = await p.evaluate(() => ({ pick: gridPicked(), guess: S.hand.guess, b1: S.warp.find((m) => m[0] === 0)[1] }));
-  ok('G4 1 puts Scan\'s grid back (tempo and Bar 1)', e.pick === 'scan' && Math.abs(e.guess - a.guess) < 0.01 && Math.abs(e.b1 - a.b1) < 0.01, { e, a });
+  const e = await p.evaluate(() => ({ pick: gridPicked(), guess: S.hand.guess, b1: S.warp.find((m) => m[0] === 0)[1], noGh: gridHits() === null, w: handMine(S.warp).length }));
+  const gridHitsOff = e.noGh && e.w > 2;
+  ok('G4 1 puts Scan\'s grid back (tempo, Bar 1, its warp, its hits)', e.pick === 'scan' && Math.abs(e.guess - a.guess) < 0.01 && Math.abs(e.b1 - a.b1) < 0.01 && gridHitsOff, { e, a });
+  const L = await p.evaluate(() => { RL.qs = RL.qs.filter((q) => q.k !== 'grid'); GR.asked = null; S.info.loose = true; gridMaybeAsk(); const k = gridPicked(); gridUse('scan'); S.info.loose = false; return k; });
+  ok('G9 a loose song opens on PLPDP\'s beats (Andy 20:10)', L === 'plpdp', L);
+  const Q = await p.evaluate(() => { gridUse('plpdp'); S.info.loose = true; const kind = wholeKind(); quantizeWhole('beat');
+    const pl = S.info.grids.plpdp.beats, mk = handMine(S.warp).filter((m) => m[0] > 0), on = mk.filter((m) => pl.some((t) => Math.abs(t - m[1]) < 1e-3)).length;
+    S.info.loose = false; gridUse('scan'); return { kind, n: mk.length, on }; });
+  ok('G10 then Q puts the warp markers on PLPDP\'s beats, every beat (Andy 20:12)', Q.kind === 'beat' && Q.n > 3 && Q.on === Q.n, Q);
   await p.keyboard.press('Enter'); await p.waitForTimeout(800);
   const f = await p.evaluate(() => ({ q: (rlQ() || {}).k, rows: gridAsking() }));
   ok('G5 Enter goes on to the tempo; the rows leave the waveform', f.q === 'count' && !f.rows, f);
   ok('G8 past the question the click is the grid\'s own again', await p.evaluate(() => gridClickBeats() === null));
   ok('G6 no page errors', errs.length === 0, errs);
   console.log(`${pass}/${pass + fail} beat grid checks passed`); await b.close(); process.exit(fail ? 1 : 0); })();
-const S_BN = 98.04;

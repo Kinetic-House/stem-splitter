@@ -800,7 +800,8 @@ function zoomWhole() { S.zoomStack = (S.zoomStack || []).concat([[S.p0, S.span]]
 function hitSrc(I, tag) { const h = I.hits || {}; return (tag === 'drm' || tag === 'ton') && h[tag] && h[tag].length ? h[tag] : I.drum_hits; }
 // what the grey triangles show: the picked stem's hits (Vocals = sung words, shown only)
 function hitShown() { const I = S.info; if (!I) return []; const v = I.hits && I.hits.vox; return S.clip === 'vox' && v ? v : hitList(); }
-function hitList() { const I = S.info; if (!I) return []; const src = hitSrc(I, S.clip); if (I._hl && I._hl.b === I.beats && I._hl.d === src) return I._hl.l;
+function hitList() { const I = S.info; if (!I) return []; const gh = typeof gridHits === 'function' ? gridHits() : null; if (gh) return gh;  // PLPDP's (or BeatNet+'s) beats are the hits once its row is picked (grids.js)
+  const src = hitSrc(I, S.clip); if (I._hl && I._hl.b === I.beats && I._hl.d === src) return I._hl.l;
   const bt = I.beats || [], dh = (src || []).slice().sort((a, b) => a - b); let l = bt;
   if (I.hits) l = dh;  /* Andy's grill Dec 21: only real hits; a free-time stretch with nothing repeating has none */
   else if (dh.length >= 8 && bt.length > 2) { const w = 2 * (bt[Math.min(bt.length - 1, 8)] - bt[7]) / 1 || 1;  // two beats' reach: a beat with no drum hit this near is outside the drums

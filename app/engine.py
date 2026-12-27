@@ -4702,7 +4702,6 @@ def scan_bar1(song: Path, b, d, firsts: dict | None = None, hits=None, early: fl
         td = drums_soft_start(song, bb)
         if td is not None:
             firsts = dict(firsts, drm=td)
-    import pickup
     import stepset  # Settings › Bar 1 guess › "Skip a short lead-in before the drums" / "Land on a hit"
     if stepset.on("bar1SkipPickup") and tt is not None and td is not None and td > tt + early:
         # Andy 04:50 + 05:35 UTC Dec 27 ("build it"): Bar 1 = where the drums' steady beat comes in, whatever plays
@@ -4876,30 +4875,6 @@ def drums_settle(hits, downs, bars: int = 4, per_bar: int = 3):
         if all(bisect.bisect_left(h, dd[j + 1] - 0.03) - bisect.bisect_left(h, dd[j] - 0.03) >= per_bar for j in range(i, i + bars)):
             return dd[i]
     return None
-
-
-# How much Tonal music before the drums Scan's Bar 1 guess skips (Bar 1 = where the drums start). Kept at 2 bars and half
-# a beat when Andy made the pickup 4 beats (02:28 UTC Dec 26, "make the bar 1 how I've been setting them"): on his 77
-# checked songs 2 bars matches where he put Bar 1 best (1 bar: Wonder People, Friends Of Mine, Beast of Burden wrong,
-# 2 others right, one fewer overall). The music it skips is still an Intro before Bar 1 when longer than a pickup.
-BAR1_SKIP_BEATS = 8.5
-STEADY_SPREAD = 0.03  # Dec 26 scoring on 77 checked songs: 3% kept every steady lead-in he counts as Bar 1
-
-
-def steady_intro(b, hits, start: float, end: float, win: float = 0.05) -> bool:
-    """Does a drumless intro keep a steady beat (Andy 09:30 Dec 21: a steady piano or guitar counts as the beat
-    starting; a free-time intro doesn't)? Steady = the tracker's beats there stay even (spread under 3%). An intro
-    under two bars counts as steady (the pickup rule covers it). `hits` is not used any more: Dec 26 scoring on his 77
-    checked songs found the old "half the beats on a band hit" test threw out steady intros with sparse hits (Syreeta,
-    Sagittarius, Love - The Red Telephone: he put Bar 1 at the start, Scan jumped to the drums), and a free-time intro
-    already shows as uneven beats (Sam Cooke - I Lost Everything 7.5%)."""
-    import numpy as np
-    bb = np.asarray(b, float)
-    bb = bb[(bb >= start - win) & (bb < end)]
-    if len(bb) < 8:
-        return True
-    g = np.diff(bb)
-    return float(np.std(g) / max(np.median(g), 1e-6)) <= STEADY_SPREAD
 
 
 def beats_off_hits_ms(b, hits, start=None):

@@ -158,17 +158,14 @@ def test_bar1_after_free_time_intro():
     d = band[::4]
     td = float(band[0]) - 0.02
     assert E.scan_bar1(Path("x"), b, d, firsts={"ton": 0.3, "drm": td}) == pytest.approx(band[0])
-    assert not E.steady_intro(b, None, 0.3, td)
-    assert E.steady_intro(band, None, band[0], band[40])
 
 
-def test_steady_intro_with_few_hits_starts_bar1():
+def test_sparse_intro_hits_bar1_at_drums():
     # Dec 26 scoring (Sagittarius - Living Here): 7 bars of even guitar before the drums, only a few band hits on the
     # beats: still a steady intro. Andy's Dec 27 rule puts Scan's Bar 1 where the drums come in anyway.
     b = 0.1 + np.arange(0, 200) * 0.46
     d = b[::4]
     sparse = list(b[:28:8] + 0.01) + list(b[28:] + 0.01)  # 1 hit in 8 beats during the intro, then the drums
-    assert E.steady_intro(b, sparse, 0.1, float(b[28]))
     assert E.scan_bar1(Path("x"), b, d, firsts={"ton": 0.1, "drm": float(b[28])}, hits=sparse) == pytest.approx(float(b[28]) + 0.01)
 
 
