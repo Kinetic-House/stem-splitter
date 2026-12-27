@@ -370,6 +370,25 @@ def redo(rel: str, a: dict) -> dict:
 
 
 # ---------- score: the app's guess vs his answer, on the songs he trained ----------
+def on_a_one(song, guess: float, his: float, tol: float = 0.15) -> bool:
+    """Andy 04:21 UTC Dec 27 ("score it that way"): Scan's Bar 1 is right when it lands on a real 1, a whole number of
+    bars from his Bar 1 on his grid. Which bar starts the song (intro or verse) is his taste; a 1 on beat 2 or 4 puts
+    every bar in Live off. No grid: only the exact spot counts."""
+    import numpy as np
+    import notebook as nb
+    try:
+        g = nb.grid(song)
+    except Exception:  # noqa: BLE001
+        g = None
+    if g is None or len(g[0]) < 2:
+        return False
+    b = g[0]
+    ia, ib = int(np.argmin(np.abs(b - guess))), int(np.argmin(np.abs(b - his)))
+    if abs(b[ia] - guess) > tol or abs(b[ib] - his) > tol:
+        return False
+    return (ia - ib) % E.bar_len(song) == 0
+
+
 def score(songs: dict) -> dict:
     tol = 0.15
     out = {k: [0, 0] for k in ("beats", "one", "intro", "parts", "drums", "part_lines")}
@@ -392,7 +411,8 @@ def score(songs: dict) -> dict:
             if ("drop" not in g and k == "one") or (bar1_only and k != "one") or (k == "one" and not one_ok):
                 continue
             out[k][1] += 1
-            if (a is None and b is None) or (a is not None and b is not None and abs(float(a) - float(b)) <= tol):
+            if (a is None and b is None) or (a is not None and b is not None and abs(float(a) - float(b)) <= tol) or \
+                    (k == "one" and a is not None and b is not None and on_a_one(E.rel_to_path(rel), float(a), float(b), tol)):
                 out[k][0] += 1
         # Beats (Andy 23:49-23:54 Dec 19). Only songs where Scan kept a beat guess: reading the warp file of every
         # set song made the Lab stick on "Loading test" (Andy 00:27 Dec 20)
