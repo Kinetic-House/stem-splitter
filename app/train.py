@@ -338,7 +338,7 @@ def redo(rel: str, a: dict) -> dict:
     """Andy 02:03 Dec 15: "make the analysation adjust as we go through steps so the ones that depend on the previous
     step get fixed". Works out again, from HIS answers so far (not saved yet), every guess a later step leans on:
     parts from his One + Intro; fills from his One and part starts. a = {drop: s, intro: s|None, parts: [{b, t, name}]
-    (his, may be empty)}. Nothing is saved. Parts come back in beats from his One (bars counted straight from it)."""
+    (his, may be empty), markers: the grid on screen}. Nothing is saved. Parts come back in beats from his One (bars counted straight from it)."""
     song = E.rel_to_path(rel)
     out = {"parts": None, "fills": None, "why": []}
     drop = a.get("drop")
@@ -354,9 +354,13 @@ def redo(rel: str, a: dict) -> dict:
         return out
     N = E.bar_len(song)
     import parts as PT
-    try:
-        P = PT.find(song, b, drop, intro_t=intro)
-        out["parts"] = [{"b": float(p["rel_bar"] * N), "name": p["name"]} for p in P]
+    try:  # Scan's own parts (songformer.py) on the grid on screen, so a new Bar 1 only moves the bars they sit on (Dec 28:
+        import songformer as SF  # the old finder below used to replace them)
+        import stepset
+        out["parts"] = SF.parts_for(song, rel, markers=a["markers"], on_screen=True) if a.get("markers") and stepset.on("partsOn") else None
+        if out["parts"] is None:
+            P = PT.find(song, b, drop, intro_t=intro)
+            out["parts"] = [{"b": float(p["rel_bar"] * N), "name": p["name"]} for p in P]
     except Exception as e:  # noqa: BLE001
         out["why"].append(f"parts: {e}")
     if E.stem_path(song, "drm"):

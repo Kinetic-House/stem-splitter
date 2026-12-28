@@ -163,22 +163,24 @@ def _view() -> dict:
                                           train.score({r: {k: v for k, v in (T.get(r) or {}).items() if k != "confirmed_at"}})["part_lines"])}
                                   for r in pd}})
             continue
+        asks = run.get("asks") == "parts"  # Beats, Bar 1 and then Parts: checked once its parts were walked too
         done = [r for r in rels if _done(by.get(r), T.get(r) or {})]
         sc = train.score({r: {**(T.get(r) or {}), "confirmed_at": 1} for r in done})  # set any way (padlock, Confirm) counts
         # Andy 16:33 Dec 18 (warp first): a song whose Bar 1 he checked counts for Bar 1 before it is set
         import hiswork
-        b1 = [r for r in rels if r not in done and (lambda w: w.ticked("bar1") or w.walked("bar1") or w.walked("beats"))(hiswork.Work(None, T.get(r)))]
+        b1 = [r for r in rels if r not in done and (lambda w: w.ticked("bar1") or w.walked("bar1") or w.walked("beats"))(hiswork.Work(None, T.get(r)))
+              and (not asks or _parts_done(T.get(r) or {}))]
         s1 = train.score({r: {k: v for k, v in (T.get(r) or {}).items() if k != "confirmed_at"} for r in b1})
-        for k in ("beats", "one"):  # Beats + Bar 1 checked, not set (Andy 16:33 Dec 18, Beats 23:49 Dec 19)
+        for k in ("beats", "one") + (("parts",) if asks else ()):  # Beats + Bar 1 checked, not set (Andy 16:33 Dec 18, Beats 23:49 Dec 19)
             sc[k] = [sc[k][0] + s1[k][0], sc[k][1] + s1[k][1]]
         marks = {r: _marks(r, T.get(r) or {}) for r in done}
         for r in b1:
             o = train.score({r: {k: v for k, v in (T.get(r) or {}).items() if k != "confirmed_at"}})
             mk = lambda v: None if not v[1] else "ok" if v[0] == v[1] else "fix"  # noqa: E731
-            marks[r] = {"beats": mk(o["beats"]), "one": mk(o["one"]), "intro": None, "parts": None, "drums": None}
+            marks[r] = {"beats": mk(o["beats"]), "one": mk(o["one"]), "intro": None, "parts": mk(o["parts"]) if asks else None, "drums": None}
         out.append({"id": run["id"], "name": run["name"], "for": run.get("for", ""), "made": run.get("made"), "rels": rels,
                     "done": done, "bar1": b1, "score": {k: sc[k] for k in ("beats", "one", "intro", "parts", "drums")},
-                    "marks": marks})
+                    "marks": marks, "parts": rels if asks else []})
     out = _one_test(out)
     cur = next((r["id"] for r in out if r.get("kind") != "parts" and len(r["done"]) < len(r["rels"])), None)
     return {"runs": out, "current": cur, "size": RUN_SIZE}
@@ -220,6 +222,7 @@ def _one_test(out: list) -> list:
     here = set(rels)
     one = {"id": beat[0]["id"], "name": ONE_NAME, "for": "", "made": beat[-1].get("made"), "rels": rels,
            "done": done, "bar1": [], "score": score, "marks": marks, "runs": [r["id"] for r in beat],
+           "parts": [x for r in beat for x in r.get("parts") or [] if x in here],  # these songs ask Parts after Bar 1
            # Andy 17:57 UTC Dec 27 ("how am i suppose to know which songs are for that check?"): each round's own name
            # and songs, newest first, so Check's top line can name the round the open song comes from
            "rounds": [{"name": r.get("name", ""), "rels": [x for x in r["rels"] if x in here]} for r in beat]}
@@ -517,10 +520,12 @@ BEATS_FOR = ("Scores Scan's tempo, feel, warp markers and Bar 1 on songs scanned
 INTRO_FOR = "Songs where Scan hears more than 4 beats of music before its Bar 1, for learning where you put Bar 1 after an intro."
 
 
-def list_run(rels: list, name: str, what: str = "") -> dict:
+def list_run(rels: list, name: str, what: str = "", parts: bool = False, behind: int | None = None) -> dict:
     """A round of exactly these songs at the front of the Check test (Andy 10:16 UTC Dec 28: 8 no-drum songs he hasn't
     touched). They open like any test song, with Scan's tempo, Bar 1 and Q's grid, and nothing is written on them until he
-    saves. Songs he has worked on, or that are in a round already, are refused."""
+    saves. Songs he has worked on, or that are in a round already, are refused.
+    parts: Check asks each song's Parts too, right after Bar 1 (Andy 22:46 UTC Dec 28, songs with no singing).
+    behind: a round's id; the new one comes after it in Check instead of first."""
     rels = list(dict.fromkeys(rels))
     T, bad = train._read()["songs"], []
     with _LOCK:
@@ -534,7 +539,11 @@ def list_run(rels: list, name: str, what: str = "") -> dict:
         if bad or not rels:
             raise ValueError("not a fresh song on the drive: " + "; ".join(bad) if bad else "no songs")
         rid = max([r["id"] for r in d["runs"]] or [0]) + 1
-        d["runs"].append({"id": rid, "name": _free_name(d, name), "for": what, "made": time.strftime("%Y-%m-%d %H:%M"), "rels": rels})
+        run = {"id": rid, "name": _free_name(d, name), "for": what, "made": time.strftime("%Y-%m-%d %H:%M"), "rels": rels}
+        if parts:
+            run["asks"] = "parts"
+        at = next((i for i, r in enumerate(d["runs"]) if r["id"] == behind), len(d["runs"]))  # Check walks the last one first
+        d["runs"].insert(at, run)
         _write(d)
     _tag(rels, rid)
     return {"id": rid, "rels": rels}

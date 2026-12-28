@@ -133,17 +133,18 @@ def to_parts(segments, beat_of, bar: int = 4, lead_of=None) -> list:
             for r in out]
 
 
-def parts_for(song: Path, rel: str | None = None, segs=None, markers=None) -> list | None:
+def parts_for(song: Path, rel: str | None = None, segs=None, markers=None, on_screen=False) -> list | None:
     """Scan's parts for a song from SongFormer's file (or segs, another model's segments: the All-In-One test), on its
     warp; None when there is no file or no warp yet. markers: the straight grid the page draws on a song Scan only
-    listened to (song.js startWarp), used only while the song has no saved warp."""
+    listened to (song.js startWarp), used only while the song has no saved warp. on_screen: markers is the grid he is
+    working on, not saved yet, so it wins over the saved one (train.redo after a Tempo or Bar 1 answer)."""
     from warpmap import WarpMap
     rel = rel or E.path_to_rel(song)
     unsung = nosing.load(rel) is not None if segs is None else False  # a song nobody sings on goes by its energy and chords
     segs = load(rel) if segs is None else segs
     if segs is None and not unsung:
         return None
-    wm = WarpMap.of(song)
+    wm = None if on_screen and markers else WarpMap.of(song)
     if wm is None and markers and len(markers) >= 2:
         wm = WarpMap(markers)
     if wm is None:

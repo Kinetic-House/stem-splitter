@@ -27,8 +27,10 @@ const WARP_FIRST = true;
 // Andy 23:37 Dec 18 ("make sure Beat This and auto warping work first"): every song he hasn't set asks only Beats + Bar 1, his own too
 // Andy 2026-12-22 (parts grill): a Parts test asks only Parts, on songs whose Beats and Bar 1 he already checked
 const tPartsOnly = () => !!(S.song && typeof testPartsRun === 'function' && testPartsRun() && testPartsRun().rels.includes(S.song));
+// Beats, Bar 1, then Parts on one song (tests.js testAsksParts): the last Enter saves all three
+const tPartsToo = () => !!(S.song && typeof testAsksParts === 'function' && testAsksParts(S.song) && !tSetSong());
 const tWarpOnly = () => WARP_FIRST && !tSetSong() && !tPartsOnly();
-const tSkip = (i) => (tPartsOnly() ? i !== 2 : false) || (!tPartsOnly() && (i === 3 || i === 6 || (tWarpOnly() && (i === 1 || i === 2 || i === 4 || i === 5)) || (tSetSong() && (i === 0 || i === 2 || i === 7)) || (i !== 2 && tRegionsOnly()) || (i === 5 && tTestSong())
+const tSkip = (i) => (tPartsOnly() ? i !== 2 : false) || (!tPartsOnly() && (i === 3 || i === 6 || (tWarpOnly() && (i === 1 || (i === 2 && !tPartsToo()) || i === 4 || i === 5)) || (tSetSong() && (i === 0 || i === 2 || i === 7)) || (i !== 2 && tRegionsOnly()) || (i === 5 && tTestSong())
   || (i === 1 && (!tStemOk('drm') || !!(S.info && S.info.mark && S.info.mark.no_drums) || (tSetSong() && !!trec(S.song).done[6])))
   || (i === 4 && (!tStemOk('ton') || (tSetSong() && !!trec(S.song).done[4])))
   || (i === 5 && (!tStemOk('vox') || (tSetSong() && !!trec(S.song).done[5])))));
@@ -231,7 +233,7 @@ async function trainGo(i) {
 // Nothing is saved until he moves on or Confirms, as before.
 function tSig() { if (!S.info || !S.warp) return null; const m = M(); return JSON.stringify([+secAt(0).toFixed(3), m.intro_time != null && m.intro !== 'none' && m.intro !== 'pickup' ? +(+m.intro_time).toFixed(3) : null, partsNow().map((p) => [+(+p.b).toFixed(2), p.name])]); }
 function tRedoBody(rel) { const m = M(), mine = !!((S.info.mark || {}).parts_by_andy || partsNow().some((p) => p.by === 'andy'));  /* moving the Groove shifts the app's own parts in the edit: still the app's */
-  return { mine, body: { rel, drop: secAt(0), intro: m.intro_time != null && m.intro !== 'none' && m.intro !== 'pickup' ? +m.intro_time : null, parts: mine ? partsNow().map((p) => ({ b: p.b, t: secAt(p.b), name: p.name })) : [] } }; }
+  return { mine, body: { rel, markers: S.warp, drop: secAt(0), intro: m.intro_time != null && m.intro !== 'none' && m.intro !== 'pickup' ? +m.intro_time : null, parts: mine ? partsNow().map((p) => ({ b: p.b, t: secAt(p.b), name: p.name })) : [] } }; }
 // Andy 18:14 Dec 21 ("advance from step to step ... more zippy"): the first "Updating guesses" on a song took 1-3 s (the
 // server reading the song's listening for the first time; 0.03 s after). Asked once quietly as the song opens, so the
 // real one after his Tempo or Bar 1 answer is quick. Nothing is saved and the answer is thrown away.
@@ -240,7 +242,7 @@ async function tRedo() { const rel = S.song, sig = tSig(); if (!rel || sig == nu
   const { mine, body } = tRedoBody(rel);
   toast('Updating guesses…', 1500); let r; try { r = await api('/api/train/redo', body); } catch (x) { return toast('Guesses not updated: ' + x.message, 2500); } if (S.song !== rel) return;
   const said = [];
-  if (r.parts) { S.tg = S.tg || { marks: {}, lab: {} }; S.tg.marks = Object.assign({}, S.tg.marks || {}, { parts: r.parts }); if (!mine && S.info.mark) { S.info.mark.parts = r.parts.map((p) => ({ b: p.b, name: p.name })); if (S.edit) delete S.edit.parts; said.push('parts'); } }
+  if (r.parts) { S.tg = S.tg || { marks: {}, lab: {} }; S.tg.marks = Object.assign({}, S.tg.marks || {}, { parts: r.parts }); if (!mine && S.info.mark) { S.info.mark.parts = r.parts.map((p) => ({ ...p })); if (S.edit) delete S.edit.parts; said.push('parts'); } }
   S.pred = Object.assign({}, S.pred && S.pred.rel === rel ? S.pred : {}, { rel }, r.fills ? { fills: r.fills } : {}); said.push('fills');
   const g = S.tgroove; if (g && g.auto_start && (!S.tgAuto || JSON.stringify(TROWS.map(([q]) => g.rows[q])) === S.tgAuto || TROWS.every(([q]) => (g.rows[q] || []).every((b) => !/[12]/.test(b))))) { g.start_bar = null; said.push('drum loop'); }
   tDrumGuess(); S.tRedoSig = tSig(); draw(); toast('Updated from your answers: ' + said.join(', '), 2200); }
@@ -252,7 +254,7 @@ async function trainEnter(btn) { if (!S.song) return; const i = S.tstep || 0;
   if (tNext(i) == null && tPartsOnly() && !btn) return trainPartsDone();
   if (tNext(i) == null) { if (btn) { trainPanel(); return toast('Last step. Set it when happy.', 2500); } return trainConfirm(); }
   if (i === 1 && tTapIn()) { if (!(await saveGroove())) return; }
-  /* Andy 07:44 Dec 15: Enter saves this step's edits on the song (not a Confirm: no padlock, no scoring) */ if (S.dirty && !isLocked()) { const rel = S.song; if (!(await saveSong(true, false, false, true))) return; if (S.song !== rel) return; toast('Saved', 700); }
+  /* Andy 07:44 Dec 15: Enter saves this step's edits on the song (not a Confirm: no padlock, no scoring). A round that asks Parts too saves once, at its last Enter: each save takes 4-6 s and opens the song again */ if (S.dirty && !isLocked() && !tPartsToo()) { const rel = S.song; if (!(await saveSong(true, false, false, true))) return; if (S.song !== rel) return; toast('Saved', 700); }
   const r = trec(S.song); r.done[i] = true; if (i === 2) r.done[3] = true; if (i === 1) { r.done[6] = true; api('/api/train/step', { rel: S.song, step: 6, done: true, at: i }).catch(() => {}); } trecSet(S.song, { done: r.done }); const n = tNext(i); api('/api/train/step', { rel: S.song, step: i, done: true, at: n }).catch(() => {});
   trainGo(n);
 }
@@ -272,16 +274,19 @@ async function trainWarpDone(i) { const rel = S.song; if (!rel) return;  // warp
   // Andy 16:32 + 16:54 Dec 27 ("why it works so slow"; "build 1-4"): Enter waited 4-6 s for the save before the next song
   // opened. Now the save starts (it reads the edits at once), the next song opens straight away, and a failed save says so.
   const save = S.dirty && !isLocked() ? saveSong(true, false, true, true) : Promise.resolve(true); S.dirty = false; S.draft = null;
-  const r = trec(rel); r.done[0] = true; r.done[i] = true; trecSet(rel, { done: r.done });
+  const steps = i === 2 ? [0, DONE_BAR1, 2] : [i], what = i === 2 ? 'Beats, Bar 1 and Parts' : 'Beats and Bar 1';  // i 2: a round that asks Parts too
+  const r = trec(rel); r.done[0] = true; for (const s of steps) r.done[s] = true; trecSet(rel, { done: r.done });
   const p = rlPos(); delete p[rel]; localStorage.setItem('stemapp.railsPos', JSON.stringify(p));
   const nx = typeof rlNext === 'function' ? rlNext(rel) : null; listChanged(); renderTray();
-  const fail = (why) => { const t = trec(rel); t.done[0] = false; t.done[i] = false; trecSet(rel, { done: t.done }); listChanged(); renderTray();
+  const fail = (why) => { const t = trec(rel); t.done[0] = false; for (const s of steps) t.done[s] = false; trecSet(rel, { done: t.done }); listChanged(); renderTray();
     toast(`${rlName(rel)} was NOT saved (${why}). Open it and press Enter again.`, 10000); };
-  const kept = save.then((ok) => { if (!ok) return fail('the save failed'); return api('/api/train/step', { rel, step: i, done: true, at: 2 }).catch((y) => fail(y.message)); });
-  if (nx && nx !== rel) { toast(`Beats and Bar 1 kept · next: ${rlName(nx)}`, 2200); rlOpen(nx); return kept; }
+  const kept = save.then((ok) => { if (!ok) return fail('the save failed');
+    return (async () => { if (i === 2) await api('/api/song/parts-keep', { rel });  // Scan's own parts on his bars, for the score
+      for (const s of steps) await api('/api/train/step', { rel, step: s, done: true, at: 2 }); })().catch((y) => fail(y.message)); });
+  if (nx && nx !== rel) { toast(`${what} kept · next: ${rlName(nx)}`, 2200); rlOpen(nx); return kept; }
   await kept;
-  if (!S.checkMine && typeof checkMine === 'function' && typeof testsOnly === 'function' && testsOnly()) { toast('Beats and Bar 1 kept · the test is done, now your own songs', 3000); checkMine(); }  // one Check: the test, then his songs (Andy 23:32 Dec 18)
-  else toast('Beats and Bar 1 kept. Nothing left to check here.', 4000); }
+  if (!S.checkMine && typeof checkMine === 'function' && typeof testsOnly === 'function' && testsOnly()) { toast(what + ' kept · the test is done, now your own songs', 3000); checkMine(); }  // one Check: the test, then his songs (Andy 23:32 Dec 18)
+  else toast(what + ' kept. Nothing left to check here.', 4000); }
 // Andy 2026-12-22: a Parts test's last Enter keeps his parts and Scan's guess (for the score), the song stays unset
 async function trainPartsDone() { const rel = S.song; if (!rel) return;
   try { await api('/api/song/parts-keep', { rel }); } catch (y) { return toast('Not saved: ' + y.message, 3000); }

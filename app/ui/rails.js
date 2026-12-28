@@ -46,7 +46,7 @@ function rlBuild(step) {
   } else if (step === 2) {
     // Andy 2026-12-22 (parts grill): in a Parts test Check stops on every part change Scan (SongFormer) put down:
     // it plays from a bar before the line, Enter keeps it, a number renames it, drag moves it
-    if (typeof tPartsOnly === 'function' && tPartsOnly()) { if (S.partsFor !== rel) return [{ k: 'wait' }];
+    if (typeof tPartsOnly === 'function' && (tPartsOnly() || tPartsToo())) { if (S.partsFor !== rel) return [{ k: 'wait' }];
       const ps = partsNow().filter((p) => p.name); if (ps.length) return ps.map((p) => ({ k: 'pline', kind: 'part', b: p.b })); }
     if (['starts', 'names', 'fills'].some((k) => rlAsk(rel, k)) || (RL.introInParts && rlAsk(rel, 'intro'))) qs.push({ k: 'play' });
   } else if (LANE_STEP[step]) {  // Drums / Chords / Vocals: one question per section of the Lane (Andy 21:34-21:35)
@@ -67,7 +67,7 @@ function rlBuild(step) {
 // the Lane changed (a fix, or a section finished): the open lane question keeps its place, the text follows
 // his own part over Scan's (Andy 2026-12-22 06:03): the Parts test's stops are rebuilt from the parts as they are now, and
 // the walk goes on from the line it was on (or the next one), so it never stops on a line that has gone
-function rlPartsEdited() { const q = rlQ(); if (!railsOn() || RL.step !== 2 || !(typeof tPartsOnly === 'function' && tPartsOnly()) || !q || q.k !== 'pline') return;
+function rlPartsEdited() { const q = rlQ(); if (!railsOn() || RL.step !== 2 || !(typeof tPartsOnly === 'function' && (tPartsOnly() || tPartsToo())) || !q || q.k !== 'pline') return;
   RL.qs = rlBuild(2); const j = RL.qs.findIndex((x) => x.b >= q.b - 0.6); RL.i = j < 0 ? Math.max(0, RL.qs.length - 1) : j; rlBar(); }
 function rlPartsArrived(rel) { if (railsOn() && S.song === rel && RL.rel === rel && RL.step === 2 && RL.qs.some((q) => q.k === 'wait')) rlStart(2); }
 function rlLaneChanged(k) { const q = rlQ(); if (!railsOn() || !q || q.k !== 'lane' || q.st !== k) return; for (const x of RL.qs) if (x.k === 'lane') x.done = sbOk(k, x.b); rlBar(); }
@@ -188,7 +188,7 @@ function rlBar() { const el = $('#tqbar'); if (!el || !railsOn() || !S.song || R
   RL.panelQ = { btn: wo ? 'Next song' : set ? 'Set song' : 'Next', set };
   if (typeof learnFoot === 'function') learnFoot();
   // Andy 22:57: Next everywhere, Set song on the last (it saves the song); 22:58: Skip = a small grey link
-  const h = `<button class="tb go" data-rl="yes" title="${po ? 'Next song (Enter)\nKeeps your parts, opens the next song of the Parts test' : wo ? 'Next song (Enter)\nKeeps your Beats and Bar 1 answers, opens the next test song\n⌘Enter: Scan is right on the rest, save and next' : set ? 'Set and next (Enter)\nSets this song, opens the next one' : `Next question (Enter)${typeof tWarpOnly === 'function' && tWarpOnly() ? '\n⌘Enter: Scan is right on the rest, save and next' : ''}`}">${document.body.classList.contains('rlbusy') ? 'Saving…' : `${wo ? 'Next song' : set ? 'Set song' : 'Next'} ↵`}</button><button class="rlskip" data-rl="skip" title="Skip\nNot now, Bad file or No beat">Skip song</button>`;
+  const h = `<button class="tb go" data-rl="yes" title="${po ? 'Next song (Enter)\nKeeps your parts, opens the next song of the Parts test' : wo ? 'Next song (Enter)\nKeeps your answers, opens the next test song\n⌘Enter: Scan is right on the rest, save and next' : set ? 'Set and next (Enter)\nSets this song, opens the next one' : `Next question (Enter)${typeof tWarpOnly === 'function' && tWarpOnly() ? '\n⌘Enter: Scan is right on the rest, save and next' : ''}`}">${document.body.classList.contains('rlbusy') ? 'Saving…' : `${wo ? 'Next song' : set ? 'Set song' : 'Next'} ↵`}</button><button class="rlskip" data-rl="skip" title="Skip\nNot now, Bad file or No beat">Skip song</button>`;
   const ch = chips.map(([k, l, on]) => `<button class="rlchip${on ? ' on' : ''}" data-rlpress="${esc(k)}" title="Press ${k === '`' ? '`' : k.toUpperCase()}"><b>${k === '`' ? '`' : esc(k.toUpperCase())}</b>${l}</button>`).join('');
   /* Andy 06:25 Dec 16: no "Not right: …" help text in the question box (it made Next jump) */ rlHint(`<span class="rlhq">${t}</span>${ch ? `<span class="rlch">${ch}</span>` : ''}<span class="rlgo">${h}</span>`);
   if (el.innerHTML !== '') el.innerHTML = ''; }
@@ -207,7 +207,7 @@ function rlYes() { return rlSaving(rlYes_); }
 // ⌘Enter on a test song (Andy 19:08 Dec 24): Scan is right on every step left (his fixes so far stay); saves it and opens the next test song,
 // the same as Enter through each step. Stops if a step asks for something Enter can't answer (Tap the tempo first).
 async function rlAllRight() { const rel = S.song; if (!rel || RL.allRight) return; RL.allRight = true;
-  try { for (let i = 0; i < 12; i++) { const was = `${RL.step}|${JSON.stringify(rlQ() || null)}|${(S.hand && S.hand.bpm) || ''}`; await rlYes();
+  try { for (let i = 0; i < 40; i++) { const was = `${RL.step}|${JSON.stringify(rlQ() || null)}|${(S.hand && S.hand.bpm) || ''}`; await rlYes();
       if (!railsOn() || S.song !== rel || RL.rel !== rel) return;
       if (`${RL.step}|${JSON.stringify(rlQ() || null)}|${(S.hand && S.hand.bpm) || ''}` === was) return; } }
   finally { RL.allRight = false; } }
