@@ -6,7 +6,7 @@ each stranded file through the move diary (and the Dec 23 catalog moves' undo fi
     python tools/reconnect_parts.py --write          # move them (each file is backed up first)
     python tools/reconnect_parts.py undo <folder>    # take one run back
 
-No model runs and no song, mark or notebook is written. A file is moved only when its song is really there, has nothing
+No model runs and no song, mark or notebook (its index included) is written. A file is moved only when its song is really there, has nothing
 of its own yet, and is as long as the file says. Songs that are Set or have parts Andy set are left alone.
 """
 import bisect
@@ -144,6 +144,7 @@ def undo(back: Path) -> int:
 
 
 def main(argv):
+    E._nb().flush = lambda *a, **k: None  # looking songs up must not rewrite the notebook index the open app is using
     if argv[:1] == ["undo"]:
         print("put back", undo(Path(argv[1])))
         return

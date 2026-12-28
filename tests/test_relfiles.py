@@ -96,3 +96,14 @@ def test_reconnect_leaves_these_alone(tmp_path, monkeypatch):
     assert why() == "Set, or has parts Andy set"
     SF.save(E.path_to_rel(named), SEGS)
     assert why() == "the song has its own already"
+
+
+def test_a_dry_run_writes_only_its_list(tmp_path, monkeypatch, capsys):
+    E, SF, R, before, named, f = _stranded(tmp_path, monkeypatch)
+    nb = E._nb()
+    monkeypatch.setattr(nb, "flush", nb.flush)  # main() switches it off: put back after
+    look = lambda: {p: p.read_bytes() for p in tmp_path.rglob("*") if p.is_file() and "reconnect-parts" not in str(p)}  # noqa: E731
+    was = look()
+    R.main([])
+    assert look() == was and "dry run" in capsys.readouterr().out
+    assert len(list((E.app_home() / "Logs" / "reconnect-parts").glob("plan-*.csv"))) == 1
