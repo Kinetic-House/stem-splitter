@@ -27,6 +27,8 @@ AI_NAME = "AI tools test"
 AI_FOR = ("Scores the AI tools on Bar 1, parts, drums (grooves and fills), chords and key. "
           "Set each song under today's rules; nothing learns from these songs.")
 SEED_FOR = "The first test (Dec 16): songs set under the old rules. Kept for its old scores."
+REVIEW = "review"  # a round over his own finished answers (review_run)
+APART = ("parts", REVIEW)  # runs that never merge into the one Check test
 _LOCK = threading.Lock()
 
 
@@ -53,6 +55,8 @@ def rename(old_rel: str, new_rel: str):
         for run in d["runs"]:
             if old_rel in run.get("rels", []):
                 run["rels"] = [new_rel if r == old_rel else r for r in run["rels"]]
+                if run.get("seen"):
+                    run["seen"] = [new_rel if r == old_rel else r for r in run["seen"]]
                 hit = True
         if hit:
             _write(d)
@@ -142,6 +146,13 @@ def _view() -> dict:
     out = []
     for run in reversed(d["runs"]):
         rels = [r for r in run["rels"] if r in by]  # a song removed from the library leaves its run
+        if run.get("kind") == REVIEW:  # his own answers looked at again: done = he pressed Enter on it here
+            rels = [r for r in rels if _here(r)]
+            seen = set(run.get("seen") or [])
+            out.append({"id": run["id"], "name": run["name"], "for": run.get("for", ""), "made": run.get("made"), "rels": rels,
+                        "kind": REVIEW, "done": [r for r in rels if r in seen], "bar1": [], "score": {}, "marks": {},
+                        "rounds": [{"name": run["name"], "rels": rels}]})
+            continue
         if run.get("kind") == "parts":  # a Parts test: a song is done once he walked its parts (Andy 2026-12-22)
             pd = [r for r in rels if _parts_done(T.get(r) or {})]
             sc = train.score({r: {k: v for k, v in (T.get(r) or {}).items() if k != "confirmed_at"} for r in pd})
@@ -191,7 +202,7 @@ def _one_test(out: list) -> list:
     apart. Only the view merges them: test-runs.json keeps each run (so this can be undone), and his answers were always
     kept per song. The merged test takes the newest run's id, so "Add 50 more songs" (next_run) just grows it. Songs keep
     their runs' order, newest run first; checked = set or Beats + Bar 1 checked, as Check counts it (tests.js testDone)."""
-    beat = [r for r in out if r.get("kind") != "parts"]
+    beat = [r for r in out if r.get("kind") not in APART]
     if not beat:
         return out
     seen, rels, done, marks = set(), [], [], {}
@@ -212,17 +223,48 @@ def _one_test(out: list) -> list:
            # Andy 17:57 UTC Dec 27 ("how am i suppose to know which songs are for that check?"): each round's own name
            # and songs, newest first, so Check's top line can name the round the open song comes from
            "rounds": [{"name": r.get("name", ""), "rels": [x for x in r["rels"] if x in here]} for r in beat]}
-    return [one] + [r for r in out if r.get("kind") == "parts"]
+    review = [r for r in out if r.get("kind") == REVIEW]  # an unfinished one comes before the Check test
+    left = [r for r in review if len(r["done"]) < len(r["rels"])]
+    return left + [one] + [r for r in out if r.get("kind") == "parts"] + [r for r in review if r not in left]
 
 
 def rels_of(run_id: int) -> list:
     """A test's songs as the page sees it, for engine._library: the merged Check test (the newest beat run's id) holds
     every beat run's songs, newest run first (_one_test); any other id is that run's own list."""
     runs = _read()["runs"]
-    beat = [r for r in reversed(runs) if r.get("kind") != "parts"]
+    beat = [r for r in reversed(runs) if r.get("kind") not in APART]
     if beat and beat[0]["id"] == run_id:
         return [x for x in dict.fromkeys(x for r in beat for x in r["rels"]) if _here(x)]
     return next((r["rels"] for r in runs if r["id"] == run_id), [])
+
+
+def review_run(rels: list, name: str, what: str = "") -> dict:
+    """Andy 00:17 UTC Dec 28 ("can i go through these on my own and make sure they are the way i want them?"): songs he
+    already set or checked, walked again with HIS tempo, Bar 1 and warp markers showing. The run only lists them: their
+    Check records, scores and earlier runs stay as they are. Enter marks a song seen (review_seen); only a change saves."""
+    rels = [r for r in dict.fromkeys(rels) if _here(r)]
+    if not rels:
+        raise ValueError("None of these songs is on the drive.")
+    with _LOCK:
+        d = _read()
+        rid = max([r["id"] for r in d["runs"]] or [0]) + 1
+        d["runs"].append({"id": rid, "name": _free_name(d, name), "for": what, "kind": REVIEW,
+                          "made": time.strftime("%Y-%m-%d %H:%M"), "rels": rels, "seen": []})
+        _write(d)
+    return {"id": rid, "rels": rels}
+
+
+def review_seen(run_id: int, rel: str) -> dict:
+    """Enter on the last question of a review song: he has looked at it (and kept or changed his answer)."""
+    with _LOCK:
+        d = _read()
+        run = next((r for r in d["runs"] if r["id"] == int(run_id) and r.get("kind") == REVIEW), None)
+        if not run or rel not in run["rels"]:
+            raise ValueError("This song is not in that round.")
+        if rel not in run.setdefault("seen", []):
+            run["seen"].append(rel)
+            _write(d)
+    return {"seen": len(run["seen"])}
 
 
 def _parts_done(rec: dict) -> bool:
