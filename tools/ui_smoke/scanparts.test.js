@@ -20,5 +20,16 @@ const sums = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e
   if (SHOTS) await p.screenshot({ path: `${SHOTS}/scan-parts.png` });
   await p.waitForTimeout(800); const after = sums(NB);
   ok('W4 opening the songs saved nothing in the notebooks', JSON.stringify(after) === JSON.stringify(before), after.filter((x) => !before.includes(x)));
+  // Andy 22:37 Dec 28 ("when i regridded weight off the parts guesses went away"): the sandbox can't write a warp, so the
+  // save is answered here the way the server answers it: a saved grid, and a mark whose guessed parts were dropped
+  const own = [{ b: 0, name: 'Verse', by: 'andy' }, { b: 32, name: 'Chorus', by: 'andy' }];
+  let mine = null; const sent = []; await p.route('**/api/song/save', async (r) => { const q = r.request().postDataJSON(); sent.push(q.edit);
+    await r.fulfill({ json: { ok: true, rel: q.rel, mark: { drop: 4.8, ...(mine ? { parts: mine, parts_by_andy: true } : {}) }, warp: { markers: [[-8, 0], [0, 4.8], [140, 88.8]] } } }); });
+  const regrid = async () => { const n = sent.length; await p.evaluate(() => bar1Regrid()); for (let i = 0; i < 100 && sent.length === n; i++) await p.waitForTimeout(100); await p.waitForTimeout(1200);
+    return p.evaluate(() => ({ warp: S.warp.length, parts: partsNow().map((x) => [x.name, x.b, x.by || null]), drawn: document.querySelectorAll('#partsband .pt').length, dirty: !!S.dirty, edit: Object.keys(S.edit) })); };
+  const g = await regrid(); ok('W6 a regrid keeps Scan\'s guesses on the new grid', sent.length === 1 && g.warp === 3 && g.parts.length >= 3 && g.drawn >= 1 && ['Verse', 'Chorus'].every((n) => g.parts.some((x) => x[0] === n)), g);
+  ok('W7 still guesses, nothing marked as changed', g.parts.every((x) => x[2] !== 'andy') && !g.dirty && !g.edit.length, g);
+  mine = own; await p.route('**/api/song/parts', (r) => r.fulfill({ json: { parts: own, by: 'andy' } }));
+  const h = await regrid(); ok('W8 his own parts come back as they are', JSON.stringify(h.parts) === JSON.stringify(own.map((x) => [x.name, x.b, 'andy'])), h);
   ok('W5 no page errors', !errs.length, errs);
   console.log(`${pass} passed, ${fail} failed`); await b.close(); process.exit(fail ? 1 : 0); })();

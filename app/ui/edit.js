@@ -56,6 +56,7 @@ async function gridRebuild() {
     (S.gridSteps = S.gridSteps || []).push(Date.now());
     S.edit = {}; S.dirty = false; S.undo = []; S.gridUndo = rel; if (S.warpOff && rebuilt) toggleWarp();  // a new grid: hear it warped
     S.info.mark = info.mark; S.info.warp = info.warp; if (info.warp && info.warp.markers) S.warp = info.warp.markers.map((m) => [m[0], m[1]]);
+    if (S.warp) { loadParts(rel, S.info, S.warp); loadChords(rel); }  // the save drops Scan's guesses (they were counted from the old Bar 1): ask for them on the new grid (Andy 22:37 Dec 28)
     buildTrack(); draw(); updateHdr();
   } catch (x) { toast('Grid not rebuilt: ' + x.message, 5000); }
   finally { clearTimeout(cov); const k = SAVING.lastIndexOf(GL); if (k >= 0) { const o = document.getElementById('saveov'), w = o && o.cloneNode(true);  // the cover wipes off left to right over the new grid (Andy 20:51)
