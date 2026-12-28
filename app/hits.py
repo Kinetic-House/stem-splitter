@@ -135,6 +135,24 @@ def clear_attacks(song: Path, hits=None, rise: float = CLEAR_DB, floor: float = 
     return out
 
 
+def tonal_rule(clear: list, raw: list, beats, win: float = 0.06, half: bool = False) -> list:
+    """Tonal's clear attacks, plus the note nearest each beat that no clear attack lands on (within `win` s): on a
+    ringing or distorted guitar hardly any note is clearly louder than the one before it (Andy 07:22 UTC Dec 28,
+    Obsession: 70 of 1,121 notes kept, gaps of 17 s). The same rule hats follow for drums. half: the "and"s too."""
+    clear, raw = sorted(clear), sorted(raw)
+    at = [float(b) for b in (beats if beats is not None else [])]
+    if half:
+        at = sorted(at + [(a + z) / 2 for a, z in zip(at, at[1:])])
+    keep = set()
+    for b in at:
+        if bisect.bisect_right(clear, b + win) > bisect.bisect_left(clear, b - win):
+            continue
+        near = raw[bisect.bisect_left(raw, b - win):bisect.bisect_right(raw, b + win)]
+        if near:
+            keep.add(min(near, key=lambda t: abs(t - b)))
+    return sorted(set(clear) | keep)
+
+
 def drumless_spans(drums: list, dur: float, reach: float = DRUMLESS[0], few: int = DRUMLESS[1]):
     """Stretches of the song where the drums are quiet: fewer than `few` drum hits within `reach` s either side."""
     H = sorted(drums)
