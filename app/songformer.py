@@ -132,15 +132,18 @@ def to_parts(segments, beat_of, bar: int = 4, lead_of=None) -> list:
             for r in out]
 
 
-def parts_for(song: Path, rel: str | None = None, segs=None) -> list | None:
+def parts_for(song: Path, rel: str | None = None, segs=None, markers=None) -> list | None:
     """Scan's parts for a song from SongFormer's file (or segs, another model's segments: the All-In-One test), on its
-    warp; None when there is no file or no warp yet."""
+    warp; None when there is no file or no warp yet. markers: the straight grid the page draws on a song Scan only
+    listened to (song.js startWarp), used only while the song has no saved warp."""
     from warpmap import WarpMap
     rel = rel or E.path_to_rel(song)
     segs = load(rel) if segs is None else segs
     if segs is None:
         return None
     wm = WarpMap.of(song)
+    if wm is None and markers and len(markers) >= 2:
+        wm = WarpMap(markers)
     if wm is None:
         return None
     try:  # the music before Bar 1 is counted in its own heard beats (Andy Dec 22: it can be slower or faster)
