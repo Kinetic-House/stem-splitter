@@ -44,7 +44,7 @@ def test_refuses_result_for_other_audio(song):
 
 
 def test_switch_off(song, monkeypatch):
-    cloud.put(song, "lv_segs", {"segs": [[0.0, 1.5, "A:min7"]]}, cloud.sig(song))
+    cloud.put(song, "lv_segs", {"v": chords.VERSION, "segs": [[0.0, 1.5, "A:min7"]]}, cloud.sig(song))
     assert cloud.segs(song) == [(0.0, 1.5, "A:min7")]
     monkeypatch.setenv("STEMAPP_CLOUD", "off")
     assert cloud.segs(song) is None
@@ -69,7 +69,7 @@ def test_song_beats_runs_model_without_cloud(song, monkeypatch):
 
 
 def test_chords_use_cloud_segments(song, monkeypatch):
-    cloud.put(song, "lv_segs", {"segs": [[0.0, 1.0, "C:maj"], [1.0, 2.0, "A:min7"]]}, cloud.sig(song))
+    cloud.put(song, "lv_segs", {"v": chords.VERSION, "segs": [[0.0, 1.0, "C:maj"], [1.0, 2.0, "A:min7"]]}, cloud.sig(song))
     monkeypatch.setattr(chords, "CLOUD_SEGS", cloud.segs)
     monkeypatch.setattr(chords, "_lv_models", lambda: pytest.fail("the Mac's model must not run"))
     ch, t = chords.read_lv(song)
@@ -79,3 +79,8 @@ def test_chords_use_cloud_segments(song, monkeypatch):
 def test_saved_json_names_the_file(song):
     p = cloud.put(song, "md_beats", {"beats": [], "downs": [], "model": "m"}, cloud.sig(song))
     assert json.loads(p.read_text())["file"] == str(song)
+
+
+def test_chords_heard_an_older_way_do_not_count(song):
+    cloud.put(song, "lv_segs", {"segs": [[0.0, 1.5, "A:min7"]]}, cloud.sig(song))
+    assert cloud.segs(song) is None

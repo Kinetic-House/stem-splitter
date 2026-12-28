@@ -10,6 +10,7 @@ import pytest
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / "app"), str(ROOT / "tools")]
 import cloud  # noqa: E402
+import chords  # noqa: E402
 import engine as E  # noqa: E402
 import songformer as SF  # noqa: E402
 
@@ -28,7 +29,7 @@ def trip(tmp_path, monkeypatch):
     (link / full.name).symlink_to(full)
     row = {"full": str(link / full.name), "sig": cloud.sig(full),
            "md_beats": {"beats": [0.5, 1.0], "downs": [0.5], "model": "md_beat_this cuda"},
-           "lv_segs": {"segs": [[0.0, 2.0, "A:min"]]}, "songformer": [[0.0, 10.0, "intro"]], "errors": [],
+           "lv_segs": {"v": chords.VERSION, "segs": [[0.0, 2.0, "A:min"]]}, "songformer": [[0.0, 10.0, "intro"]], "errors": [],
            "voices": {"hop": 0.05, "lead_db": [-10.0], "back_db": [-80.0], "f0": [220.0], "poly": [1]}}
     (link / ".listen" / f"{full.name}.json").write_text(json.dumps(row))
     monkeypatch.setattr(E, "path_to_rel", lambda p: p.name)
