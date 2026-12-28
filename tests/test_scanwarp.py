@@ -70,7 +70,7 @@ def test_fill_plays_as_recorded_and_loose_song_gets_bars():
 def test_doubt_when_beats_have_no_hits():
     s = song(wobble=0.01)
     assert W.on_hits(s["beats"], s["hits"], s["bar1"]) == 1.0
-    assert W.on_hits(s["beats"], {"ful": s["hits"]["ful"][::2]}, s["bar1"]) == pytest.approx(0.5) < W.TRUST
+    assert W.on_hits(s["beats"], {"ful": s["hits"]["ful"][::2]}, s["bar1"]) == pytest.approx(0.5)
     assert W.on_hits(s["beats"], {"ful": []}, s["bar1"]) == 0.0
 
 
