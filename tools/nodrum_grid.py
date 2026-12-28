@@ -18,6 +18,7 @@ import numpy as np
 
 sys.path[:0] = [str(Path(__file__).resolve().parent), str(Path(__file__).resolve().parents[1] / "app")]
 import scanwarp  # noqa: E402
+import steady  # noqa: E402
 from warp_slips import at_his_level  # noqa: E402
 from warpmap import WarpMap  # noqa: E402
 
@@ -142,6 +143,31 @@ def his_on_notes(r: dict) -> dict:
             "listener late ms": round(float(np.median(q)) * 1000, 1) if len(q) else None}
 
 
+def ones(r: dict, mk: list) -> float | None:
+    """The share of the listener's 1s from Bar 1 on that fall on the same beat of the bar in this count: when it is low, the
+    count slipped or the band really moved its 1. None with under 8 of them."""
+    M = WarpMap(mk)
+    n = [round(float(M.beat(t))) % 4 for t in r.get("downs") or [] if t > r["bar1"] - 0.1]
+    return float(np.bincount(n, minlength=4).max() / len(n)) if len(n) >= 8 else None
+
+
+def show(r: dict, mk: list) -> None:
+    """Where the count leaves his: the beats around it, his and the listener's, and which beat the listener's 1s fall on."""
+    H, M = WarpMap(sorted((float(b), float(t)) for b, t in r["his"])), WarpMap(mk)
+    k = np.arange(0, np.floor(H.beat(r["dur"] - 1) - H.beat(r["bar1"])) + 1)
+    t = H.time(k + np.round(H.beat(r["bar1"])))
+    off = np.round(2 * (M.beat(t) - k)) / 2
+    b = np.asarray(r["beats"], float)
+    for i in [0, *(np.flatnonzero(np.diff(off)) + 1)][:14]:
+        lo, hi = t[max(0, i - 3)] - 0.05, t[min(len(t) - 1, i + 4)] + 0.05
+        cut = lambda x: " ".join(f"{y:.2f}" for y in x if lo <= y <= hi)
+        print(f"   from beat {int(k[i])} at {t[i]:.2f} s off by {off[i]:+.1f} | his {cut(t)} | heard {cut(b)} | 1s {cut(r.get('downs') or [])}")
+    n = [round(float(M.beat(x))) % 4 for x in r.get("downs") or [] if x > r["bar1"] - 0.1]
+    print("   the listener's 1s on beat (0 = the 1): " + "".join(map(str, n)))
+    hn = [round(float(H.beat(x) - H.beat(r["bar1"]))) % 4 for x in r.get("downs") or [] if x > r["bar1"] - 0.1]
+    print("   the same in his count:                 " + "".join(map(str, hn)))
+
+
 def read(rel: str) -> dict | None:
     import engine as E
     import hits as H
@@ -159,7 +185,7 @@ def read(rel: str) -> dict | None:
     h = H.song_hits(song, g[0], g[1])
     r3 = lambda xs: [round(float(x), 4) for x in xs if x is not None] if xs is not None else []
     return {"rel": rel, "bpm": float(bpm), "bar1": float(m["drop"]), "dur": float(sf.info(str(song)).duration),
-            "his": [[float(b), float(t)] for b, t in mk], "beats": r3(g[0]), "loose": bool(E.loose_song(song, g[0])),
+            "his": [[float(b), float(t)] for b, t in mk], "beats": r3(g[0]), "downs": r3(g[1]), "loose": bool(E.loose_song(song, g[0])),
             "ful": r3(h["ful"]), "ton": r3(h["ton"]), "drm": r3(h["drm"]), "raw": r3(E.stem_hits(song, "ton"))}
 
 
@@ -167,6 +193,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--run", type=int, action="append", default=[])
     ap.add_argument("--rows")
+    ap.add_argument("--show", action="append", default=[], help="print where the count leaves his, for songs with this in the name")
     ap.add_argument("--skip", action="append", default=[], help="leave out songs with this in the name")
     ap.add_argument("rels", nargs="*")
     a = ap.parse_args()
@@ -188,10 +215,16 @@ def main():
     rows = [r for r in rows if not any(s.lower() in r["rel"].lower() for s in a.skip)]
     got = {}
     for r in rows:
-        w = {k: judge(v, r) for k, v in ways(r).items()}
+        mk = ways(r)
+        w = {k: judge(v, r) for k, v in mk.items()}
         print(f"\n{Path(r['rel']).name[:46]}: {r['bpm']:.1f} BPM{', loose' if r['loose'] else ''}  {his_on_notes(r)}")
         for k in ("straight", "today", "heard, each beat", "follow raw"):
             print(f"   {k:<18}" + "  ".join(f"{n} {x:.2f}" if n != "med" else f"med {x:.0f} ms" for n, x in w[k].items()))
+        st, on = steady.fit(r["raw"], r["bar1"], 60 / float(np.median(np.diff(at_his_level(r["beats"], r["bpm"]))))), ones(r, mk["today"])
+        print(f"   one steady tempo: {st and {k: round(v, 3) for k, v in st.items()}}   1s on one beat: {on if on is None else round(on, 2)}"
+              f"   beats on a hit: {scanwarp.on_hits(r['beats'], {'ful': r['ful']}, r['bar1']):.2f}")
+        if any(s.lower() in r["rel"].lower() for s in a.show):
+            show(r, mk["today"])
         for k, v in w.items():
             got.setdefault(k, []).append(v)
     print(f"\n{len(rows)} songs{'':<12}within 30  within 50  median  count kept  songs with 9 in 10 beats near (50 ms) and counted right")
