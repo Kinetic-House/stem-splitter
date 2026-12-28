@@ -1,0 +1,118 @@
+"""Is Scan sure of this song? (Andy's plan, Dec 27-28: Scan sets every song by itself and puts a quiet "unsure" mark
+on the ones it wasn't sure about.)
+
+Measured on his 207 checked songs (thread "Improve tempo, Bar 1 and grid accuracy", tools/sure_score.py):
+
+  second listen   The beat listener hears the song again from 40% in. Where its 1s land on the bar lines Scan drew,
+                  Scan's 1 is right on 9 songs in 10 and its tempo on 97 in 100; where they don't, most of Scan's
+                  misses are found. Asking the listener again never picked the 1 better (stems, votes, 3 models, the
+                  older model, the body alone were all scored and lost); it only tells when to trust it.
+  snare beat      The Drums stem says which beats are kick beats and which are snare beats on 94 songs in 100 (kick
+                  low on 1 and 3, the snare's crack on 2 and 4). A 1 that sits on a snare beat is moved one beat over
+                  (144 right against 142). It can't tell beat 1 from beat 3, and letting kick, bass or chord changes
+                  overrule Scan between those two made it much worse, so that stays the listener's call.
+  fence           Andy's tempos sit between 60 and 190; a tempo outside is doubled or halved into it.
+
+Everything here is arithmetic on lists (beats, 1s, per-beat levels): no audio is read, so it is tested as it stands.
+"""
+from __future__ import annotations
+
+import numpy as np
+
+MID = 0.40  # the second listen starts this far into the song
+AGREE = 0.70  # share of the second listen's 1s that must sit on Scan's bar lines
+NEAR = 0.12  # s: a 1 of the second listen belongs to the Scan beat within this
+SAME_TEMPO = 0.03  # the second listen's tempo must be within this of Scan's
+SNARE_MARGIN = 0.5  # how clearly the drums must split kick beats from snare beats (in standard deviations)
+FENCE = (60.0, 190.0)  # Andy 04:05-04:12 Dec 28: never below 60; fast songs up to 190 stay (Lazy, Top Jimmy)
+BAR = 4
+
+
+def tempo_of(beats) -> float | None:
+    b = np.asarray(beats, float)
+    if len(b) < 4:
+        return None
+    g = np.diff(b)
+    g = g[g > 0]
+    return float(60.0 / np.median(g)) if len(g) else None
+
+
+def fence(bpm: float, lo: float = FENCE[0], hi: float = FENCE[1]) -> float:
+    """The tempo doubled or halved into Andy's range (unchanged when no doubling fits, which the range rules out)."""
+    t = float(bpm)
+    if t <= 0:
+        return t
+    for _ in range(4):
+        if t < lo and t * 2 <= hi:
+            t *= 2
+        elif t > hi and t / 2 >= lo:
+            t /= 2
+        else:
+            break
+    return t
+
+
+def _index_of(beats: np.ndarray, t: float) -> int:
+    return int(np.argmin(np.abs(beats - t)))
+
+
+def agreement(beats, bar1: float, downs2, bar: int = BAR) -> float:
+    """How much of the second listen stands behind Scan's bar lines, 0 to 1: the share of its 1s that sit on a Scan
+    beat, times the share of those that fall on a bar line counted in `bar`s from Scan's Bar 1."""
+    b, d = np.asarray(beats, float), np.asarray(downs2, float)
+    if len(b) < 2 * bar or len(d) < 4:
+        return 0.0
+    i0 = _index_of(b, bar1)
+    idx = np.array([_index_of(b, x) for x in d])
+    near = np.abs(b[idx] - d) < NEAR
+    if near.sum() < 4:
+        return 0.0
+    on = ((idx[near] - i0) % bar == 0).mean()
+    return float(on * near.mean())
+
+
+def sure(beats, bar1: float | None, beats2, downs2, bar: int = BAR) -> dict:
+    """Scan's own view of its answer. {"sure": bool, "agree": 0-1, "why": plain words when unsure}."""
+    if bar1 is None or beats is None or len(beats) < 2 * bar:
+        return {"sure": False, "agree": 0.0, "why": "no beat found"}
+    t1, t2 = tempo_of(beats), tempo_of(beats2)
+    a = agreement(beats, bar1, downs2, bar)
+    if not t1 or not t2:
+        return {"sure": False, "agree": a, "why": "the second listen found no beat"}
+    if abs(t2 / t1 - 1) > SAME_TEMPO:
+        return {"sure": False, "agree": a, "why": f"two listens heard two tempos ({t1:.0f} and {t2:.0f})"}
+    if a < AGREE:
+        return {"sure": False, "agree": a, "why": "two listens put the 1 on different beats"}
+    return {"sure": True, "agree": a, "why": ""}
+
+
+def _profile(level, i0: int, bar: int) -> np.ndarray | None:
+    """The mean of a per-beat level on each of the bar's `bar` places, counted from beat i0 on, in standard deviations."""
+    f = np.asarray(level, float)
+    s = f.std()
+    if len(f) <= i0 + 2 * bar or s <= 0:
+        return None
+    f = (f - f.mean()) / s
+    idx = np.arange(i0, len(f))
+    return np.array([f[idx][(idx - p) % bar == 0].mean() for p in range(bar)])
+
+
+def snare_shift(beats, bar1: float | None, kick, crack) -> int:
+    """How many beats to move Bar 1 (0, +1 or -1) so it leaves a snare beat. 0 when the drums don't clearly split
+    kick beats from snare beats, when there are no drum levels, or when the 1 is already on a kick beat. The beat
+    it moves to is the neighbour with the stronger kick."""
+    b = np.asarray(beats, float)
+    if bar1 is None or kick is None or crack is None or len(kick) != len(b) or len(crack) != len(b):
+        return 0
+    i0 = _index_of(b, bar1)
+    k, c = _profile(kick, i0, BAR), _profile(crack, i0, BAR)
+    if k is None or c is None:
+        return 0
+    d = k - c  # high on kick beats, low on snare beats
+    split = (d[i0 % BAR] + d[(i0 + 2) % BAR]) - (d[(i0 + 1) % BAR] + d[(i0 + 3) % BAR])
+    if split > -SNARE_MARGIN:  # Scan's 1 is on a kick beat, or the drums don't say
+        return 0
+    after, before = k[(i0 + 1) % BAR], k[(i0 - 1) % BAR]
+    if i0 == 0 or after >= before:
+        return 1
+    return -1

@@ -103,3 +103,11 @@ def test_why_names_the_cause_of_a_miss():
     off = np.arange(2.0, 120, 0.56)
     assert TB.why(r, off, off[::4], 2.0) == "tempo"
     assert TB.first_one(r, b, 2.0) and not TB.first_one(r, b, 2.5)
+
+
+def test_a_tempo_under_the_fence_is_read_at_double_time():
+    row = {"his_tempo_note": 40.0, "his_tempo_asd": 40.0, "his_drop": 1.0, "asd_markers": [[0.0, 1.0], [4.0, 7.0]]}
+    got = TB.fenced(row)
+    assert got["his_tempo_note"] == 80.0 and got["asd_markers"] == [[0.0, 1.0], [8.0, 7.0]]
+    assert abs(TB.his_beat(got, 2.5) - 2.0) < 1e-6  # one of his old beats is two now
+    assert TB.fenced({"his_tempo_note": 190.0}) == {"his_tempo_note": 190.0}  # Lazy stays

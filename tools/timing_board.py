@@ -36,6 +36,27 @@ def his_tempo(row: dict) -> float | None:
     return row.get("his_tempo_note") or row.get("his_tempo_asd")
 
 
+FENCE = (60.0, 190.0)  # Andy 04:05-04:12 Dec 28: tempos sit between 60 and 190 (app/sure.py FENCE)
+
+
+def fenced(row: dict) -> dict:
+    """The song with HIS answer counted inside the tempo fence: a tempo under 60 is read at double time (Andy on
+    Mistake 40, I Lost Everything 51.5, Greatest X 57: "lets double"), his beat numbers doubled with it so his bar
+    lines stay where they are and gain one between. A song already inside the fence comes back as it is."""
+    t = his_tempo(row)
+    f = 1
+    while t and t * f < FENCE[0] and t * f * 2 <= FENCE[1]:
+        f *= 2
+    if f == 1:
+        return row
+    out = dict(row)
+    for k in ("his_tempo_note", "his_tempo_asd"):
+        if row.get(k):
+            out[k] = row[k] * f
+    out["asd_markers"] = [[b * f, sec] for b, sec in row.get("asd_markers") or []]
+    return out
+
+
 def threes(beats, downs) -> float:
     """The share of the listener's bars that are 3 beats long (meter.threes)."""
     b, d = np.asarray(beats, float), np.asarray(downs, float)
@@ -362,7 +383,7 @@ def main():
     ap.add_argument("--cand", action="append", default=[])
     ap.add_argument("--out")
     a = ap.parse_args()
-    rows = json.loads(Path(a.score).read_text())["rows"]
+    rows = [fenced(r) for r in json.loads(Path(a.score).read_text())["rows"]]
     listen = json.loads(Path(a.listen).read_text()) if a.listen else None
     if a.freeze:
         rels = freeze(rows, a.n)
