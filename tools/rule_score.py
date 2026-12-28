@@ -6,6 +6,8 @@ Two steps. On the Mac (reads audio, writes only its own JSON):
 For every song in SCORE.json (tools/scan_score.py) it asks engine.scan_bar1 for Bar 1 with all rules on, with each rule
 left out in turn, and with all of them out (his Dec 28 rule: the first 1 where music plays). Anywhere, in seconds:
     python tools/rule_score.py score SCORE.json rules.json
+(Dec 28 run, 200 songs, his exact Bar 1: all rules 119; without drums-come-in 81; without soft drums 113; without
+strum 116; without the vocal-stem band rule 119, so that rule was removed; snap moves under 0.07 s, not measurable.)
 prints, per variant, on how many songs Scan's bar lines from that Bar 1 are his (timing_board.why), and which songs
 each rule fixes or breaks.
 """
@@ -15,8 +17,8 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-RULES = ("vox_band", "strum", "soft_drums", "drums_in", "snap")
-SAYS = {"vox_band": "band is in the vocal stem", "strum": "no drums: first strong strum", "soft_drums": "soft drums judged on their own level",
+RULES = ("strum", "soft_drums", "drums_in", "snap")
+SAYS = {"strum": "no drums: first strong strum", "soft_drums": "soft drums judged on their own level",
         "drums_in": "Bar 1 where the drums come in", "snap": "land on the nearest hit"}
 
 

@@ -4719,8 +4719,8 @@ def scan_bar1(song: Path, b, d, firsts: dict | None = None, hits=None, early: fl
     downbeat) where the Drums or Tonal stem plays (his Dec 18 Bar 1 rule; any drum sound counts, a hats-only intro
     too, Andy 02:23). A downbeat up to `early` s before the first sound still counts (the hit lands just after the
     line). Downbeats are carried back in whole bars when the music starts before the tracker's first one. The guess
-    lands on a band hit within `snap` s. None when neither stem plays. `skip` leaves named rules out ("vox_band",
-    "strum", "soft_drums", "drums_in", "snap"): only tools/rule_score.py passes it, to score each rule alone (Andy's
+    lands on a band hit within `snap` s. None when neither stem plays. `skip` leaves named rules out ("strum",
+    "soft_drums", "drums_in", "snap"): only tools/rule_score.py passes it, to score each rule alone (Andy's
     card Dec 27: each rule earns its place)."""
     import numpy as np
     if firsts is None:
@@ -4749,15 +4749,8 @@ def scan_bar1(song: Path, b, d, firsts: dict | None = None, hits=None, early: fl
         return None
     t0 = min(ts)
     bb = np.asarray(b, float)
-    tv = firsts.get("vox")
-    vox_band = "vox_band" not in skip and tv is not None and len(bb) > 2 and t0 > float(tv) + 8 * 4 * float(np.median(np.diff(bb)))
-    if vox_band:
-        # It Won't Be Very Long (Sam Cooke, Dec 21): no drums stem and the whole band split into Vocals, so Tonal is
-        # near silent until 120 s. Drums and Tonal quiet for 8+ bars after the vocal stem plays = the band is in the
-        # vocal stem: the music starts where it does.
-        firsts = {"ton": float(tv)}
-        ts = [float(tv)]
-        t0 = float(tv)
+    # (Removed Dec 28: the "band is in the vocal stem" rule for It Won't Be Very Long. Left out, it changed no Bar 1
+    # and no bar line on Andy's 200 checked songs, so by his Dec 27 card it doesn't earn its place.)
     dd = np.asarray(d, float)
     bar = 4 * float(np.median(np.diff(bb))) if len(bb) > 2 else 2.0
     if len(dd) >= 2:
@@ -4767,7 +4760,7 @@ def scan_bar1(song: Path, b, d, firsts: dict | None = None, hits=None, early: fl
     while len(dd) and dd[0] - bar >= t0 - early and dd[0] - bar > -0.05:  # carry back to the music's start
         dd = np.r_[dd[0] - bar, dd]
     td, tt = firsts.get("drm"), firsts.get("ton")
-    if "strum" not in skip and td is None and tt is not None and not vox_band and not drum_stem(song):
+    if "strum" not in skip and td is None and tt is not None and not drum_stem(song):
         # Andy 17:14 UTC Dec 27 ("first strong strum that's the downbeat"): no drum part at all -> Bar 1 on the first
         # strong strum of the Tonal stem (Mac test: 9 of 18 drumless/soft-drum songs vs 7; soft drums keep the drums rule)
         ts_ = strum_start(song)
