@@ -2091,7 +2091,7 @@ WHAT_WORDS = {"drop": "Bar 1", "section": "Next part", "parts": "Parts", "fills"
               "pickup_beat": "Pickup", "confirmed": "Confirmed", "locked": "Confirmed", "meter": "Feel", "restarts": "1 moved",
               "notes": "Notes", "type": "Start type", "from": "Stem starts",
               "exported_at": "Exported to Live", "rack_exported": "Exported to Live"}  # Andy card 21:50 Dec 19: exports move Date Modified
-QUIET_KEYS = {"scan_sure", "relearned", "earn_scored", "app_guess", "drop_how", "sec_app", "sec_by_andy", "parts_by_andy", "parts_kept", "fill_checked"}
+QUIET_KEYS = {"scan_sure", "scan_warp", "relearned", "earn_scored", "app_guess", "drop_how", "sec_app", "sec_by_andy", "parts_by_andy", "parts_kept", "fill_checked"}
 
 
 QUIET_WHYS = {"parts: app guess on open"}  # the app tidying a song just because he opened it

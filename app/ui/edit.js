@@ -101,6 +101,8 @@ async function saveSong(silent, auto, noReload, draft) {  // draft: a Learn step
   const mi = M(); if (mi.intro && mi.intro !== 'none' && mi.intro_time != null) { const ib = beatAt(mi.intro_time) - beatAt(dropTime()); edit.intro_beat = edit.fit_intro ? Math.round(ib / barLen()) * barLen() : Math.round(ib); }  // ADR 0083: an Intro on any whole beat; Fix (Andy 02:32 Dec 15) = on a 1
   if (mi.pickup_time != null) edit.pickup_beat = Math.round(2 * (beatAt(mi.pickup_time) - beatAt(dropTime()))) / 2;
   const shift = S.dispPts && edit.drop !== undefined ? Math.round(beatAt(edit.drop)) : 0; // keep the same audio on screen after the re-grid
+  // Set on a song showing the library run's own warp keeps that warp, as Scan's markers and not his
+  if (!auto && !draft && !edit.markers && !edit.regrid && S.warp && typeof scanWarp === 'function' && scanWarp(S.info)) { edit.markers = S.warp; edit.auto_mk = S.warp.map((m) => m[1]); }
   if (edit.markers) edit.markers = S.warp;
   /* Andy 01:29 Dec 15: parts and loops warp with the audio: send where each sits in seconds, so a new grid from Confirm puts them back on the same hit */
   if (edit.fit_intro || edit.tempo || edit.half || edit.double) { const mk = S.info.mark || {};  /* Andy Dec 19: a Set song keeping a new tempo lost its parts (warpFollow skips Set songs), so they go along like Fix */ if (!edit.parts && (mk.parts || []).length) { edit.parts = mk.parts.map((p) => Object.assign({}, p)); } if (!edit.loops && (mk.loops || []).length) edit.loops = mk.loops.map((l) => Object.assign({}, l)); }  // Fix re-tracks the grid: everything in beats goes along
