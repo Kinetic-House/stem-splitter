@@ -77,7 +77,8 @@ def test_board_counts_by_kind_and_a_missing_answer_is_a_miss():
     rows = [song("A/1.flac"), song("A/2.flac", drm=None)]
     cands, extras = TB.candidates(rows, {"A/1.flac": {"spill": False, "drm": {"beats": rows[0]["beats"], "downs": rows[0]["downs"], "bar1": 2.0}}})
     bd = TB.board(rows, cands, extras)
-    assert bd["scan"]["all"] == {"n": 2, "tempo": 2, "half_double": 0, "one": 2, "exact": 2, "f": 1.0}
+    assert bd["scan"]["all"] == {"n": 2, "tempo": 2, "half_double": 0, "one": 2, "exact": 2, "f": 1.0, "first_one": 2, "why": {}}
+    assert bd["drums"]["no drums"]["why"] == {"no answer": 1}
     assert bd["drums"]["all"]["n"] == 2 and bd["drums"]["all"]["one"] == 1 and bd["drums"]["no drums"]["tempo"] == 0
     assert "no drums (1 songs)" in TB.table(bd)
 
@@ -91,3 +92,14 @@ def test_a_bar1_before_his_in_a_loose_intro_is_judged_from_his_bar1_on():
     s = TB.score(r, b, b[::4], float(intro[0]))
     assert s["one"] is True and s["exact"] is False
     assert TB.score(r, b, b[1::4], float(intro[1]))["one"] is False
+
+
+def test_why_names_the_cause_of_a_miss():
+    r = song()
+    b = np.asarray(r["beats"])
+    assert TB.why(r, b, b[::4], 2.0) is None
+    assert TB.why(r, b, b[1::4], 2.5) == "wrong beat"
+    assert TB.why(r, b[::2], b[::8], 2.0) is None  # half time: its bars still start on his 1s (tempo says the rest)
+    off = np.arange(2.0, 120, 0.56)
+    assert TB.why(r, off, off[::4], 2.0) == "tempo"
+    assert TB.first_one(r, b, 2.0) and not TB.first_one(r, b, 2.5)

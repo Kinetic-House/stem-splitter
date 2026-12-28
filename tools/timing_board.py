@@ -144,6 +144,50 @@ def ones_right(row: dict, beats, downs, bar1: float, bar: int = 4) -> bool:
     return bool(np.mean(ok) > 0.5)
 
 
+CAUSES = ("tempo", "in 3", "drifts", "wrong beat", "1 moves", "no answer")
+
+
+def why(row: dict, beats, downs, bar1=None, bar: int = 4) -> str | None:
+    """Why a listener's bar lines are not his (None when they are): "tempo" (not his tempo, so no grid can fit),
+    "in 3" (it counts bars of 3 against his bars of 4), "drifts" (right tempo, but under 6 in 10 of its bar lines sit
+    on ANY beat of his grid: its beats wander off), "wrong beat" (its bar lines sit on his beats, mostly on one other
+    beat of the bar: the 1 is on his 2, 3 or 4), "1 moves" (on his beats, but the beat they sit on changes through
+    the song), "no answer"."""
+    if row.get("his_drop") is None:
+        return None
+    b = np.asarray(beats, float)
+    if len(b) < 9:
+        return "no answer"
+    if bar1 is None:
+        d = np.asarray(downs, float)
+        bar1 = float(d[0]) if len(d) else float(b[0])
+    if ones_right(row, beats, downs, bar1, bar):
+        return None
+    ht, bpm = his_tempo(row), tempo_of(b)
+    if ht and bpm and abs(bpm / ht - 1) > TEMPO_TOL:
+        return "tempo"
+    if threes(beats, downs) > 0.5:
+        return "in 3"
+    tol = ONE_TOL * (ht or bpm or 120) / 60
+    i0 = int(np.argmin(np.abs(b - bar1)))
+    ks = [his_beat(row, float(t)) for t in b[i0 % bar::bar] if t >= row["his_drop"] - ONE_TOL]
+    ks = [k for k in ks if k is not None]
+    if not ks:
+        return "no answer"
+    on = [k for k in ks if abs(k - round(k)) <= tol]
+    if len(on) < 0.6 * len(ks):
+        return "drifts"
+    ph = np.bincount([int(round(k)) % bar for k in on], minlength=bar)
+    return "wrong beat" if ph.argmax() != 0 and ph.max() > 0.5 * len(on) else "1 moves"
+
+
+def first_one(row: dict, beats, bar1, bar: int = 4) -> bool:
+    """The older, kinder count (train.on_a_one): only the listener's Bar 1 itself must be whole bars from his."""
+    k = his_beat(row, bar1)
+    tol = ONE_TOL * (his_tempo(row) or tempo_of(beats) or 120) / 60
+    return bool(k is not None and abs(k - round(k)) <= tol and round(k) % bar == 0)
+
+
 def score(row: dict, beats, downs, bar1=None, bar: int = 4) -> dict:
     """One listener's answer for one song against his: tempo 'ok' / 'half-double' / 'off', one (Bar 1 on a real 1 of
     his grid), exact (on his Bar 1), f (its beats on his grid). A field is None where he gave no answer."""
@@ -246,7 +290,16 @@ def board(rows: list, cands: dict, extras: dict | None = None) -> dict:
             s = score(r, c["beats"], c.get("downs") or [], c.get("bar1")) if c and len(c.get("beats") or []) > 4 else \
                 {"tempo": "off", "one": False, "exact": False, "f": 0.0}
             for k in (kind_of(r, (extras or {}).get(r["rel"])), "all"):
-                x = t.setdefault(k, {"n": 0, "tempo": 0, "half_double": 0, "one": 0, "exact": 0, "fs": []})
+                x = t.setdefault(k, {"n": 0, "tempo": 0, "half_double": 0, "one": 0, "exact": 0, "fs": [],
+                                     "first_one": 0, "why": {}})
+                if c and len(c.get("beats") or []) > 4 and r.get("his_drop") is not None:
+                    b1 = c.get("bar1") if c.get("bar1") is not None else (c.get("downs") or c["beats"])[0]
+                    x["first_one"] += first_one(r, c["beats"], b1)
+                    w = why(r, c["beats"], c.get("downs") or [], c.get("bar1"))
+                else:
+                    w = "no answer"
+                if w:
+                    x["why"][w] = x["why"].get(w, 0) + 1
                 x["n"] += 1
                 x["tempo"] += s["tempo"] == "ok"
                 x["half_double"] += s["tempo"] == "half-double"
@@ -269,7 +322,9 @@ def table(bd: dict) -> str:
         lines.append(f"\n{k} ({rows[0][1]['n']} songs)")
         lines.append(f"  {'listener':<12}{'tempo':>7}{'half/dbl':>10}{'real 1':>8}{'his Bar 1':>11}{'beats F':>9}")
         for n, x in rows:
-            lines.append(f"  {n:<12}{x['tempo']:>7}{x['half_double']:>10}{x['one']:>8}{x['exact']:>11}{x['f']:>9.2f}")
+            lines.append(f"  {n:<12}{x['tempo']:>7}{x['half_double']:>10}{x['one']:>8}{x['exact']:>11}{x['f']:>9.2f}"
+                         f"   first 1 {x.get('first_one', 0)}; misses: "
+                         + (", ".join(f"{c} {x['why'][c]}" for c in CAUSES if x.get("why", {}).get(c)) or "none"))
     return "\n".join(lines)
 
 
@@ -322,6 +377,8 @@ def main():
     print(table(bd))
     if a.out:
         per = [{"rel": r["rel"], "kind": kind_of(r, extras.get(r["rel"])), **extras.get(r["rel"], {}),
+                "why": {n: why(r, g[r["rel"]]["beats"], g[r["rel"]].get("downs") or [], g[r["rel"]].get("bar1"))
+                        for n, g in cands.items() if r["rel"] in g},
                 **{n: score(r, g[r["rel"]]["beats"], g[r["rel"]].get("downs") or [], g[r["rel"]].get("bar1"))
                    for n, g in cands.items() if r["rel"] in g}} for r in rows]
         Path(a.out).write_text(json.dumps({"board": bd, "songs": per}, indent=1))
