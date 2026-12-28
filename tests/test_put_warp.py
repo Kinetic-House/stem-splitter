@@ -51,3 +51,10 @@ def test_a_steady_song_gets_one_tempo_and_no_markers(tmp_path, monkeypatch):
     assert abs(f["bpm"] - 98) < 0.05 and f["near"] > 0.95 and len(row["fix"]) == 3
     assert P.put(E, row, E.save_song, tmp_path / "b") == []
     assert E.andy_tempo(E.beats_for(s)[2]) == row["bpm_to"] and P.same(store["mk"], row["fix"])
+
+
+def test_a_set_song_stays_set(tmp_path, monkeypatch):
+    E, rel, s, store = song(tmp_path, monkeypatch)
+    E.save_mark(s, locked=True, confirmed=True, train=True)
+    assert P.put(E, {"rel": rel, "was": OLD, "fix": FIX, "bpm_to": 98.0}, E.save_song, tmp_path / "b") == []
+    assert P.same(store["mk"], FIX) and E.mark_of(s)["locked"] and E.andy_tempo(E.beats_for(s)[2]) == 98.0
