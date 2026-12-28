@@ -36,10 +36,21 @@ def edit_for(fix: list, bpm: float | None = None) -> dict:
     return {"markers": fix, "auto_mk": [t for _, t in fix], "draft": True, "grid_only": True, **({"hand_bpm": bpm} if bpm else {})}
 
 
-def straight(row: dict, notes, dur: float, bpm: float):
+def on_grid(notes, one: float, bpm: float, parts: int, near: float = 0.025) -> tuple:
+    """(share of notes within `near` s of the beat split in `parts`, the share chance would give, median ms late per 32 beats)."""
+    import numpy as np
+    h, s = np.asarray(notes, float) - one, 60 / bpm / parts
+    h = h[h > -0.05]
+    e = (h / s - np.round(h / s)) * s
+    k = (h * bpm / 60 // 32).astype(int)
+    ok = np.abs(e) <= near
+    return round(float(ok.mean()), 2), round(2 * near / s, 2), [round(1000 * float(np.median(e[ok & (k == i)]))) for i in np.unique(k) if (ok & (k == i)).any()]
+
+
+def straight(row: dict, notes, dur: float, bpm: float, exact: bool = False):
     """(the fit, the song's row with a warp of one steady tempo from his Bar 1). The tempo note gets 2 decimals, the warp all."""
     import steady
-    f = steady.fit(notes, row["bar1"], bpm)
+    f = {"bpm": bpm} if exact else steady.fit(notes, row["bar1"], bpm)
     if not f:
         return None, None
     b, one = f["bpm"], row["bar1"]
@@ -106,8 +117,10 @@ def main():
     ap.add_argument("--url", default="http://localhost:8770")
     ap.add_argument("--undo", type=Path)
     ap.add_argument("--straight", type=Path)
+    ap.add_argument("--bpm", type=float, help="with --straight: the tempo to look around")
+    ap.add_argument("--exact", action="store_true", help="with --bpm: take that tempo as it is")
     ap.add_argument("args", nargs="*", help="FIXES.json REL ...")
-    a = ap.parse_args()
+    a = ap.parse_intermixed_args()
     import engine as E
     if a.undo:
         b = json.loads((a.undo / "before.json").read_text())
@@ -127,8 +140,10 @@ def main():
             for typ in ("drm", "ton"):
                 notes = E.stem_hits(song, typ) or []
                 d = sorted(b - a_ for a_, b in zip(g[0], g[0][1:]))
-                f, row = straight(rows[rel], notes, dur, 60 / d[len(d) // 2])
+                f, row = straight(rows[rel], notes, dur, a.bpm or 60 / d[len(d) // 2], a.exact)
                 print(song.name, typ, len(notes), "hits:", f)
+                if f and len(notes) > 20:
+                    print("   on the 8ths", on_grid(notes, rows[rel]["bar1"], f["bpm"], 2), "\n   on the triplets", on_grid(notes, rows[rel]["bar1"], f["bpm"], 3))
                 if f and typ == "drm" or f and not any(r["rel"] == rel for r in out):
                     out.append(row)
         a.straight.write_text(json.dumps(out, indent=1))
