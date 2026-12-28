@@ -57,6 +57,22 @@ def firsts_of(E, song):
     return out
 
 
+def heard(E, song, rel: str, side: Path, kept: dict):
+    """The listener's beats for a checked song Scan kept none of (Andy 10:16 UTC Dec 28: "Do it all"): heard once, as the
+    listener gives them, and kept in the side file only. The song's notebook is never written."""
+    if rel not in kept:
+        b, d, note, model = E.track_beats(song)
+        kept[rel] = {"beats": [float(x) for x in b], "downs": [float(x) for x in d], "note": note, "model": model}
+        tmp = side.with_suffix(".tmp")
+        tmp.write_text(json.dumps(kept))
+        tmp.replace(side)
+        torch = sys.modules.get("torch")
+        if torch is not None and torch.backends.mps.is_available():
+            torch.mps.empty_cache()
+    k = kept[rel]
+    return np.asarray(k["beats"], float), np.asarray(k["downs"], float), k["note"], k["model"]
+
+
 def r4(xs):
     return None if xs is None else [round(float(x), 4) for x in xs]
 
@@ -65,6 +81,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default=str(Path.home() / "Documents/Stem Extractor/scan-improve"))
     ap.add_argument("--limit", type=int, default=0)
+    ap.add_argument("--listen", type=Path, help="score only the checked songs with no listener's beats: hear them now, beats kept in this file")
     a = ap.parse_args()
     import engine as E
     import earn
@@ -74,6 +91,7 @@ def main():
     import train
     import warpmap
     recs = train._read().get("songs") or {}
+    kept = json.loads(a.listen.read_text()) if a.listen and a.listen.exists() else {}
     rows, seen, skipped = [], set(), {"no md grid": 0, "not checked": 0, "error": 0}
     t_all = time.time()
     for x in E.tray():
@@ -100,6 +118,16 @@ def main():
             skipped["not checked"] += 1
             continue
         sg = scan_grid(nb, song)
+        if a.listen:
+            if sg is not None:
+                skipped["has beats"] = skipped.get("has beats", 0) + 1
+                continue
+            try:
+                sg = heard(E, song, r, a.listen, kept)
+            except Exception as e:  # noqa: BLE001
+                skipped["error"] += 1
+                print("not heard", r, e, flush=True)
+                continue
         if sg is None:
             skipped["no md grid"] += 1
             continue

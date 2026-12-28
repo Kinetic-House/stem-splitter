@@ -1,11 +1,12 @@
 """Does one steady tempo fit the whole song? (Andy Dec 28, Flawed Mangoes - Obsession: a guitar played to a click at 125.99,
 where following single hits put the warp half a beat off twice.) Such a song needs no warp markers, only its exact tempo.
-Works on note times alone; not used by Scan yet (tools/steady_score.py scores it)."""
+Works on note times alone. scanwarp.markers uses it for a song with hardly any drums (tools/nodrum_grid.py scores it)."""
 from __future__ import annotations
 
 import numpy as np
 
 NEAR = 0.025  # a note this close to a line of the 8th grid is on it
+OVER, DRIFT = 0.35, 0.02  # sure(): Andy's no-drum round (Dec 28) has 2 such songs at 0.47 and 0.66 over chance, the next is at 0.13
 
 
 def fit(notes, bar1: float, bpm: float, around: float = 0.012, slide: float = 0.04) -> dict | None:
@@ -31,3 +32,8 @@ def fit(notes, bar1: float, bpm: float, around: float = 0.012, slide: float = 0.
     meds = [abs(float(np.median(e[part == k]))) for k in np.unique(part) if (part == k).sum() >= 8]
     return {"bpm": round(b, 3), "start": round(bar1 + o, 4), "near": float(np.mean(np.abs(e) <= NEAR)),
             "chance": min(1.0, 2 * NEAR * b / 30), "drift": max(meds) if meds else 1.0}
+
+
+def sure(f: dict | None) -> bool:
+    """The song was played to one tempo: far more notes sit on the straight grid than chance puts there, all song long."""
+    return bool(f) and f["near"] - f["chance"] >= OVER and f["drift"] <= DRIFT

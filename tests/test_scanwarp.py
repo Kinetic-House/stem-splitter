@@ -105,3 +105,20 @@ def test_same_rules_as_the_page():
             assert len(mine) == len(theirs)
             for m, t in zip(mine, theirs):
                 assert m == pytest.approx(t, abs=1.5e-3)
+
+
+def test_a_steady_song_gets_its_exact_tempo_and_no_markers():
+    """Andy's "Work on the grid" Dec 28: the listener slipped half a beat on Obsession; the notes never left 125.99."""
+    beat = 60 / 125.99
+    rnd = random.Random(3)
+    notes = sorted([2.22 + i * beat / 2 + rnd.gauss(0, 0.006) for i in range(800)] + [rnd.uniform(3, 190) for _ in range(200)])
+    beats = [2.22 + i * beat for i in range(160)] + [2.22 + (i + 0.5) * beat for i in range(160, 400)]  # half a beat lost
+    mk = W.markers(beats, {"ful": []}, 2.22, 200.0, bpm=125.0, notes=notes)
+    assert len(mk) == 3 and mk[1] == [0.0, 2.22]
+    assert (mk[2][0] - mk[1][0]) * 60 / (mk[2][1] - mk[1][1]) == pytest.approx(125.99, abs=0.03)
+
+
+def test_a_song_that_moves_keeps_its_markers():
+    s = song(drift=0.05, bar1=2.0)
+    loose = sorted(t + d for t in s["beats"] for d in (0, 0.21))
+    assert W.markers(**s, notes=loose) == W.markers(**s)

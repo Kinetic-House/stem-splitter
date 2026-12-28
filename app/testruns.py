@@ -517,6 +517,29 @@ BEATS_FOR = ("Scores Scan's tempo, feel, warp markers and Bar 1 on songs scanned
 INTRO_FOR = "Songs where Scan hears more than 4 beats of music before its Bar 1, for learning where you put Bar 1 after an intro."
 
 
+def list_run(rels: list, name: str, what: str = "") -> dict:
+    """A round of exactly these songs at the front of the Check test (Andy 10:16 UTC Dec 28: 8 no-drum songs he hasn't
+    touched). They open like any test song, with Scan's tempo, Bar 1 and Q's grid, and nothing is written on them until he
+    saves. Songs he has worked on, or that are in a round already, are refused."""
+    rels = list(dict.fromkeys(rels))
+    T, bad = train._read()["songs"], []
+    with _LOCK:
+        d = _read()
+        taken = {r for run in d["runs"] for r in run["rels"]}
+        for r in rels:
+            import hiswork
+            m = E.mark_of(E.rel_to_path(r)) if _here(r) else None
+            if m is None or r in taken or r in T or hiswork.Work(m, None).keeps:
+                bad.append(r)
+        if bad or not rels:
+            raise ValueError("not a fresh song on the drive: " + "; ".join(bad) if bad else "no songs")
+        rid = max([r["id"] for r in d["runs"]] or [0]) + 1
+        d["runs"].append({"id": rid, "name": _free_name(d, name), "for": what, "made": time.strftime("%Y-%m-%d %H:%M"), "rels": rels})
+        _write(d)
+    _tag(rels, rid)
+    return {"id": rid, "rels": rels}
+
+
 def next_run(n: int = RUN_SIZE, name: str | None = None, what: str | None = None, scan: bool = False,
              kind: str | None = None) -> dict:
     """Make the next run. Andy 04:11 Dec 18: a fresh test may start while an older one is unfinished (Test Mixed 4);
