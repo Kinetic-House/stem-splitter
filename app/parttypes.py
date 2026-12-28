@@ -74,5 +74,18 @@ def put_in_place(names) -> list:
     return out
 
 
+def join_verses(parts) -> list:
+    """Verses that touch are one long Verse (Andy's card 05:57 UTC Dec 28 2026): a Verse right after a Verse is dropped,
+    so the first one runs on. For Scan's guesses and for scoring them; the parts he set himself are never changed. A
+    Verse of his after one that isn't stays, or his mark would be lost."""
+    out = []
+    for p in parts:
+        last = out[-1] if out else None
+        if last and p.get("name") == last.get("name") == "Verse" and (last.get("by") == "andy" or p.get("by") != "andy"):
+            continue
+        out.append(p)
+    return out
+
+
 def for_page() -> list:
     return [dict(t) for t in TYPES]

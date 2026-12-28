@@ -42,3 +42,16 @@ def test_part_he_named_then_moved_with_bar1_is_saved_as_his(tmp_path, monkeypatc
                                 {"b": 4, "name": "Bridge", "by": "andy", "t": 7.2}]})
     assert E.song_parts(rel)["by"] == "andy"
     assert [p.get("by") for p in E.mark_of(s)["parts"]] == [None, "andy"]
+
+
+def test_a_set_song_keeps_the_parts_it_was_set_with(tmp_path, monkeypatch):
+    root, notebook, E, L = setup(tmp_path, monkeypatch)
+    import songformer as SF
+    s = root / "Motown" / "Am - 100 - Artist - Song.flac"
+    write(s, song_audio(1))
+    monkeypatch.setattr(SF, "parts_for", lambda *a, **k: [{"b": 0, "name": "Chorus", "src": "songformer"}])
+    rel = "Motown/Am - 100 - Artist - Song.flac"
+    E.save_mark(s, drop=1.0, parts=[{"b": 0, "name": "Verse"}, {"b": 32, "name": "Verse"}], parts_by_andy=False)
+    assert [p["name"] for p in E.song_parts(rel)["parts"]] == ["Chorus"]  # not set: Scan's newest guess
+    E.save_mark(s, confirmed=True)
+    assert [p["name"] for p in E.song_parts(rel)["parts"]] == ["Verse", "Verse"]

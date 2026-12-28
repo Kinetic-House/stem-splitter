@@ -3309,7 +3309,9 @@ def song_parts(rel: str, again: bool = False, save: bool = False) -> dict:
     for a new guess, or he Set the song. Saving the song with his own parts saves those as usual."""
     s = rel_to_path(rel)
     m = mark_of(s)
-    if not m.get("parts_by_andy") and not (m.get("parts_kept") and m.get("parts") and not again):
+    # a Set song keeps the parts it was set with: a later change to Scan's rules must not change it
+    kept = m.get("parts") and (m.get("parts_kept") or m.get("confirmed"))
+    if not m.get("parts_by_andy") and not (kept and not again):
         # Andy 2026-12-22: songs SongFormer was run on (his test songs first) take its parts, on his bars, until saved
         # parts exist (a Bar 1 move keeps Scan's parts on their audio: they are not snapped to the new bars again)
         import songformer as SF
@@ -3395,7 +3397,8 @@ def _guess_parts(s: Path, m: dict) -> list:
     import sources as SRC
     for p in out:  # what found it, for the hover (Andy 05:24 Dec 18)
         p["src"] = SRC.part_src(p["b"])
-    return out
+    import parttypes
+    return parttypes.join_verses(out)
 
 
 def cut_regions(song: Path) -> None:
