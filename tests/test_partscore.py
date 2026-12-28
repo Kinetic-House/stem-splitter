@@ -34,7 +34,7 @@ def test_all_right():
     ([G(-8, "Intro"), G(0, "Verse"), G(32, "Bridge"), G(64, "Verse"), G(96, "Chorus")], (32, "renamed"), "Bar 9: Bridge → Chorus"),
     ([G(-8, "Intro"), G(0, "Verse"), G(36, "Chorus"), G(64, "Verse"), G(96, "Chorus")], (32, "moved"), "Chorus: moved bar 10 → 9"),
     ([G(-8, "Intro"), G(0, "Verse"), G(64, "Verse"), G(96, "Chorus")], (32, "added"), "Chorus: added at bar 9"),
-    (RIGHT + [G(16, "Verse")], (16, "extra"), "Bar 5: Scan added a Verse, you took it out"),  # Andy 19:19 Dec 17: counts as a miss
+    (RIGHT + [G(16, "Bridge")], (16, "extra"), "Bar 5: Scan added a Bridge, you took it out"),  # Andy 19:19 Dec 17: counts as a miss
 ])
 def test_one_fix(guess, want, tip):
     r = PS.compare(SONG, guess)
@@ -68,3 +68,10 @@ def test_set_before_outro():
     assert PS.set_before_outro(at("2026-12-16 09:00:00"))
     assert not PS.set_before_outro(at("2026-12-17 13:00:00"))
     assert PS.set_before_outro([])
+
+
+def test_touching_verses_score_as_one():
+    # Andy's card 05:57 UTC Dec 28: one long Verse, whichever side cut it
+    assert PS.compare(SONG, RIGHT + [G(16, "Verse")])["all_right"]
+    r = PS.compare(SONG + [A(80, "Verse")], RIGHT)
+    assert r["all_right"] and r["right"] == 5

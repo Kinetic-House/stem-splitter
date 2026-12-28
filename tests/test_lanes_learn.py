@@ -111,7 +111,8 @@ def test_song_score_boxes_say_what_moved(song, monkeypatch):
     monkeypatch.setattr(lanes, "_cached", lambda rel, kind, fn: [])
     import train
     monkeypatch.setattr(train, "_read", lambda: {"songs": {"x": {"done": [True, False, True, False, True, False, False, True]}}})
-    song.update(drop=10.0, app_guess={"drop": 14.0, "parts": [{"b": 0, "name": "Verse"}, {"b": 20, "name": "Chorus"}]})
+    song.update(drop=10.0, app_guess={"drop": 14.0, "parts": [{"b": 0, "name": "Verse"}, {"b": 20, "name": "Bridge"}]},
+                parts=[{"b": 0, "name": "Verse", "by": "andy"}, {"b": 16, "name": "Bridge", "by": "andy"}])  # two Verses would score as one
     lanes.set_chord("x", 0, "C", b1=16)
     lanes.section_done("x", "ton", 0, draft=False)
     sc = {s["name"]: s for s in lanes.song_score("x")["steps"]}
