@@ -180,14 +180,6 @@ def test_unsure_spots():
     assert len(u) == 2
 
 
-def test_bar1_when_band_is_in_the_vocal_stem():
-    # It Won't Be Very Long (Sam Cooke): no drums stem, Tonal silent until 120.5 s, the band in Vocals from 1.9 s
-    b = 1.95 + np.arange(0, 300) * 0.5
-    d = b[::4]
-    assert E.scan_bar1(Path("x"), b, d, firsts={"ton": 120.5, "vox": 1.9}) == pytest.approx(1.95)
-    assert E.scan_bar1(Path("x"), b, d, firsts={"ton": 3.0, "vox": 1.9}) == pytest.approx(3.95)  # vocals alone don't count
-
-
 def test_light_percussion_fills_empty_beats():
     # God Only Knows (Dec 21): kicks now and then, sleigh bells / wood blocks on the beats; every beat gets a mark
     kinds = {"kick": [0.0, 4.0], "snare": [], "other": [0.01, 0.52, 0.77, 1.49, 2.03, 3.0, 4.02]}
@@ -325,10 +317,6 @@ def test_strum_rule_skips_silent_drums_and_vocal_band(monkeypatch):
     # a drum stem set aside in Silent stems counts as no drums
     monkeypatch.setattr(E, "stem_path", lambda s, t: Path("/x/Silent stems/a/d.flac") if t == "drm" else Path("t.flac"))
     assert E.scan_bar1(Path("x"), b, d, firsts={"ton": 0.5}) == 8.0
-    # the band is in the vocal stem (It Won't Be Very Long): the near-silent Tonal is not listened to
-    monkeypatch.setattr(E, "stem_path", lambda s, t: None if t == "drm" else Path("t.flac"))
-    monkeypatch.setattr(E, "strum_start", lambda song: 150.0)
-    assert E.scan_bar1(Path("x"), b, d, firsts={"ton": 120.0, "vox": 0.4}) < 10
 
 
 def test_drumless_songs_show_softer_tonal_attacks(monkeypatch, tmp_path):
