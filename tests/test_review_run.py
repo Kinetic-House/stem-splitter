@@ -60,3 +60,20 @@ def test_a_round_of_named_songs_goes_first_and_refuses_his_work(runs, monkeypatc
     one = next(x for x in v["runs"] if x["name"] == testruns.ONE_NAME)
     assert v["current"] == one["id"] == r["id"] and one["rels"][:2] == ["new1", "new2"] and one["rounds"][0]["name"] == "8 fresh"
     assert json.loads(train.FILE.read_text())["songs"]["new1"]["test"] == r["id"]
+
+
+def test_a_round_can_ask_parts_after_bar_1_and_wait_behind_another(runs, monkeypatch):
+    monkeypatch.setattr(testruns.E, "rel_to_path", lambda r: r)
+    monkeypatch.setattr(testruns.E, "mark_of", lambda s: {"drop": 1.0})
+    monkeypatch.setattr(testruns.E, "tray_view", lambda: [{"rel": r, "st": "done"} for r in ("a", "b", "n1", "p1", "p2")])
+    first = testruns.list_run(["n1"], "8 fresh")["id"]
+    rid = testruns.list_run(["p1", "p2"], "No singing: parts", parts=True, behind=first)["id"]
+    one = next(x for x in testruns._view()["runs"] if x["name"] == testruns.ONE_NAME)
+    assert one["rels"][:3] == ["n1", "p1", "p2"] and one["parts"] == ["p1", "p2"] and one["id"] == first != rid
+    assert testruns.rels_of(one["id"]) == one["rels"]
+    train.set_step("p1", 7, True)  # Bar 1 alone doesn't finish it, its parts do
+    train.set_step("n1", 7, True)
+    done = lambda: next(x for x in testruns._view()["runs"] if x["name"] == testruns.ONE_NAME)["done"]  # noqa: E731
+    assert "n1" in done() and "p1" not in done()
+    train.set_step("p1", 2, True)
+    assert "p1" in done()

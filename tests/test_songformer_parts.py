@@ -89,3 +89,22 @@ def test_verses_that_touch_are_one():
     # Andy's card 05:57 UTC Dec 28: one long Verse; a repeated Chorus keeps its lines
     ps = SF.to_parts([(10, 26, "verse"), (26, 42, "verse"), (42, 58, "chorus"), (58, 74, "chorus"), (74, 90, "verse")], BEAT)
     assert names(ps) == [(0.0, "Verse"), (64.0, "Chorus"), (96.0, "Chorus"), (128.0, "Verse")]
+
+
+def test_a_new_bar_1_keeps_scans_parts_on_their_music(tmp_path, monkeypatch):
+    """train.redo after a Tempo or Bar 1 answer: Scan's parts on the grid on screen, not the old finder's, even when
+    another grid is saved on the song."""
+    import train
+    import warpmap
+    monkeypatch.setattr(SF.E, "STATE", tmp_path)
+    monkeypatch.setattr(SF.E, "rel_to_path", lambda r: tmp_path / r)
+    monkeypatch.setattr(SF.E, "beats_for", lambda s: ([i * 0.5 for i in range(200)], [], None))
+    monkeypatch.setattr(SF.E, "bar_len", lambda s: 4)
+    monkeypatch.setattr(SF.E, "stem_path", lambda s, k: None)
+    saved = warpmap.WarpMap([[0, 0.0], [200, 100.0]])
+    monkeypatch.setattr(warpmap.WarpMap, "of", classmethod(lambda cls, s: saved))
+    SF.save("x.flac", [(0, 8, "intro"), (8, 24, "verse"), (24, 40, "chorus")])
+    screen = [[0, 8.0], [184, 100.0]]  # Bar 1 moved from 0 s to 8 s
+    out = train.redo("x.flac", {"drop": 8.0, "markers": screen})["parts"]
+    assert [(p["b"], p["name"]) for p in out if p["b"] >= 0] == [(0, "Verse"), (32, "Chorus")]
+    assert [p["name"] for p in SF.parts_for(tmp_path / "x.flac", "x.flac", markers=screen)][0] == "Intro"  # the saved grid otherwise

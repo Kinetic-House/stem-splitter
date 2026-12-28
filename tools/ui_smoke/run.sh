@@ -73,6 +73,12 @@ pkill -f sandbox_server.py; sleep 0.5; rm -rf "$SB"; tar xzf "$BASE" -C "$(dirna
 for i in $(seq 40); do curl -s -o /dev/null "localhost:$PORT/" && break; sleep 0.5; done
 node "$HERE/scandone.test.js" "http://localhost:$PORT/" || rc=1  # a song with no warp still gets its 1 and Q's warp
 ( export STEMAPP_STATE="$SB/state"; python3 "$HERE/seed_segments.py" ) && node "$HERE/scanparts.test.js" "http://localhost:$PORT/" "$SB/nb" "${SHOTS:-$SB/shots}" || rc=1  # its parts show too, nothing saved (Dec 28)
+pkill -f sandbox_server.py; sleep 0.5; rm -rf "$SB"; tar xzf "$BASE" -C "$(dirname "$SB")"  # a round that asks Beats, Bar 1 and Parts (Dec 28)
+( export STEMAPP_STATE="$SB/state" STEMAPP_ROOT="$SB/Music Stems" STEMAPP_HOME="$SB/Stem App" STEMAPP_NOTEBOOKS="$SB/nb"; python3 "$HERE/seed_partsround.py" >/dev/null ) || rc=1
+( export SANDBOX_NO_ASD=1 ASDTOOL="$HERE/fake_asdtool.py" STEMAPP_ROOT="$SB/Music Stems" STEMAPP_STATE="$SB/state" STEMAPP_HOME="$SB/Stem App" STEMAPP_NOTEBOOKS="$SB/nb" STEMAPP_SINGERS=off STEMAPP_PORT=$PORT
+  cd "$HERE/../../app" && exec python3 "$HERE/sandbox_server.py" > "$SB/server.log" 2>&1 ) &
+for i in $(seq 40); do curl -s -o /dev/null "localhost:$PORT/" && break; sleep 0.5; done
+node "$HERE/partsround.test.js" "http://localhost:$PORT/" "$SB/nb" "${SHOTS:-$SB/shots}" || rc=1
 pkill -f sandbox_server.py; sleep 0.5; rm -rf "$SB"; tar xzf "$BASE" -C "$(dirname "$SB")"  # pick the closest beat grid in Check (Andy Dec 27)
 python3 "$HERE/seed_grids.py" "$SB" || rc=1
 ( export STEMAPP_ROOT="$SB/Music Stems" STEMAPP_STATE="$SB/state" STEMAPP_HOME="$SB/Stem App" STEMAPP_NOTEBOOKS="$SB/nb" STEMAPP_SINGERS=off STEMAPP_PORT=$PORT

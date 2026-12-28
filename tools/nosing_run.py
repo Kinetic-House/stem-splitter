@@ -79,7 +79,7 @@ def from_facts(folder: Path, chords_file: Path) -> int:
         z = np.load(f, allow_pickle=False)
         rel = json.loads(str(z["about"]))["rel"]
         if nosing.load(rel) is None and E.rel_to_path(rel).is_file():
-            nosing.save(rel, {k: z[k] for k in z.files if k != "about"}, heard.get(rel, {}).get("segments") or [])
+            nosing.save(rel, {k: z[k] for k in z.files if k[:4] in ("ful_", "drm_", "ton_")}, heard.get(rel, {}).get("segments") or [])
             n += 1
     return n
 
