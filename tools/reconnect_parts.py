@@ -4,6 +4,7 @@ each stranded file through the move diary (and the Dec 23 catalog moves' undo fi
 
     python tools/reconnect_parts.py                  # dry run: counts + Stem App/Logs/reconnect-parts/plan-<time>.csv
     python tools/reconnect_parts.py --write          # move them (each file is backed up first)
+    python tools/reconnect_parts.py --write --skip "<path in the library>"   # leave a song alone (one he has open)
     python tools/reconnect_parts.py undo <folder>    # take one run back
 
 No model runs and no song, mark or notebook (its index included) is written. A file is moved only when its song is really there, has nothing
@@ -149,6 +150,12 @@ def main(argv):
         print("put back", undo(Path(argv[1])))
         return
     rows = plan()
+    skip = {s for i, a in enumerate(argv[:-1]) if a == "--skip" for s in RF.spellings(argv[i + 1])}
+    if "--skip" in argv and not all(any(r["to"] in RF.spellings(a) for r in rows) for a in skip):
+        print("note: a skipped song isn't in the list anyway")
+    for r in rows:
+        if r["to"] in skip:
+            r["why"] = r["why"] or "skipped"
     out = E.app_home() / "Logs" / "reconnect-parts"
     out.mkdir(parents=True, exist_ok=True)
     f = out / time.strftime("plan-%Y%m%d-%H%M%S.csv")
