@@ -14,6 +14,7 @@ Andy's rules, turning its segments into parts on his bars:
   before.
 - Music before Bar 1: 2 bars or less is a pickup (no part: the part that plays across Bar 1 starts on Bar 1). Longer is
   an Intro that starts on the first 1 counted back from Bar 1 (a beat of slack, so a hit just late still counts).
+- Verses that touch are one long Verse (parttypes.join_verses, Dec 28).
 - A start that had to move more than a beat to reach a 1 is "unsure" (drawn orange; Check stops on every line anyway).
 
 to_parts() is pure (no audio, no files); parts_for() reads a song's file and its warp.
@@ -123,6 +124,7 @@ def to_parts(segments, beat_of, bar: int = 4, lead_of=None) -> list:
         out.append(r)
     for r, nm in zip(out, PT.put_in_place([r["name"] for r in out])):  # the place rules (parttypes.py)
         r["name"] = nm
+    out = PT.join_verses(out)
     while len(out) > 1 and out[-1]["name"] == "Outro" and out[-2]["name"] == "Outro":
         out.pop()  # one Outro: the last part
     return [{"b": r["b"], "name": r["name"], "src": "songformer", "at": round(r["at"], 3),

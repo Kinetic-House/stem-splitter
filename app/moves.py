@@ -277,8 +277,8 @@ def undo_song(rel: str, op: str) -> dict:
 def rename(song: Path, new: Path, kind: str = "ful", op: str | None = None, undo: Path | None = None, diary: bool = True) -> Path | None:
     """THE way the app renames or moves a library song (Dec 24 architecture review idea 6): the files (song + .asd),
     then the move diary line (the one record of the rename, which History and Undo follow), then every store that keys
-    the song by its path catches up: notebook index, .asd ledger, renamed.json, run list, teach list, groups, Check
-    progress and test runs. undo: an older step's own undo file that also wants the pair (export, key names); the
+    the song by its path catches up: notebook index, .asd ledger, renamed.json, run list, teach list, groups, the
+    parts AI's answer and other beat finders' beats (relfiles.py), Check progress and test runs. undo: an older step's own undo file that also wants the pair (export, key names); the
     diary needs none. diary=False only when the diary itself is putting a song back (take_back)."""
     if new.exists() or not song.exists():
         E._log(f"skip (name taken or gone): {new.name}")
@@ -320,6 +320,8 @@ def rename(song: Path, new: Path, kind: str = "ful", op: str | None = None, undo
             for gg in (v.get("groups") or {}).values():
                 gg["recommend"] = [new_rel if r == old_rel else r for r in gg.get("recommend", [])]
         E._write(E.STATE / "groups.json", g)
+        import relfiles
+        relfiles.moved(old_rel, new_rel)
     import testruns
     import train
     train.rename(old_rel, new_rel)  # the song's Learn progress and its test-run place follow the new name
