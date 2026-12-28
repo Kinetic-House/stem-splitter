@@ -19,4 +19,11 @@ const gone = make(480, (k) => 1.54 + k * 60 / 156).filter((_, i) => i % 40 !== 7
 const loose = run(make(400, (k) => 2 + 0.55 * k + 0.25 * Math.sin(k / 30))); ok('G4 a loose song opens at its average tempo', Math.abs(loose.bpm - 60 / 0.55) < 0.6, loose);
 ok('G5 Bar 1 stays on Scan\'s guess', run(make(480, (k) => 1.54 + k * 60 / 156), 9.23).w[0][1] === 9.23);
 ok('G6 too few beats: no grid', run([1, 2, 3]) === null && run([1, 1, 1, 1, 1]) === null);
+// the library run's warp (mark scan_warp): shown for the beats it was made from, never over a saved warp
+const bs = make(480, (k) => 1.54 + k * 60 / 156), mk = [[-4, 0], [0, 1.54], [64, 26.2], [479, 185.7]], sw = { bar1: 1.54, markers: mk, beats: [480, bs[0], bs[479]] };
+const open = (info) => { ctx.I = info; return JSON.stringify(vm.runInContext('startWarp(I)', ctx)); };
+ok('G7 a song the library run did opens with its markers', open({ beats: bs, mark: { scan_warp: sw } }) === JSON.stringify(mk));
+ok('G8 other beats since then: the plain grid', JSON.parse(open({ beats: bs.slice(1), mark: { scan_warp: sw } })).length === 2);
+ctx.I = { beats: bs, mark: { scan_warp: sw }, warp: { markers: [[0, 1], [4, 3]] } }; ok('G9 a saved warp wins', vm.runInContext('scanWarp(I)', ctx) === null);
+ok('G10 sure, but no markers: a straight grid', JSON.parse(open({ beats: bs, mark: { scan_warp: { ...sw, markers: [] } }, suggested: { t: 1.54 } })).length === 2);
 console.log(`${pass}/${pass + fail} opening grid checks passed`); process.exit(fail ? 1 : 0);

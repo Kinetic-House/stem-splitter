@@ -224,6 +224,7 @@ async function openSong(rel, keepView, force, plain) {
     const heardP = preFull[rel] ? preFull[rel].catch(heard1) : heard1(); delete preFull[rel];
     heardP.then((i2) => { if (S.song !== rel || S.info !== info) return;
       Object.assign(info, i2);  // everything Scan heard (engine.heard): no hand-kept list of keys
+      const sw = scanWarp(info); if (sw) info.suggested = { ...info.suggested, t: sw.bar1 };  // the 1 the library run settled on
       if (typeof handHisTempo === 'function' && handHisTempo()) { handWarpOn(); buildTrack(); updateHdr(); }
       if (!S.warp && !S.version) { S.warp = startWarp(info); if (S.warp) { if (typeof handOpen === 'function') handOpen(); buildTrack(); updateHdr(); } }  // a song Scan only listened to (no warp yet)
       if (S.partsFor !== rel && !(info.warp && info.warp.markers) && S.warp && !S.version) loadParts(rel, info, S.warp);
@@ -247,8 +248,15 @@ function beatLen(beats) {
 }
 // Andy's Scan rules (Dec 21): Scan writes no warp, so a song it only listened to opens with a straight grid at the tempo
 // it heard, Bar 1 on its guess (two markers: Bar 1 and the last beat). Nothing is saved until he changes something.
+// scanWarp: what the library run (tools/library_run.py) worked out for a song it was sure of, kept in the song's notebook:
+// Bar 1 and warp markers. It counts only for the beats it was made from, and only until the song has a saved warp.
+function scanWarp(info) {
+  const w = info && info.mark && info.mark.scan_warp, b = (info && info.beats) || []; if (!w || !w.beats || (info.warp && info.warp.markers)) return null;
+  const near = (x, y) => Math.abs(x - y) < 0.002; return w.beats[0] === b.length && near(w.beats[1], b[0]) && near(w.beats[2], b[b.length - 1]) ? w : null;
+}
 function startWarp(info) {
   const b = (info && info.beats) || []; if (b.length < 4) return null;
+  const sw = scanWarp(info); if (sw && (sw.markers || []).length >= 2) return sw.markers.map((m) => [m[0], m[1]]);
   const spb = beatLen(b); if (!(spb > 0)) return null;
   const t1 = info.suggested && info.suggested.t != null ? +info.suggested.t : ((info.downs || [])[0] ?? b[0]);
   const n = Math.max(4, Math.round((b[b.length - 1] - t1) / spb)); return [[0, +t1.toFixed(4)], [n, +(t1 + n * spb).toFixed(4)]];
