@@ -43,7 +43,8 @@ class Ears:
             res["lv_segs"] = None
             if ton:
                 t0 = time.time()
-                res["lv_segs"] = {"segs": [[float(a), float(z), str(c)] for a, z, c in self.CH.lv_segments(str(ton))]}
+                res["lv_segs"] = {"segs": [[float(a), float(z), str(c)] for a, z, c in self.CH.lv_segments(str(ton), d)],
+                                  "v": self.CH.VERSION}
                 res["secs"]["chords"] = round(time.time() - t0, 2)
         except Exception as e:  # noqa: BLE001  one bad file never stops a run; the Mac hears that song itself
             res = {"error": f"{type(e).__name__}: {e}"[:300], "trace": traceback.format_exc()[-1200:]}

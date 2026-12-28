@@ -11,11 +11,13 @@ The rule, in Andy's words:
 - A part Scan guessed that he took out counts as a miss too (Andy 19:19 Dec 17).
 - Old endings (Andy 16:02 Dec 17): songs whose parts he set before Outro came back that end on a Chorus or
   Instrumental: that last part may really be an Outro, so it counts neither way, and Scan's guesses there don't count.
+- Verses that touch are one long Verse (Andy's card Dec 28 2026), so they are joined on both sides before scoring.
 
 Pure: no audio, no notebook. for_song() is the one helper that reads a song's notebook.
 """
 from __future__ import annotations
 
+import parttypes
 import starts
 
 # Local Mac time Outro came back (PR 210). Parts he set before it may end on a Chorus that is really an Outro.
@@ -34,7 +36,7 @@ def parts_marked(parts) -> tuple:
     """(his parts, spans that don't count). His = named parts he set (by "andy"; old answers saved before parts
     carried "by" count whole). Blank spaces, the app's parts he left alone, and anything before his first part
     are skipped."""
-    ps = dedupe_parts(parts)
+    ps = parttypes.join_verses(dedupe_parts(parts))
     old = not any("by" in p for p in ps)
     mine = lambda p: bool(p.get("name")) and (old or p.get("by") == "andy")  # noqa: E731
     his = [{"b": float(p["b"]), "name": p["name"]} for p in ps if mine(p)]
@@ -71,8 +73,9 @@ def _bar(b: float, bar: float) -> int:
 def match(his: list, skip: list, guess, bar: float = 4.0) -> list:
     """One box per part he marked and per part Scan guessed that he took out, in beat order.
     Box: {b, s: ok|fix, kind: ok|renamed|moved|added|extra, name (his), scan (Scan's name or None), d (beats), tip}."""
-    g = sorted([{"b": float(q["b"]), "name": q.get("name")} for q in (guess or []) if q.get("b") is not None and not in_skip(q["b"], skip)],
-               key=lambda q: q["b"])
+    g = sorted([{"b": float(q["b"]), "name": q.get("name")} for q in guess or [] if q.get("b") is not None], key=lambda q: q["b"])
+    lines = {q["b"] for q in parttypes.join_verses(g)}  # a guess from before the rule: its second Verse is no extra line
+    g = [q for q in g if not in_skip(q["b"], skip)]
     # pair each of his parts with the nearest guess still free, closest pairs first, same name breaking ties
     pairs = sorted(((abs(q["b"] - p["b"]), q["name"] != p["name"], i, j) for i, p in enumerate(his) for j, q in enumerate(g)
                     if abs(q["b"] - p["b"]) <= MOVED))
@@ -97,7 +100,7 @@ def match(his: list, skip: list, guess, bar: float = 4.0) -> list:
         boxes.append({"b": p["b"], "s": "ok" if kind == "ok" else "fix", "kind": kind, "name": p["name"],
                       "scan": q["name"] if q else None, "d": d, "tip": tip})
     for j, q in enumerate(g):
-        if j not in used:
+        if j not in used and q["b"] in lines:
             boxes.append({"b": q["b"], "s": "fix", "kind": "extra", "name": None, "scan": q["name"], "d": None,
                           "tip": f"Bar {_bar(q['b'], bar)}: Scan added {('a ' + q['name']) if q['name'] else 'a part'}, you took it out"})
     return sorted(boxes, key=lambda x: x["b"])

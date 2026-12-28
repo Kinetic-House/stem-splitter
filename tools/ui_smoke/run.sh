@@ -9,6 +9,7 @@ node "$HERE/status.test.js" >/dev/null || { echo "FAIL  song status rules (node 
 node "$HERE/maingo.unit.js" >/dev/null || { echo "FAIL  main button rules (node tools/ui_smoke/maingo.unit.js)"; exit 1; }
 node "$HERE/indexes.unit.js" >/dev/null || { echo "FAIL  search/sort lookups (node tools/ui_smoke/indexes.unit.js)"; exit 1; }
 node "$HERE/thin.unit.js" >/dev/null || { echo "FAIL  fewest warp markers (node tools/ui_smoke/thin.unit.js)"; exit 1; }
+node "$HERE/qcount.unit.js" >/dev/null || { echo "FAIL  Q keeps the count (node tools/ui_smoke/qcount.unit.js)"; exit 1; }
 if [ "${1:-}" = "--rebuild" ] || [ ! -f "$BASE" ]; then rm -rf "$SB"; mkdir -p "$SB"; python3 "$HERE/make_sandbox.py" >/dev/null || exit 1; tar czf "$BASE" -C "$(dirname "$SB")" "$(basename "$SB")"; fi
 pkill -f sandbox_server.py 2>/dev/null; sleep 0.5; rm -rf "$SB"; tar xzf "$BASE" -C "$(dirname "$SB")"
 ( export STEMAPP_ROOT="$SB/Music Stems" STEMAPP_STATE="$SB/state" STEMAPP_HOME="$SB/Stem App" STEMAPP_NOTEBOOKS="$SB/nb" STEMAPP_SINGERS=off STEMAPP_PORT=$PORT
@@ -70,6 +71,7 @@ pkill -f sandbox_server.py; sleep 0.5; rm -rf "$SB"; tar xzf "$BASE" -C "$(dirna
   cd "$HERE/../../app" && exec python3 "$HERE/sandbox_server.py" > "$SB/server.log" 2>&1 ) &
 for i in $(seq 40); do curl -s -o /dev/null "localhost:$PORT/" && break; sleep 0.5; done
 node "$HERE/scandone.test.js" "http://localhost:$PORT/" || rc=1  # a song with no warp still gets its 1 and Q's warp
+( export STEMAPP_STATE="$SB/state"; python3 "$HERE/seed_segments.py" ) && node "$HERE/scanparts.test.js" "http://localhost:$PORT/" "$SB/nb" "${SHOTS:-$SB/shots}" || rc=1  # its parts show too, nothing saved (Dec 28)
 pkill -f sandbox_server.py; sleep 0.5; rm -rf "$SB"; tar xzf "$BASE" -C "$(dirname "$SB")"  # pick the closest beat grid in Check (Andy Dec 27)
 python3 "$HERE/seed_grids.py" "$SB" || rc=1
 ( export STEMAPP_ROOT="$SB/Music Stems" STEMAPP_STATE="$SB/state" STEMAPP_HOME="$SB/Stem App" STEMAPP_NOTEBOOKS="$SB/nb" STEMAPP_SINGERS=off STEMAPP_PORT=$PORT
@@ -82,6 +84,7 @@ pkill -f sandbox_server.py; sleep 0.5; rm -rf "$SB"; tar xzf "$BASE" -C "$(dirna
   cd "$HERE/../../app" && exec python3 "$HERE/sandbox_server.py" > "$SB/server.log" 2>&1 ) &
 for i in $(seq 40); do curl -s -o /dev/null "localhost:$PORT/" && break; sleep 0.5; done
 node "$HERE/unsure.test.js" "http://localhost:$PORT/" "${SHOTS:-$SB/shots}" || rc=1
+node "$HERE/hitsfar.test.js" "http://localhost:$PORT/" || rc=1  # hit marks from the bars view on when a song has no drums (Andy Dec 28)
 pkill -f sandbox_server.py; sleep 0.5; rm -rf "$SB"; tar xzf "$BASE" -C "$(dirname "$SB")"  # Downloads | Library | Exports (Andy Dec 23)
 python3 "$HERE/seed_downloads.py" "$SB" || rc=1
 ( export STEMAPP_ROOT="$SB/Music Stems" STEMAPP_STATE="$SB/state" STEMAPP_HOME="$SB/Stem App" STEMAPP_NOTEBOOKS="$SB/nb" STEMAPP_SINGERS=off STEMAPP_PORT=$PORT STEMAPP_FILING_OFFLINE=1 STEMAPP_NO_AUTOSCAN=1

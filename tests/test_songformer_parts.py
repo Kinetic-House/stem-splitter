@@ -83,3 +83,9 @@ def test_parts_score_counts_each_line_same_bar_same_name():
     scan = [{"b": 0, "name": "Verse"}, {"b": 32, "name": "Pre"}, {"b": 68, "name": "Verse"}]
     c = partscore.compare(his, scan)
     assert (c["right"], c["of"]) == (1, 3)
+
+
+def test_verses_that_touch_are_one():
+    # Andy's card 05:57 UTC Dec 28: one long Verse; a repeated Chorus keeps its lines
+    ps = SF.to_parts([(10, 26, "verse"), (26, 42, "verse"), (42, 58, "chorus"), (58, 74, "chorus"), (74, 90, "verse")], BEAT)
+    assert names(ps) == [(0.0, "Verse"), (64.0, "Chorus"), (96.0, "Chorus"), (128.0, "Verse")]

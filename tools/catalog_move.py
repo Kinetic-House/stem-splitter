@@ -29,6 +29,7 @@ sys.path.insert(0, str(REPO / "app"))
 
 import catalog as C  # noqa: E402
 import engine as E  # noqa: E402
+import relfiles  # noqa: E402
 
 SKIP_STATE_DIRS = {"hear", "hits", "undo", "exports", "removed", "split", "learner", "songformer", "drum-guess",
                    "train-guess", "section-features", "part-features", "teach", "scoreboard"}
@@ -250,6 +251,7 @@ def _move_rows(rows: list, log: dict, undo: Path) -> tuple[dict, dict]:
                 pathmap[str(old)] = str(new)
                 try:
                     pathmap[E.path_to_rel(old)] = E.path_to_rel(new)
+                    relfiles.moved(E.path_to_rel(old), E.path_to_rel(new))
                 except ValueError:
                     pass
                 if new.suffix.lower() == ".flac" and not r.get("duplicate_of") and not r.get("orphan"):
@@ -475,6 +477,10 @@ def undo(undo_file: Path, force_server: bool = False):
             back += 1
             if a.suffix.lower() in E.AUDIO and not a.name.startswith("._"):
                 nb.moved(b, a)
+                try:
+                    relfiles.moved(E.path_to_rel(b), E.path_to_rel(a))
+                except ValueError:  # it was outside the library
+                    pass
     for d in sorted({Path(b).parent for _a, b in log["moves"]}, key=lambda p: -len(p.parts)):
         p = d
         while p != E.ROOT and p.exists() and not any(x for x in p.iterdir() if not x.name.startswith("._")):

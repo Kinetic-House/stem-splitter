@@ -166,7 +166,7 @@ def compare(args):
         t0 = time.time()
         b, d = bt(s["ful"])
         t1 = time.time()
-        segs = [list(x) for x in CH.lv_segments(s["ton"])] if s["ton"] else None
+        segs = [list(x) for x in CH.lv_segments(s["ton"], d)] if s["ton"] else None
         mine[s["id"]] = {"beats": [float(x) for x in b], "downs": [float(x) for x in d], "segs": segs,
                          "secs": {"beats": round(t1 - t0, 2), "chords": round(time.time() - t1, 2)}}
         mine_f.write_text(json.dumps(mine))

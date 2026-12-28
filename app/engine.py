@@ -1369,10 +1369,10 @@ def _analyze_song_(sp: str, keys_too: bool = True) -> dict:
     except Exception:  # noqa: BLE001  no Keysh, or it failed: the parent runs the key check itself
         pass
     tick("key")
-    try:  # Andy 09:39 Dec 22: chords are read here, 4 songs at once, and saved (chords4) for the parent to find
+    try:  # Andy 09:39 Dec 22: chords are read here, 4 songs at once, and saved for the parent to find
         ton = stem_path(s, "ton")
         if ton:
-            _chord_frames(ton, s)
+            _chord_frames(ton, s, fresh=True, downs=out["d"])
     except Exception as e:  # noqa: BLE001  the parent reads them itself
         out["chords_err"] = str(e)[:200]
     tick("chords")
@@ -1967,9 +1967,11 @@ def heard(rel: str) -> dict:
             out["loose"] = loose_song(song, b)
         except Exception as e:  # noqa: BLE001
             out["loose_error"] = f"{type(e).__name__}: {e}"
+        clear = None
         try:  # Andy's grill Dec 21: the hits each stem shows (hits.py); drum_hits = the band's, for snapping and Q
             import hits as H
             sh = H.song_hits(song, b, d)
+            clear = sh.get("clear", sh["ful"]) or None  # what Scan's own Bar 1 guess lands on (hits.band_hits)
             out["hits"] = {k: sh[k] for k in ("ful", "drm", "ton", "vox")}
             try:  # Andy 20:23 Dec 21 (Barry White): every drum onset, fills included, for lining up a pickup before Bar 1
                 ra = stem_hits(song, "drm")  # (hits["drm"] keeps only the main pattern, which dropped the fill into Bar 1)
@@ -2002,11 +2004,11 @@ def heard(rel: str) -> dict:
         if full is None or "markers" not in (full or {}):
             g1 = mk0.get("drop") if mk0.get("confirmed") else None
             if g1 is None:  # Scan's guess under today's rule, worked out now (nothing saved)
-                g1 = scan_bar1(song, b, d, hits=out.get("drum_hits"))
+                g1 = scan_bar1(song, b, d, hits=clear)
             if g1 is not None:
                 out["suggested"] = {"t": round(float(g1), 4), "how": "md_beat_this's first 1 with music"}
         try:
-            ag = alt_grids(song, rel, hits=out.get("drum_hits"))
+            ag = alt_grids(song, rel, hits=clear)
             if ag:
                 out["grids"] = ag
         except Exception as e:  # noqa: BLE001
@@ -3154,13 +3156,16 @@ def _song_of_ton(ton):
     return None
 
 
-def _chord_frames(ton, song=None):
+def _chord_frames(ton, song=None, fresh=False, downs=None):
     """Chord labels (with 7ths, e.g. "A#m7"; "N" = none) every 2048 samples (~46 ms) of a tonal stem, and their
-    times (chords.read, Andy 2026-12-16: the 7ths reader won 34 of 35 expert-checked songs). Cached per file."""
+    times (chords.read, Andy 2026-12-16: the 7ths reader won 34 of 35 expert-checked songs). Cached per file.
+    fresh (Scan): listen again when the saved reading was made an older way; anywhere else (opening a song) the
+    older reading is used, so nothing has to listen while Andy waits. downs: the song's downbeats, else its grid's."""
     import numpy as np
     import apart
     import chords as CH
-    chart = chart_of(song if song is not None else _song_of_ton(ton))
+    song = song if song is not None else _song_of_ton(ton)
+    chart = chart_of(song)
     key = (str(ton), Path(ton).stat().st_mtime if Path(ton).exists() else None, chart)
     if key in _CHORD_CACHE:
         return _CHORD_CACHE[key]
@@ -3174,18 +3179,22 @@ def _chord_frames(ton, song=None):
         if chart and "info" in seen:
             CHART_INFO[str(ton)] = json.loads(str(seen["info"]))
         return _CHORD_CACHE[key]
-    old = _kept_reading(ton, song)
+    old = _kept_reading(ton, song) or (None if fresh else _older_reading(ton))
     if old is not None:  # Andy 08:58 UTC Dec 22: a set or checked song keeps the chords it was read with
         _CHORD_CACHE.clear()
         _CHORD_CACHE[key] = old
         return old
+    if downs is None and song is not None:
+        got = _cached_beats(Path(song))
+        downs = got[1] if got is not None else None
+    downs = [float(x) for x in downs] if downs is not None else None
     if chart:
-        ch, t, info = apart.call("chords.read_with_chart", ton, chart)
+        ch, t, info = apart.call("chords.read_with_chart", ton, chart, downs)
         CHART_INFO[str(ton)] = info
         _save_heard(ton, name, {"ch": np.array([str(c) for c in ch]), "t": np.asarray(t, float),
                                 "chart": np.array(chart), "info": np.array(json.dumps(info))})
     else:
-        ch, t = apart.call("chords.read", ton)
+        ch, t = apart.call("chords.read", ton, downs)
         _save_heard(ton, name, {"ch": np.array([str(c) for c in ch]), "t": np.asarray(t, float)})
     _CHORD_CACHE.clear()
     _CHORD_CACHE[key] = (list(ch), np.asarray(t, float))
@@ -3193,9 +3202,8 @@ def _chord_frames(ton, song=None):
 
 
 def _kept_reading(ton, song=None):
-    """The older chord reading (Essentia reader, chords3) of a song Andy set, answered or checked: a new chord model
-    never re-reads his songs (Andy 08:58 UTC Dec 22). None when the song isn't his or has no older reading."""
-    import numpy as np
+    """The older chord reading of a song Andy set, answered or checked: a new way of reading chords never re-reads
+    his songs (Andy 08:58 UTC Dec 22). None when the song isn't his or has no older reading."""
     try:
         s = song if song is not None else _song_of_ton(ton)
         if s is None:
@@ -3205,7 +3213,13 @@ def _kept_reading(ton, song=None):
             return None
     except Exception:  # noqa: BLE001
         return None
-    for name in ("chords3c", "chords3"):
+    return _older_reading(ton)
+
+
+def _older_reading(ton):
+    """The newest saved chord reading made an older way (chords4 = lv-chordia's own decoder, chords3 = Essentia)."""
+    import numpy as np
+    for name in ("chords4c", "chords4", "chords3c", "chords3"):
         seen = _saved(ton, name)
         if seen is not None and "ch" in seen:
             return [str(c) for c in seen["ch"]], np.asarray(seen["t"], float)
@@ -3301,20 +3315,25 @@ def part_times(song: Path) -> list | None:
 _PART_GUESS: dict = {}  # rel -> (what the guess was worked out from, parts): Scan's parts guess, not saved
 
 
-def song_parts(rel: str, again: bool = False, save: bool = False) -> dict:
+def song_parts(rel: str, again: bool = False, save: bool = False, markers: list | None = None) -> dict:
     """The song's parts (Andy 18:23-18:58): his own when he set them, else the app's guess
     ([{b: beats from the 1.1.1, name}]).
     Andy 21:45 Dec 19 "ask me first before the app changes anything": just opening or showing a song never saves the
     guess; it is kept in memory and only saved (marks "parts" + the app's guess for scoring) when save=True: he asked
-    for a new guess, or he Set the song. Saving the song with his own parts saves those as usual."""
+    for a new guess, or he Set the song. Saving the song with his own parts saves those as usual.
+    markers: the page's straight grid on a song with no saved warp (Scan writes none): its parts are shown on that grid
+    and never saved from it."""
     s = rel_to_path(rel)
+    markers = None if save or again else markers
     m = mark_of(s)
-    if not m.get("parts_by_andy") and not (m.get("parts_kept") and m.get("parts") and not again):
+    # a Set song keeps the parts it was set with: a later change to Scan's rules must not change it
+    kept = m.get("parts") and (m.get("parts_kept") or m.get("confirmed"))
+    if not m.get("parts_by_andy") and not (kept and not again):
         # Andy 2026-12-22: songs SongFormer was run on (his test songs first) take its parts, on his bars, until saved
         # parts exist (a Bar 1 move keeps Scan's parts on their audio: they are not snapped to the new bars again)
         import songformer as SF
         import stepset
-        sf = SF.parts_for(s, rel) if stepset.on("partsOn") else None  # Settings › Parts On/Off
+        sf = SF.parts_for(s, rel, markers=markers) if stepset.on("partsOn") else None  # Settings › Parts On/Off
         if sf is not None:
             if save or again:
                 keep_part_guess(rel, sf, also_parts=True)
@@ -3395,7 +3414,8 @@ def _guess_parts(s: Path, m: dict) -> list:
     import sources as SRC
     for p in out:  # what found it, for the hover (Andy 05:24 Dec 18)
         p["src"] = SRC.part_src(p["b"])
-    return out
+    import parttypes
+    return parttypes.join_verses(out)
 
 
 def cut_regions(song: Path) -> None:
