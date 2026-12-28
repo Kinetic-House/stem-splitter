@@ -5,6 +5,8 @@ Andy's rules (grill "Settle the rules for how Scan works", Dec 21; REPLACED by t
   beats that no kick or snare lands on, so a hats-only intro still gets a hit on each beat.
 - Neither (no drums playing): a Tonal hit, but only on a clear attack (a strum, a piano chord, a bass note that
   jumps out of what was ringing before), never the soft swells of a held pad.
+- Songs with hardly any drums (few_drums; Andy Dec 28, Flawed Mangoes - Obsession): a ringing or distorted guitar has few
+  clear attacks, so the riff's low notes (low_notes) and the note nearest each empty beat (tonal_rule) are hits too.
 - What shows follows the stem he picked (one grey triangle): Full = the band's hits (the drum hits, Tonal's clear
   attacks where no drums play), Drums = the drum hits, Tonal = its clear attacks, Vocals = sung words.
   Snapping and Q always follow the band, never the singer.
@@ -24,6 +26,7 @@ VERSION = 6
 CLEAR_DB = 9.0     # a clear Tonal attack: this much louder just after the hit than just before it
 CLEAR_DB_DRUMLESS = 4.0  # Andy 19:19 UTC Dec 27 ("im not seeing any hit markers, use the tonal track"): with no drums
 # at all, strummed guitar and piano rarely jump 9 dB (33 hits in Visions' 4 min); at 4 dB about one every 1-2 beats
+LOW_DB = 6.0  # a low note starts: this much louder in the low band (low_notes)
 CLEAR_FLOOR = 30.0  # ... and no more than this far under the stem's loud level (not a quiet ghost note)
 DRUMLESS = (2.0, 3)  # drums are quiet where fewer than 3 drum hits fall within 2 s either side (warpmap.fill_quiet)
 
@@ -135,6 +138,54 @@ def clear_attacks(song: Path, hits=None, rise: float = CLEAR_DB, floor: float = 
     return out
 
 
+def few_drums(drm: list, beats) -> bool:
+    """No drums, or so few hits (under one in 4 beats) that the band is what keeps time."""
+    return len(drm) < max(1, len(beats)) / 4
+
+
+def low_notes(song: Path, rise: float = LOW_DB, hits=None) -> list:
+    """The Tonal stem's low notes (engine.LOW_TONAL, 40-300 Hz: the bass of a guitar riff or piano part) that start
+    clearly: judged in the low band alone, where the notes ringing above can't hide them. The 80 ms after the start is at
+    least `rise` dB louder than the 60 ms before it, and within CLEAR_FLOOR of the low band's loud level."""
+    f = E.stem_path(song, "ton")
+    if not f or "Silent stems" in str(f.parent):
+        return []
+    hits = sorted(E.stem_hits(song, "ton", band=E.LOW_TONAL) or []) if hits is None else sorted(hits)
+    if not hits:
+        return []
+    import soundfile as sf
+    from math import gcd
+    from scipy.signal import butter, resample_poly, sosfilt
+    x, sr = sf.read(str(f), dtype="float32", always_2d=True)
+    r = 2000
+    g = gcd(r, sr)
+    x = resample_poly(x.mean(1), r // g, sr // g)
+    x = sosfilt(butter(4, E.LOW_TONAL[:2], "bandpass", fs=r, output="sos"), x)
+    w = r // 100
+    n = len(x) // w
+    if n < 10:
+        return []
+    p = np.convolve((x[:n * w].reshape(n, w) ** 2).mean(1), np.ones(3) / 3, "same")  # 30 ms: over two waves of the lowest E
+    db = 10 * np.log10(p + 1e-12)
+    loud = float(np.percentile(db, 95))
+    out = []
+    for t in hits:
+        i = int(t * 100)
+        before, after = db[max(0, i - 7):max(0, i - 1)], db[i:i + 9]
+        if not len(after):
+            continue
+        a, b = float(after.max()), float(np.median(before)) if len(before) else -120.0
+        if a - b >= rise and a >= loud - CLEAR_FLOOR:
+            out.append(float(t))
+    return out
+
+
+def join(main: list, more: list, apart: float = 0.05) -> list:
+    """main plus the hits of `more` that aren't the same sound as one of main (within `apart` s)."""
+    main = sorted(main)
+    return sorted(main + [t for t in more if bisect.bisect_right(main, t + apart) == bisect.bisect_left(main, t - apart)])
+
+
 def tonal_rule(clear: list, raw: list, beats, win: float = 0.06, half: bool = False) -> list:
     """Tonal's clear attacks, plus the note nearest each beat that no clear attack lands on (within `win` s): on a
     ringing or distorted guitar hardly any note is clearly louder than the one before it (Andy 07:22 UTC Dec 28,
@@ -184,15 +235,18 @@ def song_hits(song: Path, beats=None, downs=None) -> dict:
     import stepset
     hats, tonal = stepset.on("hitsHats"), stepset.on("hitsTonal")
 
+    kinds = drum_kinds(song)
+    if kinds and not hats:  # Settings › Hits › "Hats fill the gaps" Off: kick and snare only
+        kinds = {**kinds, "other": []}
+    drm = drum_rule(kinds, _bar_len(beats), beats)
+    few = few_drums(drm, beats)
+
     def make():
         import soundfile as sf
         dur = sf.info(str(song)).duration
-        bar = _bar_len(beats)
-        kinds = drum_kinds(song)
-        if kinds and not hats:  # Settings › Hits › "Hats fill the gaps" Off: kick and snare only
-            kinds = {**kinds, "other": []}
-        drm = drum_rule(kinds, bar, beats)
-        ton_whole = clear_attacks(song, rise=CLEAR_DB if drm else CLEAR_DB_DRUMLESS)
+        ton_whole = clear_attacks(song, rise=CLEAR_DB_DRUMLESS if few else CLEAR_DB)
+        if few:
+            ton_whole = tonal_rule(join(ton_whole, low_notes(song)), E.stem_hits(song, "ton") or [], beats)
         quiet = drumless_spans(drm, dur) if drm else [(0.0, dur)]
         ton_quiet = [t for t in ton_whole if any(a <= t < z for a, z in quiet)] if tonal else []  # "No drums: Tonal attacks"
         try:
@@ -202,7 +256,7 @@ def song_hits(song: Path, beats=None, downs=None) -> dict:
         return {"ful": sorted(drm + ton_quiet), "drm": drm, "ton": ton_whole, "vox": vox,
                 "drumless": [[round(a, 2), round(z, 2)] for a, z in quiet]}
     key = hashlib.sha1(json.dumps([round(beats[0], 3) if beats else 0, len(beats), len(downs)]).encode()).hexdigest()[:8]
-    return _cache(song, f"songhits2-{key}" + ("" if hats and tonal else f"-{int(hats)}{int(tonal)}"), make)
+    return _cache(song, f"songhits{3 if few else 2}-{key}" + ("" if hats and tonal else f"-{int(hats)}{int(tonal)}"), make)
 
 
 def band_hits(song: Path, beats=None, downs=None) -> list:

@@ -815,6 +815,9 @@ function hitList() { const I = S.info; if (!I) return []; const gh = typeof grid
     const near = (t) => { let lo = 0, hi = dh.length; while (lo < hi) { const m = (lo + hi) >> 1; if (dh[m] < t) lo = m + 1; else hi = m; } return (lo < dh.length && dh[lo] - t < w) || (lo > 0 && t - dh[lo - 1] < w); };
     l = dh.concat(bt.filter((t) => !near(t))).sort((a, b) => a - b); }
   I._hl = { b: I.beats, d: src, l }; return l; }
+// With hardly any drums the band's hits are few and far apart, so they show from the bars view on (Andy 07:26 Dec 28), not
+// only once zoomed in to beats (hits.py few_drums)
+function hitsFar(W) { const I = S.info, st = rulerStep(W), bl = barLen(); return st < bl || (st === bl && !!(I && I.hits && I.beats) && (I.hits.drm || []).length < I.beats.length / 4); }
 // hover marker: over the warp marker strip (as in Live), the nearest transient within a few pixels shows a ghost marker
 function onWaveHover(e) {
   const cv = $('#cv'), r = cv.getBoundingClientRect(), y = e.clientY - r.top, x = e.clientX - r.left; let g = null;
@@ -1253,7 +1256,7 @@ function draw() {
     { const bs = Math.max(gridNow(), S.span / W * 3); for (const b of S.plain ? [] : gridSteps(S.p0, S.p0 + S.span, bs)) { const x = Math.round(beatToX(b, W)) + .5; g.strokeStyle = onOne(b) ? 'rgba(0,0,0,.35)' : 'rgba(0,0,0,.15)'; g.beginPath(); g.moveTo(x, 0); g.lineTo(x, WARP_LANE); g.stroke(); } }
     if (typeof handStretches === 'function') for (const st of handStretches()) { const x0 = beatToX(st.b0, W), x1 = beatToX(st.b1, W); if (x1 < 0 || x0 > W) continue;  // Andy 07:43 Dec 21: a short/long bar's stretched last beat
       g.fillStyle = 'rgba(243,177,102,.45)'; g.fillRect(x0, 0, x1 - x0, WARP_LANE); if (x1 - x0 > 46) { g.fillStyle = '#1b1b1b'; g.font = '10px ' + (getComputedStyle(document.body).fontFamily || 'sans-serif'); g.fillText(st.kind, x0 + 4, 11); } }
-    g.fillStyle = '#7a7a7a'; { const tri = rulerStep(W) < barLen();  /* Live: small down-triangles once zoomed in to beats, tiny ticks further out */ const flagX = (S.warp || []).filter((m, k) => markLabel(k)).map((m) => beatToX(m[0], W)); if (tri) for (const t of hitShown()) { const x = beatToX(beatAt(t), W);  /* Andy 03:42 Dec 17: hit marks only when zoomed in to beats */ if (x < 0 || x > W || flagX.some((f) => Math.abs(f - x) < 4)) continue;  /* no hit tick under a flag (Andy 07:26 Dec 16) */ if (tri) { g.beginPath(); g.moveTo(x - 3, 13); g.lineTo(x + 3, 13); g.lineTo(x, 16.5); g.closePath(); g.fill(); }  /* Live 13: small grey down-triangle at the foot of the strip */ else g.fillRect(Math.round(x), 14, 2, 3); } }
+    g.fillStyle = '#7a7a7a'; { const tri = hitsFar(W);  /* Live: small down-triangles once zoomed in to beats, tiny ticks further out */ const flagX = (S.warp || []).filter((m, k) => markLabel(k)).map((m) => beatToX(m[0], W)); if (tri) for (const t of hitShown()) { const x = beatToX(beatAt(t), W);  /* Andy 03:42 Dec 17: hit marks only when zoomed in to beats */ if (x < 0 || x > W || flagX.some((f) => Math.abs(f - x) < 4)) continue;  /* no hit tick under a flag (Andy 07:26 Dec 16) */ if (tri) { g.beginPath(); g.moveTo(x - 3, 13); g.lineTo(x + 3, 13); g.lineTo(x, 16.5); g.closePath(); g.fill(); }  /* Live 13: small grey down-triangle at the foot of the strip */ else g.fillRect(Math.round(x), 14, 2, 3); } }
     /* Andy 08:06 Dec 16: parts have NO lines in the waveform (or warp strip / bar numbers), just their colour wash */
     // play point and playhead go under the tabs and never above a tab's top edge (Andy 2026-12-11)
     // Andy 2026-12-16 06:53 (Live's look): the play-from line is a thin solid white line through the waves only (not the warp strip);

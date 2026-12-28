@@ -328,11 +328,11 @@ def test_drumless_songs_show_softer_tonal_attacks(monkeypatch, tmp_path):
     monkeypatch.setattr(H, "drum_kinds", lambda s: None)
     monkeypatch.setattr(H, "clear_attacks", lambda s, rise=H.CLEAR_DB: seen.append(rise) or [1.0, 2.0])
     monkeypatch.setattr(H, "_cache", lambda s, what, make: make())
-    monkeypatch.setattr(E, "stem_hits", lambda s, t: [])
+    monkeypatch.setattr(E, "stem_hits", lambda s, t, band=None: [])
     out = H.song_hits(f, beats=list(np.arange(0, 8, 0.5)), downs=[0.0, 2.0])
     assert seen == [H.CLEAR_DB_DRUMLESS] and out["ful"] == [1.0, 2.0] and out["ton"] == [1.0, 2.0]
     seen.clear()
-    monkeypatch.setattr(H, "drum_rule", lambda *a, **k: [0.5, 1.5])  # a song with drums keeps the 9 dB rule
+    monkeypatch.setattr(H, "drum_rule", lambda *a, **k: list(np.arange(0, 8, 0.5)))  # a song with drums keeps the 9 dB rule
     H.song_hits(f, beats=list(np.arange(0, 8, 0.5)), downs=[0.0, 2.0])
     assert seen == [H.CLEAR_DB]
 
@@ -351,3 +351,46 @@ def test_alt_grids(tmp_path, monkeypatch):
     assert list(g) == ["plpdp"]  # too few beats: left out
     assert g["plpdp"]["name"] == "PLPDP" and g["plpdp"]["bpm"] == 100.0 and g["plpdp"]["bar1"] == 0.9
     assert E.alt_grids(Path("x"), "other.flac") == {}
+
+
+def test_low_notes_under_a_ringing_guitar(tmp_path, monkeypatch):
+    # Andy 07:26 UTC Dec 28 (Obsession): "the lowest notes of the guitar part arent hits when theyre clearly the bass of the riff"
+    import soundfile as sf
+    sr = 22050
+    t = np.arange(sr * 6) / sr
+    x = 0.4 * np.sin(2 * np.pi * 660 * t) + 0.3 * np.sin(2 * np.pi * 990 * t)  # high notes that never stop ringing
+    for at in (1.0, 2.0, 3.0, 4.0):
+        n = np.arange(int(0.6 * sr)) / sr
+        i = int(at * sr)
+        x[i:i + len(n)] += 0.12 * np.sin(2 * np.pi * 82.4 * n) * np.exp(-4 * n)  # the low E
+    f = tmp_path / "x (ton).flac"
+    sf.write(str(f), (x * 0.8).astype(np.float32), sr)
+    monkeypatch.setattr(E, "stem_path", lambda s, k: f if k == "ton" else None)
+    at = [1.0, 2.0, 3.0, 4.0]
+    assert H.clear_attacks(Path("x"), hits=at, rise=H.CLEAR_DB_DRUMLESS) == []
+    assert H.low_notes(Path("x"), hits=[*at, 4.8]) == at
+
+
+def test_a_beat_with_no_clear_attack_takes_its_nearest_note():
+    assert H.tonal_rule([1.0], [0.52, 1.01, 1.6, 2.03, 2.3], [0.5, 1.0, 1.5, 2.0]) == [0.52, 1.0, 2.03]
+    assert H.join([1.0, 2.0], [1.03, 1.5]) == [1.0, 1.5, 2.0]
+    assert H.few_drums([], [1, 2]) and H.few_drums([1.0], range(8)) and not H.few_drums([1.0, 2.0], range(8))
+
+
+def test_song_hits_adds_notes_only_without_drums(monkeypatch, tmp_path):
+    import soundfile as sf
+    f = tmp_path / "s.flac"
+    sf.write(str(f), np.zeros(22050 * 8, np.float32), 22050)
+    names = []
+    monkeypatch.setattr(H, "drum_kinds", lambda s: None)
+    monkeypatch.setattr(H, "clear_attacks", lambda s, rise=H.CLEAR_DB: [1.0])
+    monkeypatch.setattr(H, "low_notes", lambda s: [1.25])
+    monkeypatch.setattr(H, "_cache", lambda s, what, make: names.append(what) or make())
+    monkeypatch.setattr(E, "stem_hits", lambda s, t, band=None: [0.51, 1.0, 1.7] if t == "ton" else [])
+    b = list(np.arange(0, 8, 0.5))
+    assert H.song_hits(f, beats=b, downs=[0.0, 2.0])["ful"] == [0.51, 1.0, 1.25]
+    drums = [x + 0.01 for x in b]
+    monkeypatch.setattr(H, "drum_rule", lambda *a, **k: drums)
+    out = H.song_hits(f, beats=b, downs=[0.0, 2.0])
+    assert out["ful"] == drums and out["ton"] == [1.0]
+    assert names[0].startswith("songhits3-") and names[1].startswith("songhits2-")  # songs with drums keep their saved hits
