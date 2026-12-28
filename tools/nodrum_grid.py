@@ -95,6 +95,7 @@ def ways(r: dict) -> dict:
     ful, ton, raw = r["ful"], r["ton"], r["raw"]
     out = {"straight": np.array([[0.0, r["bar1"]]]),
            "today": np.array(scanwarp.markers(b, {"ful": ful, "drm": r["drm"]}, r["bar1"], r["dur"], r["bpm"], loose=r["loose"])),
+           "today + steady": np.array(scanwarp.markers(b, {"ful": ful, "drm": r["drm"]}, r["bar1"], r["dur"], r["bpm"], loose=r["loose"], notes=raw)),
            "heard, each beat": p, "heard, each 2": every(p, 2), "heard, each bar": every(p, 4),
            "heard, smooth 2": smooth(p, 2), "heard, smooth 4": smooth(p, 4), "heard, lean": lean(p, raw),
            "snap 40 ful": snap(p, ful, 0.04), "snap 40 raw": snap(p, raw, 0.04), "snap 70 raw": snap(p, raw, 0.07),
@@ -218,7 +219,7 @@ def main():
         mk = ways(r)
         w = {k: judge(v, r) for k, v in mk.items()}
         print(f"\n{Path(r['rel']).name[:46]}: {r['bpm']:.1f} BPM{', loose' if r['loose'] else ''}  {his_on_notes(r)}")
-        for k in ("straight", "today", "heard, each beat", "follow raw"):
+        for k in ("straight", "today", "today + steady", "heard, each beat", "follow raw"):
             print(f"   {k:<18}" + "  ".join(f"{n} {x:.2f}" if n != "med" else f"med {x:.0f} ms" for n, x in w[k].items()))
         st, on = steady.fit(r["raw"], r["bar1"], 60 / float(np.median(np.diff(at_his_level(r["beats"], r["bpm"]))))), ones(r, mk["today"])
         print(f"   one steady tempo: {st and {k: round(v, 3) for k, v in st.items()}}   1s on one beat: {on if on is None else round(on, 2)}"

@@ -17,6 +17,7 @@ import bisect
 import math
 
 import pickup
+import steady
 import warpmap
 
 THIN_MS, LONE_MS, THIN_AVG, PHRASE = 5.0, 15.0, 8, 16  # hand.js THIN_MS, LONE_MS, THIN_AVG, PHRASE_BEATS
@@ -160,8 +161,12 @@ def _thin(pts: list) -> list:
 
 
 def markers(beats, hits: dict, bar1: float, dur: float, bpm: float | None = None, fills=(), loose: bool = False,
-            drm_all=None) -> list:
+            drm_all=None, notes=None) -> list:
     """The song's warp as Scan would set it, in beats from Bar 1; [] when there is no beat to go by.
+
+    notes: every note start of the Tonal stem, given only for a song with hardly any drums. When they show it was played to
+    one steady tempo (steady.py), the warp is that exact tempo with no markers but the two ends: the beat listener slips on
+    such songs (Obsession, Ready for Love) and the notes don't.
 
     beats: Scan's beats (s). hits: hits.song_hits ({"ful", "drm", "ton", "vox"}). fills: [(start, end)] in seconds,
     left as the drummer played them. loose: engine.loose_song (a drumless song that wanders: a marker every bar)."""
@@ -170,6 +175,10 @@ def markers(beats, hits: dict, bar1: float, dur: float, bpm: float | None = None
     bpm = bpm or tempo(b, one)
     if not bpm or not 0 <= one < dur:
         return []
+    f = steady.fit(notes, one, float(bpm)) if notes else None
+    if steady.sure(f):
+        beat = 60 / f["bpm"]
+        return [[round(-one / beat, 4), 0.0]] * (one > 0.05) + [[0.0, one], [round((dur - one) / beat, 4), round(dur, 4)]]
     main = 60 / float(bpm)
     add = _count(b, sorted(map(float, hits.get("ful") or [])), one, main, [(float(a), float(z)) for a, z in fills if z > a])
     if loose:

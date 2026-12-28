@@ -36,7 +36,7 @@ def saved_notes(song: Path) -> list | None:
 
 def main():
     skipped = 0
-    print("song | his off a line, median/max ms | notes on the grid (chance) | drift ms | tempo fit/his | straight like his | markers like his")
+    print("song | his off a line, median/max ms | notes on the grid (chance) | drift ms | tempo fit/his | straight like his | markers like his | called steady")
     for r in map(TB.fenced, W.load(sys.argv[1])["rows"]):
         ht, st = TB.his_tempo(r), TB.tempo_of(r["beats"])
         if r.get("his_drop") is None or not ht or not st or not H.few_drums(drums_of(r), r["beats"]) \
@@ -54,7 +54,7 @@ def main():
         a = W.judge(r, [[0.0, f["start"]], [(r["dur"] - f["start"]) * f["bpm"] / 60, r["dur"]]])
         m = W.judge(r, W.warp(r, r["his_drop"], ht))
         print(f"{r['rel'].rsplit('/', 1)[-1][:46]:<46} | {np.median(off):4.0f}/{off.max():<5.0f} | {f['near']:.2f} ({f['chance']:.2f}) | {f['drift'] * 1000:3.0f}"
-              f" | {f['bpm']:.2f}/{ht:.2f} | {'yes' if a['ok'] else 'no ':<3} {a['near']:.2f} | {'yes' if m and m['ok'] else 'no'}")
+              f" | {f['bpm']:.2f}/{ht:.2f} | {'yes' if a['ok'] else 'no ':<3} {a['near']:.2f} | {'yes' if m and m['ok'] else 'no ':<3} | {'STEADY' if steady.sure(f) else ''}")
     print(f"{skipped} skipped (no saved notes, or too few)")
 
 
