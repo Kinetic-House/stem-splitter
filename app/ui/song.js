@@ -236,11 +236,20 @@ async function openSong(rel, keepView, force, plain) {
 function loadParts(rel, info, warp) {
   api('/api/song/parts', { rel, markers: warp }).then((r) => { if (S.song !== rel || S.info !== info || S.version) return; info.mark = Object.assign(info.mark || {}, { parts: r.parts }); S.partsFor = rel; draw(); if (typeof rlPartsArrived === 'function') rlPartsArrived(rel); }).catch(() => { S.partsFor = rel; });
 }
+// Seconds per beat over the whole song. Scan's beats sit on 20 ms steps, so the middle gap alone can only be one of a few
+// tempos (The Beginning opened at 157.9, Andy set 156: 5 beats off by the end). A song played to one tempo gets that exact
+// tempo (hand.js steadyTempo); any other the average of its ordinary gaps (within 8% of the middle one: no missed beats).
+function beatLen(beats) {
+  const b = beats.slice().sort((p, q) => p - q), d = b.slice(1).map((t, i) => t - b[i]), mid = d.slice().sort((p, q) => p - q)[d.length >> 1];
+  if (!(mid > 0)) return 0;
+  const st = typeof steadyTempo === 'function' ? steadyTempo(b) : null; if (st) return 60 / st;
+  const near = d.filter((x) => Math.abs(x / mid - 1) <= 0.08); return near.reduce((a, x) => a + x, 0) / near.length;
+}
 // Andy's Scan rules (Dec 21): Scan writes no warp, so a song it only listened to opens with a straight grid at the tempo
 // it heard, Bar 1 on its guess (two markers: Bar 1 and the last beat). Nothing is saved until he changes something.
 function startWarp(info) {
   const b = (info && info.beats) || []; if (b.length < 4) return null;
-  const d = b.slice(1).map((t, i) => t - b[i]).sort((p, q) => p - q), spb = d[d.length >> 1]; if (!(spb > 0)) return null;
+  const spb = beatLen(b); if (!(spb > 0)) return null;
   const t1 = info.suggested && info.suggested.t != null ? +info.suggested.t : ((info.downs || [])[0] ?? b[0]);
   const n = Math.max(4, Math.round((b[b.length - 1] - t1) / spb)); return [[0, +t1.toFixed(4)], [n, +(t1 + n * spb).toFixed(4)]];
 }
