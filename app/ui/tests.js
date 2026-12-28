@@ -19,7 +19,7 @@ function testsLoad(force, quiet) {
 }
 function testRun(id) { const T = S.tests; if (!T) return null; const k = id == null ? T.current : id; return (T.runs || []).find((r) => r.id === k) || null; }
 // the open run's songs that still need him: Learn puts these first, the library marks them with a lightbulb
-function testTodo() { const r = testRun(); if (!r) return new Set(); const d = new Set(r.done); return new Set(r.rels.filter((x) => !d.has(x) && !isFinished(x))); }
+function testTodo() { const r = testRun(); if (!r) return new Set(); const d = new Set(r.done); return new Set(r.rels.filter((x) => !d.has(x) && (r.kind === 'review' || !isFinished(x)))); }
 function inTestRun(rel) { if (!S.testTodoKey || S.testTodoKey !== S.testsAt) { S.testTodoKey = S.testsAt; S.testTodoSet = testTodo(); } return S.testTodoSet.has(rel); }
 // Andy 17:19 Dec 16: "just show the songs that are in test in test panel, when in test dont show songs in the library":
 // replaced Andy 02:47 Dec 17 ("make the test songs show in the library"): with Tests open the library lists the run's songs (libShown in tray.js)
@@ -40,7 +40,13 @@ const DONE_BAR1 = 7;  // the Bar 1 step's tick in a song's Check record (S.train
 // Beats and Bar 1 already, so Check doesn't reopen it for Drums (Jimmy Lewis, 16:44 Dec 18)
 // Andy 2026-12-22: a Parts test (kind "parts") asks only Parts; a song is done once its parts were walked
 function testPartsRun() { const r = testsShownRun(); return r && r.kind === 'parts' ? r : null; }
+// Andy 00:17 UTC Dec 28: a review round (kind "review") walks songs he already set or checked, showing HIS answers. Nothing
+// is done over by Scan, Enter with no change writes nothing on the song; done = he pressed Enter on it in this round
+function reviewRun(rel) { const r = S.checkMine ? null : testsShownRun(); return r && r.kind === 'review' && r.rels.includes(rel) ? r : null; }
+const RV_BUSY = new Set();
+const reviewing = () => (S.song && S.panel === 'tests' && S.tab === 'learn' ? reviewRun(S.song) : null);
 function testDone(r) { const T = (S.train && S.train.songs) || {};
+  { const rv = reviewRun(r); if (rv) return rv.done.includes(r) || RV_BUSY.has(r); }  // RV_BUSY: Enter pressed, still saving
   { const pr = testPartsRun(); if (pr && pr.rels.includes(r)) return !!((T[r] || {}).done || [])[2] || pr.done.includes(r); }
   if (!(typeof WARP_FIRST !== 'undefined' && WARP_FIRST)) return false;
   return !!((T[r] || {}).done || [])[DONE_BAR1] || !!(libItem(r) || {}).locked; }  // libItem: one lookup (the list search ran once per song, 0.3 s per list redraw on 4,700 songs, Dec 27)
@@ -83,7 +89,7 @@ function testsHtml() {
     return `<button class="tsrow" data-step="${k}" aria-label="${l}: Scan right on ${v[0]} of ${v[1]} songs you checked. See how Scan finds it"><span>${l}</span><span class="tsb"><i class="${c}" style="width:${p}%"></i></span><b class="${c}">${p}%</b></button>`; }).join('');
   const then = mine ? `<div class="tthen">${tLeft ? 'Then ' : ''}${hlNumL(mine)} of your songs to check</div>` : '';
   // Andy 00:51 UTC Dec 27: a second add, only songs where Scan hears an Intro (more than 4 beats before its Bar 1)
-  const add = S.testsMaking ? `<div class="tadd mut">Adding ${T.size} ${S.testsMaking === 'intro' ? 'intro ' : ''}songs…</div>`
+  const add = run.kind === 'review' ? '' : S.testsMaking ? `<div class="tadd mut">Adding ${T.size} ${S.testsMaking === 'intro' ? 'intro ' : ''}songs…</div>`
     : `<button class="tadd" data-tnext>+ Add ${T.size} more songs</button><button class="tadd" data-tnext="intro" title="Songs where Scan hears more than 4 beats of music before its Bar 1">+ Add ${T.size} intro songs</button>`;
   return `<div class="rpbody tnew"><div class="tlab" style="margin-top:0">Lab</div><div class="tsub">${name}</div>
     <div class="tbig"><b>${run.done.length} of ${run.rels.length}</b><span class="of">checked</span></div>

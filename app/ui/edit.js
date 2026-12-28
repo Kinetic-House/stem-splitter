@@ -88,7 +88,7 @@ async function setSong(force) {  // the orange tag / Enter: save the edits and m
 addEventListener('click', (e) => { if (!e.target.closest('#lockbtn')) return; if (S.version) return useVersion(false); const b = $('#lockbtn'); if (b.classList.contains('chg')) setSong(); else if (b.classList.contains('off') && S.song && !(typeof railsOn === 'function' && railsOn())) setSong(true); });
 addEventListener('contextmenu', (e) => { if (!e.target.closest || !e.target.closest('#lockbtn')) return; e.preventDefault(); e.stopPropagation(); const c = $('#chglist'); if (c && $('#lockbtn').classList.contains('chg')) c.classList.toggle('open'); }, true);
 addEventListener('keydown', (e) => {  // Enter on a Set song with edits = Set song (not Confirm & next)
-  if (e.key !== 'Enter' || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey || !S.song || !isSet() || !(S.dirty || S.tf) || S.leave || $('.waveask:not(#leaveask)') || e.target.matches('input,select,textarea')) return;
+  if (e.key !== 'Enter' || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey || !S.song || !isSet() || reviewing() || !(S.dirty || S.tf) || S.leave || $('.waveask:not(#leaveask)') || e.target.matches('input,select,textarea')) return;
   e.preventDefault(); e.stopImmediatePropagation(); setSong(); }, true);
 async function saveSong(silent, auto, noReload, draft) {  // draft: a Learn step's save (Andy 07:44 Dec 15): kept on the song, not confirmed, not locked, not scored  // returns true when saved (noReload: Confirm opens the next song, so don't reload this one)
   if (!S.song || S.plain) return false;  // plain playback (Downloads) saves nothing

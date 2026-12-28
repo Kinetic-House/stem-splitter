@@ -266,15 +266,20 @@ def file_now(paths=None, genres: dict | None = None) -> dict:
         paths = [p for p in paths if not (d["skipped"].get(str(p), {}).get("mtime") == _mt(p))]
     filed, rows = [], []
     online = os.environ.get("STEMAPP_FILING_OFFLINE") != "1"
+    import cuts
     import lossless
     import stepset  # Settings › Lossless check On/Off, and its rule (stepset.TABLE)
     for p in paths:
         p = Path(p)
+        # Andy Dec 27: live versions and alternate cuts are spotted BEFORE the file check. Only marked: the song files as usual
+        cut = cuts.check(p, online) if p.exists() and stepset.on("cutCheck") else None
         if p.exists() and not os.environ.get("STEMAPP_NO_LOSSLESS") and stepset.on("losslessCheck"):
             lc = lossless.check(p)
             # Settings › Lossless check › "Wall and flicker must agree" Off: a wall alone is enough
             if not lc["ok"] or (not stepset.on("lossBoth") and lc.get("cutoff")):  # a FLAC made from an MP3: its top end cut off like a wall AND flickering under it
-                to_problems(p, "not lossless")
+                to = to_problems(p, "not lossless")
+                if cut and to:  # the mark shows on the Problem row too: he may want another version, not another copy
+                    cuts.keep(to, cut)
                 rows.append({"old": str(p), "new": None, "skipped": "not lossless", "step": "skipped", "cutoff": lc["cutoff"]})
                 continue
         else:
@@ -293,6 +298,8 @@ def file_now(paths=None, genres: dict | None = None) -> dict:
                                    "undo": r.get("undo")}
                 if lc.get("maybe"):  # a wall alone: kept, with a small mark in the Quality column (Andy 22:47 Dec 23)
                     d["songs"][rel]["maybe_mp3"] = lc.get("cutoff")
+                if cut:
+                    cuts.keep(Path(row["new"]), cut)
                 d["skipped"].pop(row["old"], None)
                 if _wants_scan(row):
                     d["pending"] = sorted(set(d["pending"]) | {rel})
@@ -465,6 +472,8 @@ def _row(kind: str, status: str, name: str, where: str, **kw) -> dict:
         if kw.pop("maybe_mp3", None):  # a wall but no flicker: kept, marked
             kw["quality"] += " · maybe MP3"
         kw.setdefault("mtime", _mt(p))
+        import cuts
+        kw.setdefault("cut", cuts.mark(p))
     if kw.get("path") and str(where).startswith("Soulseek › "):
         kw.setdefault("from", where.split(" › ", 1)[1])
     artist, title = _split_name(name, kw.pop("folder", ""))

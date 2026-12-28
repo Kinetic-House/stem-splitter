@@ -244,12 +244,21 @@ function slTagsHtml(d, rel) { const x = typeof trayOf === 'function' && rel ? tr
 // the ▶ button: always there; lit on the row under the mouse; a pause sign on the song that's playing (Andy 02:16 Dec 24)
 const slPlayHtml = (rel, title) => rel ? `<button class="pvplay" data-pvplay="${esc(rel)}" aria-label="Play ${esc(title || '')}" title="Play from Bar 1\nClick again, Space or Esc: stop">${ic('play', 10)}${ic('pause', 10)}</button>` : '';
 // audit pick 2 (Dec 25): a name too long for the column ends in "…" and the hover box gives it in full
-const slSongHtml = (title, artist, tip) => `<span class="c-song" title="${esc(tip || [title, artist].filter(Boolean).join(' · '))}"><b>${esc(title || '')}</b>${artist ? `<span class="sart"> · ${esc(artist)}</span>` : ''}</span>`;
+// Live / Alt cut (Andy Dec 27, app/cuts.py): a small tag right after the song's name; "?" = a guess from its length or a crowd
+const cutHtml = (c) => c && c.label ? ` <span class="tg cut" title="${esc(`${c.sure ? '' : 'Maybe '}${c.kind === 'live' ? 'live version' : 'alternate cut'}\n${c.why}`.replace(/^./, (x) => x.toUpperCase()))}">${esc(c.label)}${c.sure ? '' : '?'}</span>` : '';
+// right-click a song: say what it is; his answer wins over the app's and stays with the file
+function cutMenu(rel) { const rels = S.ticked && S.ticked.has(rel) ? [...S.ticked] : [rel], c = (libItem(rel) || {}).cut, now = c ? c.kind : null, tk = (on) => on ? '✓ ' : '&nbsp;&nbsp;&nbsp;';
+  return [[rels.length > 1 ? `These ${rels.length} songs are a…` : 'This song is a…', null], ...[[null, 'Studio version'], ['live', 'Live version'], ['alt', 'Alternate cut']].map(([k, t]) => [tk(rels.length === 1 && k === now && (!c || c.sure)) + t, () => cutSet(rels, k)]), null]; }
+async function cutSet(rels, kind) { const items = rels.map(libItem).filter(Boolean), before = items.map((d) => d.cut), put = (d, c) => { d.cut = c; if (typeof SR_ENT !== 'undefined') SR_ENT.delete(d); };
+  const show = () => { S.srVocab = null; S.trayKey = null; renderTray(); };
+  return optimistic('cut:' + rels.join('|'), 'What the song is', () => { items.forEach((d) => put(d, kind ? { kind, sure: true, why: 'You marked it', label: kind === 'live' ? 'Live' : 'Alt cut', by: 'andy' } : null)); show(); },
+    async () => { for (const rel of rels) await api0('/api/song/cut', { rel, kind }); return {}; }, () => { items.forEach((d, i) => put(d, before[i])); show(); }); }
+const slSongHtml = (title, artist, tip, cut) => `<span class="c-song" title="${esc(tip || [title, artist].filter(Boolean).join(' · '))}"><b>${esc(title || '')}</b>${cutHtml(cut)}${artist ? `<span class="sart"> · ${esc(artist)}</span>` : ''}</span>`;
 // one whole row for Downloads and Exports (the Library builds its own in tray.js libRowHtml, same cells)
 function slRowHtml(o) {
   return `<div class="lrow ${o.cls || ''} ${o.rel && typeof pvNow === 'function' && pvNow() === o.rel ? 'pvrow' : ''} ${o.rel && slPicked(o.tab).has(o.rel) ? 'picked' : ''}" ${o.attrs || ''}${o.rel ? ` data-pvrow="${esc(o.rel)}"` : ''}><span class="pkmark" aria-hidden="true"></span>`
     + stCellHtml(o.tab, o.status, o.stTip, o.rel).replace('class="c-status ', `class="c-status ${o.stCls || ''} `)
-    + `<span class="pvc">${o.play ? slPlayHtml(o.rel, o.title) : ''}</span>${slSongHtml(o.title, o.artist, o.songTip)}${slTagsHtml(o.d, o.rel)}`
+    + `<span class="pvc">${o.play ? slPlayHtml(o.rel, o.title) : ''}</span>${slSongHtml(o.title, o.artist, o.songTip, o.cut || (o.d && o.d.cut))}${slTagsHtml(o.d, o.rel)}`
     + `<span class="c-spare"></span><span class="c-date"${o.dateTip ? ` title="${esc(o.dateTip)}"` : ''}>${esc(finderDate(o.mtime))}</span></div>`; }
 function slCount() { return S.panel === 'downloads' ? ((S.dl || {}).rows || []).length || null : S.panel === 'export' ? S.xCount ?? null : null; }
 // the Library row of a song (Downloads and Exports read their tags from it)

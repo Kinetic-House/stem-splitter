@@ -353,6 +353,12 @@ class H(BaseHTTPRequestHandler):
                     self._json(testruns.parts_run(body.get("runs"), body.get("rels"), body.get("name")))
                 except ValueError as e:
                     self._json({"error": str(e)}, 400)
+            elif u.path == "/api/tests/seen":  # a review round: he looked at this song (Dec 28)
+                import testruns
+                try:
+                    self._json(testruns.review_seen(body["run"], body["rel"]))
+                except ValueError as e:
+                    self._json({"error": str(e)}, 400)
             elif u.path == "/api/song/parts-keep":  # Scan's parts guess kept for the score when he walks the parts
                 self._json({"parts": E.keep_part_guess(body["rel"], body.get("parts"))})
             elif u.path == "/api/tests/next":  # the Tests tab: make the next test run
@@ -505,6 +511,9 @@ class H(BaseHTTPRequestHandler):
             elif u.path == "/api/song/unflag":
                 import flags
                 self._json({"andy_flags": flags.remove(body["rel"], int(body["i"]))})
+            elif u.path == "/api/song/cut":  # right-click > Live version / Alternate cut / Studio version (Andy Dec 27)
+                import cuts
+                self._json(cuts.pick(body["rel"], body.get("kind")))
             elif u.path == "/api/song/tags":  # the Tags pop-up in the waveform header (Andy's grill Dec 24)
                 import songtags
                 self._json(songtags.save(body["rel"], body["kind"], body.get("vals") or []))

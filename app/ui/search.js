@@ -13,7 +13,8 @@
 const fold = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 // one spelling for matching: no accents, apostrophes or dots; & = and; anything else that isn't a letter, digit or # is a gap
 const srNorm = (t) => fold(t).replace(/['\u2018\u2019`\u00b4.]/g, '').replace(/&/g, ' and ').replace(/[^a-z0-9#]+/g, ' ').trim();
-const SR_GROUPS = ['Genre', 'Era', 'Key', 'Tempo', 'Drums', 'Instrument', 'Vocals', 'Mood'];
+const SR_GROUPS = ['Genre', 'Era', 'Key', 'Tempo', 'Drums', 'Instrument', 'Vocals', 'Mood', 'Version'];
+const SR_CUT = { live: 'Live version', alt: 'Alternate cut' };  // "?" = a guess (app/cuts.py)
 const SR_NOTE = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 const SR_KEY_RX = /^[A-Ga-g][#b]?m?$/;
 const srTempoBox = (lo, hi) => (lo === hi ? String(lo) : `${lo}\u2013${hi}`);
@@ -34,14 +35,15 @@ function srGroupsOf(d, rel) { const x = typeof trayOf === 'function' && rel ? tr
   const add = (k, v) => { if (v == null || v === '') return; (g[k] = g[k] || []).push(String(v)); };
   if (rel) { add('Genre', typeof libGenre === 'function' ? libGenre(rel) : ''); add('Era', (typeof libEra === 'function' && libEra(rel)) || (d && d.era)); }
   if (d) { if (d.key) add('Key', d.key); add('Drums', d.drums); (d.inst || []).forEach((v) => add('Instrument', v)); (d.inst_all || []).forEach((v) => { if (!(g.Instrument || []).includes(v)) add('Instrument', v); });
-    String(d.vocals || '').split(/\s*,\s*/).forEach((v) => add('Vocals', v)); (d.mood || []).forEach((v) => add('Mood', v)); }
+    String(d.vocals || '').split(/\s*,\s*/).forEach((v) => add('Vocals', v)); (d.mood || []).forEach((v) => add('Mood', v));
+    if (d.cut) add('Version', SR_CUT[d.cut.kind] + (d.cut.sure ? '' : '?')); }
   return g; }
 function srEntry(d, extra) {
   const hit = d && !extra ? SR_ENT.get(d) : null; if (hit) return hit;
   const rel = (d && d.rel) || (extra && extra.rel) || '', x = typeof trayOf === 'function' && rel ? trayOf(rel) : null;
   const groups = srGroupsOf(d, rel), texts = [rel.replace(/\.[a-z0-9]+$/i, '')].concat((extra && extra.texts) || []);
   if (d) texts.push(d.artist, d.title, (d.tags || []).join(' '), d.chords, d.family, (d.cparts || []).map((p) => p.c).join(' '),
-    d.drums, d.vocals, d.era, (d.mood || []).join(' '), (d.inst || []).join(' '), (d.inst_all || []).join(' '), x && FEELS[x.feel], x && x.time, typeof libStatus === 'function' ? libStatus(d) : '');
+    d.drums, d.vocals, d.era, (d.mood || []).join(' '), (d.inst || []).join(' '), (d.inst_all || []).join(' '), x && FEELS[x.feel], x && x.time, typeof libStatus === 'function' ? libStatus(d) : '', d.cut && SR_CUT[d.cut.kind]);
   const hay = ' ' + srNorm(texts.filter(Boolean).join(' ')) + ' ', toks = [...new Set(hay.trim().split(' '))].filter(Boolean);
   const keys = new Set([d && d.key].concat((d && d.keys) || []).filter(Boolean).map((k) => keyFold(fold(k))));
   const gn = {}; for (const k in groups) gn[k] = groups[k].map(srNorm);
