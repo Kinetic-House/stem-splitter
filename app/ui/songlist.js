@@ -64,9 +64,13 @@ function stTabDots() { for (const b of document.querySelectorAll('.rptabs [data-
   if (on && !d) b.insertAdjacentHTML('beforeend', '<i class="tabdot" aria-hidden="true"></i>'); else if (!on && d) d.remove();
   const l = b.getAttribute('aria-label').replace(/ · songs wait for you$/, ''); b.setAttribute('aria-label', on ? `${l} · songs wait for you` : l); } }
 setInterval(stFillSync, 250); setInterval(stTabDots, 2000);
-function stCellHtml(tab, word, details, rel) {
-  const look = stLook(tab, word), tip = [stSays(tab, word), ...(details || [])].filter(Boolean).join('\n');
-  let inner = esc(word);
+// Scan's quiet "not sure" mark (Andy's card Dec 27 23:22 UTC, DESIGN.md §37): a small grey ? after Ready on a song where
+// Scan's two listens disagreed. It asks nothing (grey, never orange, no tab dot); the hover says why.
+const stUnsureTip = (why) => `Scan wasn’t sure of the tempo or Bar 1: ${why}\nNothing to do unless it sounds off`;
+function stCellHtml(tab, word, details, rel, unsure) {
+  const look = stLook(tab, word), q = unsure && look === 'plain';
+  const tip = [stSays(tab, word), q ? stUnsureTip(unsure) : '', ...(details || [])].filter(Boolean).join('\n');
+  let inner = esc(word) + (q ? '<i class="st-q" aria-hidden="true">?</i><span class="sr"> · Scan wasn’t sure</span>' : '');
   if (look === 'done') inner = `${ic(ST_DONE_IC[word], 16)}<span class="sr">${esc(word)}</span>`;
   else if (look === 'busy') { const k = `${rel || ''}|${word}`; if (!stSeen.has(k)) stSeen.set(k, Date.now());
     inner = `<span class="stfill" data-stk="${esc(k)}" style="--stdur:${ST_BUSY_S[word]}s">${esc(word)}</span>`; }
@@ -148,7 +152,7 @@ function slCmp(va, vb) { return typeof va === 'number' && typeof vb === 'number'
 function slKeyed(rows, val, dir = 1) { return rows.map((r, i) => [val(r), i, r]).sort((a, b) => slCmp(a[0], b[0]) * dir || a[1] - b[1]).map((p) => p[2]); }
 function slSort(tab, rows, sort, val, status) {
   if (sort) { const [k, dir] = sort; return slKeyed(rows, (r) => val(r, k), dir); }
-  return slKeyed(rows, (r) => slStRank(tab, status(r)));
+  return slKeyed(rows, (r) => slStRank(tab, status(r)) + (r.unsure && !r.locked ? 0.5 : 0));  // within a status, the songs Scan wasn't sure of come after the ones it was
 }
 // a tag column's sort value from a Library song (d) or just its place in Music Stems (rel)
 function slTagVal(d, rel, k) { const x = typeof trayOf === 'function' ? trayOf(rel) : null;

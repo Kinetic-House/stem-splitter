@@ -105,7 +105,7 @@ function libRowHtml(d, tick) { if (d.head) return libHeadHtml(d); const byArtist
   const name = byArtist ? `<b>${a}</b>${t ? `<span class="sart"> · ${t}</span>` : ''}${cutHtml(d.cut)}` : `<b>${t}</b>${cutHtml(d.cut)}${a ? `<span class="sart"> · ${a}</span>` : ''}`;
   const st = libStatus(d);
   return `<div class="lrow ${S.song === d.rel ? 'cur' : ''} ${S.libRel === d.rel ? 'lsel' : ''} ${typeof pvNow === 'function' && pvNow() === d.rel ? 'pvrow' : ''} ${tick.has(d.rel) ? 'picked' : ''}" role="option" aria-selected="${S.libRel === d.rel}" data-rel="${esc(d.rel)}"><span class="pkmark" aria-hidden="true"></span>`
-    + stCellHtml('home', st, libStTip(d, st), d.rel)  /* songlist.js: one look per status word (Andy's grill Dec 24 evening) */
+    + stCellHtml('home', st, libStTip(d, st), d.rel, st === ST.ready ? d.unsure : '')  /* songlist.js: one look per status word (Andy's grill Dec 24 evening) */
     + `<span class="c-scan">${typeof scanCellHtml === 'function' ? scanCellHtml(d.rel) : ''}</span>`
     + `<span class="c-test">${typeof testCellHtml === 'function' ? testCellHtml(d.rel) : ''}</span>`
     + `<span class="pvc">${slPlayHtml(d.rel, d.title)}</span>`

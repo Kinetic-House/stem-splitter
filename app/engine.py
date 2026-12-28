@@ -687,7 +687,7 @@ def _library(rel: str, run: int | None = None):
         inst = ["Instrumental"] if mk.get("instrumental") else []
         cs = mk.get("chord_sum") or {}
         mt, mwhy = last_change(p)
-        row = {"rel": r, "name": p.name, **d, "bpm": bpm, "mtime": mt, "mwhy": mwhy, "tags": gsong.get(r, []) + inst, **list_cols(r, mk, cs), "fill": bool(mk.get("fill")), "locked": bool(mk.get("locked")), "set": bool(mk.get("locked") or mk.get("confirmed")), "train": bool(mk.get("locked")), "lanes_left": train.lanes_left(r, T.get(r)) if train and mk.get("locked") else [], "relearned": mk.get("relearned") if not mk.get("confirmed") else None}
+        row = {"rel": r, "name": p.name, **d, "bpm": bpm, "mtime": mt, "mwhy": mwhy, "tags": gsong.get(r, []) + inst, **list_cols(r, mk, cs), "fill": bool(mk.get("fill")), "locked": bool(mk.get("locked")), "set": bool(mk.get("locked") or mk.get("confirmed")), "train": bool(mk.get("locked")), "lanes_left": train.lanes_left(r, T.get(r)) if train and mk.get("locked") else [], "relearned": mk.get("relearned") if not mk.get("confirmed") else None, "unsure": unsure_word(mk)}
         _LIB_ROWS[r] = (rs, row)
         rows[r] = row
     import cuts
@@ -1391,6 +1391,9 @@ def _finish_heard(s: Path, out: dict):
     b, d, note = np.asarray(out["b"], float), np.asarray(out["d"], float), out["note"]
     if out.get("new_beats"):
         b, d, note = fill_half(s, b, d, note)
+        import sure as SU
+        b, d, fw = SU.fence_grid(b, d)  # Andy Dec 28: Scan's tempo stays between 60 and 190
+        note = f"{note}; {fw}" if fw else note
         out["filled"] = {"b": np.asarray(b, float).tolist(), "d": np.asarray(d, float).tolist(), "note": note}
     aps = _aps()
     import tuning
@@ -1409,6 +1412,59 @@ def _finish_heard(s: Path, out: dict):
     if all(v["t"] is not None for v in firsts.values()):  # a silent stem is deleted first, which changes the hits
         import hits as H
         H.band_hits(s, b, d)
+    if out.get("new_beats") and settings(s.parent).get("sureCheck", True):
+        out["sure_in"] = sure_listen(s, b, firsts)
+
+
+def unsure_word(mk: dict):
+    """Why Scan wasn't sure of this song's tempo and Bar 1, for the quiet mark in the Status column (Andy's card Dec 27);
+    None when it was sure, never listened twice, or Andy has set or checked the song (his answer stands, not Scan's)."""
+    sv = mk.get("scan_sure")
+    if not isinstance(sv, dict) or sv.get("sure") or mk.get("locked") or mk.get("confirmed"):
+        return None
+    return str(sv.get("why") or "the two listens differ")
+
+
+def sure_listen(s: Path, b, firsts: dict | None = None) -> dict:
+    """What "is Scan sure?" needs to hear (sure.py; Andy's plan Dec 27-28: Scan sets every song and puts a quiet unsure
+    mark on the ones it wasn't sure of): the beat listener's answer for the song from 40% in, and how hard the kick and
+    the snare's crack hit on each beat of the Drums stem. About 8 s a song. Each part that fails is left out with its
+    error, and the song then simply counts as unsure."""
+    import sure as SU
+    out: dict = {}
+    try:
+        out["second"] = SU.second_listen(s, _fp()._beat_this())
+    except Exception as e:  # noqa: BLE001
+        out["second_error"] = f"{type(e).__name__}: {e}"[:200]
+    try:
+        fd = drum_stem(s)
+        if fd and Path(fd).exists() and ((firsts or {}).get("drm") or {}).get("t") is not None:
+            k, c = SU.drum_levels_of(fd, b)
+            out["kick"], out["crack"] = [round(float(x), 3) for x in k], [round(float(x), 3) for x in c]
+    except Exception as e:  # noqa: BLE001
+        out["drums_error"] = f"{type(e).__name__}: {e}"[:200]
+    return out
+
+
+def sure_of(b, bar1, heard: dict | None) -> tuple[float | None, dict]:
+    """Scan's Bar 1 after the snare-beat fix, and whether Scan is sure of the song: (bar1, {"sure", "agree", "why",
+    "moved"}). Arithmetic only (sure.py), so the parent does it from what the worker heard."""
+    import numpy as np
+    import sure as SU
+    heard = heard or {}
+    b = np.asarray(b, float)
+    moved = 0
+    if bar1 is not None and len(b):
+        moved = SU.snare_shift(b, bar1, heard.get("kick"), heard.get("crack"))
+        i = int(np.argmin(np.abs(b - float(bar1)))) + moved
+        if moved and 0 <= i < len(b):
+            bar1 = float(b[i])
+        else:
+            moved = 0
+    sec = heard.get("second") or {}
+    b2 = [x for x in sec.get("beats") or [] if x >= (sec.get("cut") or 0)]
+    v = SU.sure(b, bar1, b2, sec.get("downs") or []) if sec else {"sure": False, "agree": 0.0, "why": "no second listen"}
+    return bar1, {**v, "agree": round(float(v["agree"]), 2), "moved": int(moved)}
 
 
 def ratio_beats(beats, r: float, bar1=None):
@@ -2026,7 +2082,7 @@ WHAT_WORDS = {"drop": "Bar 1", "section": "Next part", "parts": "Parts", "fills"
               "pickup_beat": "Pickup", "confirmed": "Confirmed", "locked": "Confirmed", "meter": "Feel", "restarts": "1 moved",
               "notes": "Notes", "type": "Start type", "from": "Stem starts",
               "exported_at": "Exported to Live", "rack_exported": "Exported to Live"}  # Andy card 21:50 Dec 19: exports move Date Modified
-QUIET_KEYS = {"relearned", "earn_scored", "app_guess", "drop_how", "sec_app", "sec_by_andy", "parts_by_andy", "parts_kept", "fill_checked"}
+QUIET_KEYS = {"scan_sure", "relearned", "earn_scored", "app_guess", "drop_how", "sec_app", "sec_by_andy", "parts_by_andy", "parts_kept", "fill_checked"}
 
 
 QUIET_WHYS = {"parts: app guess on open"}  # the app tidying a song just because he opened it
@@ -4568,6 +4624,12 @@ def _drop_and_clips(s, r, marks, answers, pre=None, writer=None):
         band = []
         _log(f"{s.name}: hits skipped ({e})")
     t = scan_bar1(s, b, d, firsts, band)
+    if pre.get("sure_in") is not None:  # heard in the worker on a first listen (sure_listen); old scans keep no answer
+        t, sv = sure_of(b, t, pre["sure_in"])
+        save_mark(s, scan_sure=sv)
+        tray_update(r, scan_unsure=None if sv["sure"] else (sv["why"] or "unsure"))
+        if sv["moved"]:
+            _log(f"{s.name}: Bar 1 was on a snare beat, moved {sv['moved']:+d} beat")
     if t is not None:
         save_mark(s, drop=round(t, 4), drop_how=BAR1_GUESS_HOW, confirmed=False)
     if "MISMATCH" in note or "TEMPO OFF" in note or "TEMPO JUMP" in note:

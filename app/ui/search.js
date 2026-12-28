@@ -43,7 +43,7 @@ function srEntry(d, extra) {
   const rel = (d && d.rel) || (extra && extra.rel) || '', x = typeof trayOf === 'function' && rel ? trayOf(rel) : null;
   const groups = srGroupsOf(d, rel), texts = [rel.replace(/\.[a-z0-9]+$/i, '')].concat((extra && extra.texts) || []);
   if (d) texts.push(d.artist, d.title, (d.tags || []).join(' '), d.chords, d.family, (d.cparts || []).map((p) => p.c).join(' '),
-    d.drums, d.vocals, d.era, (d.mood || []).join(' '), (d.inst || []).join(' '), (d.inst_all || []).join(' '), x && FEELS[x.feel], x && x.time, typeof libStatus === 'function' ? libStatus(d) : '', d.cut && SR_CUT[d.cut.kind]);
+    d.drums, d.vocals, d.era, (d.mood || []).join(' '), (d.inst || []).join(' '), (d.inst_all || []).join(' '), x && FEELS[x.feel], x && x.time, typeof libStatus === 'function' ? libStatus(d) : '', d.unsure && !d.locked ? 'unsure' : '', d.cut && SR_CUT[d.cut.kind]);
   const hay = ' ' + srNorm(texts.filter(Boolean).join(' ')) + ' ', toks = [...new Set(hay.trim().split(' '))].filter(Boolean);
   const keys = new Set([d && d.key].concat((d && d.keys) || []).filter(Boolean).map((k) => keyFold(fold(k))));
   const gn = {}; for (const k in groups) gn[k] = groups[k].map(srNorm);

@@ -1,0 +1,138 @@
+"""app/sure.py: is Scan sure of its answer, the snare-beat fix, the tempo fence."""
+import sys
+from pathlib import Path
+
+import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "app"))
+import sure as S  # noqa: E402
+
+BEATS = [round(0.5 * i, 3) for i in range(64)]  # 120 BPM
+
+
+def test_fence_doubles_slow_tempos_and_keeps_andys_fast_ones():
+    assert S.fence(40) == 80 and S.fence(51.5) == 103 and S.fence(57) == 114
+    assert S.fence(190) == 190 and S.fence(184.62) == 184.62  # Lazy and Top Jimmy stay
+    assert S.fence(272) == 136 and S.fence(100) == 100
+
+
+def test_sure_when_the_second_listen_lands_on_scans_bar_lines():
+    downs2 = BEATS[24::4]  # the second listen, from 40% in, on the same bar lines
+    v = S.sure(BEATS, BEATS[0], BEATS[24:], downs2)
+    assert v["sure"] and v["agree"] > 0.95 and v["why"] == ""
+
+
+def test_unsure_when_the_second_listen_counts_the_1_two_beats_over():
+    v = S.sure(BEATS, BEATS[0], BEATS[24:], BEATS[26::4])
+    assert not v["sure"] and "different beats" in v["why"]
+
+
+def test_unsure_when_the_two_listens_hear_two_tempos():
+    v = S.sure(BEATS, BEATS[0], BEATS[24::2], BEATS[24::8])
+    assert not v["sure"] and "two tempos (120 and 60)" in v["why"]
+
+
+def test_unsure_with_no_bar_1():
+    assert S.sure(BEATS, None, BEATS, BEATS[::4])["sure"] is False
+
+
+def _drums(kick_on: int):
+    """Kick on the beats kick_on and kick_on + 2 of every four, the snare's crack on the other two."""
+    i = np.arange(len(BEATS))
+    kick = np.where((i - kick_on) % 2 == 0, 1.0, 0.05)
+    kick = np.where((i - kick_on) % 4 == 0, 1.2, kick)  # the 1's kick a little harder than the 3's
+    return kick, np.where((i - kick_on) % 2 == 1, 1.0, 0.05)
+
+
+def test_a_1_on_a_kick_beat_stays():
+    kick, crack = _drums(0)
+    assert S.snare_shift(BEATS, BEATS[0], kick, crack) == 0
+    assert S.snare_shift(BEATS, BEATS[2], kick, crack) == 0  # beat 3 is a kick beat too: not this rule's call
+
+
+def test_a_1_on_a_snare_beat_moves_to_the_stronger_kick_next_to_it():
+    kick, crack = _drums(0)
+    assert S.snare_shift(BEATS, BEATS[3], kick, crack) == 1  # beat 4 -> the next 1
+    assert S.snare_shift(BEATS, BEATS[5], kick, crack) == -1  # beat 2 -> back to its 1
+
+
+def test_no_drums_or_unclear_drums_move_nothing():
+    flat = np.ones(len(BEATS))
+    assert S.snare_shift(BEATS, BEATS[1], None, None) == 0
+    assert S.snare_shift(BEATS, BEATS[1], flat, flat) == 0
+    assert S.snare_shift(BEATS, BEATS[1], [1.0, 2.0], [1.0, 2.0]) == 0  # lists that don't match the beats
+
+
+# ---- wired into Scan (engine.sure_listen / sure_of) ----
+
+def test_engine_moves_bar_1_off_a_snare_beat_and_says_it_is_sure():
+    import engine as E
+    kick, crack = _drums(0)
+    heard = {"second": {"cut": 12.0, "beats": BEATS[24:], "downs": BEATS[24::4]},
+             "kick": kick.tolist(), "crack": crack.tolist()}
+    t, v = E.sure_of(BEATS, BEATS[3], heard)  # Scan's rule put Bar 1 on beat 4
+    assert t == BEATS[4] and v["moved"] == 1 and v["sure"] is True and v["why"] == ""
+
+
+def test_engine_is_unsure_when_the_second_listen_disagrees_or_is_missing():
+    import engine as E
+    t, v = E.sure_of(BEATS, BEATS[0], {"second": {"cut": 12.0, "beats": BEATS[24:], "downs": BEATS[26::4]}})
+    assert t == BEATS[0] and v["sure"] is False and v["moved"] == 0 and "different beats" in v["why"]
+    assert E.sure_of(BEATS, BEATS[0], {"second_error": "boom"})[1]["why"] == "no second listen"
+    assert E.sure_of(BEATS, None, {})[1]["sure"] is False
+
+
+def test_second_listen_hears_the_song_from_40_percent_in(tmp_path):
+    import soundfile as sf
+    sr = 8000
+    f = tmp_path / "song.wav"
+    sf.write(str(f), np.zeros(sr * 10, np.float32), sr)
+    seen = {}
+
+    def listener(path):
+        seen["secs"] = sf.info(path).frames / sr
+        return [0.5, 1.0], [0.5]
+    got = S.second_listen(f, listener)
+    assert got["cut"] == 4.0 and abs(seen["secs"] - 6.0) < 0.01
+    assert got["beats"] == [4.5, 5.0] and got["downs"] == [4.5]  # in song time
+
+
+def test_fence_grid_doubles_a_slow_grid_and_keeps_the_1s():
+    b = np.arange(40) * (60 / 57.0) + 0.5  # 57 BPM, the 1 on beat 2
+    d = b[2::4]
+    nb, nd, w = S.fence_grid(b, d)
+    assert abs(S.tempo_of(nb) - 114) < 0.5 and "doubled" in w
+    assert all(np.min(np.abs(nd - x)) < 1e-6 for x in d)  # every old 1 is still a 1
+    assert abs((nd[1] - nd[0]) - 4 * 60 / 114.0) < 1e-6  # a bar is four new beats
+
+
+def test_fence_grid_halves_a_fast_grid_on_the_1s_beats():
+    b = np.arange(80) * (60 / 214.0) + 0.2
+    d = b[3::4]
+    nb, nd, w = S.fence_grid(b, d)
+    assert abs(S.tempo_of(nb) - 107) < 0.5 and "halved" in w
+    assert np.min(np.abs(nb - d[0])) < 1e-6 and abs(nd[0] - d[0]) < 1e-6
+
+
+def test_fence_grid_leaves_tempos_inside_the_range_alone():
+    for bpm in (60.5, 120, 184.62, 190):
+        b = np.arange(40) * (60 / bpm)
+        nb, nd, w = S.fence_grid(b, b[::4])
+        assert w == "" and len(nb) == len(b)
+
+
+def test_two_listens_an_octave_apart_outside_the_range_count_as_one_tempo():
+    b = np.arange(80) * (60 / 114.0)
+    b2 = np.arange(40) * (60 / 57.0)
+    v = S.sure(b, b[0], b2, b2[::4])
+    assert "two tempos" not in (v["why"] or "")
+
+
+def test_unsure_word_only_on_songs_scan_set_itself():
+    import engine as E
+    sv = {"sure": False, "why": "two listens put the 1 on different beats"}
+    assert E.unsure_word({"scan_sure": sv}) == sv["why"]
+    assert E.unsure_word({"scan_sure": {"sure": True, "why": ""}}) is None
+    assert E.unsure_word({"scan_sure": sv, "confirmed": True}) is None  # he checked it: his answer stands
+    assert E.unsure_word({"scan_sure": sv, "locked": True}) is None
+    assert E.unsure_word({}) is None
