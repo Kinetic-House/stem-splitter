@@ -61,3 +61,37 @@ def test_no_drums_or_unclear_drums_move_nothing():
     assert S.snare_shift(BEATS, BEATS[1], None, None) == 0
     assert S.snare_shift(BEATS, BEATS[1], flat, flat) == 0
     assert S.snare_shift(BEATS, BEATS[1], [1.0, 2.0], [1.0, 2.0]) == 0  # lists that don't match the beats
+
+
+# ---- wired into Scan (engine.sure_listen / sure_of) ----
+
+def test_engine_moves_bar_1_off_a_snare_beat_and_says_it_is_sure():
+    import engine as E
+    kick, crack = _drums(0)
+    heard = {"second": {"cut": 12.0, "beats": BEATS[24:], "downs": BEATS[24::4]},
+             "kick": kick.tolist(), "crack": crack.tolist()}
+    t, v = E.sure_of(BEATS, BEATS[3], heard)  # Scan's rule put Bar 1 on beat 4
+    assert t == BEATS[4] and v["moved"] == 1 and v["sure"] is True and v["why"] == ""
+
+
+def test_engine_is_unsure_when_the_second_listen_disagrees_or_is_missing():
+    import engine as E
+    t, v = E.sure_of(BEATS, BEATS[0], {"second": {"cut": 12.0, "beats": BEATS[24:], "downs": BEATS[26::4]}})
+    assert t == BEATS[0] and v["sure"] is False and v["moved"] == 0 and "different beats" in v["why"]
+    assert E.sure_of(BEATS, BEATS[0], {"second_error": "boom"})[1]["why"] == "no second listen"
+    assert E.sure_of(BEATS, None, {})[1]["sure"] is False
+
+
+def test_second_listen_hears_the_song_from_40_percent_in(tmp_path):
+    import soundfile as sf
+    sr = 8000
+    f = tmp_path / "song.wav"
+    sf.write(str(f), np.zeros(sr * 10, np.float32), sr)
+    seen = {}
+
+    def listener(path):
+        seen["secs"] = sf.info(path).frames / sr
+        return [0.5, 1.0], [0.5]
+    got = S.second_listen(f, listener)
+    assert got["cut"] == 4.0 and abs(seen["secs"] - 6.0) < 0.01
+    assert got["beats"] == [4.5, 5.0] and got["downs"] == [4.5]  # in song time

@@ -116,3 +116,66 @@ def snare_shift(beats, bar1: float | None, kick, crack) -> int:
     if i0 == 0 or after >= before:
         return 1
     return -1
+
+
+# ---- the listening (the only part that reads audio) ----
+
+N_FFT, HOP = 2048, 512
+HIT_WIN = 0.05  # s: a hit within this of the beat counts as on it
+KICK, CRACK = (30.0, 120.0), (2000.0, 6000.0)  # Hz: the kick's low end, the snare's crack
+
+
+def second_listen(song, listener, share: float = MID) -> dict:
+    """The beat listener's own (beats, 1s) for the song from `share` of the way in, in song time. The cut is a
+    temporary WAV, deleted at once; nothing about the song is saved. listener(path) -> (beats, downs)."""
+    import tempfile
+
+    import soundfile as sf
+    info = sf.info(str(song))
+    cut = round(share * info.frames / info.samplerate, 2)
+    y, sr = sf.read(str(song), start=int(cut * info.samplerate), dtype="float32", always_2d=True)
+    with tempfile.NamedTemporaryFile(suffix=".wav", delete=True) as f:
+        sf.write(f.name, y, sr, subtype="PCM_16")
+        b, d = listener(f.name)
+    return {"cut": cut, "beats": [round(float(x) + cut, 4) for x in b], "downs": [round(float(x) + cut, 4) for x in d]}
+
+
+def _spec(y: np.ndarray) -> np.ndarray:
+    w = np.hanning(N_FFT).astype(np.float32)
+    n = max(0, 1 + (len(y) - N_FFT) // HOP)
+    out = np.empty((n, N_FFT // 2 + 1), np.float32)
+    for a in range(0, n, 4096):  # in chunks, so a long song stays small in memory
+        idx = (np.arange(a, min(n, a + 4096)) * HOP)[:, None] + np.arange(N_FFT)[None, :]
+        out[a:a + len(idx)] = np.abs(np.fft.rfft(y[idx] * w, axis=1))
+    return out
+
+
+def _band_jump(S: np.ndarray, sr: int, lo: float, hi: float) -> np.ndarray:
+    """How much a band's level jumps at each frame, as a share of the band's own loud level in this song."""
+    f = np.fft.rfftfreq(N_FFT, 1 / sr)
+    e = np.sqrt((S[:, (f >= lo) & (f < hi)] ** 2).sum(axis=1))
+    top = float(np.percentile(e, 95)) if len(e) else 0.0
+    return np.zeros(len(e)) if top <= 0 else np.concatenate([[0.0], np.maximum(0.0, np.diff(e / top))])
+
+
+def _at_beats(env: np.ndarray, beats: np.ndarray, sr: int) -> np.ndarray:
+    t = (np.arange(len(env)) * HOP + N_FFT / 2) / sr
+    out = np.zeros(len(beats))
+    for i, b in enumerate(beats):
+        a, z = np.searchsorted(t, b - HIT_WIN), np.searchsorted(t, b + HIT_WIN)
+        if z > a:
+            out[i] = float(env[a:z].max())
+    return out
+
+
+def drum_levels(y: np.ndarray, sr: int, beats) -> tuple[np.ndarray, np.ndarray]:
+    """(kick, crack): how hard the Drums stem's low end and the snare's crack hit on each beat."""
+    b = np.asarray(beats, float)
+    S = _spec(np.asarray(y, np.float32))
+    return _at_beats(_band_jump(S, sr, *KICK), b, sr), _at_beats(_band_jump(S, sr, *CRACK), b, sr)
+
+
+def drum_levels_of(stem, beats) -> tuple[np.ndarray, np.ndarray]:
+    import soundfile as sf
+    y, sr = sf.read(str(stem), dtype="float32", always_2d=True)
+    return drum_levels(y.mean(axis=1), sr, beats)
