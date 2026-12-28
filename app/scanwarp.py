@@ -137,7 +137,11 @@ def _thin(pts: list) -> list:
         sxx = sum((x[0] - mb) ** 2 for x in near)
         k = sum((x[0] - mb) * (x[1] - mt) for x in near) / sxx if sxx else 0
         sm.append([m[0], _r3(mt + k * (m[0] - mb))])
-    keep = {i for i, c in enumerate(can) if not c} | {0, len(pts) - 1}
+    fixed = [m[1] for m, c in zip(pts, can) if not c]  # the average can carry a beat past a marker that stays: it goes
+    ok = [not c or bisect.bisect(fixed, m[1] + 0.001) == bisect.bisect(fixed, o[1]) == bisect.bisect(fixed, m[1] - 0.001)
+          for m, o, c in zip(sm, pts, can)]
+    sm, can = [m for m, k in zip(sm, ok) if k], [c for c, k in zip(can, ok) if k]
+    keep = {i for i, c in enumerate(can) if not c} | {0, len(sm) - 1}
     ends = sorted(keep)
     todo = list(zip(ends, ends[1:]))
     while todo:

@@ -363,6 +363,9 @@ function thinMarks(list, cand, tolMs, avg) {
   // bars 5, 9, 13 … (every 16 beats from Bar 1) keeps a marker right on its own hit, never averaged; the rest follows the band
   const canGo = (m) => cand(m) && Math.abs(m[0] - Math.round(m[0])) < 1e-6 && m[0] !== 0 && !handEdgeAt(m) && !(m[0] > 0 && Math.round(m[0]) % PHRASE_BEATS === 0);
   const pts = thinSmooth(list.slice().sort((p, q) => p[0] - q[0]), canGo, avg == null ? THIN_AVG : avg);  // candidates come back as copies at the band's average time
+  // the average can carry a beat past a marker that stays (his, close by): that beat is dropped, never his
+  for (let i = 0, last = null; i < pts.length; i++) if (!canGo(pts[i])) last = pts[i]; else { const next = pts.slice(i + 1).find((x) => !canGo(x));
+    if ((last && pts[i][1] <= last[1] + 0.001) || (next && pts[i][1] >= next[1] - 0.001)) pts.splice(i--, 1); }
   const keep = new Set();
   const dp = (seg) => {  // seg[0] and seg[last] stay; returns the inner ones kept
     if (seg.length < 3) return;
@@ -381,6 +384,28 @@ function thinMarks(list, cand, tolMs, avg) {
   }
   if (run.length) { const z = run[run.length - 1]; keep.add(z); if (last) dp([last, ...run]); else { keep.add(run[0]); dp(run); } }
   return pts.filter((m) => keep.has(m));
+}
+// Dec 28 (tools/warp_score.py, his checked songs): walking from hit to hit, Q lost or gained a beat on 46 of 117 songs (an
+// offbeat hit near the guess is enough, and the bars after it stay shifted). Scan's listener keeps the count instead: from
+// Bar 1, or from each of his own markers, its beats are numbered one by one and each goes on the hit under it. The same
+// count as app/scanwarp.py _count. A stretch is walked the old way when the listener can't be used there: no beat of its
+// own under the marker it starts from, another number of beats than his next marker says, or not his tempo (half, 3:2).
+const COUNT_SNAP = 0.04;  // s: scanwarp.SNAP
+function handCount(bt, from, mine, end, g, gAt) {  // -> { at: beat number -> seconds, held(B): the listener has the count at B } or null
+  if (bt.length < 8 || g < 1) return null;
+  const at = new Map(), spans = [], starts = [from, ...mine.filter((m) => m[0] > from[0] + 1e-6)].filter((m) => Math.abs(m[0] - Math.round(m[0])) < 1e-6);
+  starts.forEach((m, k) => {
+    const next = starts[k + 1], spb = gAt(m[1]); let i = 0; for (let j = 1; j < bt.length; j++) if (Math.abs(bt[j] - m[1]) < Math.abs(bt[i] - m[1])) i = j;
+    if (Math.abs(bt[i] - m[1]) > 0.25 * spb) return;
+    const got = []; let B = Math.round(m[0]), last = bt[i];
+    for (let j = i + 1; j < bt.length && (!next || bt[j] < next[1] + 0.25 * spb); j++) {
+      const n = Math.round((bt[j] - last) / gAt(last)); if (n < 1) continue; B += n; last = bt[j]; got.push([B, bt[j]]); }
+    if (got.length < 4 && !next) return;
+    if (next && B !== Math.round(next[0])) return;  // he counts this stretch differently: his way
+    const near = bt.slice(Math.max(0, i - 4), i + Math.max(got.length, 4) + 1), gaps = near.slice(1).map((t, q) => t - near[q]).sort((x, y) => x - y);
+    if (Math.abs(gaps[gaps.length >> 1] / spb - 1) > 0.15) return;  // the listener isn't at his tempo here
+    got.forEach((x) => at.set(x[0], x[1])); spans.push([m[0], next ? next[0] : Math.min(end, B)]); });
+  return spans.length ? { at, held: (B) => spans.some(([a, z]) => B > a && B <= z + 1e-6) } : null;
 }
 function quantize(kind, range, quiet, thin, dry) { if (!dry) handWarpOn();  // dry {avg}: only count the markers it would add (Warp ▾)  // quiet: part of another step (one ⌘Z, its own toast); thin: only the markers needed (Q, Regrid)
   const sr = range || S.selRange; if (dry && (!S.warp || !sr || (handOn() && !S.hand.bpm))) return 0;
@@ -414,11 +439,15 @@ function quantize(kind, range, quiet, thin, dry) { if (!dry) handWarpOn();  // d
   // one: no 16th window, no speed limit, so a band dragging hard (1.5x a beat at 2:37) still lands
   const GB = typeof gridHits === 'function' ? gridHits() : null, gbAt = (t) => GB.reduce((a, x, i) => (Math.abs(x - t) < Math.abs(GB[a] - t) ? i : a), 0);
   let gA = GB && GB.length ? [prev[0], gbAt(prev[1])] : null;
+  const cnt = GB ? null : handCount(sbt, prev, mine, sr[1], g, gAt);  // each beat's own time where Scan's listener keeps the count
   for (let b = b0; b <= sr[1] + 1e-6; b += g) {
     const B = hR3(Math.round(b / g) * g), own = mine.find((m) => Math.abs(m[0] - B) < 1e-6);
     if (gA) { if (own) { gA = [own[0], gbAt(own[1])]; continue; }
       if (B === 0 || keep.some((x) => Math.abs(x - B) < Math.min(g, 1) / 2 - 1e-6) || Math.abs(B - Math.round(B)) > 1e-6) continue;
       const t = GB[gA[1] + Math.round(B - gA[0])]; if (t != null && (!add.length || t > add[add.length - 1][1])) add.push([B, hR3(t)]); continue; }
+    if (cnt && !own && cnt.held(B)) { const t = cnt.at.get(B); if (t == null || B === 0 || keep.some((x) => Math.abs(x - B) < Math.min(g, 1) / 2 - 1e-6)) continue;
+      if (fl.some(([a, z]) => t > a + 0.03 && t < z - 0.03)) continue;  // inside a drum fill: it plays as recorded
+      const h = nearIn(hits, t, COUNT_SNAP); prev = [B, h == null ? t : h]; prevHis = false; grid = gAt(prev[1]); spb = grid; add.push([B, hR3(prev[1])]); continue; }
     { const G = gAt(prev[1]); if (Math.abs(G - grid) > 1e-9) { grid = G; spb = G; } }  // a stretch Scan hears at its own speed starts or ends
     if (own) { prev = [own[0], own[1]]; prevHis = !handThin(own); grid = gAt(own[1]); spb = grid; continue; }  // each marker already there starts the guess afresh at his tempo
     if (B === 0 || keep.some((x) => Math.abs(x - B) < Math.min(g, 1) / 2 - 1e-6)) continue;  // his markers stay
@@ -439,7 +468,7 @@ function quantize(kind, range, quiet, thin, dry) { if (!dry) handWarpOn();  // d
   if (sr[0] <= 1e-6 && handOn()) add.push(...handPickupMarks(mine).filter((m) => !keep.some((x) => Math.abs(x - m[0]) < 1e-6)));  // the music before Bar 1 (pickup or longer)
   // in order on both sides (beats and seconds), so no stretch runs backwards; a new marker crossing one of his loses
   const all = mine.map((m) => [m[0], m[1], 1]).concat(add.map((m) => [m[0], m[1], 0])).sort((p, q) => p[0] - q[0]), out = [];
-  for (const m of all) { const prev = out[out.length - 1]; if (prev && m[1] <= prev[1] + 0.01) { if (m[2] && !prev[2]) out.pop(); else continue; } out.push(m); }
+  for (const m of all) { const late = () => out.length && m[1] <= out[out.length - 1][1] + 0.01; while (m[2] && late() && !out[out.length - 1][2]) out.pop(); if (!late()) out.push(m); }
   const dense = out.filter((m) => !m[2]).length, outT = thin ? thinMarks(out, (m) => !m[2], null, dry ? dry.avg : warpAvg()) : out;
   if (thin) { out.length = 0; out.push(...outT); }
   const n = out.filter((m) => !m[2]).length; if (dry) return n;
