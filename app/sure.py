@@ -52,6 +52,30 @@ def fence(bpm: float, lo: float = FENCE[0], hi: float = FENCE[1]) -> float:
     return t
 
 
+def fence_grid(beats, downs, lo: float = FENCE[0], hi: float = FENCE[1]):
+    """Scan's beats brought inside Andy's range (Dec 28: never under 60, fast up to 190): a grid heard under 60 gets a
+    beat between every two, one heard over 190 keeps every other beat. The 1s stay on the beats they were on: doubled,
+    a bar is two old beats from the first 1; halved, the kept beats are the first 1's and a bar is four of them.
+    Returns (beats, downs, word), word '' when nothing changed."""
+    b, d = np.asarray(beats, float), np.asarray(downs, float)
+    if len(b) < BAR * 2:
+        return b, d, ""
+    t = tempo_of(b)
+    if not t:
+        return b, d, ""
+    want = fence(t, lo, hi)
+    if abs(want / t - 1) < 0.01:
+        return b, d, ""
+    k = int(np.argmin(np.abs(b - d[0]))) if len(d) else 0  # the beat the first 1 sits on
+    if want > t:
+        nb = np.sort(np.r_[b, (b[:-1] + b[1:]) / 2])
+        nd = nb[(2 * k) % BAR::BAR]
+        return nb, nd, f"doubled into range ({t:.1f} to {tempo_of(nb):.1f})"
+    nb = b[k % 2::2]
+    nd = nb[(k // 2) % BAR::BAR]
+    return nb, nd, f"halved into range ({t:.1f} to {tempo_of(nb):.1f})"
+
+
 def _index_of(beats: np.ndarray, t: float) -> int:
     return int(np.argmin(np.abs(beats - t)))
 
@@ -79,7 +103,7 @@ def sure(beats, bar1: float | None, beats2, downs2, bar: int = BAR) -> dict:
     a = agreement(beats, bar1, downs2, bar)
     if not t1 or not t2:
         return {"sure": False, "agree": a, "why": "the second listen found no beat"}
-    if abs(t2 / t1 - 1) > SAME_TEMPO:
+    if abs(fence(t2) / fence(t1) - 1) > SAME_TEMPO:  # both read inside Andy's range: 57 and 114 are one tempo
         return {"sure": False, "agree": a, "why": f"two listens heard two tempos ({t1:.0f} and {t2:.0f})"}
     if a < AGREE:
         return {"sure": False, "agree": a, "why": "two listens put the 1 on different beats"}

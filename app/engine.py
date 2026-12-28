@@ -687,7 +687,7 @@ def _library(rel: str, run: int | None = None):
         inst = ["Instrumental"] if mk.get("instrumental") else []
         cs = mk.get("chord_sum") or {}
         mt, mwhy = last_change(p)
-        row = {"rel": r, "name": p.name, **d, "bpm": bpm, "mtime": mt, "mwhy": mwhy, "tags": gsong.get(r, []) + inst, **list_cols(r, mk, cs), "fill": bool(mk.get("fill")), "locked": bool(mk.get("locked")), "set": bool(mk.get("locked") or mk.get("confirmed")), "train": bool(mk.get("locked")), "lanes_left": train.lanes_left(r, T.get(r)) if train and mk.get("locked") else [], "relearned": mk.get("relearned") if not mk.get("confirmed") else None}
+        row = {"rel": r, "name": p.name, **d, "bpm": bpm, "mtime": mt, "mwhy": mwhy, "tags": gsong.get(r, []) + inst, **list_cols(r, mk, cs), "fill": bool(mk.get("fill")), "locked": bool(mk.get("locked")), "set": bool(mk.get("locked") or mk.get("confirmed")), "train": bool(mk.get("locked")), "lanes_left": train.lanes_left(r, T.get(r)) if train and mk.get("locked") else [], "relearned": mk.get("relearned") if not mk.get("confirmed") else None, "unsure": unsure_word(mk)}
         _LIB_ROWS[r] = (rs, row)
         rows[r] = row
     import cuts
@@ -1391,6 +1391,9 @@ def _finish_heard(s: Path, out: dict):
     b, d, note = np.asarray(out["b"], float), np.asarray(out["d"], float), out["note"]
     if out.get("new_beats"):
         b, d, note = fill_half(s, b, d, note)
+        import sure as SU
+        b, d, fw = SU.fence_grid(b, d)  # Andy Dec 28: Scan's tempo stays between 60 and 190
+        note = f"{note}; {fw}" if fw else note
         out["filled"] = {"b": np.asarray(b, float).tolist(), "d": np.asarray(d, float).tolist(), "note": note}
     aps = _aps()
     import tuning
@@ -1411,6 +1414,15 @@ def _finish_heard(s: Path, out: dict):
         H.band_hits(s, b, d)
     if out.get("new_beats") and settings(s.parent).get("sureCheck", True):
         out["sure_in"] = sure_listen(s, b, firsts)
+
+
+def unsure_word(mk: dict):
+    """Why Scan wasn't sure of this song's tempo and Bar 1, for the quiet mark in the Status column (Andy's card Dec 27);
+    None when it was sure, never listened twice, or Andy has set or checked the song (his answer stands, not Scan's)."""
+    sv = mk.get("scan_sure")
+    if not isinstance(sv, dict) or sv.get("sure") or mk.get("locked") or mk.get("confirmed"):
+        return None
+    return str(sv.get("why") or "the two listens differ")
 
 
 def sure_listen(s: Path, b, firsts: dict | None = None) -> dict:
@@ -2070,7 +2082,7 @@ WHAT_WORDS = {"drop": "Bar 1", "section": "Next part", "parts": "Parts", "fills"
               "pickup_beat": "Pickup", "confirmed": "Confirmed", "locked": "Confirmed", "meter": "Feel", "restarts": "1 moved",
               "notes": "Notes", "type": "Start type", "from": "Stem starts",
               "exported_at": "Exported to Live", "rack_exported": "Exported to Live"}  # Andy card 21:50 Dec 19: exports move Date Modified
-QUIET_KEYS = {"relearned", "earn_scored", "app_guess", "drop_how", "sec_app", "sec_by_andy", "parts_by_andy", "parts_kept", "fill_checked"}
+QUIET_KEYS = {"scan_sure", "relearned", "earn_scored", "app_guess", "drop_how", "sec_app", "sec_by_andy", "parts_by_andy", "parts_kept", "fill_checked"}
 
 
 QUIET_WHYS = {"parts: app guess on open"}  # the app tidying a song just because he opened it

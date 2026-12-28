@@ -76,6 +76,12 @@ python3 "$HERE/seed_grids.py" "$SB" || rc=1
   cd "$HERE/../../app" && exec python3 "$HERE/sandbox_server.py" > "$SB/server.log" 2>&1 ) &
 for i in $(seq 40); do curl -s -o /dev/null "localhost:$PORT/" && break; sleep 0.5; done
 node "$HERE/grids.test.js" "http://localhost:$PORT/" "${SHOTS:-$SB/shots}" || rc=1
+pkill -f sandbox_server.py; sleep 0.5; rm -rf "$SB"; tar xzf "$BASE" -C "$(dirname "$SB")"  # Scan's quiet "not sure" mark (Andy Dec 27)
+( export STEMAPP_ROOT="$SB/Music Stems" STEMAPP_STATE="$SB/state" STEMAPP_HOME="$SB/Stem App" STEMAPP_NOTEBOOKS="$SB/nb" STEMAPP_SINGERS=off STEMAPP_PORT=$PORT
+  python3 "$HERE/seed_unsure.py" >/dev/null || exit 1
+  cd "$HERE/../../app" && exec python3 "$HERE/sandbox_server.py" > "$SB/server.log" 2>&1 ) &
+for i in $(seq 40); do curl -s -o /dev/null "localhost:$PORT/" && break; sleep 0.5; done
+node "$HERE/unsure.test.js" "http://localhost:$PORT/" "${SHOTS:-$SB/shots}" || rc=1
 pkill -f sandbox_server.py; sleep 0.5; rm -rf "$SB"; tar xzf "$BASE" -C "$(dirname "$SB")"  # Downloads | Library | Exports (Andy Dec 23)
 python3 "$HERE/seed_downloads.py" "$SB" || rc=1
 ( export STEMAPP_ROOT="$SB/Music Stems" STEMAPP_STATE="$SB/state" STEMAPP_HOME="$SB/Stem App" STEMAPP_NOTEBOOKS="$SB/nb" STEMAPP_SINGERS=off STEMAPP_PORT=$PORT STEMAPP_FILING_OFFLINE=1 STEMAPP_NO_AUTOSCAN=1

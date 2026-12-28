@@ -690,6 +690,11 @@ Pictures: `app-mockups/status-colour-2026-12-24/` in the project files.
 - **Hover** (black tip): line 1 says what the song waits on ("Waiting for you: press Split and scan", "Set · finished,
   nothing to do"), then its details (where it's filed, quality, Soulseek folder, dates, tempo and key, what a click does).
 - Clicking a status word does nothing (Andy's card 20:26): only the orange button runs steps.
+- **Scan wasn't sure** (Andy's card Dec 27 23:22 UTC): a small `?` (`.st-q`, 4px after the word, the word's own grey)
+  after Ready on a song where Scan's two listens disagreed on the tempo or the 1 (`engine.unsure_word`, row field
+  `unsure`). It asks nothing: never orange, no tab dot. Hover line 2 says why and "Nothing to do unless it sounds
+  off". Songs he set or checked never show it. Within a status they sort after the sure ones; typing "unsure" in
+  the search box finds them.
 - **Tabs:** a 7px orange dot (`.tabdot`) on a tab icon while its list has orange songs (Andy's card 20:24).
 
 ## 38. Search chips and Filters (Andy's grill, Dec 25 2026, thread "Make song search robust and extensive", ADR 0096)

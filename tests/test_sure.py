@@ -95,3 +95,44 @@ def test_second_listen_hears_the_song_from_40_percent_in(tmp_path):
     got = S.second_listen(f, listener)
     assert got["cut"] == 4.0 and abs(seen["secs"] - 6.0) < 0.01
     assert got["beats"] == [4.5, 5.0] and got["downs"] == [4.5]  # in song time
+
+
+def test_fence_grid_doubles_a_slow_grid_and_keeps_the_1s():
+    b = np.arange(40) * (60 / 57.0) + 0.5  # 57 BPM, the 1 on beat 2
+    d = b[2::4]
+    nb, nd, w = S.fence_grid(b, d)
+    assert abs(S.tempo_of(nb) - 114) < 0.5 and "doubled" in w
+    assert all(np.min(np.abs(nd - x)) < 1e-6 for x in d)  # every old 1 is still a 1
+    assert abs((nd[1] - nd[0]) - 4 * 60 / 114.0) < 1e-6  # a bar is four new beats
+
+
+def test_fence_grid_halves_a_fast_grid_on_the_1s_beats():
+    b = np.arange(80) * (60 / 214.0) + 0.2
+    d = b[3::4]
+    nb, nd, w = S.fence_grid(b, d)
+    assert abs(S.tempo_of(nb) - 107) < 0.5 and "halved" in w
+    assert np.min(np.abs(nb - d[0])) < 1e-6 and abs(nd[0] - d[0]) < 1e-6
+
+
+def test_fence_grid_leaves_tempos_inside_the_range_alone():
+    for bpm in (60.5, 120, 184.62, 190):
+        b = np.arange(40) * (60 / bpm)
+        nb, nd, w = S.fence_grid(b, b[::4])
+        assert w == "" and len(nb) == len(b)
+
+
+def test_two_listens_an_octave_apart_outside_the_range_count_as_one_tempo():
+    b = np.arange(80) * (60 / 114.0)
+    b2 = np.arange(40) * (60 / 57.0)
+    v = S.sure(b, b[0], b2, b2[::4])
+    assert "two tempos" not in (v["why"] or "")
+
+
+def test_unsure_word_only_on_songs_scan_set_itself():
+    import engine as E
+    sv = {"sure": False, "why": "two listens put the 1 on different beats"}
+    assert E.unsure_word({"scan_sure": sv}) == sv["why"]
+    assert E.unsure_word({"scan_sure": {"sure": True, "why": ""}}) is None
+    assert E.unsure_word({"scan_sure": sv, "confirmed": True}) is None  # he checked it: his answer stands
+    assert E.unsure_word({"scan_sure": sv, "locked": True}) is None
+    assert E.unsure_word({}) is None

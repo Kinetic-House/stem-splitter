@@ -1369,6 +1369,7 @@ body.shell #statusmsg:not(:empty)+#jobline:not(:empty){border-left:0;padding-lef
 .lrow.cur .c-status,.lrow.lsel .c-status{color:var(--picked-quiet)}
 /* Status looks, one per word on all three tabs (Andy's grill Dec 24 19:47-20:30, DESIGN.md §37; songlist.js stLook):
    orange = your move, rose = broken file, green icon only = finished, busy words fill and pulse, the rest one grey */
+.lrow .c-status .st-q{font-style:normal;margin-left:4px}/* Scan wasn't sure: same grey as the word, the ? is the signal */
 .lrow .c-status.st-wait{color:var(--needs)}
 .lrow .c-status.st-bad{color:var(--bad)}
 .lrow .c-status.st-done{color:var(--ring-done-text);display:flex;align-items:center}
