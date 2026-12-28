@@ -38,3 +38,13 @@ def test_bar1_is_the_first_one_where_music_plays():
     b = np.arange(0, 120, 0.5)
     assert abs(GF.majority(row(b[::4], ton=3.9, drm=30.0))["bar1"] - 4.0) < 1e-6
     assert GF.majority({"rel": "x", "beats": list(b), "downs": [], "firsts": {}}) is None
+
+
+def test_anchor_counts_back_from_the_steady_part():
+    """An intro counted one beat off must not shift the song: the count comes from the long steady stretch."""
+    beats = [round(0.5 * i, 3) for i in range(64)]
+    downs = [beats[1], beats[5]] + [beats[i] for i in range(8, 64, 4)]
+    row = {"beats": beats, "downs": downs, "firsts": {"drm": 0.0, "ton": 0.0}}
+    got = GF.anchor(row)
+    assert got["bar1"] == beats[0]
+    assert got["downs"][:3] == [beats[0], beats[4], beats[8]]

@@ -81,7 +81,41 @@ def majority(row: dict, bar: int = 4) -> dict | None:
     return {"beats": b.tolist(), "downs": ones.tolist(), "bar1": float(later[0]) if len(later) else float(ones[0])}
 
 
-WAYS = {"first": first_one, "majority": majority}
+def steady_run(beats, downs, bar: int = 4):
+    """The longest stretch where the listener's 1s come every `bar` beats without a slip: (index of its first 1 in
+    beats, number of bars). An odd bar in an intro, a dropped beat or a recount ends a stretch."""
+    b, d = np.asarray(beats, float), np.asarray(downs, float)
+    if len(b) < 9 or len(d) < 2:
+        return None
+    at = np.clip(np.searchsorted(b, d - 0.03), 0, len(b) - 1)
+    best, start, n = (at[0], 1), at[0], 1
+    for i in range(1, len(at)):
+        if at[i] - at[i - 1] == bar:
+            n += 1
+        else:
+            start, n = at[i], 1
+        if n > best[1]:
+            best = (start, n)
+    return int(best[0]), int(best[1])
+
+
+def anchor(row: dict, bar: int = 4) -> dict | None:
+    """The count comes from the steady body of the song, not from its first bars: take the longest stretch of evenly
+    counted bars, and count BACK from its first 1 in whole bars to the first 1 where music plays. An intro with an odd
+    bar or a loose count then loses its odd beats at the very start instead of shifting every bar after it."""
+    b, d = np.asarray(row.get("beats") or [], float), np.asarray(row.get("downs") or [], float)
+    t0 = music_start(row)
+    run = steady_run(b, d, bar)
+    if run is None or t0 is None:
+        return majority(row, bar)
+    i = run[0]
+    while i - bar >= 0 and b[i - bar] >= t0 - EARLY:
+        i -= bar
+    ones = b[i % bar::bar]
+    return {"beats": b.tolist(), "downs": ones.tolist(), "bar1": float(b[i]), "run_bars": run[1]}
+
+
+WAYS = {"first": first_one, "majority": majority, "anchor": anchor}
 
 
 def main():
