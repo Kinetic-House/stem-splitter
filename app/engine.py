@@ -1369,10 +1369,10 @@ def _analyze_song_(sp: str, keys_too: bool = True) -> dict:
     except Exception:  # noqa: BLE001  no Keysh, or it failed: the parent runs the key check itself
         pass
     tick("key")
-    try:  # Andy 09:39 Dec 22: chords are read here, 4 songs at once, and saved (chords4) for the parent to find
+    try:  # Andy 09:39 Dec 22: chords are read here, 4 songs at once, and saved for the parent to find
         ton = stem_path(s, "ton")
         if ton:
-            _chord_frames(ton, s)
+            _chord_frames(ton, s, fresh=True, downs=out["d"])
     except Exception as e:  # noqa: BLE001  the parent reads them itself
         out["chords_err"] = str(e)[:200]
     tick("chords")
@@ -3154,13 +3154,16 @@ def _song_of_ton(ton):
     return None
 
 
-def _chord_frames(ton, song=None):
+def _chord_frames(ton, song=None, fresh=False, downs=None):
     """Chord labels (with 7ths, e.g. "A#m7"; "N" = none) every 2048 samples (~46 ms) of a tonal stem, and their
-    times (chords.read, Andy 2026-12-16: the 7ths reader won 34 of 35 expert-checked songs). Cached per file."""
+    times (chords.read, Andy 2026-12-16: the 7ths reader won 34 of 35 expert-checked songs). Cached per file.
+    fresh (Scan): listen again when the saved reading was made an older way; anywhere else (opening a song) the
+    older reading is used, so nothing has to listen while Andy waits. downs: the song's downbeats, else its grid's."""
     import numpy as np
     import apart
     import chords as CH
-    chart = chart_of(song if song is not None else _song_of_ton(ton))
+    song = song if song is not None else _song_of_ton(ton)
+    chart = chart_of(song)
     key = (str(ton), Path(ton).stat().st_mtime if Path(ton).exists() else None, chart)
     if key in _CHORD_CACHE:
         return _CHORD_CACHE[key]
@@ -3174,18 +3177,22 @@ def _chord_frames(ton, song=None):
         if chart and "info" in seen:
             CHART_INFO[str(ton)] = json.loads(str(seen["info"]))
         return _CHORD_CACHE[key]
-    old = _kept_reading(ton, song)
+    old = _kept_reading(ton, song) or (None if fresh else _older_reading(ton))
     if old is not None:  # Andy 08:58 UTC Dec 22: a set or checked song keeps the chords it was read with
         _CHORD_CACHE.clear()
         _CHORD_CACHE[key] = old
         return old
+    if downs is None and song is not None:
+        got = _cached_beats(Path(song))
+        downs = got[1] if got is not None else None
+    downs = [float(x) for x in downs] if downs is not None else None
     if chart:
-        ch, t, info = apart.call("chords.read_with_chart", ton, chart)
+        ch, t, info = apart.call("chords.read_with_chart", ton, chart, downs)
         CHART_INFO[str(ton)] = info
         _save_heard(ton, name, {"ch": np.array([str(c) for c in ch]), "t": np.asarray(t, float),
                                 "chart": np.array(chart), "info": np.array(json.dumps(info))})
     else:
-        ch, t = apart.call("chords.read", ton)
+        ch, t = apart.call("chords.read", ton, downs)
         _save_heard(ton, name, {"ch": np.array([str(c) for c in ch]), "t": np.asarray(t, float)})
     _CHORD_CACHE.clear()
     _CHORD_CACHE[key] = (list(ch), np.asarray(t, float))
@@ -3193,9 +3200,8 @@ def _chord_frames(ton, song=None):
 
 
 def _kept_reading(ton, song=None):
-    """The older chord reading (Essentia reader, chords3) of a song Andy set, answered or checked: a new chord model
-    never re-reads his songs (Andy 08:58 UTC Dec 22). None when the song isn't his or has no older reading."""
-    import numpy as np
+    """The older chord reading of a song Andy set, answered or checked: a new way of reading chords never re-reads
+    his songs (Andy 08:58 UTC Dec 22). None when the song isn't his or has no older reading."""
     try:
         s = song if song is not None else _song_of_ton(ton)
         if s is None:
@@ -3205,7 +3211,13 @@ def _kept_reading(ton, song=None):
             return None
     except Exception:  # noqa: BLE001
         return None
-    for name in ("chords3c", "chords3"):
+    return _older_reading(ton)
+
+
+def _older_reading(ton):
+    """The newest saved chord reading made an older way (chords4 = lv-chordia's own decoder, chords3 = Essentia)."""
+    import numpy as np
+    for name in ("chords4c", "chords4", "chords3c", "chords3"):
         seen = _saved(ton, name)
         if seen is not None and "ch" in seen:
             return [str(c) for c in seen["ch"]], np.asarray(seen["t"], float)
