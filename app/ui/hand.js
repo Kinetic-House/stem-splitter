@@ -127,7 +127,9 @@ function handOpen() {
   if (S.handSongs.has(S.song) || reviewing()) {  // a review round shows his saved answer, never a fresh start
     const p = S.warp, a = p[0], z = p[p.length - 1], ed = p.length > 1 && (handEdgeAt(a) || handEdgeAt(z));
     const bpm = p.length > 1 ? hR2(60 * (z[0] - a[0]) / ((z[1] - a[1]) || 1e-9)) : hR2(tempoNow());
-    const kept = S.handBpm[S.song]; S.hand = { rel: S.song, bpm: kept || (ed ? bpm : hR2(tempoNow())), guess: kept || bpm }; handWarpOn(); return;
+    // the tempo this browser kept follows the saved map's octave (Andy 04:12 UTC Dec 28: songs switched to double time for him)
+    let kept = S.handBpm[S.song]; const oct = kept && p.length > 1 && bpm > 0 ? Math.round(Math.log2(bpm / kept)) : 0; if (oct) handBpmKeep(S.song, kept = hR2(kept * 2 ** oct));
+    S.hand = { rel: S.song, bpm: kept || (ed ? bpm : hR2(tempoNow())), guess: kept || bpm }; handWarpOn(); return;
   }
   if (learnActive() && !isSet() && !testDone(S.song) && !(typeof tPartsOnly === 'function' && tPartsOnly())) {  /* a Parts test keeps his checked warp (Dec 22) */ handFresh(); if (HAND_SCAN_FIRST && typeof inTestRun === 'function' && inTestRun(S.song)) handScanDone(); }
 }

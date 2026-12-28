@@ -28,5 +28,7 @@ const URL = process.argv[2] || 'http://localhost:8770/', SHOTS = process.argv[3]
   const w2 = writes().slice(1), last = posts.filter(([u]) => /song\/save/.test(u)).pop()[1], n = await p.evaluate(() => ({ run: S.tests.runs.find((r) => r.name === 'Scan disagrees').done.length, cur: S.tests.current, name: testsShownRun().name }));
   ok('R6 a changed checked song is saved as a check, not set', d.song === rels[2] && last.rel === rels[2] && last.edit.draft === true && w2.filter(([u]) => /step/.test(u)).length === 2, w2);
   ok('R7 the round is done, the Check test is back', n.run === 3 && n.name !== 'Scan disagrees', n);
+  const o = await p.evaluate(() => { const get = (k) => { S.handBpm[S.song] = k; handOpen(); return S.hand.bpm; }; S.handSongs.add(S.song); return [get(50), get(99.5), get(200)]; });
+  ok('R9 a kept tempo an octave off the saved warp follows the warp; a close one stays his', o[0] === 100 && o[1] === 99.5 && o[2] === 100, o);
   ok('R8 no page errors', errs.length === 0, errs);
   console.log(`${pass}/${pass + fail} review round checks passed`); await b.close(); process.exit(fail ? 1 : 0); })();
