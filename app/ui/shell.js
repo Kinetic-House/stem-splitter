@@ -624,7 +624,7 @@ function songScoreHtml() { const rel = S.song; if (!rel) return '<div class="scs
 // Andy's card 23:43 Dec 19: a Beats + Bar 1 check is three questions, one row each, in the order he works: the tempo,
 // Bar 1, then whether the grid Bar 1 rebuilt is still on the beat at the end of the song.
 const WARP_ROWS = [['count', 0, 'Tempo'], ['one', 7, 'Bar 1'], ['end', 7, 'Still on the beat at the end']];
-function warpRowsHtml(rel) { const r = typeof trec === 'function' ? trec(rel) : { done: [] }, q = typeof rlQ === 'function' ? rlQ() : null;
+function warpRowsHtml(rel) { const r = typeof trec === 'function' && !(typeof reviewing === 'function' && reviewing()) ? trec(rel) : { done: [] }, q = typeof rlQ === 'function' ? rlQ() : null;
   const at = q ? WARP_ROWS.findIndex(([k]) => k === q.k) : -1, si = S.tstep || 0;
   const pos = at >= 0 ? at : r.done[7] ? 3 : si === 7 ? 1 : 0;
   return WARP_ROWS.map(([k, st, l], n) => { if (k === 'end' && typeof handOn === 'function' && handOn()) l = 'Warp onto the grid'; const done = n < pos || (st === 0 && r.done[0] && si === 7) || r.done[7], cur = !done && n === pos;
