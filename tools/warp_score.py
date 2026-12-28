@@ -3,7 +3,7 @@
 Read-only and audio-free: it works on tools/scan_score.py's rows and writes nothing back. Two questions per song:
   markers    given HIS tempo and Bar 1, how far does each beat land from where his own warp puts it?
   whole      with SCAN'S tempo, Bar 1 and markers (what a library run would write), does the song land like his?
-A song is right when 9 beats in 10 land within 30 ms of his (drift Andy lets pass, driftMs) and carry his beat number.
+A song is right when 9 beats in 10 land within 30 ms of his (drift Andy lets pass, driftMs) and keep his count.
 "straight" is the same tempo and Bar 1 with no markers. Caution: most of his warps began as the page's Q
 markers on the same hits, so "right" is partly the app agreeing with itself.
 
@@ -21,6 +21,7 @@ import numpy as np
 
 sys.path[:0] = [str(Path(__file__).resolve().parent), str(Path(__file__).resolve().parents[1] / "app")]
 import scanwarp  # noqa: E402
+import sure as SU  # noqa: E402
 import timing_board as TB  # noqa: E402
 from warpmap import WarpMap  # noqa: E402
 
@@ -42,6 +43,17 @@ def warp(row: dict, bar1: float, bpm: float) -> list:
                             bpm, loose=is_loose(row))
 
 
+def newest(row: dict, clues: dict) -> tuple[dict, float | None]:
+    """The song as today's Scan leaves it (engine._finish_heard, sure_of): tempo inside the fence, Bar 1 off a snare beat."""
+    b, d, _ = SU.fence_grid(row["beats"], row["downs"])
+    one, c = row.get("scan_bar1_now"), clues.get(row["rel"]) or {}
+    if one is not None and len(b) == len(row["beats"]):
+        i = int(np.argmin(np.abs(np.asarray(b) - one))) + SU.snare_shift(b, one, c.get("kick"), c.get("crack"))
+        if abs(b[min(max(i, 0), len(b) - 1)] - one) > 0.15 and 0 <= i < len(b):
+            one = float(b[i])
+    return {**row, "beats": [float(x) for x in b]}, one
+
+
 def straight(row: dict, bar1: float, bpm: float) -> list:
     return [[0.0, bar1], [(row["dur"] - bar1) * bpm / 60, row["dur"]]]
 
@@ -56,9 +68,10 @@ def judge(row: dict, mk: list) -> dict | None:
     k = np.arange(0, np.floor(H.beat(end)) + 1)
     if len(k) < 16:
         return None
-    t = H.time(k + H.beat(row["his_drop"]))
+    t = H.time(k + np.round(H.beat(row["his_drop"])))  # his beats are his map's whole numbers; the saved Bar 1 can lag it
     e = np.abs(M.time(np.round(M.beat(t))) - t)  # the nearest beat of mk; one that counts wrongly shows as slipped
-    slip = np.abs(M.beat(t) - (k + round(float(M.beat(t[0])))))
+    shift = M.beat(t) - k
+    slip = np.abs(shift - np.median(np.round(shift)))  # against the count most of the song is on, not its first beat
     return {"near": float(np.mean(e <= NEAR)), "med": float(np.median(e) * 1000), "p90": float(np.percentile(e, 90) * 1000),
             "slipped": float(np.mean(slip > 0.5)), "ok": bool(np.mean((e <= NEAR) & (slip <= 0.5)) >= SHARE)}
 
@@ -71,7 +84,7 @@ def main():
     ap.add_argument("--out")
     a = ap.parse_args()
     d = load(a.score)
-    sure = {}
+    sure, clues = {}, {}
     if a.body and a.clues:
         import sure_score as SS
         body, clues = load(a.body), load(a.clues)
@@ -92,9 +105,10 @@ def main():
         if v:
             row["sure"] = bool(v.get("sure"))
             row["one_ok"] = v.get("one")
-        b1 = r.get("scan_bar1_now")
-        t = scanwarp.tempo(r["beats"], b1) if b1 is not None else None
-        row["whole"] = judge(r, warp(r, b1, t)) if t else None
+        n, b1 = newest(r, clues)
+        t = scanwarp.tempo(n["beats"], b1) if b1 is not None else None
+        row["whole"] = judge(r, warp(n, b1, t)) if t else None
+        row["on_hits"] = round(scanwarp.on_hits(n["beats"], {"ful": r.get("band_hits")}, b1), 3) if t else 0.0
         left["Scan's tempo is not his"] += not row["tempo_ok"]
         got.append(row)
     print(left)
@@ -115,6 +129,8 @@ def main():
     if sure:
         line("sure (all)", [x for x in got if x.get("sure")])
         line("sure, drums or intro", [x for x in got if x.get("sure") and x["kind"] in ("drums", "long intro")])
+        line("sure, markers trusted", [x for x in got if x.get("sure") and x["on_hits"] >= scanwarp.TRUST])
+        line("sure, markers doubtful", [x for x in got if x.get("sure") and x["on_hits"] < scanwarp.TRUST])
     if a.out:
         Path(a.out).write_text(json.dumps({"rows": got, "left": left}, indent=1))
 

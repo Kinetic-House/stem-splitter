@@ -67,6 +67,13 @@ def test_fill_plays_as_recorded_and_loose_song_gets_bars():
     assert all(m[0] % 4 == 0 for m in mk[1:-1]) and len(mk) >= 59
 
 
+def test_doubt_when_beats_have_no_hits():
+    s = song(wobble=0.01)
+    assert W.on_hits(s["beats"], s["hits"], s["bar1"]) == 1.0
+    assert W.on_hits(s["beats"], {"ful": s["hits"]["ful"][::2]}, s["bar1"]) == pytest.approx(0.5) < W.TRUST
+    assert W.on_hits(s["beats"], {"ful": []}, s["bar1"]) == 0.0
+
+
 def test_markers_always_run_forwards():
     for seed in range(20):
         s = song(drift=0.05, wobble=0.04, lead=seed % 9, bar1=6.0, seed=seed)

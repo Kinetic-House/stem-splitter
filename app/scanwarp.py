@@ -9,6 +9,7 @@ drumless song gets a marker on every bar.
 Arithmetic on lists only: no audio is read and nothing is saved. Who may be written to is the caller's job.
 
     markers(beats, hits, bar1, dur, bpm=None, fills=(), loose=False, drm_all=None) -> [[beat, seconds], ...]
+    on_hits(beats, hits, bar1) -> 0 to 1; under TRUST the markers are doubtful
 """
 from __future__ import annotations
 
@@ -21,6 +22,7 @@ import warpmap
 THIN_MS, LONE_MS, THIN_AVG, PHRASE = 5.0, 15.0, 8, 16  # hand.js THIN_MS, LONE_MS, THIN_AVG, PHRASE_BEATS
 PICK_CLOSE = 0.025
 SNAP = 0.04  # s: a hit this near a heard beat is that beat (hand.js quantize, onIt)
+TRUST = 0.9  # on_hits: of 117 checked songs Scan was sure of, 60 reach it and 54 of those match his warp (85 of all 117)
 
 
 def _r3(x: float) -> float:
@@ -46,7 +48,7 @@ def _count(beats: list, hits: list, bar1: float, main: float, fills: list) -> li
     """Every beat Scan's listener heard from Bar 1 on, on the hit it belongs to (within SNAP), else where it was heard.
 
     The listener keeps the count. The page's Q counts by itself from hit to hit, and on Andy's checked songs that lost
-    or gained a beat on 47 of the 117 songs Scan was sure of; this did on 18, and no song got worse (tools/warp_score.py,
+    or gained a beat on 46 of the 117 songs Scan was sure of; this did on 17, and no song got worse (tools/warp_score.py,
     Dec 28). A gap of two beats is counted as two, and a beat heard twice as one, so the bars stay whole."""
     if not beats:
         return []
@@ -62,6 +64,14 @@ def _count(beats: list, hits: list, bar1: float, main: float, fills: list) -> li
         h = _near(hits, t, SNAP)
         out.append([float(B), _r3(t if h is None else h)])
     return out
+
+
+def on_hits(beats, hits: dict, bar1: float) -> float:
+    """How much of the song the markers can be trusted on, 0 to 1: the share of Scan's beats from Bar 1 on with a hit
+    under them. Below TRUST Scan is guessing where many beats fall, and the song gets the unsure mark."""
+    H = sorted(map(float, hits.get("ful") or []))
+    b = [float(t) for t in beats if t >= bar1 - 0.05]
+    return sum(_near(H, t, SNAP) is not None for t in b) / len(b) if b and H else 0.0
 
 
 def _before(beats: list, hits: dict, drm_all, bar1: float, main: float) -> list:
