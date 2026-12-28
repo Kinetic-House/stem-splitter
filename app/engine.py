@@ -1967,9 +1967,11 @@ def heard(rel: str) -> dict:
             out["loose"] = loose_song(song, b)
         except Exception as e:  # noqa: BLE001
             out["loose_error"] = f"{type(e).__name__}: {e}"
+        clear = None
         try:  # Andy's grill Dec 21: the hits each stem shows (hits.py); drum_hits = the band's, for snapping and Q
             import hits as H
             sh = H.song_hits(song, b, d)
+            clear = sh.get("clear", sh["ful"]) or None  # what Scan's own Bar 1 guess lands on (hits.band_hits)
             out["hits"] = {k: sh[k] for k in ("ful", "drm", "ton", "vox")}
             try:  # Andy 20:23 Dec 21 (Barry White): every drum onset, fills included, for lining up a pickup before Bar 1
                 ra = stem_hits(song, "drm")  # (hits["drm"] keeps only the main pattern, which dropped the fill into Bar 1)
@@ -2002,11 +2004,11 @@ def heard(rel: str) -> dict:
         if full is None or "markers" not in (full or {}):
             g1 = mk0.get("drop") if mk0.get("confirmed") else None
             if g1 is None:  # Scan's guess under today's rule, worked out now (nothing saved)
-                g1 = scan_bar1(song, b, d, hits=out.get("drum_hits"))
+                g1 = scan_bar1(song, b, d, hits=clear)
             if g1 is not None:
                 out["suggested"] = {"t": round(float(g1), 4), "how": "md_beat_this's first 1 with music"}
         try:
-            ag = alt_grids(song, rel, hits=out.get("drum_hits"))
+            ag = alt_grids(song, rel, hits=clear)
             if ag:
                 out["grids"] = ag
         except Exception as e:  # noqa: BLE001

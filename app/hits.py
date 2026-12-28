@@ -245,24 +245,29 @@ def song_hits(song: Path, beats=None, downs=None) -> dict:
         import soundfile as sf
         dur = sf.info(str(song)).duration
         ton_whole = clear_attacks(song, rise=CLEAR_DB_DRUMLESS if few else CLEAR_DB)
+        clear = ton_whole
         if few:
             ton_whole = tonal_rule(join(ton_whole, low_notes(song)), E.stem_hits(song, "ton") or [], beats)
         quiet = drumless_spans(drm, dur) if drm else [(0.0, dur)]
-        ton_quiet = [t for t in ton_whole if any(a <= t < z for a, z in quiet)] if tonal else []  # "No drums: Tonal attacks"
+        # Settings "No drums: Tonal attacks"
+        in_quiet = lambda ts: [t for t in ts if any(a <= t < z for a, z in quiet)] if tonal else []  # noqa: E731
         try:
             vox = E.stem_hits(song, "vox") or []
         except Exception:  # noqa: BLE001
             vox = []
-        return {"ful": sorted(drm + ton_quiet), "drm": drm, "ton": ton_whole, "vox": vox,
+        return {"ful": sorted(drm + in_quiet(ton_whole)), "clear": sorted(drm + in_quiet(clear)), "drm": drm, "ton": ton_whole, "vox": vox,
                 "drumless": [[round(a, 2), round(z, 2)] for a, z in quiet]}
     key = hashlib.sha1(json.dumps([round(beats[0], 3) if beats else 0, len(beats), len(downs)]).encode()).hexdigest()[:8]
     return _cache(song, f"songhits{3 if few else 2}-{key}" + ("" if hats and tonal else f"-{int(hats)}{int(tonal)}"), make)
 
 
 def band_hits(song: Path, beats=None, downs=None) -> list:
-    """The hits snapping, Q and Scan's Bar 1 guess use: the band's (Full's) hits."""
+    """The hits Scan's own guesses land on (Bar 1's snap): the drums and Tonal's clear attacks only. The softer notes that
+    song_hits adds on songs with hardly any drums are for Andy's eye, snapping and Q: a 1 that landed on one moved up to
+    43 ms off his (Visions, Dec 28)."""
     try:
-        return song_hits(song, beats, downs)["ful"]
+        sh = song_hits(song, beats, downs)
+        return sh.get("clear", sh["ful"])
     except Exception as e:  # noqa: BLE001
         E._log(f"{song.name}: hits skipped ({e})")
         return []

@@ -389,8 +389,14 @@ def test_song_hits_adds_notes_only_without_drums(monkeypatch, tmp_path):
     monkeypatch.setattr(E, "stem_hits", lambda s, t, band=None: [0.51, 1.0, 1.7] if t == "ton" else [])
     b = list(np.arange(0, 8, 0.5))
     assert H.song_hits(f, beats=b, downs=[0.0, 2.0])["ful"] == [0.51, 1.0, 1.25]
+    assert H.band_hits(f, b, [0.0, 2.0]) == [1.0]  # Scan's Bar 1 guess lands on clear attacks only, as before
+    names.clear()
+    H.song_hits(f, beats=b, downs=[0.0, 2.0])
+    assert names == [names[0]] and names[0].startswith("songhits3-")
+    names.clear()
     drums = [x + 0.01 for x in b]
     monkeypatch.setattr(H, "drum_rule", lambda *a, **k: drums)
+    assert H.song_hits(f, beats=b, downs=[0.0, 2.0]) and names[-1].startswith("songhits2-")
     out = H.song_hits(f, beats=b, downs=[0.0, 2.0])
     assert out["ful"] == drums and out["ton"] == [1.0]
-    assert names[0].startswith("songhits3-") and names[1].startswith("songhits2-")  # songs with drums keep their saved hits
+    assert names[0].startswith("songhits2-")  # songs with drums keep their saved hits
