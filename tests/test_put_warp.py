@@ -42,3 +42,12 @@ def test_a_save_that_does_something_else_is_undone(tmp_path, monkeypatch):
     E, rel, s, store = song(tmp_path, monkeypatch)
     bad = P.put(E, {"rel": rel, "was": OLD, "fix": FIX}, lambda r, e: E.save_song(r, {**e, "draft": False, "grid_only": False}), tmp_path / "b")
     assert bad and not E.mark_of(s).get("locked")
+
+
+def test_a_steady_song_gets_one_tempo_and_no_markers(tmp_path, monkeypatch):
+    E, rel, s, store = song(tmp_path, monkeypatch)
+    hits = [2.4 + i * 30 / 98.0 for i in range(75)]
+    f, row = P.straight({"rel": rel, "was": OLD, "bar1": 2.4}, hits, 26.4, 98.5)
+    assert abs(f["bpm"] - 98) < 0.05 and f["near"] > 0.95 and len(row["fix"]) == 3
+    assert P.put(E, row, E.save_song, tmp_path / "b") == []
+    assert E.andy_tempo(E.beats_for(s)[2]) == row["bpm_to"] and P.same(store["mk"], row["fix"])

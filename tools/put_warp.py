@@ -3,6 +3,8 @@
 Saved through the running app as a draft (never Set).
 
   python tools/put_warp.py FIXES.json [--write] [--url http://localhost:8770] REL ...
+  python tools/put_warp.py FIXES.json --straight OUT.json REL ...   (read-only: one steady tempo from his Bar 1, no markers;
+                                                                     prints how well the hits sit on it)
   python tools/put_warp.py --undo BACKUP_FOLDER [--write]     (refuses if the song's warp changed since)
 
 Dry unless --write. Refuses a song whose warp isn't the one the fix was made for (he may have worked on it since). Backs up
@@ -29,8 +31,20 @@ def same(a, b, tol=2e-3) -> bool:
     return len(a) == len(b) and all(abs(x[0] - y[0]) <= tol and abs(x[1] - y[1]) <= tol for x, y in zip(a, b))
 
 
-def edit_for(fix: list) -> dict:
-    return {"markers": fix, "auto_mk": [t for _, t in fix], "draft": True, "grid_only": True}
+def edit_for(fix: list, bpm: float | None = None) -> dict:
+    """bpm: a new tempo note, only when the fix changes the tempo."""
+    return {"markers": fix, "auto_mk": [t for _, t in fix], "draft": True, "grid_only": True, **({"hand_bpm": bpm} if bpm else {})}
+
+
+def straight(row: dict, notes, dur: float, bpm: float):
+    """(the fit, the song's row with a warp of one steady tempo from his Bar 1). The tempo note gets 2 decimals, the warp all."""
+    import steady
+    f = steady.fit(notes, row["bar1"], bpm)
+    if not f:
+        return None, None
+    b, one = f["bpm"], row["bar1"]
+    fix = [[round((dur - one) * b / 60, 4), round(dur, 4)], [0.0, one]] + ([[round(-one * b / 60, 4), 0.0]] if one > 0.01 else [])
+    return f, {**row, "fix": sorted(fix), "bpm_to": round(b, 2)}
 
 
 def problems(fix, now, m0, m1, bpm0, bpm1) -> list:
@@ -38,7 +52,7 @@ def problems(fix, now, m0, m1, bpm0, bpm1) -> list:
     out += [f"{k} changed: {m0.get(k)} -> {m1.get(k)}" for k in KEEP if m0.get(k) != m1.get(k)]
     if [p.get("name") for p in m0.get("parts") or []] != [p.get("name") for p in m1.get("parts") or []]:
         out.append("parts changed")
-    if bpm0 != bpm1:
+    if bpm0 is not None and (bpm1 is None or abs(bpm0 - bpm1) > 0.006):
         out.append(f"tempo changed: {bpm0} -> {bpm1}")
     return out
 
@@ -59,7 +73,7 @@ def put(E, row: dict, save, back: Path | None) -> list:
         return ["his warp changed since the fix was made; nothing done"]
     if not any(b == 0 and abs(t - float(m0["drop"])) < 2e-3 for b, t in row["fix"]):
         return ["the fix isn't on his Bar 1; nothing done"]
-    print(f"{song.name}: {len(row['was'])} markers -> {len(row['fix'])}, Bar 1 {m0['drop']}, tempo {bpm0}, set {bool(m0.get('locked'))}")
+    print(f"{song.name}: {len(row['was'])} markers -> {len(row['fix'])}, Bar 1 {m0['drop']}, tempo {bpm0}{" -> " + str(row["bpm_to"]) if row.get("bpm_to") else ""}, set {bool(m0.get('locked'))}")
     if back is None:
         return []
     back.mkdir(parents=True)
@@ -68,8 +82,9 @@ def put(E, row: dict, save, back: Path | None) -> list:
     at = E._nb().position(song)
     (back / "before.json").write_text(json.dumps({"rel": row["rel"], "at": at, "mark": m0, "was": row["was"], "fix": row["fix"]}, default=str))
     try:
-        save(row["rel"], edit_for(row["fix"]))
-        bad = problems(row["fix"], warp(), m0, E.mark_of(song) or {}, bpm0, E.andy_tempo(E.beats_for(song)[2]))
+        to = row.get("bpm_to")
+        save(row["rel"], edit_for(row["fix"], to))
+        bad = problems(row["fix"], warp(), m0, E.mark_of(song) or {}, to or bpm0, E.andy_tempo(E.beats_for(song)[2]))
     except Exception as e:  # noqa: BLE001
         bad = [f"the save failed ({e})"]
     if bad:
@@ -90,6 +105,7 @@ def main():
     ap.add_argument("--write", action="store_true")
     ap.add_argument("--url", default="http://localhost:8770")
     ap.add_argument("--undo", type=Path)
+    ap.add_argument("--straight", type=Path)
     ap.add_argument("args", nargs="*", help="FIXES.json REL ...")
     a = ap.parse_args()
     import engine as E
@@ -102,6 +118,21 @@ def main():
             print("not in the backup, left:", undo(E, a.undo))
         return
     rows = {r["rel"]: r for r in json.loads(Path(a.args[0]).read_text())}
+    if a.straight:
+        import soundfile as sf
+        out = []
+        for rel in a.args[1:]:
+            song = E.rel_to_path(rel)
+            g, dur = E.beats_for(song), sf.info(str(song)).duration
+            for typ in ("drm", "ton"):
+                notes = E.stem_hits(song, typ) or []
+                d = sorted(b - a_ for a_, b in zip(g[0], g[0][1:]))
+                f, row = straight(rows[rel], notes, dur, 60 / d[len(d) // 2])
+                print(song.name, typ, len(notes), "hits:", f)
+                if f and typ == "drm" or f and not any(r["rel"] == rel for r in out):
+                    out.append(row)
+        a.straight.write_text(json.dumps(out, indent=1))
+        return
     root = E.STATE / "undo" / f"put-warp-{time.strftime('%Y%m%d-%H%M%S')}"
     for i, rel in enumerate(a.args[1:]):
         d = root / str(i + 1) if a.write else None
