@@ -477,6 +477,8 @@ Bar 1 moves, markers and auto markers are a draft: they show as they will look b
 - §19's Results view and its Waveform | Results switch are gone: the Lab tab always shows the waveform.
 
 ## 27. Warp button (Andy, Dec 19 2026)
+**Tap's box** (`#tappop`): the filled button is the one Enter presses. When Scan's beats hold one steady tempo all song and he taps within 3% of it (or of half / double), that exact tempo comes first ("Set to 164 · The song's exact tempo"), then what he tapped, then Keep (Andy, Dec 28). A song that moves gets Set / Keep as before.
+
 A **Warp** toggle sits after Tap in the song strip's tempo group (same `.tb.q` cell; on = yellow words `--lock`, off = grey `--grey-400`, Andy 23:34 Dec 19). Off plays the song as it was recorded; grid, markers and saves are untouched. Remembered in localStorage `stemapp.warpOff`; a regrid ("Regrid from this 1" / "…and drop my markers") turns it back on.
 
 ## 28. Scores live on the Lab tab only (Andy, Dec 20 2026, thread "Find what in the app could be unified")
