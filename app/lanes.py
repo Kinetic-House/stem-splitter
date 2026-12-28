@@ -318,7 +318,8 @@ def _cached(rel: str, kind: str, fn):
     key = (kind, str(st), st.stat().st_mtime, tuple((round(a, 2), round(b, 2)) for a, b, *_ in parts), VERSION)
     if _CACHE.get(kind + rel, {}).get("k") == key:
         return _CACHE[kind + rel]["v"]
-    v = fn(s, st, parts)
+    import apart  # what the listening libraries keep goes back to the Mac with the helper process
+    v = apart.call(f"lanes.{fn.__name__}", s, st, parts)
     _CACHE[kind + rel] = {"k": key, "v": v}
     return v
 

@@ -8,5 +8,6 @@ def fake_asd(audio):
     if a.suffix.lower() != ".flac" or __import__("os").environ.get("SANDBOX_NO_ASD"): return None  # NO_ASD: songs Scan only listened to (Dec 21)
     b = 0.6; return {"markers": [[-8, 0.0], [0, 8*b], [140, 8*b + 140*b]], "start": 0}
 E.read_asd = fake_asd
-sys.argv = ["server.py"]
-runpy.run_path(str(__import__("pathlib").Path(__file__).resolve().parents[2] / "app" / "server.py"), run_name="__main__")
+if __name__ == "__main__":  # its helper processes import this file too
+    sys.argv = ["server.py"]
+    runpy.run_path(str(__import__("pathlib").Path(__file__).resolve().parents[2] / "app" / "server.py"), run_name="__main__")

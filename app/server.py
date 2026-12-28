@@ -70,6 +70,10 @@ class H(BaseHTTPRequestHandler):
     def log_message(self, *a):
         pass
 
+    def _asked(self, path, rel):
+        import apart
+        apart.LAST.append(f"{path} {Path(str(rel)).stem}")
+
     def _json(self, obj, code=200):
         b = json.dumps(obj).encode()
         self.send_response(code)
@@ -88,6 +92,8 @@ class H(BaseHTTPRequestHandler):
         E._WHO.v = "app"
         u = urlparse(self.path)
         q = {k: v[0] for k, v in parse_qs(u.query).items()}
+        if q.get("rel"):
+            self._asked(u.path, q["rel"])
         try:
             if u.path in ("/", "/index.html"):
                 import parttypes
@@ -239,6 +245,8 @@ class H(BaseHTTPRequestHandler):
             body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}")
         except json.JSONDecodeError:
             return self._err(ValueError("bad request"))
+        if isinstance(body, dict) and body.get("rel"):
+            self._asked(u.path, body["rel"])
         E._WHO.v = "andy"  # changes made from the page are Andy's (song notebooks keep who changed what)
         try:
             if u.path == "/api/tray/add":
@@ -568,6 +576,9 @@ if __name__ == "__main__":
     _RK.start_tag_loop()  # racks sent while Live was open get their tags once it's closed
     import jobs
     jobs.watch_app()  # the app's own jobs go into the one job log (health button, Andy's grill Dec 24)
+    import apart
+    apart.ON = True  # chords, lanes and beats heard for an opened song run in a helper process
+    apart.watch()
     E.start_watch()  # watched folders: new songs join the tray and start by themselves
     import downloads
     downloads.migrate_settings()  # the merged "Split and scan new songs" switch starts Off (Andy, Dec 23)

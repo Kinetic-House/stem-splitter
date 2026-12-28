@@ -1211,13 +1211,20 @@ def meter_guess(song: Path, b, d):
         return None
 
 
+def track_beats(song: Path):
+    """The tracker's (beats, downs, note, model) for one song: run in the server's helper process (apart.py)."""
+    b, d, note = _fp().song_beats(song)
+    return b, d, note, _fp().BEAT_MODEL
+
+
 def beats_for(song: Path):
     """Beat This beats + downbeats and the tempo note, kept in the song's notebook (tracked once)."""
     g = _nb().grid(song)
     if g is None:
-        b, d, note = _fp().song_beats(song)
+        import apart
+        b, d, note, model = apart.call("engine.track_beats", song)
         b, d, note = fill_half(song, b, d, note)
-        store_beats(song, b, d, note, model=_fp().BEAT_MODEL)
+        store_beats(song, b, d, note, model=model)
         meter_guess(song, b, d)
         g = _nb().grid(song)
     return g
@@ -3151,6 +3158,7 @@ def _chord_frames(ton, song=None):
     """Chord labels (with 7ths, e.g. "A#m7"; "N" = none) every 2048 samples (~46 ms) of a tonal stem, and their
     times (chords.read, Andy 2026-12-16: the 7ths reader won 34 of 35 expert-checked songs). Cached per file."""
     import numpy as np
+    import apart
     import chords as CH
     chart = chart_of(song if song is not None else _song_of_ton(ton))
     key = (str(ton), Path(ton).stat().st_mtime if Path(ton).exists() else None, chart)
@@ -3172,12 +3180,12 @@ def _chord_frames(ton, song=None):
         _CHORD_CACHE[key] = old
         return old
     if chart:
-        ch, t, info = CH.read_with_chart(ton, chart)
+        ch, t, info = apart.call("chords.read_with_chart", ton, chart)
         CHART_INFO[str(ton)] = info
         _save_heard(ton, name, {"ch": np.array([str(c) for c in ch]), "t": np.asarray(t, float),
                                 "chart": np.array(chart), "info": np.array(json.dumps(info))})
     else:
-        ch, t = CH.read(ton)
+        ch, t = apart.call("chords.read", ton)
         _save_heard(ton, name, {"ch": np.array([str(c) for c in ch]), "t": np.asarray(t, float)})
     _CHORD_CACHE.clear()
     _CHORD_CACHE[key] = (list(ch), np.asarray(t, float))
@@ -4577,6 +4585,22 @@ def _worker_init(root: str, state: str):
     global ROOT, STATE
     ROOT, STATE = Path(root), Path(state)
     _nb()
+    _end_with_parent()
+
+
+def _end_with_parent(every: float = 5):
+    """A worker ends when the server that started it is gone. A server that was killed (a restart, a freeze) left its
+    workers waiting forever, each holding its models in memory (Dec 28)."""
+    import multiprocessing as mp
+    if mp.parent_process() is None:
+        return
+    pid = os.getppid()
+
+    def loop():
+        while os.getppid() == pid:
+            time.sleep(every)
+        os._exit(0)
+    threading.Thread(target=loop, daemon=True, name="end-with-parent").start()
 
 
 def _drop_and_clips(s, r, marks, answers, pre=None, writer=None):
@@ -5222,7 +5246,7 @@ def grid_for_drop(song: Path, drop: float, fresh=None) -> str | None:
     tol = min(GRID_DROP_TOL, P / 4)  # Andy 20:56 Dec 18 (Girl Gone Bad): a 1 dragged 0.16 s off a beat (under a quarter beat) snapped back
     if float(np.min(abs(_grid_back(b, drop - P) - drop))) <= tol:
         return None
-    rb, rd, rn = fresh if fresh is not None else _fp().song_beats(song)
+    rb, rd, rn = fresh if fresh is not None else __import__("apart").call("engine.track_beats", song)[:3]
     rb, rd = np.asarray(rb, float), np.asarray(rd, float)
     same_tempo = len(rb) >= 4 and abs(np.log(float(np.median(np.diff(rb))) / P)) <= np.log(1.03)  # Andy 21:30 Dec 19: a tapped
     # tempo (65 on a 97.5 song) is its own grid: moving Bar 1 must not swap Beat This's old tempo back in
