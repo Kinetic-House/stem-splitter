@@ -9,7 +9,7 @@ const URL = process.argv[2] || 'http://localhost:8771/', DIR = process.argv[3] |
   await p.keyboard.press('Meta+,'); await p.waitForTimeout(1200);
   const nav = await p.evaluate(() => ({ groups: [...document.querySelectorAll('#settings .pscope')].map((x) => x.textContent), pages: [...document.querySelectorAll('#settings .pnb')].map((x) => x.dataset.psec) }));
   ok('S1 nav groups App, Downloads, Library, Exports', nav.groups.join() === 'App,Downloads,Library,Exports', nav);
-  ok('S2 19 pages in pipeline order', nav.pages.join() === 'general,download,lossless,rename,split,beats,bar1,hits,key,chords,marks,parts,groove,vocal,fills,check,export,rack,clips', nav);
+  ok('S2 20 pages in pipeline order', nav.pages.join() === 'general,download,cuts,lossless,rename,split,beats,bar1,hits,key,chords,marks,parts,groove,vocal,fills,check,export,rack,clips', nav);
   const shape = await p.evaluate(() => [...document.querySelectorAll('#settings .pbody>.card')].map((c) => ({ k: c.dataset.sec, head: !!c.querySelector('.psect .pst'), desc: !!c.querySelector('.pdesc'),
     bare: [...c.querySelectorAll('.plab')].filter((r) => !r.querySelector('.tipi') && !r.querySelector('.plt>b')).map((r) => r.textContent.trim().slice(0, 30)) })));
   ok('S3 every page has a title and a one-line description', shape.every((x) => x.head && x.desc), shape.filter((x) => !x.head || !x.desc));

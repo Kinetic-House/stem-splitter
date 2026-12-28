@@ -703,7 +703,7 @@ All in `app/ui/search.js`; looks in `app.css` "search chips + Filters". Pictures
 - **Filters box** (`#lsfbox`): one fixed-size box, centred under the search box, 6px gap. `--grey-950`, 1px `--gap` edge,
   4px radius, `--shadow-pop`, `--z-pop`. Rows 26px, 12px side padding, 4px from the edge, radius `--radius` highlight
   bars (hover/current `--grey-700`, picked `--picked` with `--picked-ink`). Left column 178px of groups (picked value in
-  `--grey-400` at the right), a 1px `--gap` line, right column 190px x 208px (8 rows) of tags with counts, scrolling inside.
+  `--grey-400` at the right), a 1px `--gap` line, right column 190px x 234px (9 rows) of tags with counts, scrolling inside.
 - The same box shows the "#" tag suggestions (`.suggest`, 260px wide, tag left, group · count right).
 
 
@@ -727,3 +727,11 @@ Songs that other beat finders were run on (BeatNet+, PLPDP; STATE/alt-grids, wor
 finder: Scan in `--grey-150`, BeatNet+ in `--vox`, PLPDP in `--ton`; each beat a thin tick, each 1 a tall 3 px one; the row
 in use is lighter with a 3 px bar at its left and a ✓. 1/2/3 or a click on a row uses it (tempo, Bar 1 and Q's warp
 redone from it); Enter goes on to the tempo and the rows leave. Code: ui/grids.js, engine.alt_grids.
+
+## 41. Live / Alt cut mark (Andy, Dec 27 2026, thread "Flag live versions and alternate cuts")
+A small tag box (`.tg.cut`: 11px, 1px 5px padding, 4px after the name) right after the song's name on all three lists:
+**Live** or **Alt cut** when the song's own words say so, **Live?** / **Alt cut?** when it is a guess from its length on
+Deezer or from crowd noise; hover says why. Grey, never orange: nothing waits on him and nothing is moved. Right-click a
+Library song > "This song is a…" Studio version / Live version / Alternate cut (every picked song at once); his answer
+wins and stays with the file. Filters has a Version group. Settings › Downloads › Live and alternate. The step runs before
+the file check, for new downloads and in a Scan. Code: app/cuts.py.

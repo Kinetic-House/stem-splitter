@@ -562,6 +562,7 @@ document.addEventListener('contextmenu', (e) => { const r = e.target.closest && 
     // stopped learning from set songs on Dec 21 (Teach Scan gone)
     // Delete (was Remove; Andy 05:42 Dec 18 "delete it from everywhere"): a picked song deletes every picked song, any other just this one
     // Andy 08:09 Dec 16: Rescan from scratch, for this song or every picked song (set songs too; backed up, undo from the folder's right-click)
+    ...cutMenu(rel),
     ['History', () => setTimeout(() => undoListOpen(rel), 0)],  // Andy 06:05 Dec 24: the song's whole life (idea 5)
     [(n => `Rescan ${n > 1 ? n + ' songs' : 'this song'} from scratch…`)(S.ticked && S.ticked.has(rel) ? S.ticked.size : 1), () => rescanSongs(S.ticked && S.ticked.has(rel) ? [...S.ticked] : [rel])],
     null,  // a line above Delete, so one slip from Rescan can't delete (UI/UX Pro Max audit Dec 26, item 8)

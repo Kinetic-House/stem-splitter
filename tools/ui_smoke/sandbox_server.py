@@ -1,4 +1,5 @@
 import sys, runpy
+__import__("os").environ.setdefault("STEMAPP_CUTS", "offline")  # no Deezer lookups (app/cuts.py)
 sys.path.insert(0, str(__import__("pathlib").Path(__file__).resolve().parents[2] / "app"))
 import engine as E
 def fake_asd(audio):

@@ -647,7 +647,7 @@ def _library(rel: str, run: int | None = None):
     except Exception:  # noqa: BLE001
         train, tfile = None, None
     sig = (_nb().stamp(), _mtime(tuning.GROUPS), _mtime(tfile) if tfile else None, tuple(rels), _mtime(STATE / "tray.json"),
-           _mtime(STATE / "downloads.json") if run is None else None,
+           _mtime(STATE / "downloads.json") if run is None else None, _mtime(STATE / "cuts.json"),
            _settings_stamp())  # a Scan setting change turns songs Old scan (or back): bug scan Dec 24 evening #1
     hit = _LIB_ALL.get((rel, run))
     if hit and hit[0] == sig:
@@ -690,6 +690,10 @@ def _library(rel: str, run: int | None = None):
         row = {"rel": r, "name": p.name, **d, "bpm": bpm, "mtime": mt, "mwhy": mwhy, "tags": gsong.get(r, []) + inst, **list_cols(r, mk, cs), "fill": bool(mk.get("fill")), "locked": bool(mk.get("locked")), "set": bool(mk.get("locked") or mk.get("confirmed")), "train": bool(mk.get("locked")), "lanes_left": train.lanes_left(r, T.get(r)) if train and mk.get("locked") else [], "relearned": mk.get("relearned") if not mk.get("confirmed") else None}
         _LIB_ROWS[r] = (rs, row)
         rows[r] = row
+    import cuts
+    marked = cuts.any_marks()
+    for r in rels:  # Live / Alt cut: worked out here because it changes without the song's notebook
+        rows[r]["cut"] = cuts.mark(rel_to_path(r)) if marked else None
     keep = rels
     tm = tray_map()
     takes, old = scan_takes(rels, with_redo=True)  # Andy's card 05:25 Dec 24: songs Scan would still take say "Not scanned" (one rule with scan_songs)
@@ -4192,6 +4196,14 @@ def _run_batch(rels, answers):
         _keep_awake(False)
 
 
+def _cut_then_decode(s: Path):
+    """Andy Dec 27 ("do this before file check"): live version or alternate cut first (cuts.py, only marks the song),
+    then the file check."""
+    import cuts
+    cuts.step(s)
+    decode_check(s)
+
+
 def decode_check(s: Path):
     """Fix 3: decode the WHOLE file in Check, so a damaged file is refused before anything is spent on it. Andy's
     rule: refuse it, never read past a decoder error (even though Modal/ffmpeg would split it)."""
@@ -4271,7 +4283,7 @@ def _batch_folder(folder: Path, songs: list[Path], answers: dict):
     for s in songs:
         tray_update(path_to_rel(s), st="running")
     with ThreadPoolExecutor(3) as ex:
-        futs = {ex.submit(decode_check, s): s for s in songs}
+        futs = {ex.submit(_cut_then_decode, s): s for s in songs}
         for fu in as_completed(futs):
             if JOB.get("stop"):
                 ex.shutdown(wait=False, cancel_futures=True)
