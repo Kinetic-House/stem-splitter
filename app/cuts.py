@@ -31,9 +31,9 @@ _LK = threading.RLock()
 # ---------- 1. the words ----------
 # Only what's in brackets or after a dash counts in a title: "Live and Let Die", "Long Live Love" and "Take Five" are names.
 _ASIDE = re.compile(r"[\(\[]([^()\[\]]*)[\)\]]|\s[-–—]\s+([^()\[\]]+)")
-_LIVE = re.compile(r"^live[!.]?$|^live\s*(?:/|,|@|\d|at\b|in\b|from\b|on\b|with\b|version|take|recording|session|performance|medley|edit|mix|remaster)"
+_LIVE = re.compile(r"^live[!.]?$|^live\s*(?:/|,|@|[-–]\s|\d|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+\d|at\b|in\b|from\b|on\b|with\b|version|take|recording|session|performance|medley|edit|mix|remaster)"
                    r"|\b(?:recorded|performed|acoustic|bbc|radio|unplugged|mono|stereo|remaster(?:ed)?|version|session)\W+live$"
-                   r"|/\s*live\b|\blive (?:at|from|version|recording|in concert)\b|^(?:recorded )?in concert\b|\bunplugged\b|\bbbc session", re.I)
+                   r"|/\s*live\b|\blive (?:at|from|version|recording|in concert)\b|^(?:recorded )?in concert\b|\bunplugged\b|\bbbc\b.*\bsession", re.I)
 _ALT = re.compile(r"\balt(?:ernate|ernative|\.)?\s*(?:studio\s+)?(?:take|version|mix|cut|recording|vocal|\d+\b|$)|\bouttake|^take\s*\d+|\btake\s+\d+\b"
                   r"|\bdemo(?:s|nstration)?\b|\brehearsal\b|\brough (?:mix|cut)\b|\b(?:early|unreleased|unissued|first|original unreleased) (?:version|take|recording)\b"
                   r"|\bre-?record(?:ed|ing)\b|\bre-?recorded version\b|\bfalse start|\bstudio (?:jam|chatter)|\bwork(?:ing|-in-progress) (?:version|mix)\b"
@@ -77,11 +77,12 @@ def _cut(kind, sure: bool, why: str) -> dict:
 
 
 # ---------- 2. the length ----------
+# Set on Andy's 4,972 songs, Dec 28 2026: "far from every studio release" was dropped, since all it found was radio edits,
+# long album versions and remixes; a live release's length counts only when the studio release's is clearly different.
 SAME_S = 5       # the same recording on two releases: fades and gaps differ by a few seconds
 LIVE_S = 2       # as close as this to a live or alternate release = probably that one
-APART_S = 20     # this far from every studio release (and APART of its length) = another cut
-APART = 0.10
-_OWN = re.compile(r"remix|\bmix\b|\bdub\b|\bvip\b|instrumental|acapella|a cappella|karaoke|sped up|slowed|cover|originally|style of|tribute|medley", re.I)
+APART_S = 10     # and at least this far from every studio release
+_OWN = re.compile(r"remix|\bmix\b|\bdub\b|\bvip\b|instrumental|acapella|a cappella|karaoke|sped up|slowed|backing track|cover|originally|style of|tribute|medley", re.I)
 
 
 def releases(artist: str, title: str, cache: dict | None = None) -> list | None:
@@ -130,28 +131,18 @@ def is_studio(secs: float | None, rel: list | None) -> bool:
     return bool(secs and rel) and any(r[1] == "studio" and abs(r[0] - secs) <= SAME_S for r in rel)
 
 
-def by_length(secs: float | None, rel: list | None) -> dict | None:
-    """Studio when its length is a studio release's. Else live / alternate when it is one of those releases' lengths, or
-    when it is far from every studio release. Always "maybe": a length alone proves nothing."""
-    if not secs or not rel:
+def by_length(secs: float | None, rel: list | None, title: str = "") -> dict | None:
+    """Live / alternate when its length is one of those releases' and no studio release is near it. Always "maybe": a
+    length alone proves nothing. Without a studio release to compare with, or for a remix, dub or other mix (a song of
+    its own), it says nothing."""
+    if not secs or not rel or _OWN.search(title):
         return None
-    studio = [r for r in rel if r[1] == "studio"]
-    if is_studio(secs, rel):
+    if min((abs(r[0] - secs) for r in rel if r[1] == "studio"), default=0) < APART_S:
         return None
     other = min((r for r in rel if r[1] != "studio"), key=lambda r: abs(r[0] - secs), default=None)
     if other and abs(other[0] - secs) <= LIVE_S:
         return _cut(other[1], False, f"Same length as “{other[2]}”")
-    if len(studio) < 2:  # one listing isn't enough to say what the song's length should be
-        return None
-    near = min(studio, key=lambda r: abs(r[0] - secs))
-    d = abs(near[0] - secs)
-    if d >= APART_S and d >= APART * near[0]:
-        return _cut("alt", False, f"{mmss(secs)} long; the closest release is {mmss(near[0])}")
     return None
-
-
-def mmss(s: float) -> str:
-    return f"{int(round(s)) // 60}:{int(round(s)) % 60:02d}"
 
 
 # ---------- 3. the crowd ----------
@@ -221,7 +212,7 @@ def names(path: str | Path, tags: dict | None = None) -> tuple:
     return artist, title, album, t
 
 
-CROWD_S = 3.0    # applause this long without a break
+CROWD_S = 3.0    # applause this long without a break (Andy's songs: 5 of 20 known live ones, 0 of 400 others)
 
 
 def crowd(path: str | Path) -> dict | None:
@@ -268,7 +259,7 @@ def check(path: str | Path, online: bool = True, cache: dict | None = None) -> d
             secs = samesong.length(Path(path))
             if is_studio(secs, rel):
                 return none
-            got = by_length(secs, rel)
+            got = by_length(secs, rel, title)
             if got:
                 return got
         if stepset.on("cutCrowd"):

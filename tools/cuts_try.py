@@ -37,7 +37,7 @@ def main():
         w = K.words(title, album, tags)
         r = None if "--no-online" in sys.argv else K.releases(artist, title, cache)
         rows.append({"rel": rel, "artist": artist, "title": title, "album": album, "secs": secs, "words": w,
-                     "length": K.by_length(secs, r), "releases": r,
+                     "length": K.by_length(secs, r, title), "releases": r,
                      "tags": {k: tags[k] for k in ("version", "subtitle", "releasetype", "musicbrainz_albumtype", "comment") if tags.get(k)}})
         if i % 200 == 199:
             cf.write_text(json.dumps(cache))

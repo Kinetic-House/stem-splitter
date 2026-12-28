@@ -19,6 +19,8 @@ SR = 44100
     ("The Ghetto (Live)", "", "live"), ("The Ghetto - Live", "", "live"), ("Song", "Marvin Gaye Live!", "live"),
     ("Bring It On Home to Me (Live at the Harlem Square Club, Miami, FL - January 1963)", "", "live"),
     ("Song", "Frampton Comes Alive!", "live"), ("Song", "MTV Unplugged", "live"), ("Song", "Live at the Apollo", "live"),
+    ("She Has Funny Cars (Live May 1969, The Filmore)", "", "live"), ("Song (Live - 02.01.1968 Matrix)", "", "live"),
+    ('Song (BBC "Sounds Of The Seventies" Sessions 23/06/1970)', "", "live"),
     ("Ghetto Child (Demo)", "", "alt"), ("Song [Alternate Take]", "", "alt"), ("Let The Music Play Alt 2", "", "alt"),
     ("Song (Take 3)", "", "alt"), ("Baby Come Back - Re-Recorded", "", "alt"),
     # songs whose own name holds the word, and versions that are the same performance or a song of their own
@@ -39,9 +41,10 @@ def test_length():
     assert K.by_length(166, REL) is None and K.is_studio(166, REL)
     live = K.by_length(325.4, REL)
     assert live["kind"] == "live" and not live["sure"] and "Harlem" in live["why"]
-    assert K.by_length(240, REL)["kind"] == "alt"  # far from every studio release
-    assert K.by_length(175, REL) is None  # a longer fade is no other cut
-    assert K.by_length(240, REL[:1]) is None and K.by_length(240, None) is None  # too little to go on
+    assert K.by_length(240, REL) is None  # a radio edit or a long version, not another cut
+    assert K.by_length(325.4, REL, "Song (Dub Mix)") is None  # a song of its own
+    assert K.by_length(326, REL[2:]) is None and K.by_length(240, None) is None  # no studio release to compare with
+    assert K.by_length(264, [[256, "studio", "a"], [263, "live", "b (Live)"]]) is None  # too near the studio one (Avalon)
 
 
 def test_deezer_hits_are_only_this_song_by_this_artist():
