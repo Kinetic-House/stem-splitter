@@ -1,0 +1,179 @@
+"""Scan's own warp markers (Andy's cards Dec 27-28: Scan sets the songs it is sure of by itself).
+
+One fixed tempo from Bar 1, and the audio pulled onto it: the beats Scan heard, each on its hit, then only the markers
+the song needs. Which markers are needed ("follow the band, 2 bars", a pin every 16 beats), the music before Bar 1 and
+the two end markers that hold the tempo follow the page's own rules (app/ui/hand.js thinMarks, handPickupMarks,
+handFix), so the song opens like one he warped; tests/test_scanwarp.py runs the page's code on the same input. A loose
+drumless song gets a marker on every bar.
+
+Arithmetic on lists only: no audio is read and nothing is saved. Who may be written to is the caller's job.
+
+    markers(beats, hits, bar1, dur, bpm=None, fills=(), loose=False, drm_all=None) -> [[beat, seconds], ...]
+"""
+from __future__ import annotations
+
+import bisect
+import math
+
+import pickup
+import warpmap
+
+THIN_MS, LONE_MS, THIN_AVG, PHRASE = 5.0, 15.0, 8, 16  # hand.js THIN_MS, LONE_MS, THIN_AVG, PHRASE_BEATS
+PICK_CLOSE = 0.025
+SNAP = 0.04  # s: a hit this near a heard beat is that beat (hand.js quantize, onIt)
+
+
+def _r3(x: float) -> float:
+    return math.floor(x * 1000 + 0.5) / 1000  # as the page's Math.round
+
+
+def _near(xs: list, t: float, w: float):
+    i = bisect.bisect_left(xs, t)
+    c = [x for x in xs[max(0, i - 1):i + 1] if abs(x - t) <= w]
+    return min(c, key=lambda x: abs(x - t)) if c else None
+
+
+def tempo(beats, bar1: float) -> float | None:
+    """The one tempo the song is set to: what the page shows for a song with no warp yet (tempoNow)."""
+    b = sorted(float(x) for x in beats)
+    if len(b) < 8:
+        return None
+    k = min(range(len(b)), key=lambda i: abs(b[i] - bar1))
+    return warpmap.song_tempo([[i - k, t] for i, t in enumerate(b) if i >= k])
+
+
+def _count(beats: list, hits: list, bar1: float, main: float, fills: list) -> list:
+    """Every beat Scan's listener heard from Bar 1 on, on the hit it belongs to (within SNAP), else where it was heard.
+
+    The listener keeps the count. The page's Q counts by itself from hit to hit, and on Andy's checked songs that lost
+    or gained a beat on 47 of the 117 songs Scan was sure of; this did on 18, and no song got worse (tools/warp_score.py,
+    Dec 28). A gap of two beats is counted as two, and a beat heard twice as one, so the bars stay whole."""
+    if not beats:
+        return []
+    i = min(range(len(beats)), key=lambda k: abs(beats[k] - bar1))
+    B, last, out = 0, beats[i], []
+    for t in beats[i + 1:]:
+        n = round((t - last) / main)
+        if n < 1:
+            continue
+        B, last = B + n, t
+        if any(a + 0.03 < t < z - 0.03 for a, z in fills):  # a drum fill plays as the drummer played it
+            continue
+        h = _near(hits, t, SNAP)
+        out.append([float(B), _r3(t if h is None else h)])
+    return out
+
+
+def _before(beats: list, hits: dict, drm_all, bar1: float, main: float) -> list:
+    """The music before Bar 1 (hand.js handPickupMarks): a pickup's first note on its 16th, an intro counted back."""
+    pre = lambda xs: sorted(float(t) for t in xs or [] if 0.02 < float(t) < bar1 - 0.05)
+    raw: list = []
+    for k in pickup.LEAD_STEMS:
+        got = pre((drm_all or hits.get("drm")) if k == "drm" else hits.get(k))
+        if len(got) >= pickup.MIN_HITS:
+            raw = got
+            break
+    H: list = []
+    for t in raw:
+        if not H or t - H[-1] > 0.03:
+            H.append(t)
+    if not H:
+        return []
+    f = H[0]
+    quarter = lambda x: math.floor(4 * x + 0.5) / 4
+    if pickup.lead_beats(f, bar1, beats, main) > pickup.longest():
+        bt = [t for t in beats if f - 0.1 <= t < bar1 - 0.3 * main]
+        iv = [z - a for a, z in zip(bt, bt[1:])] + ([bar1 - bt[-1]] if bt else [])
+        if len(iv) < 4:
+            B = quarter((f - bar1) / main)
+            return [[B, _r3(f)]] if B < 0 else []
+        mean = sum(iv) / len(iv)
+        out = []
+        for k, t in enumerate(reversed(bt), 1):
+            h = _near(H, t, 0.125 * mean)
+            out.insert(0, [float(-k), _r3(t if h is None else h)])
+        if f < bt[0] - 0.05:
+            B = -len(bt) + quarter((f - bt[0]) / mean)
+            if B < -len(bt) - 1e-6:
+                out.insert(0, [B, _r3(f)])
+        return out
+    Bf = min(-0.25, quarter((f - bar1) / main))
+    at = lambda h: Bf + (h - f) * (0 - Bf) / (bar1 - f)
+    eighth = lambda x: math.floor(8 * x + 0.5) / 8
+    out = [[Bf, _r3(f)]]
+    if all(abs(at(h) - eighth(at(h))) * (bar1 - f) / -Bf <= PICK_CLOSE for h in H[1:]):
+        return out
+    for h in H[1:]:
+        B = eighth(at(h))
+        if out[-1][0] + 1e-6 < B <= -0.125 + 1e-6:
+            out.append([B, _r3(h)])
+    return out
+
+
+def _thin(pts: list) -> list:
+    """Only the markers the song needs (hand.js thinSmooth + thinMarks at "follow the band, 2 bars")."""
+    whole = lambda m: abs(m[0] - round(m[0])) < 1e-6
+    can = [whole(m) and m[0] != 0 and not (m[0] > 0 and round(m[0]) % PHRASE == 0) for m in pts]
+    on = [m for m in pts if whole(m)]
+    bs = [m[0] for m in on]
+    sm = []
+    for m, c in zip(pts, can):
+        near = on[bisect.bisect_left(bs, m[0] - THIN_AVG):bisect.bisect_right(bs, m[0] + THIN_AVG)] if c else []
+        near = [x for x in near if (x[0] < 0) == (m[0] < 0)]
+        if len(near) < 3:
+            sm.append(m)
+            continue
+        mb, mt = sum(x[0] for x in near) / len(near), sum(x[1] for x in near) / len(near)
+        sxx = sum((x[0] - mb) ** 2 for x in near)
+        k = sum((x[0] - mb) * (x[1] - mt) for x in near) / sxx if sxx else 0
+        sm.append([m[0], _r3(mt + k * (m[0] - mb))])
+    keep = {i for i, c in enumerate(can) if not c} | {0, len(pts) - 1}
+    ends = sorted(keep)
+    todo = list(zip(ends, ends[1:]))
+    while todo:
+        a, z = todo.pop()
+        if z - a < 2:
+            continue
+        k = (sm[z][1] - sm[a][1]) / ((sm[z][0] - sm[a][0]) or 1e-9)
+        err = [0 if i in (a, z) else abs(sm[i][1] - (sm[a][1] + (sm[i][0] - sm[a][0]) * k)) for i in range(a, z + 1)]
+        off = [e > THIN_MS / 1000 for e in err]
+        worst = [i for i in range(1, len(err) - 1) if off[i] and (off[i - 1] or off[i + 1] or err[i] > LONE_MS / 1000)]
+        if worst:
+            w = a + max(worst, key=lambda i: err[i])
+            keep.add(w)
+            todo += [(a, w), (w, z)]
+    return [sm[i] for i in sorted(keep)]
+
+
+def markers(beats, hits: dict, bar1: float, dur: float, bpm: float | None = None, fills=(), loose: bool = False,
+            drm_all=None) -> list:
+    """The song's warp as Scan would set it, in beats from Bar 1; [] when there is no beat to go by.
+
+    beats: Scan's beats (s). hits: hits.song_hits ({"ful", "drm", "ton", "vox"}). fills: [(start, end)] in seconds,
+    left as the drummer played them. loose: engine.loose_song (a drumless song that wanders: a marker every bar)."""
+    b = sorted(float(x) for x in beats)
+    one, dur = _r3(float(bar1)), float(dur)
+    bpm = bpm or tempo(b, one)
+    if not bpm or not 0 <= one < dur:
+        return []
+    main = 60 / float(bpm)
+    add = _count(b, sorted(map(float, hits.get("ful") or [])), one, main, [(float(a), float(z)) for a, z in fills if z > a])
+    if loose:
+        add = [m for m in add if m[0] % 4 == 0]
+    add += _before(b, hits, drm_all, one, main)
+    out: list = []
+    for m in sorted(add + [[0.0, one]]):  # in order in beats and seconds, Bar 1 always kept
+        if out and m[1] <= out[-1][1] + 0.01:
+            if m[0] != 0:
+                continue
+            while out and m[1] <= out[-1][1] + 0.01:
+                out.pop()
+        out.append(m)
+    if not loose:
+        out = _thin(out)
+    a, z = out[0], out[-1]  # the end markers: before the first and after the last, the song runs at its one tempo
+    if a[1] > 0.05:
+        out.insert(0, [_r3(a[0] - a[1] / main), 0.0])
+    if z[1] < dur - 0.05:
+        out.append([_r3(z[0] + (dur - z[1]) / main), round(dur, 4)])
+    return out
