@@ -30,6 +30,7 @@ def resort(rel: list | None) -> list | None:
 
 
 def main():
+    E._log = print  # keep this run out of the app's own log
     out, write = Path(sys.argv[1]), "--write" in sys.argv
     out.mkdir(parents=True, exist_ok=True)
     cf = out / "deezer.json"

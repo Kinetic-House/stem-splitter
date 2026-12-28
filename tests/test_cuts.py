@@ -21,6 +21,8 @@ SR = 44100
     ("Song", "Frampton Comes Alive!", "live"), ("Song", "MTV Unplugged", "live"), ("Song", "Live at the Apollo", "live"),
     ("She Has Funny Cars (Live May 1969, The Filmore)", "", "live"), ("Song (Live - 02.01.1968 Matrix)", "", "live"),
     ('Song (BBC "Sounds Of The Seventies" Sessions 23/06/1970)', "", "live"),
+    ("Riders on the Storm (L.A. Woman sessions)", "", "alt"), ("Care Of Cell 44 (Takes 1 & 2 Backing Track)", "", "alt"),
+    ("Looking The World Over (Undubbed Version)", "", "alt"), ("Acoustic Soul", "Acoustic Soul", None),
     ("Ghetto Child (Demo)", "", "alt"), ("Song [Alternate Take]", "", "alt"), ("Let The Music Play Alt 2", "", "alt"),
     ("Song (Take 3)", "", "alt"), ("Baby Come Back - Re-Recorded", "", "alt"),
     # songs whose own name holds the word, and versions that are the same performance or a song of their own
@@ -79,6 +81,11 @@ def test_crowd(tmp_path):
     sf.write(tmp_path / "live.flac", np.clip(y, -1, 1), SR)
     assert K.crowd(tmp_path / "studio.flac") is None
     assert K.crowd(tmp_path / "live.flac") == {"kind": "live", "sure": False, "why": "Sounds like a crowd at the end"}
+
+
+def test_no_crowd_in_dance_music():
+    assert K._dance("x.flac", {"genre": "UK Garage"}) and K._dance("/m/2020's/Electronic/A/Singles/S/a.flac", {})
+    assert not K._dance("/m/70's/R&B/A/Singles/S/a.flac", {"genre": "Soul"})
 
 
 def test_a_live_download_is_marked_before_the_file_check_and_still_filed(tmp_path, monkeypatch):

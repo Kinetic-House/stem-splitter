@@ -167,7 +167,7 @@ function renderSettings() {
     + row('File downloads by themselves', 'Finished downloads are renamed and filed into Music Library without you pressing anything.', onoff('data-autofile', !!V.autoFile));
   P.cuts = head('Live and alternate', 'Names · Deezer · crowd noise', 'cutCheck') + desc('Runs before the file check. Marks live versions and alternate studio cuts; the song still files and scans as usual. A “?” is a guess: right-click the song to say what it is.')
     + rules([['Compare the length on Deezer', 'cutLength', 'A song as long as a live or alternate release, and not a studio one, gets a “?”.'],
-      ['Listen for a crowd', 'cutCrowd', 'Applause at the start or end marks the song “Live?”.']]);
+      ['Listen for a crowd', 'cutCrowd', 'Applause at the start or end marks the song “Live?”. Electronic and Garage songs are skipped: their noise sweeps sound the same.']]);
   P.lossless = head('Lossless check', 'Wall + flicker test', 'losslessCheck') + desc('Catches FLACs made from MP3s. Those go to Stem App › Problems › Not lossless.') + score('lossless')
     + rules([['Wall and flicker must agree', 'lossBoth', 'Not lossless only when the top end is cut off like a wall AND flickers frame to frame. Off: a wall alone is enough.']]);
   P.rename = head('Rename and file', 'Discogs · Deezer') + desc('Gives each download a clean name and files it into Music Library by era, genre, artist and album.') + H('Settings')

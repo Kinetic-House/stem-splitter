@@ -34,9 +34,9 @@ _ASIDE = re.compile(r"[\(\[]([^()\[\]]*)[\)\]]|\s[-–—]\s+([^()\[\]]+)")
 _LIVE = re.compile(r"^live[!.]?$|^live\s*(?:/|,|@|[-–]\s|\d|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+\d|at\b|in\b|from\b|on\b|with\b|version|take|recording|session|performance|medley|edit|mix|remaster)"
                    r"|\b(?:recorded|performed|acoustic|bbc|radio|unplugged|mono|stereo|remaster(?:ed)?|version|session)\W+live$"
                    r"|/\s*live\b|\blive (?:at|from|version|recording|in concert)\b|^(?:recorded )?in concert\b|\bunplugged\b|\bbbc\b.*\bsession", re.I)
-_ALT = re.compile(r"\balt(?:ernate|ernative|\.)?\s*(?:studio\s+)?(?:take|version|mix|cut|recording|vocal|\d+\b|$)|\bouttake|^take\s*\d+|\btake\s+\d+\b"
+_ALT = re.compile(r"\balt(?:ernate|ernative|\.)?\s*(?:studio\s+)?(?:take|version|mix|cut|recording|vocal|\d+\b|$)|\bouttake|^takes?\s*\d+|\btakes?\s+\d+\b"
                   r"|\bdemo(?:s|nstration)?\b|\brehearsal\b|\brough (?:mix|cut)\b|\b(?:early|unreleased|unissued|first|original unreleased) (?:version|take|recording)\b"
-                  r"|\bre-?record(?:ed|ing)\b|\bre-?recorded version\b|\bfalse start|\bstudio (?:jam|chatter)|\bwork(?:ing|-in-progress) (?:version|mix)\b"
+                  r"|\bre-?record(?:ed|ing)\b|\bre-?recorded version\b|\bfalse start|\bundubbed\b|\bsessions?(?: highlights?)?$|\bstudio (?:jam|chatter)|\bwork(?:ing|-in-progress) (?:version|mix)\b"
                   r"|\bacoustic(?: version| take)?$|\bpreviously unreleased\b", re.I)
 _ALT_END = re.compile(r"\s(?:alt\.?|alternate)(?:\s+(?:take|version|mix))?\s*\d*$|\salternate take\b", re.I)  # "Let The Music Play Alt 2"
 _ALBUM_LIVE = re.compile(r"^live[!.]?$|\blive(?:!|\s*[/,])?\s+(?:at|in|from|on)\b|[\(\[:,-]\s*live\b(?!\s+(?:your|my|and|the|to|a|for|it|like|forever|through)\b)"
@@ -212,6 +212,15 @@ def names(path: str | Path, tags: dict | None = None) -> tuple:
     return artist, title, album, t
 
 
+# Noise sweeps in dance music sound just like applause: 6 of the 9 crowds it heard in Andy's library were these.
+_DANCE = re.compile(r"electro|house|garage|techno|trance|jungle|dubstep|drum\s*(?:&|n|and)|breakbeat|\bedm\b|\bdance\b|\bukg\b", re.I)
+
+
+def _dance(path: str | Path, tags: dict) -> bool:
+    p = Path(path)
+    return bool(_DANCE.search(str(tags.get("genre") or "")) or {"Electronic", "Garage"} & set(p.parts))
+
+
 CROWD_S = 3.0    # applause this long without a break (Andy's songs: 5 of 20 known live ones, 0 of 400 others)
 
 
@@ -262,7 +271,7 @@ def check(path: str | Path, online: bool = True, cache: dict | None = None) -> d
             got = by_length(secs, rel, title)
             if got:
                 return got
-        if stepset.on("cutCrowd"):
+        if stepset.on("cutCrowd") and not _dance(path, tags):
             return crowd(path) or none
     except Exception as e:  # noqa: BLE001  never in the way of filing or a scan
         E._log(f"{Path(path).name}: live / alternate check skipped ({e})")
