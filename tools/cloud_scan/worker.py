@@ -61,7 +61,7 @@ def main(argv):
             res["lv_segs"] = None
             if j.get("ton"):
                 t0 = time.time()
-                res["lv_segs"] = {"segs": [list(s) for s in CH.lv_segments(str(inbox / j["ton"]))]}
+                res["lv_segs"] = {"segs": [list(s) for s in CH.lv_segments(str(inbox / j["ton"]), d)], "v": CH.VERSION}
                 res["secs"]["chords"] = round(time.time() - t0, 2)
             done += 1
         except Exception as e:  # noqa: BLE001  one bad file never stops the run; the Mac does that song itself

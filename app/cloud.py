@@ -15,7 +15,7 @@ import json
 import os
 from pathlib import Path
 
-KINDS = ("md_beats", "lv_segs", "voices", "drum_ears")  # voices: the lead/backing split's frames (lanes._vocals_split)  # md_beats: {"beats", "downs", "model"}; lv_segs: {"segs": [[start, end, harte]]}
+KINDS = ("md_beats", "lv_segs", "voices", "drum_ears")  # voices: the lead/backing split's frames (lanes._vocals_split)  # md_beats: {"beats", "downs", "model"}; lv_segs: {"segs": [[start, end, harte]], "v": chords.VERSION}
 
 
 def _dir() -> Path:
@@ -79,9 +79,11 @@ def beats(full_path):
 
 
 def segs(ton_path):
-    """chords.CLOUD_SEGS: lv-chordia's [(start, end, harte)] heard in the cloud, or None."""
+    """chords.CLOUD_SEGS: lv-chordia's [(start, end, harte)] heard in the cloud, or None. A reading made with an
+    older way of naming chords (no "v", or another chords.VERSION) doesn't count."""
+    import chords
     d = get(ton_path, "lv_segs")
-    if d is None:
+    if d is None or d.get("v") != chords.VERSION:
         return None
     return [(float(a), float(b), str(c)) for a, b, c in d["segs"]]
 

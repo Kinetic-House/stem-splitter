@@ -47,3 +47,68 @@ def test_set_songs_keep_their_old_reading(monkeypatch):
     assert ch == ["Am", "F"]
     monkeypatch.setattr(E, "mark_of", lambda p: {})
     assert E._kept_reading("/x/Song (ton).flac") is None
+
+
+NAMES = ["N", "C:maj", "A:min", "F:maj", "G:maj"]
+
+
+def _obs(plan, sure=4.0):
+    """Log likelihoods that favour plan[i] at frame i by `sure`."""
+    import numpy as np
+    o = np.full((len(plan), len(NAMES)), -8.0)
+    for i, c in enumerate(plan):
+        o[i, NAMES.index(c)] = -8.0 + sure
+    return o
+
+
+def test_a_barely_heard_riff_still_gets_its_chord():
+    import numpy as np
+    o = _obs(["C:maj"] * 100 + ["N"] * 100 + ["C:maj"] * 100)
+    o[100:200, NAMES.index("C:maj")] = o[100:200, 0] - 2.0  # "no chord" wins, but only just
+    assert [s[2] for s in CH.lv_decode(NAMES, o, 0.05)] == ["C:maj"]
+
+
+def test_real_silence_stays_no_chord():
+    o = _obs(["C:maj"] * 100 + ["N"] * 100 + ["F:maj"] * 100, sure=7.0)
+    assert [s[2] for s in CH.lv_decode(NAMES, o, 0.05)] == ["N" if i == 1 else c for i, c in enumerate(["C:maj", "", "F:maj"])]
+
+
+def test_an_unclear_bar_is_named_like_the_bars_it_repeats():
+    bar = ["C:maj"] * 24 + ["A:min"] * 24
+    o = _obs(bar * 16, sure=4.0)
+    a = 48 * 8 + 24  # bar 9's second half: G is heard a hair better than Am
+    o[a:a + 24, NAMES.index("G:maj")] = o[a:a + 24, NAMES.index("A:min")] + 0.9
+    downs = [i * 48 * 0.05 for i in range(17)]
+    alone = {s[2] for s in CH.lv_decode(NAMES, o, 0.05)}
+    together = {s[2] for s in CH.lv_decode(NAMES, o, 0.05, downs)}
+    assert "G:maj" in alone and "G:maj" not in together
+
+
+def test_opening_a_song_uses_its_older_reading_and_scan_listens_again(monkeypatch, tmp_path):
+    import numpy as np
+    import apart
+    import engine as E
+    ton = tmp_path / "Song (ton).flac"
+    ton.write_bytes(b"x")
+    heard = []
+    monkeypatch.setattr(E, "chart_of", lambda s: "")
+    monkeypatch.setattr(E, "_kept_reading", lambda ton, song=None: None)
+    monkeypatch.setattr(E, "_cached_beats", lambda s: ([0.0], [0.0, 2.0], ""))
+    monkeypatch.setattr(E, "_save_heard", lambda *a: None)
+    monkeypatch.setattr(E, "_saved", lambda f, name: {"ch": np.array(["Am"]), "t": np.array([0.0])} if name == "chords4" else None)
+    monkeypatch.setattr(apart, "call", lambda name, ton, downs: heard.append(downs) or (["C"], [0.0]))
+    monkeypatch.setattr(E, "_CHORD_CACHE", {})
+    assert E._chord_frames(ton, tmp_path / "Song.flac")[0] == ["Am"] and not heard
+    monkeypatch.setattr(E, "_CHORD_CACHE", {})
+    assert E._chord_frames(ton, tmp_path / "Song.flac", fresh=True)[0] == ["C"] and heard == [[0.0, 2.0]]
+
+
+def test_a_record_off_concert_pitch_is_measured():
+    import numpy as np
+    import pytest
+    pytest.importorskip("librosa")
+    t = np.arange(22050 * 3) / 22050
+    for off in (0.35, -0.3, 0.0):
+        y = sum(np.sin(2 * np.pi * 440 * 2 ** ((n + off) / 12) * t) for n in (0, 4, 7)).astype(np.float32)
+        assert abs(CH.lv_tuning(y, 22050) - off) < 0.05
+    assert CH.lv_tuning(np.zeros(22050, np.float32), 22050) == 0.0

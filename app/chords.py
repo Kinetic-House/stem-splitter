@@ -16,7 +16,8 @@ from collections import Counter
 
 import numpy as np
 
-VERSION = 4  # saved readings carry this; a different number means "read again" (4 = lv-chordia, Dec 22)
+VERSION = 5  # saved readings carry this; a different number means "read again" (4 = lv-chordia, Dec 22; 5 = slower to
+#               say "no chord" + like bars listened to together, Dec 28)
 NAMES = ["A", "Bb", "B", "C", "Db", "D", "Eb", "E", "F", "Gb", "G", "Ab"]  # NNLSChroma bins start at A
 PC = {"C": 0, "B#": 0, "C#": 1, "Db": 1, "D": 2, "D#": 3, "Eb": 3, "E": 4, "Fb": 4, "F": 5, "E#": 5, "F#": 6, "Gb": 6,
       "G": 7, "G#": 8, "Ab": 8, "A": 9, "A#": 10, "Bb": 10, "B": 11, "Cb": 11}
@@ -111,11 +112,11 @@ def decode(bass, treb, k: float = K, stay: float = STAY, quiet: float = 0.03, ba
     return [labs[p] for p in path[::-1]]
 
 
-def read(path) -> tuple[list, np.ndarray]:
+def read(path, downs=None) -> tuple[list, np.ndarray]:
     """Chord label per frame (e.g. "Bbm7", "N" for none) and frame times, for one audio file. The listening model
-    (lv-chordia) when it is installed, else the Essentia reader below."""
+    (lv-chordia) when it is installed, else the Essentia reader below. downs: the song's downbeats, when known."""
     if lv_ready():
-        return read_lv(path)
+        return read_lv(path, downs)
     b, tr, t = chroma(path)
     return decode(b, tr), t
 
@@ -196,10 +197,101 @@ except ImportError:
     CLOUD_SEGS = None
 
 
-def lv_segments(path) -> list:
-    """[(start, end, Harte label)] from lv-chordia: the same steps as lv_chordia.chord_recognition (CQT, the 5
-    models averaged, the HMM decoder), with the models kept loaded between songs. A reading the cloud listener made
-    from this same file is used instead of running the models here (Andy Dec 23, Lightning AI)."""
+# How the five models' hearing becomes chords (thread "Improve Scan's chord detection", Dec 28). Scored on 41 songs the
+# models were never trained on, charted by two music experts (Rock Corpus): 77.5% of the time on the right chord
+# (major/minor) with the package's own decoder and tuning, 83.7% with these four; the two experts agree with each other 92%.
+LV_TUNED = 1 / 6    # semitones off concert pitch the package's own tuning can put right; further off, ours does
+LV_CHANGE = 18.0    # cost of changing chord (the package's: 30)
+LV_NONE = 3.0       # how much likelier "no chord" must be than any chord. The models gave up on riffs (My Generation: 60% -> 82%);
+#                     never allowing it where the stem plays scored 80.9%, but put chords over most silent stretches
+LV_ALIKE = 0.5      # how much a bar listens to the bars most like it
+LV_ALIKE_MIN = 0.6  # ... and how alike a bar must be to count (0-1)
+LV_ALIKE_N = 4      # ... and how many at most
+_BAR = 24           # looks per bar when bars are compared
+
+
+def lv_path(obs: np.ndarray, change: float) -> np.ndarray:
+    """The best chord per frame: obs is (frames, chords) log likelihoods, every change of chord costs `change`."""
+    n, m = obs.shape
+    best, back, stay = obs[0].copy(), np.zeros((n, m), np.int16), np.arange(m)
+    for i in range(1, n):
+        j = int(best.argmax())
+        move = best[j] - change
+        keep = best >= move
+        back[i] = np.where(keep, stay, j)
+        best = np.where(keep, best, move) + obs[i]
+    path = np.empty(n, int)
+    path[-1] = int(best.argmax())
+    for i in range(n - 1, 0, -1):
+        path[i - 1] = back[i][path[i]]
+    return path
+
+
+def lv_alike(obs: np.ndarray, hop: float, downs) -> np.ndarray:
+    """Every bar's evidence mixed with the bars most like it (a riff or a chorus that comes back is heard several
+    times over, so one unclear pass doesn't name a wrong chord). Bars are the song's downbeats (seconds)."""
+    n = len(obs)
+    downs = [float(d) for d in (downs if downs is not None else []) if 0 <= float(d) < n * hop]
+    if len(downs) < 12:
+        return obs
+    bars = list(zip(downs[:-1], downs[1:]))
+    looks = [np.clip(np.linspace(a / hop, b / hop, _BAR, endpoint=False).astype(int), 0, n - 1) for a, b in bars]
+    p = np.exp(obs - obs.max(1, keepdims=True))
+    p /= p.sum(1, keepdims=True)
+    v = np.sqrt(np.stack([p[f] for f in looks]).astype(np.float32)).reshape(len(bars), -1)
+    same = v @ v.T / _BAR
+    near = same.copy()  # a bar whose neighbours match too is a likelier repeat
+    near[1:, 1:] += 0.5 * same[:-1, :-1]
+    near[:-1, :-1] += 0.5 * same[1:, 1:]
+    np.fill_diagonal(near, -1)
+    out = obs.copy()
+    for i, (a, b) in enumerate(bars):
+        like = [j for j in np.argsort(-near[i])[:LV_ALIKE_N] if j != i and same[i, j] > LV_ALIKE_MIN]
+        f0, f1 = int(a / hop), min(int(b / hop), n)
+        if not like or f1 <= f0:
+            continue
+        mean = np.mean([obs[looks[j]] for j in like], axis=0)
+        at = ((np.arange(f0, f1) - f0) * _BAR // (f1 - f0)).astype(int)
+        out[f0:f1] = (1 - LV_ALIKE) * obs[f0:f1] + LV_ALIKE * mean[at]
+    return out
+
+
+def lv_tuning(y: np.ndarray, sr: int) -> float:
+    """How far the recording sits from concert pitch, in semitones (-0.5 to 0.5): old records and tapes often run a
+    quarter tone sharp or flat. The average (round the circle) of its strongest partials, louder ones counting more."""
+    import librosa
+    f, mag = librosa.piptrack(y=y, sr=sr)
+    on = f > 0
+    if not on.any():
+        return 0.0
+    on &= mag >= np.median(mag[on])
+    turn = (mag[on] * np.exp(2j * np.pi * 12 * np.log2(f[on] / 440.0))).sum()
+    return float(np.angle(turn) / (2 * np.pi))
+
+
+def lv_cqt(y: np.ndarray, off: float) -> np.ndarray:
+    """The package's CQT (its CQTV2) with the recording's real pitch. Its own tuning only reaches a sixth of a
+    semitone, so records further off were heard between two notes: Louie Louie 3% -> 70% right, Layla 57% -> 93%."""
+    import librosa
+    return np.abs(librosa.hybrid_cqt(y, sr=22050, hop_length=512, fmin=librosa.note_to_hz("F#0"), n_bins=288,
+                                     bins_per_octave=36, tuning=3 * off).T).astype(np.float32)
+
+
+def lv_decode(names: list, obs: np.ndarray, hop: float, downs=None) -> list:
+    """[(start, end, Harte label)] from the models' chord log likelihoods, frame by frame (hop seconds apart)."""
+    obs = np.maximum(np.asarray(obs, np.float32), -60.0)
+    if not len(obs):
+        return []
+    obs[:, names.index("N")] -= LV_NONE
+    path = lv_path(lv_alike(obs, hop, downs), LV_CHANGE)
+    edges = np.r_[0, np.flatnonzero(np.diff(path)) + 1, len(path)]
+    return [(round(float(a * hop), 2), round(float(b * hop), 2), str(names[path[a]])) for a, b in zip(edges[:-1], edges[1:])]
+
+
+def lv_segments(path, downs=None) -> list:
+    """[(start, end, Harte label)] from lv-chordia: its own CQT and 5 models averaged, then our decoder (lv_decode),
+    with the models kept loaded between songs. downs: the song's downbeats, to listen to like bars together. A
+    reading the cloud listener made from this same file is used instead of running the models here (Andy Dec 23)."""
     got = CLOUD_SEGS(path) if CLOUD_SEGS is not None else None
     if got is not None:
         return got
@@ -211,12 +303,13 @@ def lv_segments(path) -> list:
     entry.append_file(str(path), R.io.MusicIO, "music")
     entry.append_extractor(R.CQTV2, "cqt")
     torch = L["torch"]
-    x = torch.tensor(entry.cqt, dtype=torch.float, device=L["dev"])
+    off = lv_tuning(entry.music, R.DEFAULT_SR)
+    x = torch.tensor(entry.cqt if abs(off) <= LV_TUNED else lv_cqt(entry.music, off), dtype=torch.float, device=L["dev"])
     with torch.no_grad():  # the nets themselves: NetworkInterface.inference would move them back to the CPU
         probs = [net.inference(x) for net in L["nets"]]
     probs = [np.mean([p[i] for p in probs], axis=0) for i in range(len(probs[0]))]
-    lab = L["hmm"].decode_to_chordlab(entry, probs, False)
-    return [(float(f"{x[0]:.2f}"), float(f"{x[1]:.2f}"), str(x[2])) for x in lab]
+    names, obs = L["hmm"].get_chord_tag_obs(probs)
+    return lv_decode(list(names), obs, R.DEFAULT_HOP_LENGTH / R.DEFAULT_SR, downs)
 
 
 def frames_from_segments(segs: list, hop: float = HOP_S) -> tuple[list, np.ndarray]:
@@ -231,8 +324,8 @@ def frames_from_segments(segs: list, hop: float = HOP_S) -> tuple[list, np.ndarr
     return ch, t
 
 
-def read_lv(path) -> tuple[list, np.ndarray]:
-    return frames_from_segments(lv_segments(path))
+def read_lv(path, downs=None) -> tuple[list, np.ndarray]:
+    return frames_from_segments(lv_segments(path, downs))
 
 
 
@@ -311,10 +404,10 @@ def chart_key(chart: str, shift: int = 0) -> str | None:
     return key_name(*votes.most_common(1)[0][0]) if votes else None
 
 
-def read_with_chart(path, chart: str) -> tuple[list, np.ndarray, dict]:
+def read_with_chart(path, chart: str, downs=None) -> tuple[list, np.ndarray, dict]:
     """read(), then read again favouring the chart's chords when the chart fits. Returns (ch, t, info)."""
     if lv_ready():  # the listening model beats the chart hint (85% alone vs 80% for Essentia + chart); the chart
-        ch, t = read_lv(path)  # still gives its fit and key for the key check
+        ch, t = read_lv(path, downs)  # still gives its fit and key for the key check
         k, o = chart_fit(chart, ch)
         return ch, t, {"shift": k, "overlap": o, "used": o >= CHART_MIN_OVERLAP, "key": chart_key(chart, k)}
     b, tr, t = chroma(path)
