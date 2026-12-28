@@ -129,9 +129,16 @@ function handOpen() {
     const bpm = p.length > 1 ? hR2(60 * (z[0] - a[0]) / ((z[1] - a[1]) || 1e-9)) : hR2(tempoNow());
     // the tempo this browser kept follows the saved map's octave (Andy 04:12 UTC Dec 28: songs switched to double time for him)
     let kept = S.handBpm[S.song]; const oct = kept && p.length > 1 && bpm > 0 ? Math.round(Math.log2(bpm / kept)) : 0; if (oct) handBpmKeep(S.song, kept = hR2(kept * 2 ** oct));
-    S.hand = { rel: S.song, bpm: kept || (ed ? bpm : hR2(tempoNow())), guess: kept || bpm }; handWarpOn(); return;
+    S.hand = { rel: S.song, bpm: kept || (ed ? bpm : hR2(tempoNow())), guess: kept || bpm, ofMap: !kept }; handHisTempo(); handWarpOn(); return;
   }
   if (learnActive() && !isSet() && !testDone(S.song) && !(typeof tPartsOnly === 'function' && tPartsOnly())) {  /* a Parts test keeps his checked warp (Dec 22) */ handFresh(); if (HAND_SCAN_FIRST && typeof inTestRun === 'function' && inTestRun(S.song)) handScanDone(); }
+}
+// no tempo kept in this browser: the one he saved with the song (the grid's note, engine.andy_tempo), not the map's average
+// speed, which is off on songs that change tempo. Again when the note arrives (song.js), a moment after the song opens.
+function handHisTempo() {
+  const h = S.hand, m = /^tempo \S+ by Andy \(([\d.]+);/.exec((S.info && S.info.tempo_note) || ''), t = m ? +m[1] : 0;
+  if (!h || !h.ofMap || h.rel !== S.song || S.dirty || !(t > 0) || Math.round(Math.log2(h.guess / t))) return false;
+  const was = h.bpm; h.bpm = h.guess = t; h.ofMap = false; return was !== t;
 }
 // Andy 21:43-21:44 Chicago Dec 20 ("just check the beat 1 and auto warping is correct ... for the test songs"): a test
 // song opens with Scan's work done: the grid at Scan's tempo, the 1 on Scan's guess, the whole song warped by Q. He
