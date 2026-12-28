@@ -45,3 +45,18 @@ def test_seen_ends_the_round(runs):
         testruns.review_seen(rid, "zz")
     with pytest.raises(ValueError):
         testruns.review_seen(1, "a")
+
+
+def test_a_round_of_named_songs_goes_first_and_refuses_his_work(runs, monkeypatch):
+    monkeypatch.setattr(testruns.E, "rel_to_path", lambda r: r)
+    monkeypatch.setattr(testruns.E, "mark_of", lambda s: {"locked": True} if s == "set" else {"drop": 1.0})
+    monkeypatch.setattr(testruns.E, "tray_view", lambda: [{"rel": r, "st": "done"} for r in ("a", "b", "new1", "new2")])
+    for bad in ("a", "set", "gone"):  # in a round already, Set, not on the drive
+        with pytest.raises(ValueError):
+            testruns.list_run(["new1", bad], "8 fresh")
+    assert len(testruns._read()["runs"]) == 1
+    r = testruns.list_run(["new1", "new2"], "8 fresh", "why")
+    v = testruns._view()
+    one = next(x for x in v["runs"] if x["name"] == testruns.ONE_NAME)
+    assert v["current"] == one["id"] == r["id"] and one["rels"][:2] == ["new1", "new2"] and one["rounds"][0]["name"] == "8 fresh"
+    assert json.loads(train.FILE.read_text())["songs"]["new1"]["test"] == r["id"]
