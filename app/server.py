@@ -403,7 +403,7 @@ class H(BaseHTTPRequestHandler):
                 import learner
                 self._json(learner.undo(int(body["id"])))
             elif u.path == "/api/song/parts":
-                self._json(E.song_parts(body["rel"], bool(body.get("again"))))
+                self._json(E.song_parts(body["rel"], bool(body.get("again")), markers=body.get("markers")))
             elif u.path == "/api/song/chords":  # Andy 19:34 Dec 16: chords on each part (letters), keys the song uses
                 self._json(E.song_chords(body["rel"]))
             elif u.path == "/api/song/lane":  # Andy 21:04 Dec 16: the Lane for the drum / vocal stem

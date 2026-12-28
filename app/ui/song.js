@@ -215,7 +215,7 @@ async function openSong(rel, keepView, force, plain) {
     buildTrack(); draw(); showLock(); if (S.playAsk === rel) { S.playAsk = null; setTimeout(() => { if (S.song === rel && S.infoRel === rel && !S.playing && !S.pv) play(); }, 0); }  // Play pressed while it loaded
     if (S.plain) { $('#title').textContent = info.name || 'Stem app'; Promise.allSettled(info.stems.map((st) => decode(st.rel, false).then((a) => { if (S.song === rel) { S.stemAudio[st.tag] = a; draw(); } }))); return; }
     loadQ(rel).then(() => reviewStart(rel, true));
-    S.partsFor = null; if (S.warp) api('/api/song/parts', { rel }).then((r) => { if (S.song !== rel || S.info !== info || S.version) return; info.mark = Object.assign(info.mark || {}, { parts: r.parts }); S.partsFor = rel; draw(); if (typeof rlPartsArrived === 'function') rlPartsArrived(rel); }).catch(() => { S.partsFor = rel; });  // Andy 18:26: parts, names as a guess
+    S.partsFor = null; if (S.warp) loadParts(rel, info);  // Andy 18:26: parts, names as a guess
     S.chords = null; if (S.warp) loadChords(rel);  // Andy 19:34 Dec 16: chords on each part
     Promise.allSettled(info.stems.map((st) => decode(st.rel, false).then((a) => { if (S.song === rel) { S.stemAudio[st.tag] = a; draw(); } }))).then(() => preloadNext(rel));
     // Andy 23:08 Dec 22: "can I just play the waveform and the scan happens in the background?" A song with no beat grid yet
@@ -226,9 +226,15 @@ async function openSong(rel, keepView, force, plain) {
       Object.assign(info, i2);  // everything Scan heard (engine.heard): no hand-kept list of keys
       if (typeof handHisTempo === 'function' && handHisTempo()) { handWarpOn(); buildTrack(); updateHdr(); }
       if (!S.warp && !S.version) { S.warp = startWarp(info); if (S.warp) { if (typeof handOpen === 'function') handOpen(); buildTrack(); updateHdr(); } }  // a song Scan only listened to (no warp yet)
+      if (S.partsFor !== rel && !(info.warp && info.warp.markers) && S.warp && !S.version) loadParts(rel, info, S.warp);
       if (pvInfo[rel] && i2.beats) pvFromBeats(pvInfo[rel], i2); draw(); }).catch(() => {});
   } catch (x) { $('#trhold').append(TR_B); $('#track').classList.remove('loading'); $('#track').innerHTML = `<div class="empty">Couldn't open this song: ${esc(x.message)}</div>`; }
   $('#title').textContent = (S.info && S.info.name) || 'Stem app';
+}
+// The song's parts, shown as a guess and never saved by opening it. warp: the straight grid of a song with no saved warp
+// (startWarp); the parts are placed on it.
+function loadParts(rel, info, warp) {
+  api('/api/song/parts', { rel, markers: warp }).then((r) => { if (S.song !== rel || S.info !== info || S.version) return; info.mark = Object.assign(info.mark || {}, { parts: r.parts }); S.partsFor = rel; draw(); if (typeof rlPartsArrived === 'function') rlPartsArrived(rel); }).catch(() => { S.partsFor = rel; });
 }
 // Andy's Scan rules (Dec 21): Scan writes no warp, so a song it only listened to opens with a straight grid at the tempo
 // it heard, Bar 1 on its guess (two markers: Bar 1 and the last beat). Nothing is saved until he changes something.

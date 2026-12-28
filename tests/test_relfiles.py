@@ -107,3 +107,13 @@ def test_a_dry_run_writes_only_its_list(tmp_path, monkeypatch, capsys):
     R.main([])
     assert look() == was and "dry run" in capsys.readouterr().out
     assert len(list((E.app_home() / "Logs" / "reconnect-parts").glob("plan-*.csv"))) == 1
+
+
+def test_a_skipped_song_is_left(tmp_path, monkeypatch, capsys):
+    E, SF, R, before, named, f = _stranded(tmp_path, monkeypatch)
+    nb = E._nb()
+    monkeypatch.setattr(nb, "flush", nb.flush)
+    R.main(["--write", "--skip", E.path_to_rel(named)])
+    assert f.exists() and SF.load(E.path_to_rel(named)) is None
+    R.main(["--write"])
+    assert not f.exists() and SF.load(E.path_to_rel(named))

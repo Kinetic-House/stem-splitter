@@ -3313,13 +3313,16 @@ def part_times(song: Path) -> list | None:
 _PART_GUESS: dict = {}  # rel -> (what the guess was worked out from, parts): Scan's parts guess, not saved
 
 
-def song_parts(rel: str, again: bool = False, save: bool = False) -> dict:
+def song_parts(rel: str, again: bool = False, save: bool = False, markers: list | None = None) -> dict:
     """The song's parts (Andy 18:23-18:58): his own when he set them, else the app's guess
     ([{b: beats from the 1.1.1, name}]).
     Andy 21:45 Dec 19 "ask me first before the app changes anything": just opening or showing a song never saves the
     guess; it is kept in memory and only saved (marks "parts" + the app's guess for scoring) when save=True: he asked
-    for a new guess, or he Set the song. Saving the song with his own parts saves those as usual."""
+    for a new guess, or he Set the song. Saving the song with his own parts saves those as usual.
+    markers: the page's straight grid on a song with no saved warp (Scan writes none): its parts are shown on that grid
+    and never saved from it."""
     s = rel_to_path(rel)
+    markers = None if save or again else markers
     m = mark_of(s)
     # a Set song keeps the parts it was set with: a later change to Scan's rules must not change it
     kept = m.get("parts") and (m.get("parts_kept") or m.get("confirmed"))
@@ -3328,7 +3331,7 @@ def song_parts(rel: str, again: bool = False, save: bool = False) -> dict:
         # parts exist (a Bar 1 move keeps Scan's parts on their audio: they are not snapped to the new bars again)
         import songformer as SF
         import stepset
-        sf = SF.parts_for(s, rel) if stepset.on("partsOn") else None  # Settings › Parts On/Off
+        sf = SF.parts_for(s, rel, markers=markers) if stepset.on("partsOn") else None  # Settings › Parts On/Off
         if sf is not None:
             if save or again:
                 keep_part_guess(rel, sf, also_parts=True)
