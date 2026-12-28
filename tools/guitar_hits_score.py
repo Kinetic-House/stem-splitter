@@ -44,6 +44,14 @@ def ways_of(song: Path, beats: list, drm: list, dur: float) -> tuple[dict, list,
     return out, low[8], spans
 
 
+def drums_of(row: dict) -> list:
+    """The song's drum hits: scan_score's own rows keep them under hits, the trimmed ones as drm_hits. Neither = an old
+    row, which can't tell a song with no drums from one never asked."""
+    if "drm_hits" in row:
+        return row["drm_hits"] or []
+    return row["hits"]["drm"] or []
+
+
 def share(at, hits, win) -> float | None:
     h = np.asarray(hits, float)
     return float(np.mean([len(h) > 0 and np.abs(h - t).min() <= win for t in at])) if len(at) else None
@@ -71,7 +79,7 @@ def main():
         ht = TB.his_tempo(r)
         if r.get("his_drop") is None or not ht or W.judge(r, W.straight(r, r["his_drop"], ht)) is None:
             continue
-        song, drm = E.rel_to_path(r["rel"]), r.get("drm_hits") or []
+        song, drm = E.rel_to_path(r["rel"]), drums_of(r)
         if not H.few_drums(drm, r["beats"]):
             continue  # nothing changes on songs with drums
         if not E.stem_path(song, "ton"):
@@ -89,7 +97,7 @@ def main():
             b1 = E.scan_bar1(song, r["beats"], r["downs"], firsts=dict(r.get("firsts") or {}), hits=list(h) or None)
             x["ways"][name] = {"n": len(h), "reach": share(t, h, 0.03), "low": share(low, h, 0.05),
                                "gap": float(np.diff(edge).max()),
-                               "markers": W.judge(r, W.warp({**r, "band_hits": list(h)}, r["his_drop"], ht)),
+                               "markers": W.judge(r, W.warp({**r, "band_hits": list(h), "drm_hits": drm}, r["his_drop"], ht)),
                                "bar1": b1, "bar1_ok": b1 is not None and abs(b1 - r["his_drop"]) <= 0.05}
         got.append(x)
     print(f"{len(got)} songs, {len(skipped)} skipped (no Tonal stem)")
