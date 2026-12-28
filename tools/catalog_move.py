@@ -31,7 +31,7 @@ import catalog as C  # noqa: E402
 import engine as E  # noqa: E402
 import relfiles  # noqa: E402
 
-SKIP_STATE_DIRS = {"hear", "hits", "undo", "exports", "removed", "split", "learner", "songformer", "drum-guess",
+SKIP_STATE_DIRS = {"hear", "hits", "undo", "exports", "removed", "split", "learner", "songformer", "nosing", "drum-guess",
                    "train-guess", "section-features", "part-features", "teach", "scoreboard"}
 
 
