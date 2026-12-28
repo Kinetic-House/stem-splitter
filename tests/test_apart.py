@@ -28,6 +28,12 @@ def test_helper_is_replaced_after_a_few_songs(on, monkeypatch):
     assert a == b != c and os.getpid() not in (a, b, c)
 
 
+def test_a_heavy_helper_is_replaced(on, monkeypatch):
+    a = apart.call("os.getpid")
+    monkeypatch.setattr(apart, "MAX_MB", 1)
+    assert apart._EX["mb"] > 1 and apart.call("os.getpid") != a
+
+
 def test_helper_ends_when_nobody_asks(on):
     apart.call("os.getpid")
     at = apart._EX["at"]
