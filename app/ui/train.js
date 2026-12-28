@@ -12,7 +12,7 @@ const TORDER = [0, 7, 2, 1, 4, 5];  /* Andy 05:04 Dec 18: Beats, Bar 1, Parts, D
 const STEP_STEM = { 0: 'drm', 7: 'drm', 2: 'ful', 1: 'drm', 4: 'ton', 5: 'vox' };
 const LANE_STEP = { 1: 'drm', 4: 'ton', 5: 'vox' };  // the steps checked in the Lane, section by section
 const tStemOk = (t) => !!(S.info && (S.info.stems || []).some((x) => x.tag === t && !x.silent));
-const tSetSong = () => typeof isSet === 'function' && isSet();  /* Andy 09:11 Dec 15 (card): Fills folded into Parts as a line; step 3 is never its own step now */
+const tSetSong = () => typeof isSet === 'function' && isSet() && !reviewing();  // a review round asks Tempo + Bar 1 on set songs too  /* Andy 09:11 Dec 15 (card): Fills folded into Parts as a line; step 3 is never its own step now */
 // no-drum songs skip the Drums step; a confirmed song whose fills/loops still wait (the old Fills / Loops tabs, folded into
 // Train by Andy 2026-12-15 03:31) only has Loops + fills left
 const tRegionsOnly = () => { const x = S.song && typeof trayOf === 'function' ? trayOf(S.song) : null; return !!(x && x.reviewed && x.fills_open); };
@@ -219,10 +219,10 @@ function trainPanelChange(e) { const t = e.target.closest('[data-tg]'); if (!t) 
 async function trainGo(i) {
   if (!S.song || !S.info) return; i = [0, 1, 2, 4, 5, 7].includes(+i) ? +i : i === 3 ? 2 : 0;  /* 7 = Bar 1 (PR 245 left it out, so Enter after Beats looped back to Beats) */ if (S.tstep === 1 && i !== 1) await saveGroove();
   if (typeof RL !== 'undefined' && typeof railsOn === 'function' && railsOn() && RL.rel === S.song && RL.step !== i) { if (typeof stop === 'function') stop(); RL.step = i; RL.qs = [{ k: 'wait' }]; RL.i = 0; RL.review = null; if (typeof rlBar === 'function') rlBar(); }  // Enter while the next step loads must not act on the last step's questions
-  S.tstep = i; trecSet(S.song, { step: i }); RES.load(); api('/api/train/step', { rel: S.song, step: i }).catch(() => {}); S.selRange = null;
+  S.tstep = i; trecSet(S.song, { step: i }); RES.load(); if (!reviewing()) api('/api/train/step', { rel: S.song, step: i }).catch(() => {}); S.selRange = null;
   { const st = STEP_STEM[i]; S.clip = st !== 'ful' && tStemOk(st) ? st : 'ful'; S.mix = 'front'; renderStemCol(); if (i === 1 && !S.click) toggleClick(); }  // each step's stem up front
   if (LANE_STEP[i] && typeof stemBarLoad === 'function') await stemBarLoad(LANE_STEP[i]).catch(() => {});
-  if (i !== 0) await tRedo(); tZoom(i); trainPanel(); renderTray(); tNeedDrums(S.song);  // the list's key sees the Step cells: no full rebuild (audit Dec 15)
+  if (i !== 0 && !reviewing()) await tRedo(); tZoom(i); trainPanel(); renderTray(); tNeedDrums(S.song);  // the list's key sees the Step cells: no full rebuild (audit Dec 15)
 }
 // Andy 02:03 Dec 15: "make the analysation adjust as we go through steps so the ones that depend on the previous step get
 // fixed". Moving on from a step works out again every guess a later step leans on, from his answers so far:
@@ -245,6 +245,7 @@ async function tRedo() { const rel = S.song, sig = tSig(); if (!rel || sig == nu
   const g = S.tgroove; if (g && g.auto_start && (!S.tgAuto || JSON.stringify(TROWS.map(([q]) => g.rows[q])) === S.tgAuto || TROWS.every(([q]) => (g.rows[q] || []).every((b) => !/[12]/.test(b))))) { g.start_bar = null; said.push('drum loop'); }
   tDrumGuess(); S.tRedoSig = tSig(); draw(); toast('Updated from your answers: ' + said.join(', '), 2200); }
 async function trainEnter(btn) { if (!S.song) return; const i = S.tstep || 0;
+  if (reviewing()) return tNext(i) == null ? reviewDone() : trainGo(tNext(i));  // his changes wait for the last Enter
   /* Andy 08:51 Dec 15: the Next step button never moves to another song: if the steps left changed since the panel was drawn, it just shows Confirm */
   if (LANE_STEP[i]) { const st = LANE_STEP[i], rel0 = S.song; try { const r = await api('/api/song/lane-commit', { rel: rel0, stem: st }); if (typeof sbPut === 'function') sbPut(st, rel0, r); } catch (y) { return toast('Not saved: ' + y.message, 3000); } }  // Andy 21:55: the step's drafts become his answers
   if (tNext(i) == null && tWarpOnly() && !btn) return trainWarpDone(i);
@@ -255,6 +256,18 @@ async function trainEnter(btn) { if (!S.song) return; const i = S.tstep || 0;
   const r = trec(S.song); r.done[i] = true; if (i === 2) r.done[3] = true; if (i === 1) { r.done[6] = true; api('/api/train/step', { rel: S.song, step: 6, done: true, at: i }).catch(() => {}); } trecSet(S.song, { done: r.done }); const n = tNext(i); api('/api/train/step', { rel: S.song, step: i, done: true, at: n }).catch(() => {});
   trainGo(n);
 }
+// A review round's last Enter: a change is saved as his new answer (a set song is set again), no change writes nothing on the song
+async function reviewDone() { const rel = S.song, run = reviewing(); if (!rel || !run) return;
+  const moved = S.dirty && !isLocked(), set = isSet(), save = moved ? saveSong(true, false, true, !set) : Promise.resolve(true); S.dirty = false; S.draft = null;
+  RV_BUSY.add(rel);
+  const p = rlPos(); delete p[rel]; localStorage.setItem('stemapp.railsPos', JSON.stringify(p));
+  const kept = save.then(async (ok) => { if (!ok) throw new Error('the save failed');
+    if (moved && !set) for (const step of [0, DONE_BAR1]) await api('/api/train/step', { rel, step, done: true, at: 2 });
+    await api('/api/tests/seen', { run: run.id, rel }); run.done.push(rel); testsLoad(true); })
+    .catch((y) => { toast(`${rlName(rel)} was NOT saved (${y.message}). Open it and press Enter again.`, 10000); }).finally(() => { RV_BUSY.delete(rel); listChanged(); renderTray(); });
+  const nx = testNextRel(rel); listChanged(); renderTray(); const said = moved ? 'Your change is saved' : 'Kept as it was';
+  if (nx) { toast(`${said} · next: ${rlName(nx)}`, 2200); rlOpen(nx); } else toast(`${said}. That was the last song of ${run.name}.`, 4000);
+  return kept; }
 async function trainWarpDone(i) { const rel = S.song; if (!rel) return;  // warp first: keep Beats + Bar 1, open the next test song
   // Andy 16:32 + 16:54 Dec 27 ("why it works so slow"; "build 1-4"): Enter waited 4-6 s for the save before the next song
   // opened. Now the save starts (it reads the edits at once), the next song opens straight away, and a failed save says so.
@@ -503,7 +516,7 @@ function trainInit() {
 async function trainOpened(rel) {
   for (let i = 0; i < 100 && !(S.song === rel && S.info && S.infoRel === rel && S.full); i++) await new Promise((r) => setTimeout(r, 100));
   if (S.song !== rel || !S.info) return; if (!S.train) await trainLoad();
-  S.tstep = trec(rel).step || 0; if (S.tstep === 3) S.tstep = 2; if (tSkip(S.tstep)) S.tstep = TORDER.find((j) => !tSkip(j)) ?? 0; S.tRedoSig = null; await tLoadGuess(rel); if (S.song !== rel) return; tPrepGroove(rel); tDrumGuess(); tNeedDrums(rel); S.tRedoSig = tSig(); tRedoWarm(rel);
+  S.tstep = reviewing() ? 0 : trec(rel).step || 0; if (S.tstep === 3) S.tstep = 2; if (tSkip(S.tstep)) S.tstep = TORDER.find((j) => !tSkip(j)) ?? 0; S.tRedoSig = null; await tLoadGuess(rel); if (S.song !== rel) return; tPrepGroove(rel); tDrumGuess(); tNeedDrums(rel); S.tRedoSig = tSig(); tRedoWarm(rel);
   const lab = (S.tg && S.tg.lab && S.tg.lab.one) || null; // (Dec 15: only on a song he hasn't answered: Drift's old pick kept replacing his One) an imported lab pick (Andy 23:25) is already placed: one Enter keeps it
   if (lab && !isSet() && !trec(rel).done[typeof DONE_BAR1 !== 'undefined' ? DONE_BAR1 : 7] && !(S.info.mark || {}).confirmed && !(S.info.mark || {}).reviewed_at && Math.abs(lab.t - ((S.info.mark || {}).drop ?? dropTime())) > 0.05 && !(S.edit && S.edit.drop != null)) { S.edit.drop = +lab.t; S.edit.regrid = true; S.dirty = true; S.cursor = null; await autoGrid(); S.sel = 'drop'; toast(`Your lab pick for Bar 1 is placed (${lab.t.toFixed(2)} s)`, 4000, 'Enter keeps it.'); }
   trainGo(S.tstep);

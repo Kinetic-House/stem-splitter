@@ -353,6 +353,12 @@ class H(BaseHTTPRequestHandler):
                     self._json(testruns.parts_run(body.get("runs"), body.get("rels"), body.get("name")))
                 except ValueError as e:
                     self._json({"error": str(e)}, 400)
+            elif u.path == "/api/tests/seen":  # a review round: he looked at this song (Dec 28)
+                import testruns
+                try:
+                    self._json(testruns.review_seen(body["run"], body["rel"]))
+                except ValueError as e:
+                    self._json({"error": str(e)}, 400)
             elif u.path == "/api/song/parts-keep":  # Scan's parts guess kept for the score when he walks the parts
                 self._json({"parts": E.keep_part_guess(body["rel"], body.get("parts"))})
             elif u.path == "/api/tests/next":  # the Tests tab: make the next test run
