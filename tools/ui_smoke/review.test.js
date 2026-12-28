@@ -30,5 +30,8 @@ const URL = process.argv[2] || 'http://localhost:8770/', SHOTS = process.argv[3]
   ok('R7 the round is done, the Check test is back', n.run === 3 && n.name !== 'Scan disagrees', n);
   const o = await p.evaluate(() => { const get = (k) => { S.handBpm[S.song] = k; handOpen(); return S.hand.bpm; }; S.handSongs.add(S.song); return [get(50), get(99.5), get(200)]; });
   ok('R9 a kept tempo an octave off the saved warp follows the warp; a close one stays his', o[0] === 100 && o[1] === 99.5 && o[2] === 100, o);
+  const v = await p.evaluate(() => { const go = (note, dirty) => { delete S.handBpm[S.song]; S.info.tempo_note = ''; S.dirty = false; handOpen(); S.dirty = dirty; S.info.tempo_note = note; const r = handHisTempo(); S.dirty = false; return [r, S.hand.bpm]; };
+    return [go('tempo x0.9 by Andy (90.00; was x)', false), go('tempo x0.9 by Andy (90.00; was x)', true), go('tempo ok (120)', false), go('tempo x2 by Andy (200.00; was x)', false)]; });
+  ok('R10 no kept tempo: his saved tempo, not the map average; never over a change he is making', v[0][0] && v[0][1] === 90 && v.slice(1).every((x) => !x[0] && x[1] !== 90 && x[1] !== 200), v);
   ok('R8 no page errors', errs.length === 0, errs);
   console.log(`${pass}/${pass + fail} review round checks passed`); await b.close(); process.exit(fail ? 1 : 0); })();

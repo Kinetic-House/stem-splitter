@@ -224,6 +224,7 @@ async function openSong(rel, keepView, force, plain) {
     const heardP = preFull[rel] ? preFull[rel].catch(heard1) : heard1(); delete preFull[rel];
     heardP.then((i2) => { if (S.song !== rel || S.info !== info) return;
       Object.assign(info, i2);  // everything Scan heard (engine.heard): no hand-kept list of keys
+      if (typeof handHisTempo === 'function' && handHisTempo()) { handWarpOn(); buildTrack(); updateHdr(); }
       if (!S.warp && !S.version) { S.warp = startWarp(info); if (S.warp) { if (typeof handOpen === 'function') handOpen(); buildTrack(); updateHdr(); } }  // a song Scan only listened to (no warp yet)
       if (pvInfo[rel] && i2.beats) pvFromBeats(pvInfo[rel], i2); draw(); }).catch(() => {});
   } catch (x) { $('#trhold').append(TR_B); $('#track').classList.remove('loading'); $('#track').innerHTML = `<div class="empty">Couldn't open this song: ${esc(x.message)}</div>`; }
