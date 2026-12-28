@@ -54,3 +54,26 @@ def test_no_big_beat_under_40():
     snare = np.tile([1.0, 0, 0, 0, 0, 0], 20)  # a snare every 6 pulses = 12/8 by the drums
     assert kind_from(snare, 176) == "12/8"
     assert kind_from(snare, 93.7) == "3/4"  # its third would be 31 BPM: keep the heard tempo
+
+
+def test_a_waltz_goes_on_two_thirds_of_its_count_with_bar_lines_on_waltz_ones():
+    # Andy's card Dec 28 ("Like Mistake"): counted at 134, it reads 89 and one Live bar holds two waltz bars
+    b = np.arange(240) * (60 / 134.0) + 0.3
+    d = b[1::3]  # the tracker's 1s: every third pulse
+    nb, nd, how = meter.four_grid(b, d)
+    assert abs(60 / np.median(np.diff(nb)) - 134 * 2 / 3) < 0.5 and "doubled" in how
+    assert all(np.min(np.abs(d - x)) < 1e-6 for x in nd)        # every Live bar line is a waltz 1
+    assert abs((nd[1] - nd[0]) - 6 * 60 / 134.0) < 1e-6          # and a bar is two waltz bars (6 counts)
+
+
+def test_a_fast_count_in_3_stays_on_its_big_beat():
+    b = np.arange(300) * (60 / 186.0)
+    nb, nd, how = meter.four_grid(b, b[0::3])
+    assert abs(60 / np.median(np.diff(nb)) - 62) < 0.5 and how == "big beat"
+
+
+def test_a_slow_waltz_is_doubled_until_it_is_over_60():
+    b = np.arange(200) * (60 / 68.0)  # Tammy: its big beat would be 23
+    nb, nd, how = meter.four_grid(b, b[0::3])
+    assert abs(60 / np.median(np.diff(nb)) - 68 * 4 / 3) < 0.5
+    assert abs((nd[1] - nd[0]) - 3 * 60 / 68.0) < 1e-6  # one Live bar = one waltz bar
