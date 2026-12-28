@@ -25,6 +25,7 @@ import hashlib
 import json
 import math
 
+import nosing
 import pickup
 import parttypes as PT
 from pathlib import Path
@@ -138,8 +139,9 @@ def parts_for(song: Path, rel: str | None = None, segs=None, markers=None) -> li
     listened to (song.js startWarp), used only while the song has no saved warp."""
     from warpmap import WarpMap
     rel = rel or E.path_to_rel(song)
+    unsung = nosing.load(rel) is not None if segs is None else False  # a song nobody sings on goes by its energy and chords
     segs = load(rel) if segs is None else segs
-    if segs is None:
+    if segs is None and not unsung:
         return None
     wm = WarpMap.of(song)
     if wm is None and markers and len(markers) >= 2:
@@ -152,4 +154,6 @@ def parts_for(song: Path, rel: str | None = None, segs=None, markers=None) -> li
         lead_of = lambda t: pickup.lead_beats(t, b1t, heard)  # noqa: E731
     except Exception:  # noqa: BLE001
         lead_of = None
+    if unsung:
+        return nosing.parts_for(rel, wm, E.bar_len(song), lead_of)
     return to_parts(segs, wm.beat, E.bar_len(song), lead_of)

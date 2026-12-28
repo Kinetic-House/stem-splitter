@@ -13,6 +13,8 @@ WORDS = {
             "Name from Scan's rules.",
     "intro": "Found by Scan's own rule: everything before Bar 1 is the Intro.",
     "songformer": "Found by SongFormer (an AI trained on songs with their parts written down).",
+    "energy": "Found by Scan's rules for songs with no singing: a part starts where the energy changes, or where the chords "
+              "change in a song that stays equally loud.",
     "fills": "Found by Scan's own fill finder: where the drum stem breaks from its groove just before a 1.",
     "drums": "Hits picked out by Scan's own hit sorter, then named by matching the Groove MIDI library "
              "(pro drummers' beats) and your set songs.",
