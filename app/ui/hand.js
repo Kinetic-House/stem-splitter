@@ -114,6 +114,26 @@ function handPartTempos(beats, main) {
   return out.map((o) => ({ ...o, bpm: hR2(o.bpm) })).filter((o) => !(main > 0) || Math.abs(o.bpm / main - 1) > 0.03)
     .sort((x, y) => x.t0 - y.t0).map((o) => ({ ...o, label: `${wpBpmTxt(o.bpm)} · ${hMSS(o.t0)}-${hMSS(o.t1)}` }));
 }
+// Andy 09:46 UTC Dec 28 ("Build it": he tapped 167 on a song made at 164, and every regrid squeezed in beats): when Scan's
+// beats sit on one straight line all song (a click or a machine), the song's exact tempo, else null. Allowed: 9 of 10 beats
+// within 30 ms of the line, and no 16 beats in a row off it by more. A whole number when the beats can't tell it from one.
+const STEADY_MS = 30;
+function steadyTempo(beats) {
+  const b = (beats || (S.info && S.info.beats) || []).slice().sort((x, y) => x - y); if (b.length < 48) return null;
+  const mid = (a) => { const q = a.slice().sort((x, y) => x - y); return q.length % 2 ? q[q.length >> 1] : (q[q.length / 2 - 1] + q[q.length / 2]) / 2; };
+  const line = (i) => { const n = i.length, mx = i.reduce((a, k) => a + N[k], 0) / n, my = i.reduce((a, k) => a + b[k], 0) / n; let u = 0, v = 0;
+    for (const k of i) { u += (N[k] - mx) * (b[k] - my); v += (N[k] - mx) ** 2; } return [u / v, my - u / v * mx]; };
+  const all = b.map((_, i) => i); let g = mid(b.slice(1).map((t, i) => t - b[i])), c = 0, N = [];
+  if (!(g > 0)) return null;
+  for (let r = 0; r < 2; r++) { N = [0]; for (let i = 1; i < b.length; i++) N.push(N[i - 1] + Math.max(0, Math.round((b[i] - b[i - 1]) / g))); [g, c] = line(all); }  // a beat Scan missed still counts
+  const off = () => b.map((t, i) => t - (g * N[i] + c)), o = off(), m = mid(o), on = all.filter((i) => Math.abs(o[i] - m) < 0.05); if (on.length < 0.8 * b.length) return null;
+  [g, c] = line(on); const e = off(), lim = STEADY_MS / 1000, part = {}; if (!(g > 0) || e.filter((x) => Math.abs(x) <= lim).length < 0.9 * b.length) return null;
+  e.forEach((x, i) => { const k = Math.floor(N[i] / 16); (part[k] = part[k] || []).push(x); });
+  if (Object.values(part).some((p) => p.length >= 6 && Math.abs(mid(p)) > lim)) return null;
+  const bpm = 60 / g, w = Math.round(bpm); return Math.abs(bpm / w - 1) * (b[b.length - 1] - b[0]) < 0.03 ? w : hR2(bpm);
+}
+// that tempo when he taps close to it (within 3%), also counted at half or double time
+function steadyNear(bpm) { const t = steadyTempo(); return t ? [1, 2, 0.5].map((k) => hR2(t * k)).find((x) => Math.abs(bpm / x - 1) <= 0.03) || null : null; }
 // Andy 01:38 Dec 21: "the grid and click should just be 1 tempo per song", the audio stretching between markers: once
 // he has a tempo, a song he sets by hand plays warped (Warp off plays as recorded, so the click followed his markers)
 function handWarpOn() {
