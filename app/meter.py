@@ -70,6 +70,20 @@ def felt(beats, downs, kind: str):
     return f, f[0::4]
 
 
+def four_grid(beats, downs):
+    """A song heard in 3s on the 4/4 grid: its big beat (every 3rd pulse, on the tracker's 1s), brought inside Andy's
+    60-190 range (sure.fence_grid). Returns (beats, downs, word)."""
+    import sure
+    f, fd = felt(beats, downs, TRIPLE_TIMES[0])
+    nb, nd, said = f, fd, []
+    for _ in range(2):  # a slow waltz's big beat can sit under 30: doubled twice, one Live bar = one waltz bar
+        nb, nd, w = sure.fence_grid(nb, nd)
+        if not w:
+            break
+        said.append(w)
+    return nb, nd, "big beat" + (f", {said[-1]}" if said else "")
+
+
 def guess(song: Path, beats, downs) -> str | None:
     """Scan's time for a song: "12/8" or "3/4" when the tracker hears it in 3s, else None (4/4)."""
     if threes(beats, downs) <= THREES:
@@ -101,10 +115,14 @@ def apply(song: Path, beats=None, downs=None, by: str = "scan") -> dict | None:
         return None
     b0 = np.asarray(beats, float)
     bpm_was = 60.0 / float(np.median(np.diff(b0)))
-    nb, nd = felt(beats, downs, k)
-    if k in TRIPLE_TIMES:
-        with E.LOCK:
-            E._nb().set_grid(song, nb, nd, f"slow 12/8 at the big beat (was {bpm_was:.1f}, {note})"[:200], by=by,
-                             why="in 3: 12/8 big beat", model=E._nb().grid_model(song))
+    # Andy's card Dec 28 04:32 UTC ("Like Mistake", replaces his Dec 23 "a waltz keeps its real tempo"): every song heard
+    # in 3s, waltz or ballad, goes on its big beat so each Live bar line lands on a 1 of the 3-count, and a big beat
+    # under his 60 BPM floor is doubled (a waltz counted at 134 reads 89: one Live bar = two waltz bars). The triplet
+    # grid still holds every counted pulse, so the song's time is kept as 12/8 either way.
+    nb, nd, how = four_grid(beats, downs)
+    with E.LOCK:
+        E._nb().set_grid(song, nb, nd, f"in 3: {how} (was {bpm_was:.1f}, {note})"[:200], by=by,
+                         why="in 3: big beat on the 4/4 grid", model=E._nb().grid_model(song))
+    k = TRIPLE_TIMES[0]
     E.save_mark(song, time_scan=k)
     return {"time": k, "bpm_was": round(bpm_was, 1), "bpm": round(60.0 / float(np.median(np.diff(nb))), 1)}
