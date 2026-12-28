@@ -23,6 +23,7 @@ KINDS = ("no drums", "soft drums", "in 3", "tempo moves", "long intro", "drums")
 TEMPO_TOL = 0.03   # his tempo within 3%
 ONE_TOL = 0.15     # seconds from a line of his grid (train.on_a_one)
 F_TOL = 0.07       # seconds: a beat on his grid (the usual beat-tracking window)
+LISTENER_NAMES = {"ful_raw": "full raw", "drm": "drums", "ton": "tonal"}
 LEAD_BEATS = 4.5   # music this long before his Bar 1 = an intro (pickup.longest + slack)
 
 
@@ -339,10 +340,12 @@ def candidates(rows: list, listen: dict | None = None) -> tuple[dict, dict]:
         if not L:
             continue
         per = {"scan": cands["scan"][r["rel"]]}
-        for src, name in (("ful_raw", "full raw"), ("drm", "drums"), ("ton", "tonal")):
-            if L.get(src) and len(L[src].get("beats") or []) > 4:
-                cands.setdefault(name, {})[r["rel"]] = per[name] = L[src]
-        v = vote({k: per[k] for k in per if k != "scan"} or per, base="full raw")
+        for src, got in L.items():  # every listener in the file (stem_listen: ful_raw/drm/ton; listen_more: md3, bt, ...)
+            name = LISTENER_NAMES.get(src, src)
+            if isinstance(got, dict) and len(got.get("beats") or []) > 4:
+                cands.setdefault(name, {})[r["rel"]] = per[name] = got
+        others = {k: per[k] for k in per if k != "scan"}
+        v = vote(others if len(others) >= 2 else per, base="full raw" if "full raw" in per else "scan")
         if v:
             cands.setdefault("vote", {})[r["rel"]] = v
         extras[r["rel"]] = {"spill": bool(L.get("spill")), "agree": agreement({k: per[k] for k in per if k != "scan"})}
