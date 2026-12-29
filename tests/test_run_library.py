@@ -60,6 +60,16 @@ def test_only_untouched_songs(lib, monkeypatch):
     assert left == {"Andy's": 3, "hard: tempo jump or odd tempo": 1, "in a Check round": 1}
 
 
+def test_pressing_scan_is_not_an_edit(lib):
+    E, rels, _ = lib
+    p = E.rel_to_path(rels[0])
+    E._nb().forget_grid(p, by="andy")
+    E._nb().set_grid(p, BEATS, BEATS[::4], "tempo ok (120)", by="andy", why="rescan", model="md_beat_this run1")
+    assert LR.Hands().why_not(rels[0]) is None
+    E._nb().update(p, by="andy", why="chord_sum", chord_sum="x")
+    assert LR.Hands().why_not(rels[0]) == "Andy's"
+
+
 def test_a_saved_warp_is_left_alone(lib, monkeypatch):
     E, rels, _ = lib
     monkeypatch.setattr(E, "has_warp", lambda s: s == E.rel_to_path(rels[0]))
