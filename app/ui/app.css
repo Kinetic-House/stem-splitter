@@ -1565,3 +1565,6 @@ body.xempty #rpbot,body.xempty #track>.empty{visibility:hidden}  /* 6: an empty 
 .tnew .tadd{display:block;margin-top:var(--sp-3);background:none;border:0;padding:0;font:inherit;color:var(--grey-350);cursor:pointer;text-align:left}
 .tnew button.tadd:hover{color:var(--grey-0)}
 .tnew .tadd + .tadd{margin-top:var(--sp-2)}
+/* the rule for the part being asked about, under its names (Andy 07:25 UTC Dec 29). Three lines always, so Next stays put */
+#rlhint.bubble .brule{font-size:var(--fs-body);line-height:1.5;min-height:4.5em;color:var(--grey-350);white-space:normal}
+#rlhint.bubble .brule .rloff{color:var(--needs-soft)}

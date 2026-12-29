@@ -47,7 +47,7 @@ function rlBuild(step) {
     // Andy 2026-12-22 (parts grill): in a Parts test Check stops on every part change Scan (SongFormer) put down:
     // it plays from a bar before the line, Enter keeps it, a number renames it, drag moves it
     if (typeof tPartsOnly === 'function' && (tPartsOnly() || tPartsToo())) { if (S.partsFor !== rel) return [{ k: 'wait' }];
-      const ps = partsNow().filter((p) => p.name); if (ps.length) return ps.map((p) => ({ k: 'pline', kind: 'part', b: p.b })); }
+      const ps = partsNow().filter((p) => p.name || tPartsAgain()); if (ps.length) return ps.map((p) => ({ k: 'pline', kind: 'part', b: p.b })); }
     if (['starts', 'names', 'fills'].some((k) => rlAsk(rel, k)) || (RL.introInParts && rlAsk(rel, 'intro'))) qs.push({ k: 'play' });
   } else if (LANE_STEP[step]) {  // Drums / Chords / Vocals: one question per section of the Lane (Andy 21:34-21:35)
     const st = LANE_STEP[step], d = SB[st];
@@ -141,6 +141,16 @@ function rlFillNear(b, within = 0.6) { let best = null, d = within; for (const f
 // line shown only on hover, then Next (Set song on the last, as it saves) and a small Skip song link. No progress line.
 const rlChip = (k, label, on) => [k, label, !!on];
 const rlPartPicks = () => (typeof handPartTempos === 'function' && S.hand ? handPartTempos(null, S.hand.guess).filter((o) => !handPicks().some((x) => x.bpm === o.bpm)).slice(0, 2) : []);  // keys 8, 9: tempos of other parts (Andy 04:45 Dec 21)
+// Andy 07:25 UTC Dec 29: the rule for the part being asked about, and what in this song looks off it (partRuleOff)
+function rlRule(ps, j) { const p = ps[j], t = p && PART_TYPE[p.name]; if (!p) return ''; if (!t) return 'Pick its name with a number.';
+  const off = partRuleOff(ps, j); return `${off ? `<span class="rloff">${esc(off)}</span> ` : ''}${esc(t.rule)}`; }
+function partRuleOff(ps, j) { const p = ps[j], a = ps[j - 1], was = a && a.name;
+  const z = ps[j + 1], n = z ? (z.b - p.b) / barLen() : 99;  // Andy's card 08:11 UTC Dec 29: 4 bars at least, only the opening can be shorter
+  if (j && n < 3.75) return `It\u2019s only ${n < 1.25 ? '1 bar' : Math.round(n) + ' bars'}, so it joins the part before.`;
+  if (['Verse', 'Chorus'].includes(p.name) && was === p.name) return `It touches the ${p.name} before.`;
+  if (p.name === 'Post' && was !== 'Chorus' && was !== 'Post') return 'This one isn\u2019t right after a Chorus.';
+  if (p.name === 'Bridge' && ps.some((x, i) => x.name === 'Bridge' && i < j - 1)) return 'This song already has a Bridge.';
+  return ''; }
 function rlText(q) { const m = S.info ? M() : {};  // [question, fix line, chips]
   if (!q) return ['', '', []];
   if (q.k === 'grid') { const l = typeof gridList === 'function' ? gridList() : [], on = gridPicked();  // grids.js (Andy's card 19:35 Dec 27)
@@ -164,9 +174,9 @@ function rlText(q) { const m = S.info ? M() : {};  // [question, fix line, chips
   if (q.k === 'play') return ['Tap each part', rlSkipOn() ? '→ skips ahead' : '',
     [...PART_TYPES.slice(1).map((t) => rlChip(t.key, t.short)), ...(RL.introInParts ? [rlChip('1', 'Intro')] : []), rlChip('f', 'Fill'), rlChip('d', 'Drift')]];
   if (q.k === 'pline') { const ps = partsNow(), j = ps.findIndex((p) => Math.abs(p.b - q.b) < 0.6), p = ps[j], n = RL.qs.filter((x) => x.k === 'pline'), i = n.indexOf(q);
-    const lab = p ? partLabels(ps)[j] || p.name : 'Part', kept = p && p.by === 'andy', un = p && p.unsure && !kept;
-    return [`${esc(lab)} starts here?${kept ? ' ✓' : ''} <span class="mut">${i + 1} of ${n.length}${un ? ' · Scan isn’t sure of this one' : ''}</span>`, 'Enter keeps it · a number renames it · drag its line to move it · ⇧Delete joins it to the part before',
-      PART_TYPES.map((t) => rlChip(t.key, t.short, p && p.name === t.name))]; }
+    const again = tPartsAgain(), lab = p ? partLabels(ps)[j] || p.name || 'A part with no name' : 'Part', kept = p && p.by === 'andy', un = p && p.unsure && !kept;
+    return [`${esc(lab)} starts here?${kept && !again ? ' ✓' : ''} <span class="mut">${i + 1} of ${n.length}${un ? ' · Scan isn’t sure of this one' : ''}</span>`, 'Enter keeps it · a number renames it · drag its line to move it · ⇧Delete joins it to the part before',
+      PART_TYPES.map((t) => [...rlChip(t.key, t.short, p && p.name === t.name), t.rule]), rlRule(ps, j)]; }
   if (q.kind === 'part') { const ps = partsNow(), j = ps.findIndex((p) => Math.abs(p.b - q.b) < 0.6), lab = j >= 0 ? partLabels(ps)[j] || 'Blank' : 'Part'; return [`${esc(lab)} here?`, 'Not right: drag its edge, or a number renames it', []]; }
   if (q.kind === 'fill') return ['Fill right?', 'Not right: drag its edges, highlight + F to re-set it, or Delete', []];
   if (q.kind === 'drift') return ['Grid on the drums?', 'Not right: drag the warp flag onto the hit (dashed = old grid)', []];
@@ -182,15 +192,15 @@ function rlHint(h) { let el = $('#rlhint'); const sb = $('#songbar');
   if (!h || !sb) { if (el) el.remove(); return; } if (!el || el.nextElementSibling !== sb) { if (el) el.remove(); el = document.createElement('div'); el.id = 'rlhint'; sb.before(el); }
   if (el.innerHTML !== h) el.innerHTML = h; }
 function rlBar() { const el = $('#tqbar'); if (!el || !railsOn() || !S.song || RL.rel !== S.song) return rlHint(null);
-  const q = rlQ(), [t, fix, chips] = rlText(q), last = !RL.review && RL.i >= RL.qs.length - 1 && typeof tNext === 'function' && tNext(S.tstep || 0) == null && !(q && q.k === 'play');
+  const q = rlQ(), [t, fix, chips, rule] = rlText(q), last = !RL.review && RL.i >= RL.qs.length - 1 && typeof tNext === 'function' && tNext(S.tstep || 0) == null && !(q && q.k === 'play');
   const lastRev = RL.review && RL.review.i >= RL.review.items.length - 1 && tNext(S.tstep || 0) == null, set = !!(last || lastRev);
   const co = set && typeof tChordsOnly === 'function' && tChordsOnly(), po = set && typeof tPartsOnly === 'function' && tPartsOnly(), wo = po || co || (set && typeof tWarpOnly === 'function' && tWarpOnly());  // warp first (Andy 16:33 Dec 18) / a Parts test (Dec 22): the last Enter opens the next test song, no Set
   RL.panelQ = { btn: wo ? 'Next song' : set ? 'Set song' : 'Next', set };
   if (typeof learnFoot === 'function') learnFoot();
   // Andy 22:57: Next everywhere, Set song on the last (it saves the song); 22:58: Skip = a small grey link
-  const h = `<button class="tb go" data-rl="yes" title="${co ? 'Next song (Enter)\nKeeps your chords, opens the next song of the Chords test' : po ? 'Next song (Enter)\nKeeps your parts, opens the next song of the Parts test' : wo ? 'Next song (Enter)\nKeeps your answers, opens the next test song\n⌘Enter: Scan is right on the rest, save and next' : set ? 'Set and next (Enter)\nSets this song, opens the next one' : `Next question (Enter)${typeof tWarpOnly === 'function' && tWarpOnly() ? '\n⌘Enter: Scan is right on the rest, save and next' : ''}`}">${document.body.classList.contains('rlbusy') ? 'Saving…' : `${wo ? 'Next song' : set ? 'Set song' : 'Next'} ↵`}</button><button class="rlskip" data-rl="skip" title="Skip\nNot now, Bad file or No beat">Skip song</button>`;
-  const ch = chips.map(([k, l, on]) => `<button class="rlchip${on ? ' on' : ''}" data-rlpress="${esc(k)}" title="Press ${k === '`' ? '`' : k.toUpperCase()}"><b>${k === '`' ? '`' : esc(k.toUpperCase())}</b>${l}</button>`).join('');
-  /* Andy 06:25 Dec 16: no "Not right: …" help text in the question box (it made Next jump) */ rlHint(`<span class="rlhq">${t}</span>${ch ? `<span class="rlch">${ch}</span>` : ''}<span class="rlgo">${h}</span>`);
+  const h = `<button class="tb go" data-rl="yes" title="${co ? 'Next song (Enter)\nKeeps your chords, opens the next song of the Chords test' : po ? `Next song (Enter)\nKeeps your parts, opens the next song of ${tPartsAgain() ? 'this round' : 'the Parts test'}` : wo ? 'Next song (Enter)\nKeeps your answers, opens the next test song\n⌘Enter: Scan is right on the rest, save and next' : set ? 'Set and next (Enter)\nSets this song, opens the next one' : `Next question (Enter)${typeof tWarpOnly === 'function' && tWarpOnly() ? '\n⌘Enter: Scan is right on the rest, save and next' : ''}`}">${document.body.classList.contains('rlbusy') ? 'Saving…' : `${wo ? 'Next song' : set ? 'Set song' : 'Next'} ↵`}</button><button class="rlskip" data-rl="skip" title="Skip\nNot now, Bad file or No beat">Skip song</button>`;
+  const ch = chips.map(([k, l, on, tip]) => `<button class="rlchip${on ? ' on' : ''}" data-rlpress="${esc(k)}" title="Press ${k === '`' ? '`' : k.toUpperCase()}${tip ? `\n${esc(tip)}` : ''}"><b>${k === '`' ? '`' : esc(k.toUpperCase())}</b>${l}</button>`).join('');
+  /* Andy 06:25 Dec 16: no "Not right: …" help text in the question box (it made Next jump) */ rlHint(`<span class="rlhq">${t}</span>${ch ? `<span class="rlch">${ch}</span>` : ''}${rule ? `<span class="rlrule">${rule}</span>` : ''}<span class="rlgo">${h}</span>`);
   if (el.innerHTML !== '') el.innerHTML = ''; }
 // a choice button does what its key does
 document.addEventListener('click', (e) => { const b = e.target.closest('#rlhint [data-rlpress]'); if (!b) return; e.preventDefault(); e.stopImmediatePropagation();
@@ -222,7 +232,7 @@ async function rlYes_() { const q = rlQ(); if (!q) return await trainEnter();
     if (q.k === 'play') { if (RL.play) return rlEndPlay(); return rlPlayThrough(); }
     if (q.k === 'wait') return;
     if (q.k === 'pline') { const ps = partsNow(), j = ps.findIndex((p) => Math.abs(p.b - q.b) < 0.6);  // Enter keeps Scan's line: it is his answer now
-      if (j >= 0 && ps[j].by !== 'andy' && !isLocked()) { partUndo(); const { unsure, at, src, ...p } = ps[j]; setParts(ps.map((x, i) => (i === j ? { ...p, by: 'andy' } : x))); }
+      if (j >= 0 && ps[j].by !== 'andy' && !isLocked() && !tPartsAgain()) { partUndo(); const { unsure, at, src, ...p } = ps[j]; setParts(ps.map((x, i) => (i === j ? { ...p, by: 'andy' } : x))); }
       ttick('starts'); ttick('names');
       for (const p of partsNow()) if (p.name && p.b > q.b + 0.6 && !RL.qs.some((x) => x.k === 'pline' && Math.abs(x.b - p.b) < 0.6)) RL.qs.push({ k: 'pline', kind: 'part', b: p.b });  // a part he added on the way gets its own stop
       RL.qs.sort((a, c) => (a.k === 'pline' && c.k === 'pline' ? a.b - c.b : 0)); RL.i = RL.qs.indexOf(q); }

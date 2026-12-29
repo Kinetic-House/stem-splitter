@@ -2984,6 +2984,24 @@ def _save_song(rel: str, edit: dict):
     return out
 
 
+def save_parts(rel: str, parts: list) -> dict:
+    """Only the song's parts, from a review round that asks nothing else (Andy 07:25 UTC Dec 29: check the parts he set
+    again). Bar 1, tempo, warp, clips, fills and Set stay exactly as they are: save_song would re-check the fills, pin
+    warp markers and fit the grid to the part after Bar 1."""
+    import partowner
+    import parttypes as PT
+    parts = sorted(({k: v for k, v in p.items()} for p in parts), key=lambda p: float(p["b"]))
+    if not parts:
+        raise ValueError("no parts to save")
+    bad = PT.why_misplaced([p.get("name") for p in parts])
+    if bad:
+        raise ValueError(bad)
+    song = rel_to_path(rel)
+    with _SAVE_LOCKS.setdefault(rel, threading.Lock()):
+        m = save_mark(song, parts_kept=True, **partowner.save_fields(parts, mark_of(song), True))
+    return {"parts": m["parts"], "by": "andy"}
+
+
 def _undo_file(song: Path) -> Path:
     d = _aps().undo_dir(song.parent) / "grid-undo"
     d.mkdir(exist_ok=True)

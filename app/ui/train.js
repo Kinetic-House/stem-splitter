@@ -26,7 +26,9 @@ const tTestSong = () => !!(S.song && typeof testRun === 'function' && testRun() 
 const WARP_FIRST = true;
 // Andy 23:37 Dec 18 ("make sure Beat This and auto warping work first"): every song he hasn't set asks only Beats + Bar 1, his own too
 // Andy 2026-12-22 (parts grill): a Parts test asks only Parts, on songs whose Beats and Bar 1 he already checked
-const tPartsOnly = () => !!(S.song && typeof testPartsRun === 'function' && testPartsRun() && testPartsRun().rels.includes(S.song));
+const tPartsOnly = () => !!(S.song && typeof testPartsRun === 'function' && testPartsRun() && testPartsRun().rels.includes(S.song)) || tPartsAgain();
+// Andy 07:25 UTC Dec 29: a review round that asks only the parts he already set
+const tPartsAgain = () => { const r = reviewing(); return !!r && r.asks === 'parts'; };
 // Beats, Bar 1, then Parts on one song (tests.js testAsksParts): the last Enter saves all three
 const tPartsToo = () => !!(S.song && typeof testAsksParts === 'function' && testAsksParts(S.song) && !tSetSong());
 const tChordsOnly = () => !!(S.song && S.panel === 'tests' && typeof testChordsRun === 'function' && testChordsRun(S.song) && !tSetSong());  // a Chords test asks only step 4 (Andy 04:20 UTC Dec 29)
@@ -262,14 +264,16 @@ async function trainEnter(btn) { if (!S.song) return; const i = S.tstep || 0;
 }
 // A review round's last Enter: a change is saved as his new answer (a set song is set again), no change writes nothing on the song
 async function reviewDone() { const rel = S.song, run = reviewing(); if (!rel || !run) return;
-  const moved = S.dirty && !isLocked(), set = isSet(), save = moved ? saveSong(true, false, true, !set) : Promise.resolve(true); S.dirty = false; S.draft = null;
+  const moved = S.dirty && !isLocked(), set = isSet(), only = moved && tPartsAgain() && Object.keys(S.edit || {}).every((k) => ['parts', 'parts_mine', 'section'].includes(k)),  // only parts changed: nothing but the parts is written
+    key = (ps) => JSON.stringify(ps.map((p) => [+(+p.b).toFixed(3), p.name || ''])), same = only && key(partsNow()) === key(((S.info.mark || {}).parts || []).slice().sort((a, b) => a.b - b.b));  // renamed and back = no change
+  const save = !moved || same ? Promise.resolve(true) : only ? api('/api/song/parts-save', { rel, parts: partsNow().map(({ unsure, at, src, ...p }) => (p.name ? { ...p, by: 'andy' } : p)) }).then(() => true) : saveSong(true, false, true, !set); S.dirty = false; S.draft = null;
   RV_BUSY.add(rel);
   const p = rlPos(); delete p[rel]; localStorage.setItem('stemapp.railsPos', JSON.stringify(p));
   const kept = save.then(async (ok) => { if (!ok) throw new Error('the save failed');
-    if (moved && !set) for (const step of [0, DONE_BAR1]) await api('/api/train/step', { rel, step, done: true, at: 2 });
+    if (moved && !set && !only) for (const step of [0, DONE_BAR1]) await api('/api/train/step', { rel, step, done: true, at: 2 });
     await api('/api/tests/seen', { run: run.id, rel }); run.done.push(rel); testsLoad(true); })
     .catch((y) => { toast(`${rlName(rel)} was NOT saved (${y.message}). Open it and press Enter again.`, 10000); }).finally(() => { RV_BUSY.delete(rel); listChanged(); renderTray(); });
-  const nx = testNextRel(rel); listChanged(); renderTray(); const said = moved ? 'Your change is saved' : 'Kept as it was';
+  const nx = testNextRel(rel); listChanged(); renderTray(); const said = moved && !same ? 'Your change is saved' : 'Kept as it was';
   if (nx) { toast(`${said} · next: ${rlName(nx)}`, 2200); rlOpen(nx); } else toast(`${said}. That was the last song of ${run.name}.`, 4000);
   return kept; }
 async function trainWarpDone(i) { const rel = S.song; if (!rel) return;  // warp first: keep Beats + Bar 1, open the next test song

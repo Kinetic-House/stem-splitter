@@ -9,13 +9,14 @@
 S.tests = null;
 const isTestFolder = (name) => /^Test\b/i.test(String(name || ''));
 function testsLoad(force, quiet) {
-  if (S.testsBusy || (!force && S.testsAt && Date.now() - S.testsAt < 4000)) return;
+  if (S.testsBusy) { if (force) S.testsAgain = true; return; }  // a load asked before a save answers with the song still undone: that answer is dropped and asked again
+  if (!force && S.testsAt && Date.now() - S.testsAt < 4000) return;
   S.testsBusy = true;
-  api('/api/tests', undefined, quiet).then((r) => { const was = JSON.stringify(S.tests); S.tests = r; S.testsAt = Date.now();
+  api('/api/tests', undefined, quiet).then((r) => { if (S.testsAgain) return; const was = JSON.stringify(S.tests); S.tests = r; S.testsAt = Date.now();
     if (JSON.stringify(r) !== was) { if (was !== undefined && S.tuning && typeof loadTuning === 'function') loadTuning().then(() => shellRender(true));  // a new check: Teach Scan's count (Andy 02:14 Dec 20)
       listChanged(); if (typeof renderTray === 'function') renderTray(); shellRender(true); } })
     .catch(() => { setTimeout(() => testsLoad(true), 3000); })  // a load lost to a restart tried again (Andy 00:27 Dec 20: stuck on Loading test)
-    .finally(() => { S.testsBusy = false; });
+    .finally(() => { S.testsBusy = false; if (S.testsAgain) { S.testsAgain = false; testsLoad(true, quiet); } });
 }
 function testRun(id) { const T = S.tests; if (!T) return null; const k = id == null ? T.current : id; return (T.runs || []).find((r) => r.id === k) || null; }
 // the open run's songs that still need him: Learn puts these first, the library marks them with a lightbulb

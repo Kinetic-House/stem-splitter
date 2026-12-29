@@ -151,7 +151,7 @@ def _view() -> dict:
             rels = [r for r in rels if _here(r)]
             seen = set(run.get("seen") or [])
             out.append({"id": run["id"], "name": run["name"], "for": run.get("for", ""), "made": run.get("made"), "rels": rels,
-                        "kind": REVIEW, "done": [r for r in rels if r in seen], "bar1": [], "score": {}, "marks": {},
+                        "kind": REVIEW, "asks": run.get("asks", ""), "done": [r for r in rels if r in seen], "bar1": [], "score": {}, "marks": {},
                         "rounds": [{"name": run["name"], "rels": rels}]})
             continue
         if run.get("kind") == CHORDS:  # done once he walked its chords in this round, or set it (his Beats, Bar 1, Parts: an earlier round)
@@ -249,17 +249,27 @@ def rels_of(run_id: int) -> list:
     return next((r["rels"] for r in runs if r["id"] == run_id), [])
 
 
-def review_run(rels: list, name: str, what: str = "") -> dict:
+def review_run(rels: list, name: str, what: str = "", asks: str = "") -> dict:
     """Andy 00:17 UTC Dec 28 ("can i go through these on my own and make sure they are the way i want them?"): songs he
     already set or checked, walked again with HIS tempo, Bar 1 and warp markers showing. The run only lists them: their
-    Check records, scores and earlier runs stay as they are. Enter marks a song seen (review_seen); only a change saves."""
+    Check records, scores and earlier runs stay as they are. Enter marks a song seen (review_seen); only a change saves.
+    asks "parts" (Andy 07:25 UTC Dec 29, "a check for 40 songs with singing ... make sure i set them right"): only the
+    parts are asked, one stop per part of his, and a change saves only them (engine.save_parts). The parts as they are now
+    are copied to STATE/undo/parts-round-<id>.json first."""
+    if asks not in ("", "parts"):
+        raise ValueError("a review round asks everything or only parts")
     rels = [r for r in dict.fromkeys(rels) if _here(r)]
     if not rels:
         raise ValueError("None of these songs is on the drive.")
     with _LOCK:
         d = _read()
         rid = max([r["id"] for r in d["runs"]] or [0]) + 1
-        d["runs"].append({"id": rid, "name": _free_name(d, name), "for": what, "kind": REVIEW,
+        if asks:
+            was = {r: {k: v for k, v in (E.mark_of(E.rel_to_path(r)) or {}).items() if k.startswith("parts")} for r in rels}
+            f = E.STATE / "undo" / f"parts-round-{rid}.json"
+            f.parent.mkdir(parents=True, exist_ok=True)
+            f.write_text(json.dumps(was, ensure_ascii=False, indent=1))
+        d["runs"].append({"id": rid, "name": _free_name(d, name), "for": what, "kind": REVIEW, **({"asks": asks} if asks else {}),
                           "made": time.strftime("%Y-%m-%d %H:%M"), "rels": rels, "seen": []})
         _write(d)
     return {"id": rid, "rels": rels}

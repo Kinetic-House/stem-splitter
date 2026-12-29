@@ -144,6 +144,7 @@ function handWarpOn() {
 function handOpen() {
   S.hand = null; if (S.tapWarp && typeof tapWarpBack === 'function') tapWarpBack();  // Warp went off for the last song's tap: back on
   if (!S.song || !S.warp) return;
+  if (typeof tPartsAgain === 'function' && tPartsAgain()) return;  // only his parts are asked: the warp stays out of it
   if (S.handSongs.has(S.song) || reviewing()) {  // a review round shows his saved answer, never a fresh start
     const p = S.warp, a = p[0], z = p[p.length - 1], ed = p.length > 1 && (handEdgeAt(a) || handEdgeAt(z));
     const bpm = p.length > 1 ? hR2(60 * (z[0] - a[0]) / ((z[1] - a[1]) || 1e-9)) : hR2(tempoNow());

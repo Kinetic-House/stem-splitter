@@ -367,6 +367,17 @@ class H(BaseHTTPRequestHandler):
                     self._json(testruns.chords_run(body.get("rels") or [], body.get("name") or "Chords test"))
                 except ValueError as e:
                     self._json({"error": str(e)}, 400)
+            elif u.path == "/api/tests/review":  # his finished songs walked again; asks "parts" = only their parts (Dec 29)
+                import testruns
+                try:
+                    self._json(testruns.review_run(body.get("rels") or [], body.get("name") or "Check again", body.get("what") or "", body.get("asks") or ""))
+                except ValueError as e:
+                    self._json({"error": str(e)}, 400)
+            elif u.path == "/api/song/parts-save":  # a parts-only review round's change: the parts and nothing else (Dec 29)
+                try:
+                    self._json(E.save_parts(body["rel"], body.get("parts") or []))
+                except ValueError as e:
+                    self._json({"error": str(e)}, 400)
             elif u.path == "/api/tests/seen":  # a review round: he looked at this song (Dec 28)
                 import testruns
                 try:

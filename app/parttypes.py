@@ -20,7 +20,21 @@ TYPES = (
     {"name": "Instrumental", "short": "Instr", "numbered": True, "place": None},
     {"name": "Outro", "short": "Outro", "numbered": False, "place": "last"},    # Andy 2026-12-17: back, only a new ending part
 )
+# Andy's rule for each part, one short line, shown under Check's Parts question (07:25 UTC Dec 29: "remind me what the rules
+# are for each section"). From his cards Dec 17-28, his words on drops (07:28) and the grill "lets solidify this" (07:33-08:18
+# Dec 29). Solos = Instrumental comes from his own marks (Sunshine of Your Love).
+RULES = {
+    "Intro": "An opening that starts smaller than the full band. It ends when the band comes in or real singing starts; talk and ad-libs are fine.",
+    "Verse": "Starts at the first sung words, however quiet. Verses that touch are one, unless the band comes in or drops out.",
+    "Pre": "The whole build-up to the Chorus, any length. A sung hook right before a drop is a Pre too.",
+    "Chorus": "The main hook, sung, or the drop. Two in a row are one, unless the band comes in or drops out.",
+    "Post": "A new hook or chant right after the Chorus. Only the band there = Instrumental, unless nobody sings in the song.",
+    "Bridge": "New music, heard only once. If it comes back it's a Verse, or a Pre when it leads into a Chorus.",
+    "Instrumental": "No lead singing: the band alone, even on the hook, or a solo. Oohs and ad-libs are fine.",
+    "Outro": "Only a new ending. A Chorus repeating to the fade stays Chorus.",
+}
 for i, t in enumerate(TYPES):
+    t["rule"] = RULES[t["name"]]
     t["key"] = str(i + 1)  # Andy 2026-12-22: 1 Intro, 2 Verse, 3 Pre, 4 Chorus, 5 Post, 6 Bridge, 7 Instrumental, 8 Outro (1 no longer sets Bar 1)
 
 NAMES = tuple(t["name"] for t in TYPES)
