@@ -11,6 +11,8 @@ const URL = process.argv[2] || 'http://localhost:8771/';
   await p.evaluate((r) => openSong(r), rel); await p.waitForFunction(() => S.warp && S.info.beats, null, { timeout: 30000 });
   const a = await p.evaluate(() => ({ warp: S.warp, beats: S.info.beats, saved: !!(S.info.warp && S.info.warp.markers) }));
   ok('W1 a song Scan only listened to: a straight grid', a.warp.length === 2 && !a.saved, a.warp);
+  await p.evaluate(() => setSong(true)); await p.waitForTimeout(800); const e0 = (saves.pop() || {}).edit || {};
+  ok('W1b Set keeps the grid on screen when there is no saved warp yet (Pearls)', JSON.stringify(e0.markers) === JSON.stringify(a.warp) && (e0.auto_mk || []).length === 2 && !e0.regrid, e0); saves.length = 0;
   const B = a.beats, one = B[8], mk = [[-6, +(B[2] - 0.004).toFixed(3)], [0, one], [32, +(B[40] + 0.012).toFixed(3)], [B.length - 9, B[B.length - 1]]];
   const sw = { bar1: one, bpm: 100, trust: 0.97, markers: mk, beats: [B.length, B[0], B[B.length - 1]] };
   await p.route('**/api/song?*', async (r) => { const q = await r.fetch(), j = await q.json(); j.mark = { ...(j.mark || {}), scan_warp: sw }; await r.fulfill({ response: q, json: j }); });
