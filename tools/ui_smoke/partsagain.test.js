@@ -16,11 +16,11 @@ const URL = process.argv[2] || 'http://localhost:8770/', SHOTS = process.argv[3]
   const rels = await p.evaluate(() => testsShownRun().rels), was = []; for (const r of rels) was.push(await mark(r));
   await p.click('#rpgo'); await opened(rels[0]); await p.waitForTimeout(600); const a = await look();
   ok('A1 opens on his own parts, asks nothing else, one stop per part', a.song === rels[0] && a.step === 2 && a.qs.length === 6 && a.qs.every((k) => k === 'pline') && !a.hand && !a.dirty, a);
-  ok('A2 the rule for the part is under the question', /^Intro starts here\?/.test(a.q) && /singing starts/.test(a.rule) && !a.off, a);
+  ok('A2 the rule for the part is under the question', /^Intro starts here\?/.test(a.q) && /band comes in or the singing starts/.test(a.rule) && !a.off, a);
   ok('A3 the round is named on top', /Your parts, with singing · 1 of 3/.test(a.line), a.line);
-  await enter(2); const v = await look(); ok('A4 touching Verses are pointed out, and Next stays where it was', /^Verse 2/.test(v.q) && v.off === 'It touches the Verse before.' && /one long Verse/.test(v.rule) && Math.abs(v.next - a.next) < 1, { v, a });
+  await enter(2); const v = await look(); ok('A4 touching Verses are pointed out, and Next stays where it was', /^Verse 2/.test(v.q) && v.off === 'It touches the Verse before.' && /Verses that touch are one/.test(v.rule) && Math.abs(v.next - a.next) < 1, { v, a });
   if (SHOTS) await p.screenshot({ path: SHOTS + '/partsagain.png' });
-  await enter(1); const pr = await look(); ok('A5 a Pre over 8 bars says how long it is', pr.off === 'This one is 12 bars.', pr);
+  await enter(1); const pr = await look(); ok('A5 a long Pre is fine: the whole build-up', /^Pre/.test(pr.q) && !pr.off && /any length/.test(pr.rule) && Math.abs(pr.next - a.next) < 1, pr);
   await enter(3); await opened(rels[1]); await p.waitForTimeout(800); const c = await look();
   ok('A6 no change: nothing written on the song, the set song comes next with the same stops', c.song === rels[1] && c.set && c.qs.length === 6 && !writes().length, { c, w: writes() });
   await enter(1); await p.keyboard.press('7'); await p.waitForTimeout(400); const r7 = await look();
