@@ -40,6 +40,7 @@ import engine as E  # noqa: E402
 RUN_V = 1            # kept with each song's answer: a song this version has done isn't taken again
 PAUSE, STOP = 25, 20  # percent of memory free: wait under PAUSE, end the run under STOP
 AWAY_S = 180         # the run waits while the Mac was used in the last 3 minutes
+LISTENS = ("rescan", "undo rescan", "track the beats again")  # Andy pressed Scan: not an edit of the song (2,625 songs, Dec 28)
 ODD = re.compile(r"TEMPO JUMP|MISMATCH|TEMPO OFF")
 
 
@@ -65,7 +66,7 @@ class Hands:
         m = E.mark_of(song)
         if E.keeps(rel, m, x, self.ans, self.checked) or rel in self.train:
             return "Andy's"
-        if any(e.get("by") == "andy" and not str(e.get("why") or "").startswith(("rescan", "undo rescan")) for e in E._nb().history(song)):
+        if any(e.get("by") == "andy" and not str(e.get("why") or "").startswith(LISTENS) for e in E._nb().history(song)):
             return "Andy's"
         if rel in self.rounds:
             return "in a Check round"
