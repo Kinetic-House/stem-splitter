@@ -10,4 +10,4 @@ function viewSync() {  // true when it had to put the tab's list back
   const v = S.tab && TAB_LIST[S.tab]; if (!v || S.lfilter === 'fix') return false;  // "fix similar songs" shows its own list for a while
   if (S.lfilter === v[0] && S.lorder === v[1]) return false; viewList(v[0], v[1], S.lsort); return true; }
 function learnActive() {  // the Learn tab is open on a song that still needs learning (or is about to open one)
-  return S.folder != null && S.tab === 'learn' && (!S.song || songStatus(S.song).step === 'answer' || !!(typeof reviewing === 'function' && reviewing())); }
+  return S.folder != null && S.tab === 'learn' && (!S.song || songStatus(S.song).step === 'answer' || !!(typeof reviewing === 'function' && reviewing()) || !!(typeof tChordsOnly === 'function' && tChordsOnly())); }

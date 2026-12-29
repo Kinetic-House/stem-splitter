@@ -80,6 +80,12 @@ pkill -f sandbox_server.py; sleep 0.5; rm -rf "$SB"; tar xzf "$BASE" -C "$(dirna
   cd "$HERE/../../app" && exec python3 "$HERE/sandbox_server.py" > "$SB/server.log" 2>&1 ) &
 for i in $(seq 40); do curl -s -o /dev/null "localhost:$PORT/" && break; sleep 0.5; done
 node "$HERE/partsround.test.js" "http://localhost:$PORT/" "$SB/nb" "${SHOTS:-$SB/shots}" || rc=1
+pkill -f sandbox_server.py; sleep 0.5; rm -rf "$SB"; tar xzf "$BASE" -C "$(dirname "$SB")"  # a Chords test: only the chords, part by part (Andy Dec 29)
+( export STEMAPP_STATE="$SB/state" STEMAPP_ROOT="$SB/Music Stems" STEMAPP_HOME="$SB/Stem App" STEMAPP_NOTEBOOKS="$SB/nb"; python3 "$HERE/seed_chords.py" >/dev/null ) || rc=1
+( export SANDBOX_CHORDS=1 STEMAPP_ROOT="$SB/Music Stems" STEMAPP_STATE="$SB/state" STEMAPP_HOME="$SB/Stem App" STEMAPP_NOTEBOOKS="$SB/nb" STEMAPP_SINGERS=off STEMAPP_PORT=$PORT
+  cd "$HERE/../../app" && exec python3 "$HERE/sandbox_server.py" > "$SB/server.log" 2>&1 ) &
+for i in $(seq 40); do curl -s -o /dev/null "localhost:$PORT/" && break; sleep 0.5; done
+node "$HERE/chords.test.js" "http://localhost:$PORT/" "${SHOTS:-$SB/shots}" || rc=1
 pkill -f sandbox_server.py; sleep 0.5; rm -rf "$SB"; tar xzf "$BASE" -C "$(dirname "$SB")"  # pick the closest beat grid in Check (Andy Dec 27)
 python3 "$HERE/seed_grids.py" "$SB" || rc=1
 ( export STEMAPP_ROOT="$SB/Music Stems" STEMAPP_STATE="$SB/state" STEMAPP_HOME="$SB/Stem App" STEMAPP_NOTEBOOKS="$SB/nb" STEMAPP_SINGERS=off STEMAPP_PORT=$PORT

@@ -29,8 +29,9 @@ const WARP_FIRST = true;
 const tPartsOnly = () => !!(S.song && typeof testPartsRun === 'function' && testPartsRun() && testPartsRun().rels.includes(S.song));
 // Beats, Bar 1, then Parts on one song (tests.js testAsksParts): the last Enter saves all three
 const tPartsToo = () => !!(S.song && typeof testAsksParts === 'function' && testAsksParts(S.song) && !tSetSong());
-const tWarpOnly = () => WARP_FIRST && !tSetSong() && !tPartsOnly();
-const tSkip = (i) => (tPartsOnly() ? i !== 2 : false) || (!tPartsOnly() && (i === 3 || i === 6 || (tWarpOnly() && (i === 1 || (i === 2 && !tPartsToo()) || i === 4 || i === 5)) || (tSetSong() && (i === 0 || i === 2 || i === 7)) || (i !== 2 && tRegionsOnly()) || (i === 5 && tTestSong())
+const tChordsOnly = () => !!(S.song && S.panel === 'tests' && typeof testChordsRun === 'function' && testChordsRun(S.song) && !tSetSong());  // a Chords test asks only step 4 (Andy 04:20 UTC Dec 29)
+const tWarpOnly = () => WARP_FIRST && !tSetSong() && !tPartsOnly() && !tChordsOnly();
+const tSkip = (i) => (tPartsOnly() ? i !== 2 : false) || (tChordsOnly() ? i !== 4 : false) || (!tPartsOnly() && !tChordsOnly() && (i === 3 || i === 6 || (tWarpOnly() && (i === 1 || (i === 2 && !tPartsToo()) || i === 4 || i === 5)) || (tSetSong() && (i === 0 || i === 2 || i === 7)) || (i !== 2 && tRegionsOnly()) || (i === 5 && tTestSong())
   || (i === 1 && (!tStemOk('drm') || !!(S.info && S.info.mark && S.info.mark.no_drums) || (tSetSong() && !!trec(S.song).done[6])))
   || (i === 4 && (!tStemOk('ton') || (tSetSong() && !!trec(S.song).done[4])))
   || (i === 5 && (!tStemOk('vox') || (tSetSong() && !!trec(S.song).done[5])))));
@@ -252,6 +253,7 @@ async function trainEnter(btn) { if (!S.song) return; const i = S.tstep || 0;
   if (LANE_STEP[i]) { const st = LANE_STEP[i], rel0 = S.song; try { const r = await api('/api/song/lane-commit', { rel: rel0, stem: st }); if (typeof sbPut === 'function') sbPut(st, rel0, r); } catch (y) { return toast('Not saved: ' + y.message, 3000); } }  // Andy 21:55: the step's drafts become his answers
   if (tNext(i) == null && tWarpOnly() && !btn) return trainWarpDone(i);
   if (tNext(i) == null && tPartsOnly() && !btn) return trainPartsDone();
+  if (tNext(i) == null && tChordsOnly()) return trainChordsDone();
   if (tNext(i) == null) { if (btn) { trainPanel(); return toast('Last step. Set it when happy.', 2500); } return trainConfirm(); }
   if (i === 1 && tTapIn()) { if (!(await saveGroove())) return; }
   /* Andy 07:44 Dec 15: Enter saves this step's edits on the song (not a Confirm: no padlock, no scoring). A round that asks Parts too saves once, at its last Enter: each save takes 4-6 s and opens the song again */ if (S.dirty && !isLocked() && !tPartsToo()) { const rel = S.song; if (!(await saveSong(true, false, false, true))) return; if (S.song !== rel) return; toast('Saved', 700); }
@@ -297,6 +299,19 @@ async function trainPartsDone() { const rel = S.song; if (!rel) return;
   const nx = testNextRel(rel); listChanged(); renderTray();
   if (nx && nx !== rel) { toast(`Parts kept · next: ${rlName(nx)}`, 2200); rlOpen(nx); }
   else toast('Parts kept. That was the last song of the Parts test.', 4000); }
+// Andy 04:20 UTC Dec 29: a Chords test's last Enter saves his chords (the draft becomes his answer), the song stays unset
+async function trainChordsDone() { const rel = S.song, run = testChordsRun(rel); if (!rel || !run) return;
+  if (RL.rel !== rel || !RL.qs.length || RL.qs.some((q) => q.k === 'wait')) return;  // the questions aren't up yet: an Enter too early never finishes a song unseen
+  { const j = RL.qs.findIndex((q) => q.k === 'lane' && !sbOk(q.st, q.b)); if (j >= 0) { RL.i = j; return rlGo(); } }
+  if (S.dirty && !isLocked()) { if (!(await saveSong(true, false, false, true))) return; if (S.song !== rel) return; }
+  try { const r = await api('/api/song/lane-commit', { rel, stem: 'ton' }); if (S.song === rel) sbPut('ton', rel, r);
+    await api('/api/train/step', { rel, step: 4, done: true, at: 4 }); await api('/api/tests/seen', { run: run.id, rel }); run.done.push(rel); } catch (y) { return toast('Not saved: ' + y.message, 3000); }
+  const r = trec(rel); r.done[4] = true; trecSet(rel, { done: r.done });
+  const p = rlPos(); delete p[rel]; localStorage.setItem('stemapp.railsPos', JSON.stringify(p));
+  const nx = testNextRel(rel); listChanged(); renderTray();
+  if (nx && nx !== rel) { toast(`Chords kept · next: ${rlName(nx)}`, 2200); rlOpen(nx); }
+  else { S.enterQuiet = Date.now() + 4000; mgStop(); toast('Chords kept. That was the last song of the Chords test.', 4000); }  // enterQuiet: one Enter too many must not Set the song (tray.js)
+  testsLoad(true); }
 async function trainConfirm() { const rel = S.song; if (!rel) return; if (S.tstep === 1) await saveGroove();
   S.tLoopsDone = trec(rel).done[3] || trec(rel).done[2] || S.tstep === 2 || S.tstep === 3 ? rel : null;  // Loops + fills was looked at: Confirm checks them too
   try { const x = await api('/api/train/finish', { rel, how: 'confirm' }); trecSet(rel, x); } catch (y) { return toast(y.message); }

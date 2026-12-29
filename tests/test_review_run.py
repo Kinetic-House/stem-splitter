@@ -77,3 +77,25 @@ def test_a_round_can_ask_parts_after_bar_1_and_wait_behind_another(runs, monkeyp
     assert "n1" in done() and "p1" not in done()
     train.set_step("p1", 2, True)
     assert "p1" in done()
+
+
+def test_a_chords_round_asks_only_chords_on_songs_whose_parts_he_checked(runs, monkeypatch):
+    """Andy 04:20 UTC Dec 29 ("what songs should i check for chords? can you make me a test?")."""
+    monkeypatch.setattr(testruns.E, "rel_to_path", lambda r: r)
+    locked = {"set"}
+    monkeypatch.setattr(testruns.E, "mark_of", lambda s: {"locked": s in locked})
+    train.FILE.write_text(json.dumps({"songs": {r: {"done": [True, False, True, False, r == "a", False, False, True], "step": 2} for r in ("a", "b", "set")}}))
+    was = train.FILE.read_bytes()
+    for bad in ("set", "gone", "never"):  # Set, not on the drive, parts not checked
+        with pytest.raises(ValueError):
+            testruns.chords_run(["a", bad])
+    rid = testruns.chords_run(["a", "b", "a"], "Chords")["id"]
+    assert train.FILE.read_bytes() == was
+    v = testruns._view()
+    assert v["current"] == rid and v["runs"][0]["kind"] == "chords" and v["runs"][0]["rels"] == ["a", "b"]
+    assert v["runs"][0]["done"] == []  # an old tick on the Chords step doesn't count: he has to walk it here
+    assert next(x for x in v["runs"] if x["name"] == testruns.ONE_NAME)["runs"] == [1]  # never merged into the Check test
+    testruns.review_seen(rid, "a")
+    assert testruns._view()["runs"][0]["done"] == ["a"]
+    locked.add("b")  # set meanwhile
+    assert testruns._view()["current"] != rid
