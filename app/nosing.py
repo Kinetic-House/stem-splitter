@@ -9,10 +9,13 @@ does. The rules are Andy's, from the parts he set himself on Flawed Mangoes "The
 - A song that stays equally loud (within LEVEL dB) is split where its chord progression changes instead, and its parts
   are Instrumental 1, 2, 3.
 - Chorus = the full part that comes back. When none does: the last full part, after a quieter one.
-- Pre = a quieter part, or a short one, between a Verse and a Chorus. Bridge = a quieter part between two Choruses,
+- Pre = a quieter part, or a short one, between a Verse and a Chorus; on a song with no drums the quieter one is a
+  Bridge (his parts on those two songs). Bridge = a quieter part between two Choruses,
   once a Verse has been heard. Anything else = Verse. Touching parts with one name are one part.
 - Outro = an ending that is quieter, or starts where the drums leave for good.
-- Intro = the music before Bar 1 when it is longer than a pickup (pickup.py), else the bars before the first big change.
+- Intro = the music before Bar 1 when it is longer than a pickup (pickup.py), else the bars before the first big change,
+  up to INTRO_MAX. A longer opening is the song's main riff, so a Verse (Andy 02:06 UTC Dec 29, "scan was naming a
+  section and intro when it was the main riff of the song"; Flawed Mangoes "Edge of Memory", "Missing Pieces").
 
 What it reads was measured outside the app (tools/nosing_run.py) and is kept in STATE/nosing/<key>.json = {"rel": ...,
 "curves": {name: values every quarter second, in dB}, "chords": [[start s, end s, label], ...]}. Only songs with no
@@ -36,6 +39,7 @@ LEVEL = 2.0      # dB: loudest and quietest part closer than this = a song that 
 NEW_CHORDS = 0.5  # share of the chords that must differ before and after a chord cut
 SHORTEST = 8     # bars
 INTRO_BY = 32    # bars: with no change in loudness by here, the Intro ends at the clearest change in sound
+INTRO_MAX = 16   # bars: an opening longer than this is the song's main riff, a Verse (Andy Dec 29)
 FULL = 1.5       # dB below the loudest part: still a full part
 SAME = 1.0       # how different two parts may sound and still be the same part coming back
 DRUMS_GONE = 12  # dB under the song's own drums
@@ -162,13 +166,16 @@ def energy_cuts(s: Bars) -> list:
     return sorted([0] + _pick(step, STEP, [0], n, alone=3))
 
 
-def intro_end(s: Bars, cuts: list) -> list:
+def intro_end(s: Bars, cuts: list, longest: int = INTRO_MAX) -> list:
     """An Intro that ends without getting much louder: at the clearest change in sound in the first bars."""
     if len(cuts) > 1 and cuts[1] <= INTRO_BY:
         return cuts
     last = min(INTRO_BY, (cuts[1] if len(cuts) > 1 else s.n) - SHORTEST)
     at = [(s.unlike((max(0, b - 8), b), (b, min(s.n, b + 8))) * _phrase(b, 1.2, 1, 1, 1), b) for b in range(4, last + 1, 4)]
-    return sorted(cuts + [max(at)[1]]) if at else cuts
+    if not at:
+        return cuts
+    b = max(at)[1]
+    return sorted(cuts + [b]) if b <= longest else cuts  # it changes later than that: the song opens on its main riff
 
 
 def chord_cuts(s: Bars, cuts: list) -> list:
@@ -196,13 +203,13 @@ def drums_leave(s: Bars) -> int | None:
     return b if b >= 16 and s.n - b >= 4 else None
 
 
-def _names(s: Bars, cuts: list, intro_before: bool, no_drums, by_chords: list) -> list:
+def _names(s: Bars, cuts: list, intro_before: bool, no_drums, by_chords: list, riff: bool = False) -> list:
     k = len(cuts)
     spans = list(zip(cuts, cuts[1:] + [s.n]))
     loud = [_db(s.ful[a:b]) for a, b in spans]
     nm = [""] * k
     if not intro_before and k > 1:
-        nm[0] = "Intro"
+        nm[0] = "Verse" if riff else "Intro"
     if k > 2 and (cuts[-1] in (no_drums, *by_chords) or loud[-1] < max(loud[0 if intro_before else 1:]) - 2):
         nm[-1] = "Outro"
     mid = [i for i in range(k) if not nm[i]]
@@ -210,21 +217,22 @@ def _names(s: Bars, cuts: list, intro_before: bool, no_drums, by_chords: list) -
         return nm
     top = max(loud[i] for i in mid)
     if by_chords and len(mid) > 2 and top - min(loud[i] for i in mid) < LEVEL:
-        return [x or "Instrumental" for x in nm]
+        return [x if x and not (riff and i == 0) else "Instrumental" for i, x in enumerate(nm)]
     full = [i for i in mid if loud[i] >= top - FULL]
     alike = [[j for j in full if s.unlike(spans[i], spans[j]) < SAME] for i in full]
     back = max(alike, key=lambda f: sum(spans[j][1] - spans[j][0] for j in f))
     if sum(j - 1 not in back for j in back) < 2:  # nothing comes back: the last full part, unless it opens the song
-        back = [full[-1]] if full[-1] != mid[0] else []
+        back = [full[-1]] if (loud[full[-1]] > loud[0] - FULL if riff else full[-1] != mid[0]) else []
     for i in back:
         nm[i] = "Chorus"
+    drums = np.percentile(s.drm, 90) > s.top - 20
     for i in mid:
         if nm[i]:
             continue
         before, after = nm[i - 1] if i else "", nm[i + 1] if i + 1 < k else ""
         quieter = i > 0 and loud[i] < loud[i - 1] - 1.5
         if before == "Verse" and after == "Chorus" and (quieter or spans[i][1] - spans[i][0] <= 8):
-            nm[i] = "Pre"
+            nm[i] = "Pre" if drums or not quieter else "Bridge"
         elif before == after == "Chorus" and "Verse" in nm[:i] and "Bridge" not in nm:
             nm[i] = "Bridge"
         else:
@@ -251,10 +259,14 @@ def guess(curves: dict, chords, time_of, beat_of, bar: int = 4, lead_of=None) ->
     inner = loud[1:-1] if len(loud) > 3 else loud
     by_chords = chord_cuts(s, cuts) if len(cuts) < 2 or max(inner) - min(inner) < LEVEL else []
     cuts = sorted(cuts + by_chords)
+    riff = not intro_before and len(cuts) > 1 and cuts[1] > INTRO_MAX  # an opening that long is the main riff
+    if len(cuts) == 1 and not intro_before:
+        cuts = intro_end(s, cuts, INTRO_BY)  # nothing else splits this song
+        loud = [_db(s.ful[a:b]) for a, b in zip(cuts, cuts[1:] + [s.n])]
     no_drums = drums_leave(s)
     if no_drums is not None and loud[-1] >= max(loud) - 2 and all(abs(no_drums - c) >= 4 for c in cuts):
         cuts = sorted(cuts + [no_drums])  # an ending that got quieter earlier is the Outro already
-    names = _names(s, cuts, intro_before, no_drums, by_chords)
+    names = _names(s, cuts, intro_before, no_drums, by_chords, riff)
     out = []
     if intro_before:
         out.append((float(math.ceil((first - 1.0) / bar) * bar), "Intro"))  # the first 1 counted back from Bar 1, as in to_parts
