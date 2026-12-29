@@ -1150,10 +1150,12 @@ function wfSet(x, b) { b = Math.round(b * 1000) / 1000; if (Math.abs(b - x.b) < 
   else if (x.k === 'gparts') S.tg.marks.parts[x.i].b = b;
   else { const k = x.k.slice(1); if (!S.pred || !Array.isArray(S.pred[k])) return false; S.pred[k] = S.pred[k].slice(); S.pred[k][x.i] = b; }  // a new song's guesses may lack it
   x.b = b; return true; }
+// A Set song's parts follow too, but only his own grid change (a marker, a tempo by hand, Bar 1): opening it moves nothing.
+// They used to stay behind on screen, and a part edited in the same go saved every part at its old count (Dec 29).
 function warpFollow() {
   if (!S.info || !S.warp || S.version) { S.wf = null; return; }
   const sig = JSON.stringify(S.warp), f = S.wf;
-  if (f && f.song === S.song && f.edit === S.edit && f.pred === S.pred && f.info === S.info && f.sig !== sig && !S.wfSkip && !isSet()) {  // a song switch (new guesses) never moves the old song's items
+  if (f && f.song === S.song && f.edit === S.edit && f.pred === S.pred && f.info === S.info && f.sig !== sig && !S.wfSkip && (!isSet() || S.edit.markers || S.edit.drop !== undefined)) {  // a song switch (new guesses) never moves the old song's items
     S.wfMoved = S.wfMoved || new Set();
     for (const x of f.items) { const nb = beatAt(x.t); if (wfSet(x, nb)) S.wfMoved.add(x.k + ':' + x.i); }
     if (S.edit.parts) S.edit.parts.sort((a, c) => a.b - c.b);

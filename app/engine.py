@@ -3388,6 +3388,20 @@ def keep_part_guess(rel: str, parts: list | None = None, also_parts: bool = Fals
     return guess
 
 
+def parts_on_warp(found: list, wm, N: int, base: float = 0.0) -> list:
+    """The old part finder's parts (parts.find) as beats on the song's warp. It counts its bars on Scan's beats, which can
+    hold more or fewer beats than the warp (heard at double time, extra short beats), so each start goes by its time.
+    Counted straight across, parts ran past the end of the song (Have It All, Share: Dec 26). Two on one bar: the first stays.
+    base: the beat its bar 0 sits on (0 = Bar 1, or where the groove kicks in)."""
+    out = []
+    for p in found:
+        rb = p["rel_bar"]
+        b = base + float(rb * N) if wm is None or rb == 0 or p.get("t") is None else float(round(wm.beat(float(p["t"])) / N) * N)
+        if not out or b > out[-1]["b"]:
+            out.append({"b": b, "name": p["name"]})
+    return out
+
+
 def _guess_parts(s: Path, m: dict) -> list:
     """Scan's parts for a song with a Bar 1 and a warp (nothing saved)."""
     import parts as PT
@@ -3396,22 +3410,22 @@ def _guess_parts(s: Path, m: dict) -> list:
     sec_t = sec[1] if isinstance(sec, list) else sec
     it = m.get("intro_time") if m.get("intro") not in (None, "none", "pickup") else None
     N = bar_len(s)
+    from warpmap import WarpMap
+    wm = WarpMap.of(s)
     ga, gb = m.get("groove_at"), 0.0
     if ga is not None and float(ga) > float(m["drop"]) + 1.0:
         # Andy 08:03 Dec 18: "Intro - always at the Bar 1, never numbered, always first": Bar 1 is the first bar of
         # music, so the parts are found from where the groove kicks in and the Intro runs from Bar 1 to it
-        from warpmap import WarpMap
-        wm = WarpMap.of(s)
         gb = float(round(wm.beat(float(ga)) / N) * N) if wm else 0.0
     if gb >= 2 * N:
         P = PT.find(s, b, float(ga), section_t=sec_t, intro_t=float(m["drop"]))
-        out = [{"b": max(0.0, float(p["rel_bar"] * N) + gb), "name": p["name"]} for p in P]
+        out = [{**p, "b": max(0.0, p["b"])} for p in parts_on_warp(P, wm, N, gb)]
         if not out or out[0]["name"] != "Intro":
             out.insert(0, {"b": 0.0, "name": "Intro"})
         out[0]["b"] = 0.0
     else:
         P = PT.find(s, b, float(m["drop"]), section_t=sec_t, intro_t=it)
-        out = [{"b": float(p["rel_bar"] * N), "name": p["name"]} for p in P]
+        out = parts_on_warp(P, wm, N)
     if isinstance(sec, list):  # the part after 1.1.1 sits exactly on his Section
         nxt = next((p for p in out if p["b"] > 0), None)
         if nxt and abs(nxt["b"] - float(sec[0])) <= N:
