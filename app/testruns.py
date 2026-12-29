@@ -28,7 +28,8 @@ AI_FOR = ("Scores the AI tools on Bar 1, parts, drums (grooves and fills), chord
           "Set each song under today's rules; nothing learns from these songs.")
 SEED_FOR = "The first test (Dec 16): songs set under the old rules. Kept for its old scores."
 REVIEW = "review"  # a round over his own finished answers (review_run)
-APART = ("parts", REVIEW)  # runs that never merge into the one Check test
+CHORDS = "chords"  # a round that asks only the chords, part by part (chords_run)
+APART = ("parts", REVIEW, CHORDS)  # runs that never merge into the one Check test
 _LOCK = threading.Lock()
 
 
@@ -153,6 +154,13 @@ def _view() -> dict:
                         "kind": REVIEW, "done": [r for r in rels if r in seen], "bar1": [], "score": {}, "marks": {},
                         "rounds": [{"name": run["name"], "rels": rels}]})
             continue
+        if run.get("kind") == CHORDS:  # done once he walked its chords in this round, or set it (his Beats, Bar 1, Parts: an earlier round)
+            rels = [r for r in rels if _here(r)]
+            seen = set(run.get("seen") or [])
+            out.append({"id": run["id"], "name": run["name"], "for": run.get("for", ""), "made": run.get("made"), "rels": rels,
+                        "kind": CHORDS, "done": [r for r in rels if r in seen or (E.mark_of(E.rel_to_path(r)) or {}).get("locked")], "bar1": [], "score": {}, "marks": {},
+                        "rounds": [{"name": run["name"], "rels": rels}]})
+            continue
         if run.get("kind") == "parts":  # a Parts test: a song is done once he walked its parts (Andy 2026-12-22)
             pd = [r for r in rels if _parts_done(T.get(r) or {})]
             sc = train.score({r: {k: v for k, v in (T.get(r) or {}).items() if k != "confirmed_at"} for r in pd})
@@ -226,7 +234,7 @@ def _one_test(out: list) -> list:
            # Andy 17:57 UTC Dec 27 ("how am i suppose to know which songs are for that check?"): each round's own name
            # and songs, newest first, so Check's top line can name the round the open song comes from
            "rounds": [{"name": r.get("name", ""), "rels": [x for x in r["rels"] if x in here]} for r in beat]}
-    review = [r for r in out if r.get("kind") == REVIEW]  # an unfinished one comes before the Check test
+    review = [r for r in out if r.get("kind") in (REVIEW, CHORDS)]  # an unfinished one comes before the Check test
     left = [r for r in review if len(r["done"]) < len(r["rels"])]
     return left + [one] + [r for r in out if r.get("kind") == "parts"] + [r for r in review if r not in left]
 
@@ -261,7 +269,7 @@ def review_seen(run_id: int, rel: str) -> dict:
     """Enter on the last question of a review song: he has looked at it (and kept or changed his answer)."""
     with _LOCK:
         d = _read()
-        run = next((r for r in d["runs"] if r["id"] == int(run_id) and r.get("kind") == REVIEW), None)
+        run = next((r for r in d["runs"] if r["id"] == int(run_id) and r.get("kind") in (REVIEW, CHORDS)), None)
         if not run or rel not in run["rels"]:
             raise ValueError("This song is not in that round.")
         if rel not in run.setdefault("seen", []):
@@ -274,6 +282,27 @@ def _parts_done(rec: dict) -> bool:
     import hiswork
     w = hiswork.Work(None, rec)
     return w.ticked("parts") or w.walked("parts")
+
+
+def chords_run(rels: list, name: str = "Chords test", what: str = "") -> dict:
+    """Andy 04:20 UTC Dec 29 ("what songs should i check for chords? can you make me a test?"): songs whose Beats, Bar 1 and
+    Parts he already checked, walked again for their chords only, part by part, first in Check. A set song is refused (its
+    chords are locked), and so is one whose parts he hasn't checked. Making the round writes nothing on the songs."""
+    rels = list(dict.fromkeys(rels))
+    T, bad = train._read()["songs"], []
+    for r in rels:
+        m = (E.mark_of(E.rel_to_path(r)) or {}) if _here(r) else None
+        if m is None or m.get("locked") or not _parts_done(T.get(r) or {}):
+            bad.append(r)
+    if bad or not rels:
+        raise ValueError("not ready for a Chords test: " + "; ".join(bad) if bad else "no songs")
+    with _LOCK:
+        d = _read()
+        rid = max([r["id"] for r in d["runs"]] or [0]) + 1
+        d["runs"].append({"id": rid, "name": _free_name(d, name), "for": what, "kind": CHORDS,
+                          "made": time.strftime("%Y-%m-%d %H:%M"), "rels": rels, "seen": []})
+        _write(d)
+    return {"id": rid, "rels": rels}
 
 
 PARTS_NAME = "Parts test"

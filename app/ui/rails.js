@@ -51,7 +51,7 @@ function rlBuild(step) {
     if (['starts', 'names', 'fills'].some((k) => rlAsk(rel, k)) || (RL.introInParts && rlAsk(rel, 'intro'))) qs.push({ k: 'play' });
   } else if (LANE_STEP[step]) {  // Drums / Chords / Vocals: one question per section of the Lane (Andy 21:34-21:35)
     const st = LANE_STEP[step], d = SB[st];
-    if (step === 4) { const kc = (S.info.mark || {}).key_check;  // the key opens Chords + key (Andy 05:04 Dec 18; was in Start)
+    if (step === 4 && !tChordsOnly()) { const kc = (S.info.mark || {}).key_check;  // the key opens Chords + key (Andy 05:04 Dec 18; was in Start)
       if (((kc && (kc.options || []).length > 1) || (typeof tTestSong === 'function' && tTestSong())) && rlAsk(rel, 'key')) qs.push({ k: 'key' }); }
     if (tStemOk(st)) {
       if (!d || d.rel !== rel) { stemBarLoad(st, rel).then(() => { if (railsOn() && S.song === rel && RL.step === step && RL.qs.some((q) => q.k === 'wait')) rlStart(step); }).catch(() => {}); return [{ k: 'wait' }]; }
@@ -184,11 +184,11 @@ function rlHint(h) { let el = $('#rlhint'); const sb = $('#songbar');
 function rlBar() { const el = $('#tqbar'); if (!el || !railsOn() || !S.song || RL.rel !== S.song) return rlHint(null);
   const q = rlQ(), [t, fix, chips] = rlText(q), last = !RL.review && RL.i >= RL.qs.length - 1 && typeof tNext === 'function' && tNext(S.tstep || 0) == null && !(q && q.k === 'play');
   const lastRev = RL.review && RL.review.i >= RL.review.items.length - 1 && tNext(S.tstep || 0) == null, set = !!(last || lastRev);
-  const po = set && typeof tPartsOnly === 'function' && tPartsOnly(), wo = po || (set && typeof tWarpOnly === 'function' && tWarpOnly());  // warp first (Andy 16:33 Dec 18) / a Parts test (Dec 22): the last Enter opens the next test song, no Set
+  const co = set && typeof tChordsOnly === 'function' && tChordsOnly(), po = set && typeof tPartsOnly === 'function' && tPartsOnly(), wo = po || co || (set && typeof tWarpOnly === 'function' && tWarpOnly());  // warp first (Andy 16:33 Dec 18) / a Parts test (Dec 22): the last Enter opens the next test song, no Set
   RL.panelQ = { btn: wo ? 'Next song' : set ? 'Set song' : 'Next', set };
   if (typeof learnFoot === 'function') learnFoot();
   // Andy 22:57: Next everywhere, Set song on the last (it saves the song); 22:58: Skip = a small grey link
-  const h = `<button class="tb go" data-rl="yes" title="${po ? 'Next song (Enter)\nKeeps your parts, opens the next song of the Parts test' : wo ? 'Next song (Enter)\nKeeps your answers, opens the next test song\n⌘Enter: Scan is right on the rest, save and next' : set ? 'Set and next (Enter)\nSets this song, opens the next one' : `Next question (Enter)${typeof tWarpOnly === 'function' && tWarpOnly() ? '\n⌘Enter: Scan is right on the rest, save and next' : ''}`}">${document.body.classList.contains('rlbusy') ? 'Saving…' : `${wo ? 'Next song' : set ? 'Set song' : 'Next'} ↵`}</button><button class="rlskip" data-rl="skip" title="Skip\nNot now, Bad file or No beat">Skip song</button>`;
+  const h = `<button class="tb go" data-rl="yes" title="${co ? 'Next song (Enter)\nKeeps your chords, opens the next song of the Chords test' : po ? 'Next song (Enter)\nKeeps your parts, opens the next song of the Parts test' : wo ? 'Next song (Enter)\nKeeps your answers, opens the next test song\n⌘Enter: Scan is right on the rest, save and next' : set ? 'Set and next (Enter)\nSets this song, opens the next one' : `Next question (Enter)${typeof tWarpOnly === 'function' && tWarpOnly() ? '\n⌘Enter: Scan is right on the rest, save and next' : ''}`}">${document.body.classList.contains('rlbusy') ? 'Saving…' : `${wo ? 'Next song' : set ? 'Set song' : 'Next'} ↵`}</button><button class="rlskip" data-rl="skip" title="Skip\nNot now, Bad file or No beat">Skip song</button>`;
   const ch = chips.map(([k, l, on]) => `<button class="rlchip${on ? ' on' : ''}" data-rlpress="${esc(k)}" title="Press ${k === '`' ? '`' : k.toUpperCase()}"><b>${k === '`' ? '`' : esc(k.toUpperCase())}</b>${l}</button>`).join('');
   /* Andy 06:25 Dec 16: no "Not right: …" help text in the question box (it made Next jump) */ rlHint(`<span class="rlhq">${t}</span>${ch ? `<span class="rlch">${ch}</span>` : ''}<span class="rlgo">${h}</span>`);
   if (el.innerHTML !== '') el.innerHTML = ''; }
@@ -486,6 +486,8 @@ addEventListener('keydown', (e) => { const m = /^Numpad([0-9])$/.exec(e.code || 
   const key = m[1];  /* Dec 22: Numpad 1 = Intro now (was 0 = `) */ e.preventDefault(); e.stopImmediatePropagation();
   e.target.dispatchEvent(new KeyboardEvent('keydown', { key, code: e.code, shiftKey: e.shiftKey, repeat: e.repeat, bubbles: true, cancelable: true })); }, true);
 addEventListener('keydown', (e) => {
+  // Enter while the next song is still opening (its questions aren't up yet) used to answer its whole step unseen, or Set it
+  if (e.key === 'Enter' && typeof S !== 'undefined' && S.song && railsOn() && RL.rel !== S.song && !S.leave && !S.pv && !e.target.matches('input,select,textarea') && !document.querySelector('.waveask, #rlbatch')) { e.preventDefault(); e.stopImmediatePropagation(); return; }
   if (typeof S === 'undefined' || !railsOn() || !S.song || !S.info || RL.rel !== S.song || S.leave || S.pv || e.target.matches('input,select,textarea')) return;
   if (document.querySelector('#track > .waveask')) return;  // a question over the waveform (Tap's Set to N, bars still off) answers its own keys
   const k = e.key, plain = !e.metaKey && !e.ctrlKey && !e.altKey, stop2 = () => { e.preventDefault(); e.stopImmediatePropagation(); }, q = rlQ();

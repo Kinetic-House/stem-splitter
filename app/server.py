@@ -361,6 +361,12 @@ class H(BaseHTTPRequestHandler):
                     self._json(testruns.parts_run(body.get("runs"), body.get("rels"), body.get("name")))
                 except ValueError as e:
                     self._json({"error": str(e)}, 400)
+            elif u.path == "/api/tests/chords":  # a round that asks only chords (Andy 04:20 UTC Dec 29)
+                import testruns
+                try:
+                    self._json(testruns.chords_run(body.get("rels") or [], body.get("name") or "Chords test"))
+                except ValueError as e:
+                    self._json({"error": str(e)}, 400)
             elif u.path == "/api/tests/seen":  # a review round: he looked at this song (Dec 28)
                 import testruns
                 try:

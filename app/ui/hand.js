@@ -151,7 +151,7 @@ function handOpen() {
     let kept = S.handBpm[S.song]; const oct = kept && p.length > 1 && bpm > 0 ? Math.round(Math.log2(bpm / kept)) : 0; if (oct) handBpmKeep(S.song, kept = hR2(kept * 2 ** oct));
     S.hand = { rel: S.song, bpm: kept || (ed ? bpm : hR2(tempoNow())), guess: kept || bpm, ofMap: !kept }; handHisTempo(); handWarpOn(); return;
   }
-  if (learnActive() && !isSet() && !testDone(S.song) && !(typeof tPartsOnly === 'function' && tPartsOnly())) {  /* a Parts test keeps his checked warp (Dec 22) */ handFresh(); if (HAND_SCAN_FIRST && typeof inTestRun === 'function' && inTestRun(S.song)) handScanDone(); }
+  if (learnActive() && !isSet() && !testDone(S.song) && !(typeof tPartsOnly === 'function' && (tPartsOnly() || tChordsOnly()))) {  /* a Parts test keeps his checked warp (Dec 22) */ handFresh(); if (HAND_SCAN_FIRST && typeof inTestRun === 'function' && inTestRun(S.song)) handScanDone(); }
 }
 // no tempo kept in this browser: the one he saved with the song (the grid's note, engine.andy_tempo), not the map's average
 // speed, which is off on songs that change tempo. Again when the note arrives (song.js), a moment after the song opens.

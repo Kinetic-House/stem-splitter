@@ -775,6 +775,7 @@ addEventListener('keydown', async (e) => {
     if (b) b.click(); return;
   }
   const c = reviewChoices();
+  if (k === 'Enter' && (Date.now() < (S.enterQuiet || 0) || (typeof railsOn === 'function' && railsOn()))) { e.preventDefault(); return; }  // in Check Enter answers the question (rails.js); while the next song is still opening it must not Set it
   if (k === 'Enter' && $('#nextbtn')) { e.preventDefault(); $('#nextbtn').click(); return; }
   const ci = k.length === 1 ? 'ab'.indexOf(k.toLowerCase()) : -1;
   if (ci >= 0 && c.length) {
