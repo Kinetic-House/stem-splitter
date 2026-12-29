@@ -17,7 +17,7 @@ All of them: the chords are heard with today's reader, and a song nobody sings o
 Both go into the app's own caches, and the page shows the parts as guesses.
 
 A song is taken only when it is untouched(); that is asked again right before the save. RUN_FOLDER (STATE/undo/library-run/
-<stamp>) keeps every notebook as it was, a line per song (songs.jsonl) and the report. At the end every other notebook on
+<stamp>) keeps every notebook as it was, a line per song (songs.jsonl), what the second listen heard (second.jsonl) and the report. At the end every other notebook on
 the drive must be exactly as it was.
 """
 from __future__ import annotations
@@ -37,10 +37,11 @@ HERE = Path(__file__).resolve().parent
 sys.path[:0] = [p for p in (str(HERE.parent / "app"), str(HERE)) if p not in sys.path]
 import engine as E  # noqa: E402
 
-RUN_V = 1            # kept with each song's answer: a song this version has done isn't taken again
+RUN_V = 2            # kept with each song's answer: a song a run has done isn't taken again, except close_call()
 PAUSE, STOP = 25, 20  # percent of memory free: wait under PAUSE, end the run under STOP
 AWAY_S = 180         # the run waits while the Mac was used in the last 3 minutes
 LISTENS = ("rescan", "undo rescan", "track the beats again")  # Andy pressed Scan: not an edit of the song (2,625 songs, Dec 28)
+TWO = re.compile(r"two tempos \((\d+) and (\d+)\)")
 ODD = re.compile(r"TEMPO JUMP|MISMATCH|TEMPO OFF")
 
 
@@ -72,9 +73,17 @@ class Hands:
             return "in a Check round"
         if E.has_warp(song):
             return "has a saved warp"
-        if (m.get("scan_sure") or {}).get("run") == RUN_V:
+        sv = m.get("scan_sure") or {}
+        if sv.get("run") and not close_call(sv):
             return "done by a run"
         return hard(song, m)
+
+
+def close_call(sv: dict) -> bool:
+    """Run 1 called two readings a few percent apart (100 and 103) two tempos; often that was only the listener's 20 ms
+    steps (sure.steady_tempo), so these songs get heard once more."""
+    two = TWO.search(sv.get("why") or "")
+    return sv.get("run") == 1 and bool(two) and abs(int(two[1]) / int(two[2]) - 1) < 0.08
 
 
 def hard(song: Path, m: dict) -> str | None:
@@ -123,9 +132,8 @@ def choose(rels, hands: Hands, n: int | None = None, seed: int = 1) -> tuple[lis
 # ---------- one song ----------
 def even_tempo(beats) -> float:
     """The page's beatLen (song.js) as a tempo: the average ordinary gap, not the middle one (beats sit on 20 ms steps)."""
-    import numpy as np
-    d = np.diff(np.sort(np.asarray(beats, float)))
-    return float(60 / d[np.abs(d / np.median(d) - 1) <= 0.08].mean())
+    import sure as SU
+    return SU.steady_tempo(sorted(beats), 0.08)
 
 
 def hear(rel: str) -> dict:
@@ -153,6 +161,8 @@ def hear(rel: str) -> dict:
     out = {"sure": sv, "bar1": None if one is None else round(float(one), 4), "errors": [heard[k] for k in ("second_error", "drums_error") if heard.get(k)]}
     if heard.get("second_error"):  # not an answer about the song: leave it for the next run
         raise RuntimeError(heard["second_error"])
+    sec = heard.get("second") or {}
+    out["second"] = {"cut": sec.get("cut"), **{k: [round(float(x), 3) for x in sec.get(k) or []] for k in ("beats", "downs")}}
     if sv.get("sure") and one is not None:
         fl = [f["t"] for f in FL.find(song, b, d, float(d[0]) if len(d) else None, one_per_kind=False)]
         trust, bpm = scanwarp.on_hits(b, sh, one), even_tempo(b)
@@ -215,6 +225,9 @@ def keep_song(rel: str, got: dict, hands: Hands, at: int, folder: Path) -> str |
         nb.set_grid(song, g["b"], g["d"], g["note"], by="app", why="library run", model="md_beat_this run1")
     nb.update(song, by="app", why="library run", **fields_for(got, E.mark_of(song)))
     line(folder, {"rel": rel, "sid": nb.id_of(song), "at": at, "end": nb.position(song), **word(got), "errors": got["errors"], "secs": got["secs"]})
+    if got.get("second"):  # so a later rule can be judged without listening again
+        with (folder / "second.jsonl").open("a") as f:
+            f.write(json.dumps({"rel": rel, **got["second"]}) + "\n")
     return None
 
 

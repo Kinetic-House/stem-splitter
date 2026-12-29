@@ -37,6 +37,19 @@ def tempo_of(beats) -> float | None:
     return float(60.0 / np.median(g)) if len(g) else None
 
 
+def steady_tempo(beats, near: float = 0.15) -> float | None:
+    """The tempo from the average ordinary gap (within `near` of the middle one). The listener's beats sit on 20 ms
+    steps, so the middle gap alone reads one tempo as 100 on one listen and 103 on the next."""
+    b = np.asarray(beats, float)
+    g = np.diff(b)
+    g = g[g > 0]
+    if len(b) < 4 or not len(g):
+        return None
+    mid = np.median(g)
+    ok = g[np.abs(g / mid - 1) <= near]  # empty when the beat jumps between two speeds and the middle falls between them
+    return float(60.0 / (ok.mean() if len(ok) else mid))
+
+
 def fence(bpm: float, lo: float = FENCE[0], hi: float = FENCE[1]) -> float:
     """The tempo doubled or halved into Andy's range (unchanged when no doubling fits, which the range rules out)."""
     t = float(bpm)
@@ -99,7 +112,7 @@ def sure(beats, bar1: float | None, beats2, downs2, bar: int = BAR) -> dict:
     """Scan's own view of its answer. {"sure": bool, "agree": 0-1, "why": plain words when unsure}."""
     if bar1 is None or beats is None or len(beats) < 2 * bar:
         return {"sure": False, "agree": 0.0, "why": "no beat found"}
-    t1, t2 = tempo_of(beats), tempo_of(beats2)
+    t1, t2 = steady_tempo(beats), steady_tempo(beats2)
     a = agreement(beats, bar1, downs2, bar)
     if not t1 or not t2:
         return {"sure": False, "agree": a, "why": "the second listen found no beat"}
