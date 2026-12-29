@@ -5,6 +5,7 @@ the opening and half-beat slips, so Q landed a beat off. Only the beat list chan
 
   python tools/relisten_beats.py hear OUT --round 26 [--first WORD] [--songs N]   writes OUT/<n>.json, no notebook
   python tools/relisten_beats.py swap OUT --rels FILE [--write]                   FILE: a JSON list of the songs to change
+  python tools/relisten_beats.py recount OUT [--write]                            Section/Intro numbers back on the warp
   python tools/relisten_beats.py undo OUT [--rel REL] [--write]
 
 swap keeps every notebook as it was in OUT/before/, leaves out a song whose beats, marks or warp changed since it was heard, and marks
@@ -107,6 +108,32 @@ def hear_all(out: Path, rels, songs=None, say=print):
         say(f"{i + 1}/{len(rels)} {time.time() - t:.0f}s free {free}% {rel.rsplit('/', 1)[-1]} {r.get('error') or r.get('skip') or 'heard'}")
 
 
+def counts(song: Path, m: dict, old, new) -> dict:
+    """The Section, Intro and pickup beat numbers that change with the beats. A saved warp numbers the beats, so there they are read
+    off the warp and one that is already right stays as it is (Precious And Grace, Dec 29: 56 became 56.5)."""
+    import numpy as np
+    w = (E.read_asd(song) or {}).get("markers")
+    if not w:
+        out = {}
+        E.recount_beats(out, m, old, new, m.get("drop"))
+        return out
+    w = np.asarray(w, float)
+
+    def at(t):  # straight on past either end
+        k = min(max(int(np.searchsorted(w[:, 1], t)), 1), len(w) - 1)
+        (b0, t0), (b1, t1) = w[k - 1], w[k]
+        b = float(b0 + (t - t0) * (b1 - b0) / (t1 - t0))
+        return float(round(b)) if abs(b - round(b)) < 0.06 else round(b, 4)
+    out, off = {}, lambda v, t: v is not None and t is not None and abs(float(v) - at(float(t))) > 0.06
+    for k, tk in (("intro_beat", "intro_time"), ("pickup_beat", "pickup_time")):
+        if off(m.get(k), m.get(tk)):
+            out[k] = at(float(m[tk]))
+    sc = m.get("section")
+    if isinstance(sc, list) and len(sc) == 2 and off(*sc):
+        out["section"] = [at(float(sc[1])), sc[1]]
+    return out
+
+
 def swap(out: Path, rels, write=False, say=print) -> list:
     nb, done = E._nb(), []
     keep = out / "before"
@@ -124,8 +151,8 @@ def swap(out: Path, rels, write=False, say=print) -> list:
         keep.mkdir(parents=True, exist_ok=True)
         if not (keep / doc.name).exists():
             shutil.copy2(doc, keep / doc.name)
-        n, before, fields = r["new"], E.mark_of(song), {}
-        E.recount_beats(fields, before, nb.grid(song)[0], n["beats"], before.get("drop"))
+        n = r["new"]
+        fields = counts(song, E.mark_of(song), nb.grid(song)[0], n["beats"])
         nb.set_grid(song, n["beats"], n["downs"], n["note"], by="app", why="beats heard again", model=n["model"])
         with nb._LOCK:
             d = nb._open_for_write(song)
@@ -138,6 +165,29 @@ def swap(out: Path, rels, write=False, say=print) -> list:
         with (out / "swapped.jsonl").open("a") as f:
             f.write(json.dumps({"rel": rel, "sid": sid, "doc": doc.name, "state": state_of(song)}) + "\n")
     say(f"{'changed' if write else 'would change'} {len(done)} of {len(rels)}")
+    return done
+
+
+def recount(out: Path, write=False, say=print) -> list:
+    """Songs already swapped: their beat numbers as they were before, with only counts() put right."""
+    nb, rows, done = E._nb(), list(map(json.loads, (out / "swapped.jsonl").read_text().splitlines())), []
+    for r in rows:
+        song = E.rel_to_path(r["rel"])
+        if not song.is_file() or state_of(song) != r["state"]:
+            say(f"changed since, stays: {r['rel']}")
+            continue
+        was, now = json.loads((out / "before" / r["doc"]).read_text())["marks"], E.mark_of(song)
+        want = {k: was.get(k) for k in ("section", "intro_beat", "pickup_beat")}
+        want.update(counts(song, was, nb.grid(song)[0], nb.grid(song)[0]))
+        fields = {k: v for k, v in want.items() if now.get(k) != v}
+        if fields:
+            done.append(r["rel"])
+            say(f"{r['rel'].rsplit('/', 1)[-1]}: " + ", ".join(f"{k} {now.get(k)} -> {v}" for k, v in fields.items()))
+        if fields and write:
+            nb.update(song, by="app", why="beats heard again", **fields)
+            r["state"] = state_of(song)
+    if write:
+        (out / "swapped.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
     return done
 
 
@@ -160,7 +210,7 @@ def undo(out: Path, only=None, write=False, say=print) -> list:
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("do", choices=("hear", "swap", "undo"))
+    ap.add_argument("do", choices=("hear", "swap", "recount", "undo"))
     ap.add_argument("out", type=Path)
     ap.add_argument("--round", type=int)
     ap.add_argument("--first", default="")
@@ -175,6 +225,8 @@ def main(argv=None):
         return hear_all(a.out, sorted(rels, key=lambda r: not (a.first and a.first.lower() in r.lower())), a.songs, say)
     if a.do == "swap":
         return swap(a.out, json.loads(a.rels.read_text()), a.write, say)
+    if a.do == "recount":
+        return recount(a.out, a.write, say)
     return undo(a.out, a.rel, a.write, say)
 
 
