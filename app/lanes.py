@@ -633,7 +633,7 @@ def _chord_params() -> dict:
 def _frames(ton: Path, params: dict, bonus=None, force=None):
     """Chord label per frame (and frame times): the saved reading when nothing is learned, favoured or forced."""
     import chords as CH
-    if bonus is None and not force and params == _chord_params() and not learned().get("chords"):
+    if bonus is None and not force and ((params == _chord_params() and not learned().get("chords")) or by_model(ton)):
         return E._chord_frames(ton)
     b, tr, t = _chroma(ton)
     chart = E.chart_of(E._song_of_ton(ton))
@@ -642,6 +642,30 @@ def _frames(ton: Path, params: dict, bonus=None, force=None):
         if cb is not None:
             bonus = cb if bonus is None else np.asarray(bonus, float) * cb
     return CH.decode(b, tr, k=params["k"], stay=params["stay"], bass_w=params["bass_w"], bonus=bonus, force=force), t
+
+
+def by_model(ton: Path) -> bool:
+    """The song's chords were read by the listening model (chords.read_lv: chords4 and newer). The reader in _frames is
+    the older Essentia one (57% against 78-84% right), so what it hears must never replace a reading of the model's."""
+    import chords as CH
+    return CH.lv_ready() and any(E._saved(ton, f"chords{v}{c}") is not None for v in range(CH.VERSION, 3, -1) for c in ("", "c"))
+
+
+def _repeats(lab: list, b_lo: int, spans: dict, ok: set, parts: list) -> list:
+    """The model's reading with his corrections carried to the repeats (Andy 21:35 UTC Dec 16): in a part he finished,
+    a chord he changed from X to Y is Y too where Scan read X in the other parts of that name. The rest stays as read."""
+    out, swap = list(lab), {}
+    for p in parts:
+        if _k(p[0]) in ok and p[4]:
+            for k, (c, b1) in spans.items():
+                for b in range(max(int(np.floor(float(k))), int(p[0])), min(int(np.ceil(b1)), int(p[1]))):
+                    if c and 0 <= b - b_lo < len(lab) and lab[b - b_lo] and lab[b - b_lo] != c:
+                        swap.setdefault(p[4], {})[lab[b - b_lo]] = c
+    for p in parts:
+        if p[4] in swap and _k(p[0]) not in ok:
+            for i in range(max(0, int(p[0]) - b_lo), min(len(lab), int(p[1]) - b_lo)):
+                out[i] = swap[p[4]].get(lab[i], lab[i])
+    return out
 
 
 def _per_beat(ch, fb):
@@ -689,7 +713,8 @@ def _merge(lab, b_lo, by=None, app=None):
 
 def chord_lane(rel: str) -> dict:
     """Every chord as a block where it changes (Andy 21:04-21:15 UTC Dec 16): [{b0, b1, chord, guesses, by, app}].
-    Once he has picked chords, the rest of the song is heard again FAVOURING them (Andy 21:35-21:38): chords he
+    A song the listening model read keeps that reading; only his corrections carry to the repeats (_repeats). On a song
+    read by the older reader, once he has picked chords the rest is heard again FAVOURING them (Andy 21:35-21:38): chords he
     picked anywhere count a little likelier everywhere, and much likelier in parts of the same name as a part he
     finished. Finished parts keep what he saw when he pressed Enter."""
     from collections import Counter
@@ -717,7 +742,10 @@ def chord_lane(rel: str) -> dict:
     parts = _parts(rel)
     spans = {k: _fix_span(v, float(k), app_blocks) for k, v in fx.items()}
     final = list(pretty0)
-    if spans or ok:
+    if (spans or ok) and by_model(ton):
+        for i, c in enumerate(_repeats(pretty0, b_lo, spans, ok, parts)):
+            final[i] = c
+    elif spans or ok:
         labs = CH.labels(P["bass_w"])
         ix: dict = {}
         for j, l in enumerate(labs):
