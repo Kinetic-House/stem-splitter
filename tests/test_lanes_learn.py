@@ -69,6 +69,27 @@ def test_chords_heard_again_favouring_his_pick_in_the_same_named_part(song):
     assert all(x["by"] == "app" for x in after if x["b0"] >= 16)
 
 
+def test_the_listening_models_chords_are_never_heard_again_by_the_older_reader(song, monkeypatch):
+    """Dec 29: finishing a part's chords replaced the rest of the song with the older reader's chords."""
+    import chords as CH
+    t = np.arange(0, 32, 0.05)
+    ch = ["F" if x < 8 else "Bb" if x < 12 else "F" if x < 14 else "Gm" for x in t]  # what the model read
+    monkeypatch.setattr(E, "_chord_frames", lambda p: (ch, t))
+    monkeypatch.setattr(E, "_saved", lambda f, kind: {"ch": ch} if kind == f"chords{CH.VERSION}" else None)
+    monkeypatch.setattr(CH, "lv_ready", lambda: True)
+    monkeypatch.setattr(lanes, "_chroma", lambda p: pytest.fail("heard again"))
+    read = [(x["b0"], x["chord"]) for x in lanes.chord_lane("x")["blocks"]]
+    assert read == [(0, "F"), (16, "A#"), (24, "F"), (28, "Gm")]
+    lanes.section_done("x", "ton", 0, draft=True)  # Enter on the first Verse: right as it is
+    assert [(x["b0"], x["chord"]) for x in lanes.chord_lane("x")["blocks"]] == read
+    lanes.set_chord("x", 0, "Dm", b1=16, draft=True)  # it was a Dm: so is that F in the next Verse, nothing else moves
+    assert [(x["b0"], x["chord"], x["by"]) for x in lanes.chord_lane("x")["blocks"]] == [
+        (0, "Dm", "andy"), (16, "A#", "app"), (24, "Dm", "app"), (28, "Gm", "app")]
+    monkeypatch.setattr(lanes, "learned", lambda: {"chords": {"k": 9}})  # numbers learned for the older reader
+    lanes.set_chord("x", 0, None, draft=True)
+    assert [(x["b0"], x["chord"]) for x in lanes.chord_lane("x")["blocks"]] == read
+
+
 def test_drafts_until_the_step_is_saved(song):
     lanes.set_chord("x", 0, "Dm", b1=16, draft=True)
     lanes.section_done("x", "ton", 0, draft=True)
