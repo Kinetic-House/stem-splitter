@@ -61,6 +61,19 @@ def test_an_equally_loud_song_is_split_by_its_chords():
     assert len(without) < len(ps)
 
 
+def test_a_song_that_opens_on_its_main_riff_starts_with_a_verse():
+    """Andy 02:06 UTC Dec 29. His own parts: Edge of Memory Verse 1, Bridge 22, Chorus 34; Missing Pieces Verse 1,
+    Bridge 41, Chorus 49, Post 65, Verse 70 (the ending is not solved)."""
+    assert parts_of("Edge of Memory") == [(0.0, "Verse"), (80.0, "Bridge"), (128.0, "Chorus")]  # a bar early on two
+    assert parts_of("Missing Pieces")[:3] == [(0.0, "Verse"), (160.0, "Bridge"), (192.0, "Chorus")]
+
+
+def test_a_quiet_part_before_the_chorus_is_a_pre_with_drums_and_a_bridge_without():
+    for drums, name in ((-14, "Pre"), (-60, "Bridge")):
+        ps = guess([(24, -11, drums, 0), (12, -18, -60, 0), (24, -10, drums, 3)])
+        assert [n for _, n in ps] == ["Verse", name, "Chorus"]
+
+
 def test_new_notes_over_the_same_energy_dont_split_a_part():
     a = [(8, -20, -60, 0), (16, -10, -14, 1), (16, -10, -14, 2), (16, -18, -60, 0), (16, -10, -14, 1)]
     assert 24 not in [b for b, _ in guess(a)]
