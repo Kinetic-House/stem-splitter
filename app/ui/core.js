@@ -309,7 +309,7 @@ function selToPart(a, b, nm) {
   // Andy 2026-12-22 06:03 "put a section over guesses, sometimes it doesn't let me and jumps around": his highlight replaces
   // every part under it (Bar 1 is no exception now); the part under its end carries on after it (an Outro over an Outro is just one Outro);
   // a GUESSED Intro left after his part, or a guessed Outro left before one, becomes Instrumental instead of blocking him
-  const atEnd = ps0.filter((p) => p.b <= b + 0.01).pop(), keep = ps0.filter((p) => (p.b < a - 0.01 && nm !== 'Intro') || p.b > b + 0.01);  // the Intro is first: parts before it go
+  const atEnd = ps0.filter((p) => p.b <= b + 0.01).pop(), keep = ps0.filter((p) => (p.b < a - 0.01 && (nm !== 'Intro' || (p.name && p.name !== 'Intro' && (p.by === 'andy' || (typeof tPartsAgain === 'function' && tPartsAgain()))))) || p.b > b + 0.01);  // the Intro is first: Scan's guesses before it go, his own parts stay and setParts says no (Andy 20:14 UTC Dec 29)
   let out = keep.filter((p) => Math.abs(p.b - a) > 0.01 && Math.abs(p.b - b) > 0.01).concat([{ b: a, name: nm, by: 'andy' }]);
   const endP = ps0.find((p) => Math.abs(p.b - b) < 0.01);
   if (endP) out.push(endP); else if (atEnd && !(atEnd.name === nm && (PART_TYPE[nm] || {}).place === 'last') && b < beatAt(S.full.dur) - bl / 2) out.push(atEnd.by === 'andy' ? { b, name: atEnd.name, by: 'andy' } : { ...atEnd, b });  // a guess carried on stays Scan's (so a guessed Intro there becomes Instrumental, not a block)
@@ -317,7 +317,6 @@ function selToPart(a, b, nm) {
   out = out.map((p, i) => { const t = PART_TYPE[p.name], mine = p.by === 'andy'; if (!t || mine) return p;
     const off = t.place === 'first' ? i > 0 : t.place === 'last' && out.slice(i + 1).some((q) => q.name); return off ? { ...p, name: 'Instrumental' } : p; });
   partUndo(); if (setParts(out) === false) return; if (typeof rlPartsEdited === 'function') rlPartsEdited(); S.selRange = null; S.sel = 'part'; S.selPart = partsNow().findIndex((p) => Math.abs(p.b - a) < 0.01);
-  if (typeof RL !== 'undefined') RL.made = a;  // the next number in Check corrects this one (rails.js)
   const L = Math.round((b - a) / bl * 10) / 10; draw(); updateHdr(); toast(`${nm}: ${fmtBeat(a)} to ${fmtBeat(b)} (${L} bar${L === 1 ? '' : 's'})`, 1500); }
 /* Andy 06:10 Dec 16: click the waveform while it plays, then a number = that part starts where you CLICKED (playback
    carries on). The click spot holds for 2 bars of play; after that, or with no click, a key lands at the playhead. */
@@ -376,7 +375,7 @@ function setParts(ps) { ps = ps.slice().sort((a, b) => a.b - b.b);
   { const b0 = S.warp && S.full ? beatAt(0) : null; if (b0 != null) ps = ps.map((p, i) => (i === 0 && p.b < b0 - 0.001 ? { ...p, b: Math.ceil(b0 * 2 - 1e-6) / 2 } : p)); }  // Dec 15: no part (the Intro) starts before the file does
   ps = ps.reduce((o, p) => { const q = o[o.length - 1]; if (q && Math.abs(q.b - p.b) < 0.01) { if (!!p.name >= !!q.name) o[o.length - 1] = p; } else o.push(p); return o; }, []);  // Dec 15: one part per beat (a blank left on a named start stacked up), named wins
   { const bad = ps.find((p, i) => { const t = PART_TYPE[p.name]; return !!t && (t.place === 'first' ? i > 0 : t.place === 'last' && ps.slice(i + 1).some((q) => q.name)); });  // Intro always first (Andy 2026-12-14), Outro always last (2026-12-17): parttypes.misplaced
-    if (bad) { const t = PART_TYPE[bad.name]; toast(t.place === 'last' ? `${t.name} is always the last part` : `The ${t.name} is always the first part`, 2600, t.place === 'last' ? `Press ${t.key} on the last part.` : ''); S.partNo = true; setTimeout(() => { S.partNo = false; }, 0); if (S.undo && S.undo.length) S.undo.pop(); return false; } }
+    if (bad) { const t = PART_TYPE[bad.name]; toast(t.place === 'last' ? `${t.name} is always the last part` : `The ${t.name} is always the first part`, 2600, t.place === 'last' ? `Press ${t.key} on the last part.` : 'Nothing changed: your parts before it stay.'); S.partNo = true; setTimeout(() => { S.partNo = false; }, 0); if (S.undo && S.undo.length) S.undo.pop(); return false; } }
   S.edit.parts = ps; S.edit.parts_mine = true; S.dirty = true;  /* he changed the parts himself (partowner.py) */ syncIntro(ps);
   const nx = ps.find((p) => p.b > 0); if (nx && S.warp) { const cur = M().section; if (!cur || Math.abs(+cur[0] - nx.b) > 0.01) S.edit.section = [nx.b, secAt(nx.b)]; }  // the part after the Groove pins the grid (old Section)
   draw(); updateHdr(); }

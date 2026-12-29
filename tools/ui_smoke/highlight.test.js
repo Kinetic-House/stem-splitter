@@ -22,7 +22,7 @@ const URL = process.argv[2] || 'http://localhost:8771/', SHOTS = process.argv[3]
   await mark(); await p.keyboard.press('6'); await p.waitForTimeout(200); await p.keyboard.press('4'); await p.waitForTimeout(200);
   ok('H3 number, then another number: still only the highlight', await list() === want('Chorus'), await list());
   await p.evaluate(() => rlGo()); await p.waitForTimeout(300); await p.keyboard.press('2'); await p.waitForTimeout(200);
-  ok('H4 once the question plays again a number names its own part', /64 Verse, 68 Chorus/.test(await list()), await list());
+  ok('H4 the question stays on the stretch he named', /64 Pre, 68 Verse, 72 Pre/.test(await list()), await list());
   await mark(); await menu(90); await take('Bridge');
   ok('H5 right-click beside the highlight still names the part under the mouse', /64 Bridge, 112 Chorus/.test(await list()), await list());
   await mark(); await p.evaluate(() => handWake()); await p.waitForTimeout(400); const on = await p.evaluate(() => handOn()), sel = await p.evaluate(() => JSON.stringify(S.selRange)), t = await menu(70);
