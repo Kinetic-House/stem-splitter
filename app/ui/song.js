@@ -888,7 +888,7 @@ function onWaveMenu(e) {
   // Andy 22:20 Dec 17: no waveform menu. A right-click is the ⌘R type box for the stem's bar under the mouse;
   // inside a selection it names that whole stretch (select + ⌘R). Keys still do the rest: ⌘I ⌘U = - 0, Delete
   { const bar = barNow(); if (!bar || !S.warp) return; const at = xToBeat(e.clientX), sr = S.selRange && S.selRange[1] - S.selRange[0] > 0.01 ? S.selRange.slice() : null;
-    if (sr && at >= sr[0] && at <= sr[1]) return showCtx([...(typeof handOn === 'function' && handOn() ? [...quantMenuItems(sr), null] : []), ['Fill (F)', () => makeFill()], [bar.hear ? 'Pick the chord… (⌘R)' : 'Name it… (⌘R)', () => { barTypeBox(bar, sr[0], e, sr); draw(); updateHdr(); }], null, ...flagAsItems(sr)], e);  // Andy 08:03 Dec 18: highlight + right-click > Fill
+    if (sr && at >= sr[0] && at <= sr[1]) return showCtx([...(typeof handOn === 'function' && handOn() ? [...quantMenuItems(sr), null] : []), ['Fill (F)', () => makeFill()], [bar.hear ? 'Pick the chord… (⌘R)' : 'Name it… (⌘R)', () => { barTypeBox(bar, sr[0], e, sr); draw(); updateHdr(); }], ['Split (⌘E)', () => barSplit(bar)], null, ...flagAsItems(sr)], e);  // Andy 08:03 Dec 18: highlight + right-click > Fill
     { const fi = flagUnder(e); if (fi >= 0) return showCtx([[`Remove flag “${esc(S.info.andy_flags[fi].kind)}”`, () => unflagSong(fi)]], e); }
     barTypeBox(bar, at, e);
     draw(); updateHdr(); }
