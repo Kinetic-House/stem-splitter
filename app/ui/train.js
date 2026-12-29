@@ -600,8 +600,9 @@ document.addEventListener('contextmenu', (e) => {
   if (typeof S === 'undefined' || !tSong() || !S.info || !S.full || !e.target.closest || !e.target.closest('#cv')) return;  // every step (Andy 00:52)
   e.preventDefault(); e.stopImmediatePropagation();
   if (isLocked()) return toast(VER_MSG, 3000, VER_TIP);
+  const nowBar = S.warp ? barNow() : null, selOn = nowBar && barSelOver(nowBar, xToBeat(e.clientX)), selBar = selOn ? nowBar : null;  // a highlight under the mouse: the names below go on it, not on the part under it (Andy 20:08 UTC Dec 29)
   { const sr = S.selRange && S.selRange[1] - S.selRange[0] > 0.01 ? S.selRange.slice() : null, at = xToBeat(e.clientX);  // by hand: right-click a highlight = Quantize (Andy 22:33 Dec 20)
-    if (typeof handOn === 'function' && handOn() && sr && at >= sr[0] && at <= sr[1]) return showCtx([...quantMenuItems(sr), null, ['Fill (F)', () => makeFill()]], e); }
+    if (typeof handOn === 'function' && handOn() && sr && at >= sr[0] && at <= sr[1]) return showCtx([...quantMenuItems(sr), null, ['Fill (F)', () => makeFill()], ...(S.tstep === 2 && selBar ? [null, ...barSelItems(selBar, selOn, e)] : [])], e); }
   const cv = $('#cv'), r = cv.getBoundingClientRect(), x = e.clientX - r.left;
   // Andy 01:58 Dec 15: while playing, the line is the moving playhead (frozen where it is at the right-click); stopped = the play-from line.
   // The line wins over any hit within 16 px.
@@ -625,5 +626,5 @@ document.addEventListener('contextmenu', (e) => {
   { const th = wkAny >= 0 && typeof thinWarpItem === 'function' ? thinWarpItem() : null; if (th) one.push(th); }  // Andy's card 01:51 Dec 26
   if (dAll) one.push(dAll);
   if (one.length && one[one.length - 1]) one.push(null);
-  showCtx([...one, [sw(LABC.drop) + 'Set Bar 1' + whereOne, () => tTake({ k: 'drop', t: tOne })], [sw(LABC.intro) + 'Set the Intro here' + (e.altKey ? ' (exactly, no snap)' : ' (on the nearest beat or &)'), () => tTake({ k: 'intro', t: tIntro, exact: e.altKey })]].concat(S.warp && partsNow().length ? [null, ...partMenuItems(xToBeat(e.clientX))].filter((x, j, a) => x || (j && a[j - 1])) : []), e);  // the parts band went: its menu lives on the waveform (Andy 05:33 Dec 15)
+  showCtx([...one, [sw(LABC.drop) + 'Set Bar 1' + whereOne, () => tTake({ k: 'drop', t: tOne })], [sw(LABC.intro) + 'Set the Intro here' + (e.altKey ? ' (exactly, no snap)' : ' (on the nearest beat or &)'), () => tTake({ k: 'intro', t: tIntro, exact: e.altKey })]].concat(S.warp && partsNow().length ? [null, ...(selBar ? barSelItems(selBar, selOn, e) : partMenuItems(xToBeat(e.clientX)))].filter((x, j, a) => x || (j && a[j - 1])) : []), e);  // the parts band went: its menu lives on the waveform (Andy 05:33 Dec 15)
 }, true);

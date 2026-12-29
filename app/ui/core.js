@@ -317,6 +317,7 @@ function selToPart(a, b, nm) {
   out = out.map((p, i) => { const t = PART_TYPE[p.name], mine = p.by === 'andy'; if (!t || mine) return p;
     const off = t.place === 'first' ? i > 0 : t.place === 'last' && out.slice(i + 1).some((q) => q.name); return off ? { ...p, name: 'Instrumental' } : p; });
   partUndo(); if (setParts(out) === false) return; if (typeof rlPartsEdited === 'function') rlPartsEdited(); S.selRange = null; S.sel = 'part'; S.selPart = partsNow().findIndex((p) => Math.abs(p.b - a) < 0.01);
+  if (typeof RL !== 'undefined') RL.made = a;  // the next number in Check corrects this one (rails.js)
   const L = Math.round((b - a) / bl * 10) / 10; draw(); updateHdr(); toast(`${nm}: ${fmtBeat(a)} to ${fmtBeat(b)} (${L} bar${L === 1 ? '' : 's'})`, 1500); }
 /* Andy 06:10 Dec 16: click the waveform while it plays, then a number = that part starts where you CLICKED (playback
    carries on). The click spot holds for 2 bars of play; after that, or with no click, a key lands at the playhead. */

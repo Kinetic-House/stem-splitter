@@ -222,9 +222,15 @@ function barMenuItems(bar, at, e) { const list = bar.list(), i = list.reduce((ac
 // Andy 3:20 PM Dec 17: right-click and ⌘R are the SAME box: type to pick what kind of part (groove, chord, voice) it is.
 // 3:21 PM: nothing else in it (no rename/chords/new/move/remove/note rows): Delete removes, double-click adds, drag moves.
 // A highlight that isn't just the block itself (Andy 06:38 UTC Dec 29, bar 80 of a two-bar chord): the box names the highlight, as on the waveform.
-function barMenu(bar, e) { const at = xToBeat(e.clientX, $('#partsband')), sr = barSel(), list = bar.list(), i = list.reduce((acc, c, j) => (c.b <= at + 1e-6 ? j : acc), -1);
-  const same = sr && i >= 0 && Math.abs(list[i].b - sr[0]) < BAR_SAME && Math.abs(barEndBeat(list, i) - sr[1]) < BAR_SAME, on = sr && !same && at >= sr[0] && at <= sr[1];
-  barTypeBox(bar, on ? sr[0] : at, e, on ? sr : undefined); draw(); updateHdr(); return true; }
+function barSelOver(bar, at) { const sr = barSel(), list = bar.list(), i = list.reduce((acc, c, j) => (c.b <= at + 1e-6 ? j : acc), -1);
+  const same = sr && i >= 0 && Math.abs(list[i].b - sr[0]) < BAR_SAME && Math.abs(barEndBeat(list, i) - sr[1]) < BAR_SAME; return sr && !same && at >= sr[0] && at <= sr[1] ? sr : null; }
+function barMenu(bar, e) { const at = xToBeat(e.clientX, $('#partsband')), sr = barSelOver(bar, at);
+  barTypeBox(bar, sr ? sr[0] : at, e, sr || undefined); draw(); updateHdr(); return true; }
+// Check's right-click on a highlight: the names go on the highlight only (Andy 20:08 UTC Dec 29: it renamed the whole part under it)
+function barSelItems(bar, sr, e) { const nm = (n) => { const k = PART_TYPE[n].key; return `<span class="tk"></span>${barSw(bar.color(n))}${esc(n)}<span class="ky">${k}</span>`; };
+  return [[`${fmtBeat(sr[0])} to ${fmtBeat(sr[1])}`, null],
+    ...(bar.k === 'ful' ? bar.names().map((n) => [nm(n), () => barSelTo(bar, sr[0], sr[1], n)]) : [[bar.hear ? 'Pick the chord… (⌘R)' : 'Name it… (⌘R)', () => barTypeBox(bar, sr[0], e, sr)]]),
+    null, ['Split (⌘E)', () => barSplit(bar)]]; }
 // ---- the type box: ⌘R on a picked block or a right-click (Andy 2:40 / 3:20 PM Dec 17) ----
 // A box at the block: type to filter the suggestions (the bar's own order: Scan's guesses first where it has them,
 // then its names), ↑ ↓ move, Enter takes the lit one, Esc cancels. Tonal also takes any chord you type.
