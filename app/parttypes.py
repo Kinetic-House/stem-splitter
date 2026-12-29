@@ -21,13 +21,13 @@ TYPES = (
     {"name": "Outro", "short": "Outro", "numbered": False, "place": "last"},    # Andy 2026-12-17: back, only a new ending part
 )
 # Andy's rule for each part, one short line, shown under Check's Parts question (07:25 UTC Dec 29: "remind me what the rules
-# are for each section"). From his cards Dec 17-28, his words on drops (07:28) and the grill "lets solidify this" (07:33-07:43
+# are for each section"). From his cards Dec 17-28, his words on drops (07:28) and the grill "lets solidify this" (07:33-08:11
 # Dec 29). Solos = Instrumental was suggested to him and not refused.
 RULES = {
     "Intro": "An opening that starts smaller than the full band. It ends when the band comes in or the singing starts.",
     "Verse": "Verses that touch are one, unless the band clearly comes in or drops out.",
     "Pre": "The whole build-up to the Chorus, any length. A sung hook right before a drop is a Pre too.",
-    "Chorus": "The main hook, sung, or the drop. Sung twice in a row it stays one, unless the band comes in or drops out.",
+    "Chorus": "The main hook, sung, or the drop. Two in a row are one, unless the band comes in or drops out.",
     "Post": "A new hook or chant right after the Chorus. Only the band there = Instrumental.",
     "Bridge": "New, and heard only once. If it comes back it gets another name.",
     "Instrumental": "No lead singing: the band alone, even on the hook, or a solo. Oohs and ad-libs are fine.",

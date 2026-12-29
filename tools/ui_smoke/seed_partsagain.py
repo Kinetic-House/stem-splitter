@@ -8,7 +8,7 @@ import engine as E  # noqa: E402
 import testruns  # noqa: E402
 
 rels = [x["rel"] for x in E.tray()][:3]
-names = [(-8, "Intro"), (0, "Verse"), (32, "Verse"), (64, "Pre"), (112, "Chorus"), (144, "Outro")]
+names = [(-8, "Intro"), (0, "Verse"), (32, "Verse"), (64, "Pre"), (112, "Chorus"), (120, "Outro")]
 for i, r in enumerate(rels):
     E.save_mark(E.rel_to_path(r), drop=4.8, my_markers=[], parts=[{"b": b, "name": n, "by": "andy"} for b, n in names], parts_by_andy=True,
                 parts_kept=True, locked=i == 1, confirmed=i == 1)

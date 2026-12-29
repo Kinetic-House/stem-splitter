@@ -145,6 +145,8 @@ const rlPartPicks = () => (typeof handPartTempos === 'function' && S.hand ? hand
 function rlRule(ps, j) { const p = ps[j], t = p && PART_TYPE[p.name]; if (!p) return ''; if (!t) return 'Pick its name with a number.';
   const off = partRuleOff(ps, j); return `${off ? `<span class="rloff">${esc(off)}</span> ` : ''}${esc(t.rule)}`; }
 function partRuleOff(ps, j) { const p = ps[j], a = ps[j - 1], was = a && a.name;
+  const z = ps[j + 1], n = z ? (z.b - p.b) / barLen() : 99;  // Andy's card 08:11 UTC Dec 29: 4 bars at least, only the opening can be shorter
+  if (j && n < 3.75) return `It\u2019s only ${n < 1.25 ? '1 bar' : Math.round(n) + ' bars'}, so it joins the part before.`;
   if (['Verse', 'Chorus'].includes(p.name) && was === p.name) return `It touches the ${p.name} before.`;
   if (p.name === 'Post' && was !== 'Chorus' && was !== 'Post') return 'This one isn\u2019t right after a Chorus.';
   if (p.name === 'Bridge' && ps.some((x, i) => x.name === 'Bridge' && i < j - 1)) return 'This song already has a Bridge.';

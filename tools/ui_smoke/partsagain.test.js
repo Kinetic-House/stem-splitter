@@ -21,7 +21,8 @@ const URL = process.argv[2] || 'http://localhost:8770/', SHOTS = process.argv[3]
   await enter(2); const v = await look(); ok('A4 touching Verses are pointed out, and Next stays where it was', /^Verse 2/.test(v.q) && v.off === 'It touches the Verse before.' && /Verses that touch are one/.test(v.rule) && Math.abs(v.next - a.next) < 1, { v, a });
   if (SHOTS) await p.screenshot({ path: SHOTS + '/partsagain.png' });
   await enter(1); const pr = await look(); ok('A5 a long Pre is fine: the whole build-up', /^Pre/.test(pr.q) && !pr.off && /any length/.test(pr.rule) && Math.abs(pr.next - a.next) < 1, pr);
-  await enter(3); await opened(rels[1]); await p.waitForTimeout(800); const c = await look();
+  await enter(1); const sh = await look(); ok('A5b a part under 4 bars says so, the short opening does not', /only 2 bars/.test(sh.off) && !a.off && Math.abs(sh.next - a.next) < 1, sh);
+  await enter(2); await opened(rels[1]); await p.waitForTimeout(800); const c = await look();
   ok('A6 no change: nothing written on the song, the set song comes next with the same stops', c.song === rels[1] && c.set && c.qs.length === 6 && !writes().length, { c, w: writes() });
   await enter(1); await p.keyboard.press('7'); await p.waitForTimeout(400); const r7 = await look();
   ok('A7 a number renames it and the rule follows', /^Instrumental/.test(r7.q) && /No lead singing/.test(r7.rule) && r7.dirty, r7);
