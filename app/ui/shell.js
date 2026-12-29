@@ -222,7 +222,7 @@ function lvShow() { const tb = $('#topbar'); if (!tb) return;
   for (const inp of (S.lvEls ? S.lvEls.flatMap((x) => [...x.querySelectorAll('[data-shlv]')]) : document.querySelectorAll('[data-shlv]'))) { const v = S[inp.dataset.shlv]; if (+inp.value !== v) inp.value = v; inp.closest('.lvpop').querySelector('.lvv').textContent = v; }
   const vb = S.lvEls ? S.lvEls[0].querySelector('#volbtn') : $('#volbtn'); if (vb) { const m = !S.pvVol; vb.innerHTML = m ? ICON.mute : ICON.vol; vb.classList.toggle('off', m); vb.title = m ? 'Muted\nClick: sound back on' : `Volume ${S.pvVol}\nClick: mute`; }
   const mb = S.lvEls ? S.lvEls[1].querySelector('#metbtn') : $('#metbtn'); if (mb) { mb.classList.toggle('on', !!S.click); mb.setAttribute('aria-pressed', String(!!S.click)); mb.title = `Metronome ${S.click ? 'on' : 'off'} (K)\nLevel ${S.pvClick}`; }
-  const cb = S.lvEls ? S.lvEls[2].querySelector('#chdbtn') : $('#chdbtn'); if (cb) { cb.classList.toggle('on', !!S.chordSnd); cb.setAttribute('aria-pressed', String(!!S.chordSnd)); cb.title = `Chord sound ${S.chordSnd ? 'on' : 'off'}\nLevel ${S.chordVol}`; } }
+  const cb = S.lvEls ? S.lvEls[2].querySelector('#chdbtn') : $('#chdbtn'); if (cb) { cb.classList.toggle('on', !!S.chordSnd); cb.setAttribute('aria-pressed', String(!!S.chordSnd)); cb.title = `Chord sound ${S.chordSnd ? 'on' : 'off'}\nLevel ${S.chordVol}\n⌥Space: play the chord at the play line`; } }
 
 // ---------- the path, from the watched folder down ----------
 function crumbsHome() {
