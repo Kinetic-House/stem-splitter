@@ -86,7 +86,7 @@ function rlStart(step, at) { if (!railsOn() || !S.song || !S.info) return; rlSto
   if (RL.qs[RL.i].k === 'play' && sv && sv.step === step && sv.rev != null) return rlReview(sv.rev);  // he left during the review
   rlGo(); }
 const rlQ = () => (RL.review ? RL.review.items[RL.review.i] : RL.qs[RL.i]) || null;
-function rlGo() { const q = rlQ(); if (!q || !railsOn() || S.railsPause) return rlBar(); rlStopChord(); rlSavePos(); rlFocus(q);
+function rlGo() { RL.made = null; const q = rlQ(); if (!q || !railsOn() || S.railsPause) return rlBar(); rlStopChord(); rlSavePos(); rlFocus(q);
   if (typeof tWarpOnly === 'function' && tWarpOnly() && typeof shellRender === 'function') shellRender(true);  // the Tempo / Bar 1 / end rows follow the question (Andy 23:43 Dec 19)
   if ((q.k === 'count' || q.k === 'end' || q.k === 'grid') && !S.click) { RL.clickWas = false; toggleClick(); }  // grid: hear Bar 1 and the tempo against the song
   if (q.k === 'count' && rlIsLive() && (((S.info && S.info.mark) || {}).live === true || ((S.info && S.info.mark) || {}).feel === 'live') && (!RL.follow || RL.follow.rel !== S.song) && S.warp && S.warp.length < 0.5 * ((S.info.beats || []).length / barLen())) rlFollow(true);  // a song he set to Live tempo opens following the drummer (a guessed Live tempo is tested on the server first: Andy 15:50)
@@ -535,7 +535,9 @@ function rlIntroTap() { if (isLocked()) return toast(VER_MSG, 3000, VER_TIP); co
   ttick('intro'); RL.sig = null; setTimeout(() => { if (railsOn() && rlQ() && rlQ().k === 'intro') { rlLoop(); rlBar(); } }, 150); }
 // the part a number key names: always the part at the line the question asks about, wherever the play line is (Andy
 // 2026-12-22 04:12: the loop starts a bar before the line, and pressing 2 there must name that line's part, not the one playing)
-function rlRenameIdx(q, ps) { return ps.findIndex((p) => Math.abs(p.b - q.b) < 0.6); }
+// right after he named a highlight, a second number corrects that one while it's still picked (Andy 20:08 UTC Dec 29)
+function rlRenameIdx(q, ps) { const m = S.sel === 'part' && RL.made != null && ps[S.selPart] && Math.abs(ps[S.selPart].b - RL.made) < 0.01 ? S.selPart : -1;
+  return m >= 0 ? m : ps.findIndex((p) => Math.abs(p.b - q.b) < 0.6); }
 function rlRename(nm) { const q = rlQ(), ps = partsNow(), j = rlRenameIdx(q, ps); if (j < 0) return; if (isLocked()) return toast(VER_MSG, 3000, VER_TIP);
   partUndo(); const { unsure, at, src, ...pj } = ps[j]; if (setParts(ps.map((p, i) => (i === j ? { ...pj, name: nm, by: 'andy' } : p))) === false) return; draw(); updateHdr(); rlBar(); toast(partLabels(partsNow())[j] || nm, 900); }
 
