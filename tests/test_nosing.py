@@ -72,8 +72,14 @@ def test_other_chords_before_the_chorus_are_a_bridge_without_drums():
     """Andy 02:10 UTC Dec 29: "With no drums, the different chord progression part before the Chorus is now a Bridge"."""
     new, same = [[0, 48, "C"], [48, 72, "F:min"], [72, 120, "C"]], [[0, 120, "C"]]
     for drums, chords, name in ((-60, new, "Bridge"), (-60, same, "Pre"), (-14, new, "Pre")):
-        ps = guess([(24, -11, drums, 0), (12, -18, -60, 0), (24, -10, drums, 3)], chords)
+        ps = guess([(24, -13, drums, 0), (12, -18, -60, 0), (24, -10, drums, 3)], chords)
         assert [n for _, n in ps] == ["Verse", name, "Chorus"]
+
+
+def test_a_full_opening_with_drums_is_a_chorus():
+    """Andy's names on The Widow and Speed of Life (check round, Dec 29); a softer opening stays an Intro."""
+    assert guess([(8, -11, -14, 0), (24, -14, -17, 0), (24, -11, -14, 3)])[0] == (0, "Chorus")
+    assert guess([(8, -15, -18, 0), (24, -11, -14, 0), (24, -14, -17, 3)])[0] == (0, "Intro")
 
 
 def test_new_notes_over_the_same_energy_dont_split_a_part():
