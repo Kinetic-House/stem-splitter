@@ -16,7 +16,7 @@ const URL = process.argv[2] || 'http://localhost:8770/', SHOTS = process.argv[3]
   const rels = await p.evaluate(() => testsShownRun().rels), was = []; for (const r of rels) was.push(await mark(r));
   await p.click('#rpgo'); await opened(rels[0]); await p.waitForTimeout(600); const a = await look();
   ok('A1 opens on his own parts, asks nothing else, one stop per part', a.song === rels[0] && a.step === 2 && a.qs.length === 6 && a.qs.every((k) => k === 'pline') && !a.hand && !a.dirty, a);
-  ok('A2 the rule for the part is under the question', /^Intro starts here\?/.test(a.q) && /band comes in or the singing starts/.test(a.rule) && !a.off, a);
+  ok('A2 the rule for the part is under the question', /^Intro starts here\?/.test(a.q) && /band comes in or real singing starts/.test(a.rule) && !a.off, a);
   ok('A3 the round is named on top', /Your parts, with singing · 1 of 3/.test(a.line), a.line);
   await enter(2); const v = await look(); ok('A4 touching Verses are pointed out, and Next stays where it was', /^Verse 2/.test(v.q) && v.off === 'It touches the Verse before.' && /Verses that touch are one/.test(v.rule) && Math.abs(v.next - a.next) < 1, { v, a });
   if (SHOTS) await p.screenshot({ path: SHOTS + '/partsagain.png' });
