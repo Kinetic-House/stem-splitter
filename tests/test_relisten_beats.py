@@ -59,3 +59,21 @@ def test_the_tempo_he_set_is_kept(heard):
     E, song, *_ = heard
     b, d, note = RB.his_tempo(song, "tempo x2 by Andy (230.77; was tempo ok)", NEW, NEW[::4], "tempo ok", 2.62)
     assert 60 / np.median(np.diff(b)) == pytest.approx(230.77, rel=0.01) and E.andy_tempo(note) == 230.77
+
+
+def test_a_warped_songs_counts_follow_its_warp(heard):
+    """Precious And Grace, Dec 29: a Section already on his warp's beat stays; one that isn't is read off the warp."""
+    E, song, *_ = heard  # his warp: beat 16 at 10.5 s
+    old = E._nb().grid(song)[0]
+    assert RB.counts(song, {"drop": 2.5, "section": [16, 10.5]}, old, NEW) == {}
+    assert RB.counts(song, {"drop": 2.5, "section": [17.05, 10.5]}, old, NEW) == {"section": [16.0, 10.5]}
+
+
+def test_recount_puts_a_moved_number_back(heard):
+    E, song, rel, out, _ = heard
+    RB.swap(out, [rel], True)
+    E._nb().update(song, section=[16.51, 10.5])  # as the first version of swap left it
+    row = json.loads((out / "swapped.jsonl").read_text())
+    (out / "swapped.jsonl").write_text(json.dumps({**row, "state": RB.state_of(song)}) + "\n")
+    assert RB.recount(out, True) == [rel] and E.mark_of(song)["section"] == [16, 10.5]
+    assert RB.recount(out, True) == [] and RB.undo(out, write=False) == [rel]
