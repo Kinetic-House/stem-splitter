@@ -18,7 +18,8 @@ does. The rules are Andy's, from the parts he set himself on Flawed Mangoes "The
 - Intro = the music before Bar 1 when it is longer than a pickup (pickup.py), else the bars before the first big change.
   But an opening that is the song's main riff is a Verse (Andy 02:06 UTC Dec 29, "for these guitar only songs ... scan
   was naming a section and intro when it was the main riff of the song"): one longer than INTRO_MAX, or, with no drums,
-  one about as loud as the song gets (02:11 UTC he made the Intro of The Beginning a Verse).
+  one about as loud as the song gets (02:11 UTC he made the Intro of The Beginning a Verse). With the drums already
+  playing, an opening that loud is a Chorus: his names on The Widow and Speed of Life in the check round of Dec 29.
 
 What it reads was measured outside the app (tools/nosing_run.py) and is kept in STATE/nosing/<key>.json = {"rel": ...,
 "curves": {name: values every quarter second, in dB}, "chords": [[start s, end s, label], ...]}. Only songs with no
@@ -45,6 +46,7 @@ INTRO_BY = 32    # bars: with no change in loudness by here, the Intro ends at t
 INTRO_MAX = 16   # bars: an opening longer than this is the song's main riff, a Verse (Andy Dec 29)
 FULL = 1.5       # dB below the loudest part: still a full part
 SAME = 1.0       # how different two parts may sound and still be the same part coming back
+DRUMS_IN = 10    # dB below the song's loud bars: the drums play in this part
 DRUMS_GONE = 12  # dB under the song's own drums
 JUMP = 1.5       # dB: how much more a neighbouring bar must jump for a part to start there
 SILENT = 35      # dB under the song's loud bars: no music yet
@@ -243,7 +245,8 @@ def _names(s: Bars, cuts: list, intro_before: bool, no_drums, by_chords: list, r
     loud = [_db(s.ful[a:b]) for a, b in spans]
     nm = [""] * k
     if not intro_before and k > 1:
-        nm[0] = "Verse" if riff else "Intro"
+        hook = not s.no_drums and _db(s.drm[:cuts[1]]) > s.top - DRUMS_IN and loud[0] >= max(loud) - FULL
+        nm[0] = "Chorus" if hook else "Verse" if riff else "Intro"
     if k > 2 and (cuts[-1] in (no_drums, *by_chords) or loud[-1] < max(loud[0 if intro_before else 1:]) - 2):
         nm[-1] = "Outro"
     mid = [i for i in range(k) if not nm[i]]
