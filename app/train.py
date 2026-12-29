@@ -360,7 +360,9 @@ def redo(rel: str, a: dict) -> dict:
         out["parts"] = SF.parts_for(song, rel, markers=a["markers"], on_screen=True) if a.get("markers") and stepset.on("partsOn") else None
         if out["parts"] is None:
             P = PT.find(song, b, drop, intro_t=intro)
-            out["parts"] = [{"b": float(p["rel_bar"] * N), "name": p["name"]} for p in P]
+            from warpmap import WarpMap
+            mk = a.get("markers") or []
+            out["parts"] = E.parts_on_warp(P, WarpMap(mk) if len(mk) >= 2 else WarpMap.of(song), N)
     except Exception as e:  # noqa: BLE001
         out["why"].append(f"parts: {e}")
     if E.stem_path(song, "drm"):
