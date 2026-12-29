@@ -517,6 +517,8 @@ addEventListener('keydown', (e) => {
 async function lineUpOne(d, fine) {
   if (isLocked()) return toast(VER_MSG, 3000, VER_TIP);
   const m = M(), sel = S.sel === 'intro' || S.sel === 'part' && (partsNow()[S.selPart] || {}).name === 'Intro' ? 'intro' : S.sel === 'drop' ? 'drop' : null;
+  if (sel !== 'intro') if (typeof handWake === 'function') handWake(); 
+  if (sel !== 'intro' && typeof handOn === 'function' && handOn() && S.hand.woke) { const one = S.warp.find((x) => x[0] === 0); handMove1(fine ? one[1] + d * 0.01 : secAt(d)); return toast(`Bar 1 moved ${fine ? '10 ms' : 'a beat'} ${d > 0 ? 'later' : 'earlier'}`, 2500); }  // a parts round (Dec 29)
   if (fine) { if (sel === 'intro' && m.intro_time != null) { S.edit.intro_time = +(+m.intro_time + d * 0.01).toFixed(4); S.edit.intro = 'downbeat'; S.dirty = true; }  // Andy 02:45 Dec 15: fine adjust
     else { S.edit.drop = +((m.drop != null ? +m.drop : dropTime()) + d * 0.01).toFixed(4); S.edit.regrid = true; S.dirty = true; S.cursor = null; await autoGrid(); S.cursor = 0; S.sel = 'drop'; }
     ttick('count'); draw(); updateHdr(); return; }
