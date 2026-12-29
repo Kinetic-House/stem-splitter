@@ -2818,7 +2818,7 @@ def _save_song(rel: str, edit: dict):
         if ps and isinstance(old, list):
             ps = [dict(p) for p in ps]
             hit = next((p for p in ps if abs(float(p["b"]) - float(old[0])) < 0.5), None) or next((p for p in ps if float(p["b"]) > 0), None)
-            if hit:
+            if hit and hit.get("by") != "andy":  # a part he placed never moves with a marker (Dec 29)
                 hit["b"] = float(edit["section"][0])
                 ps = sorted(ps, key=lambda p: p["b"])
                 if not PT.misplaced([p.get("name") for p in ps]):  # a Section moved past the Outro leaves the parts as they were

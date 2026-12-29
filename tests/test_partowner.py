@@ -74,3 +74,19 @@ def test_a_song_with_no_saved_warp_shows_its_parts_on_the_pages_grid_and_saves_n
     assert r["by"] == "app" and r["guess"]
     E.song_parts(rel, again=True, markers=grid)  # that grid is never what a guess is saved on
     assert E.mark_of(s) == before
+
+
+def test_a_part_he_placed_never_moves_with_a_warp_marker(tmp_path, monkeypatch):
+    """Speed of Life, Dec 29: one more warp marker became the Section, and his Post went along from bar 17 to bar 35."""
+    from test_learner import setup
+    from test_notebook import song_audio, write
+    from test_onaudio_save import _fake_warp
+    root, nb, E, _ = setup(tmp_path, monkeypatch)
+    s = write(root / "Pop" / "Bowie - Speed.flac", song_audio(5))
+    mk = [[0, 1.0], [32, 17.0], [64, 33.0]]
+    monkeypatch.setattr(E, "refit_from_anchor", lambda *a: None)
+    for by, want in (("andy", 16.0), ("app", 32.0)):
+        E.save_mark(s, drop=1.0, section=[16, 9.0], parts=[{"b": 0.0, "name": "Chorus", "by": "andy"}, {"b": 16.0, "name": "Post", "by": by}])
+        _fake_warp(E, monkeypatch, s, mk)
+        E.save_song(E.path_to_rel(s), {"section": [32, 17.0], "draft": True, "grid_only": True})
+        assert [p["b"] for p in E.mark_of(s)["parts"]] == [0.0, want]
