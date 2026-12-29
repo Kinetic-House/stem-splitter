@@ -69,6 +69,9 @@ function rlBuild(step) {
 // the walk goes on from the line it was on (or the next one), so it never stops on a line that has gone
 function rlPartsEdited() { const q = rlQ(); if (!railsOn() || RL.step !== 2 || !(typeof tPartsOnly === 'function' && (tPartsOnly() || tPartsToo())) || !q || q.k !== 'pline') return;
   RL.qs = rlBuild(2); const j = RL.qs.findIndex((x) => x.b >= q.b - 0.6); RL.i = j < 0 ? Math.max(0, RL.qs.length - 1) : j; rlBar(); }
+// the grid changed under the parts (song.js warpFollow): the same stops, at their parts' new beats
+function rlPartsFollowed() { if (!railsOn() || RL.rel !== S.song || RL.step !== 2 || !tPartsAgain()) return; const ps = partsNow(), l = RL.qs.filter((q) => q.k === 'pline');
+  if (l.length !== ps.length) return rlPartsEdited(); l.forEach((q, i) => { q.b = ps[i].b; }); }
 function rlPartsArrived(rel) { if (railsOn() && S.song === rel && RL.rel === rel && RL.step === 2 && RL.qs.some((q) => q.k === 'wait')) rlStart(2); }
 function rlLaneChanged(k) { const q = rlQ(); if (!railsOn() || !q || q.k !== 'lane' || q.st !== k) return; for (const x of RL.qs) if (x.k === 'lane') x.done = sbOk(k, x.b); rlBar(); }
 const LANE_Q = { drm: 'Drum groove right?', ton: 'Chords right?', vox: 'Voices right?' };
@@ -175,7 +178,7 @@ function rlText(q) { const m = S.info ? M() : {};  // [question, fix line, chips
     [...PART_TYPES.slice(1).map((t) => rlChip(t.key, t.short)), ...(RL.introInParts ? [rlChip('1', 'Intro')] : []), rlChip('f', 'Fill'), rlChip('d', 'Drift')]];
   if (q.k === 'pline') { const ps = partsNow(), j = ps.findIndex((p) => Math.abs(p.b - q.b) < 0.6), p = ps[j], n = RL.qs.filter((x) => x.k === 'pline'), i = n.indexOf(q);
     const again = tPartsAgain(), lab = p ? partLabels(ps)[j] || p.name || 'A part with no name' : 'Part', kept = p && p.by === 'andy', un = p && p.unsure && !kept;
-    return [`${esc(lab)} starts here?${kept && !again ? ' ✓' : ''} <span class="mut">${i + 1} of ${n.length}${un ? ' · Scan isn’t sure of this one' : ''}</span>`, 'Enter keeps it · a number renames it · drag its line to move it · ⇧Delete joins it to the part before',
+    return [`${esc(lab)} starts here?${kept && !again ? ' ✓' : ''} <span class="mut">${i + 1} of ${n.length}${un ? ' · Scan isn’t sure of this one' : ''}</span>`, 'Enter keeps it · a number renames it · drag its line to move it · ⇧Delete joins it to the part before' + (again ? ' · grid off? Fix the tempo, Bar 1 or Warp here, the parts stay on the music' : ''),
       PART_TYPES.map((t) => [...rlChip(t.key, t.short, p && p.name === t.name), t.rule]), rlRule(ps, j)]; }
   if (q.kind === 'part') { const ps = partsNow(), j = ps.findIndex((p) => Math.abs(p.b - q.b) < 0.6), lab = j >= 0 ? partLabels(ps)[j] || 'Blank' : 'Part'; return [`${esc(lab)} here?`, 'Not right: drag its edge, or a number renames it', []]; }
   if (q.kind === 'fill') return ['Fill right?', 'Not right: drag its edges, highlight + F to re-set it, or Delete', []];
@@ -473,7 +476,9 @@ function rlPauseEnd(go) { const el = $('#rlpause'); if (el) el.style.display = '
 // ---------- focus mode ----------
 function rlFocus(q) { document.querySelectorAll('#songbar .rlon, #songbar .rlup').forEach((x) => x.classList.remove('rlon', 'rlup'));
   const on = (sel) => { const x = $(sel); if (!x) return; x.classList.add('rlon'); for (let p = x.parentElement; p && p.id !== 'sbmid'; p = p.parentElement) p.classList.add('rlup'); };
-  if (q && q.k === 'count') ['#tfbtn', '#tfprev', '#tfnext', '#tftap', '#tempotxt'].forEach(on); if (q && q.k === 'key') on('#keybtn'); }
+  if (q && q.k === 'count') ['#tfbtn', '#tfprev', '#tfnext', '#tftap', '#tempotxt'].forEach(on); if (q && q.k === 'key') on('#keybtn');
+  // a round that asks only his parts: the grid can be fixed there too, so the tempo and Warp aren't dimmed (Andy 18:28 Dec 29)
+  if (q && q.k === 'pline' && tPartsAgain()) ['#tfbtn', '#warpbtn'].forEach((sel) => { let x = $(sel); while (x && x.parentElement && x.parentElement.id !== 'sbmid') x = x.parentElement; if (x) x.classList.add('rlup'); }); }
 // UX audit Dec 15: leaving Learn (another left icon, Esc, folding the panel) stops its loop too; only the Parts
 // play-through was stopped, so a question's 2-bar loop kept playing under Folders and Export.
 function rlBody() { const on = railsOn(), was = RL.wasOn; RL.wasOn = on; document.body.classList.toggle('rails', on); if (on !== !!was && typeof applySizes === 'function') { applySizes(); if (typeof draw === 'function' && S.full) requestAnimationFrame(() => draw()); } if (!on) rlHint(null); if (!on && RL.play) rlEndPlay(true); else if (!on && was && S.playing) stop(); }

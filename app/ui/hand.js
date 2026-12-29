@@ -140,18 +140,29 @@ function handWarpOn() {
   if (!handOn() || !S.hand.bpm) return; S.tapWarp = false;
   if (S.warpOff && typeof toggleWarp === 'function') toggleWarp();
 }
+// Andy 18:28 UTC Dec 29 ("some of the bpm and grids are wrong allow to change them there"): a round that asks only his parts
+// opens with the warp left alone; his first grid change (tempo, Bar 1, a warp marker, Warp) turns by hand on, so the grid
+// goes where he puts it, nothing is saved before the last Enter, and his parts follow the music (song.js warpFollow).
+function handWake() {
+  if (handOn() || !S.song || !S.info || S.infoRel !== S.song || !S.warp || !S.warp.length || isLocked() || !(typeof tPartsAgain === 'function' && tPartsAgain())) return;
+  handAsSaved(); S.hand.woke = true; S.hand.keptWas = S.handBpm[S.song];
+}
+// undone back to before that first change: the warp is left alone again
+function handSleep() { if (!S.hand || !S.hand.woke) return; const k = S.hand.keptWas; if (k) handBpmKeep(S.song, k); else delete S.handBpm[S.song]; S.hand = null; }
+// his saved tempo, Bar 1 and markers, ready to change by hand
+function handAsSaved() {
+  const p = S.warp, a = p[0], z = p[p.length - 1], ed = p.length > 1 && (handEdgeAt(a) || handEdgeAt(z));
+  const bpm = p.length > 1 ? hR2(60 * (z[0] - a[0]) / ((z[1] - a[1]) || 1e-9)) : hR2(tempoNow());
+  // the tempo this browser kept follows the saved map's octave (Andy 04:12 UTC Dec 28: songs switched to double time for him)
+  let kept = S.handBpm[S.song]; const oct = kept && p.length > 1 && bpm > 0 ? Math.round(Math.log2(bpm / kept)) : 0; if (oct) handBpmKeep(S.song, kept = hR2(kept * 2 ** oct));
+  S.hand = { rel: S.song, bpm: kept || (ed ? bpm : hR2(tempoNow())), guess: kept || bpm, ofMap: !kept }; handHisTempo(); handWarpOn();
+}
 // opening a song: one he is setting by hand reopens as he left it; an unchecked Check song starts from scratch
 function handOpen() {
   S.hand = null; if (S.tapWarp && typeof tapWarpBack === 'function') tapWarpBack();  // Warp went off for the last song's tap: back on
   if (!S.song || !S.warp) return;
-  if (typeof tPartsAgain === 'function' && tPartsAgain()) return;  // only his parts are asked: the warp stays out of it
-  if (S.handSongs.has(S.song) || reviewing()) {  // a review round shows his saved answer, never a fresh start
-    const p = S.warp, a = p[0], z = p[p.length - 1], ed = p.length > 1 && (handEdgeAt(a) || handEdgeAt(z));
-    const bpm = p.length > 1 ? hR2(60 * (z[0] - a[0]) / ((z[1] - a[1]) || 1e-9)) : hR2(tempoNow());
-    // the tempo this browser kept follows the saved map's octave (Andy 04:12 UTC Dec 28: songs switched to double time for him)
-    let kept = S.handBpm[S.song]; const oct = kept && p.length > 1 && bpm > 0 ? Math.round(Math.log2(bpm / kept)) : 0; if (oct) handBpmKeep(S.song, kept = hR2(kept * 2 ** oct));
-    S.hand = { rel: S.song, bpm: kept || (ed ? bpm : hR2(tempoNow())), guess: kept || bpm, ofMap: !kept }; handHisTempo(); handWarpOn(); return;
-  }
+  if (typeof tPartsAgain === 'function' && tPartsAgain()) return;  // only his parts are asked: the warp stays out of it until he changes it (handWake)
+  if (S.handSongs.has(S.song) || reviewing()) return handAsSaved();  // a review round shows his saved answer, never a fresh start
   if (learnActive() && !isSet() && !testDone(S.song) && !(typeof tPartsOnly === 'function' && (tPartsOnly() || tChordsOnly()))) {  /* a Parts test keeps his checked warp (Dec 22) */ handFresh(); if (HAND_SCAN_FIRST && typeof inTestRun === 'function' && inTestRun(S.song)) handScanDone(); }
 }
 // no tempo kept in this browser: the one he saved with the song (the grid's note, engine.andy_tempo), not the map's average
@@ -356,7 +367,7 @@ const WARP_MODES = { bars2: { avg: 8, name: 'Follow the band, 2 bars', tip: 'Few
 let warpPick = null; try { localStorage.removeItem('stemapp.warpMode'); } catch (x) { /* nothing kept */ }
 const warpMode = () => warpPick && WARP_MODES[warpPick] ? warpPick : (typeof gridHits === 'function' && gridHits() ? 'pin' : 'bars2');  // on PLPDP's (or BeatNet+'s) beats Q pins every one (Andy 20:25 Dec 27, Feel It: "could now be gridded tighter")
 const warpAvg = () => WARP_MODES[warpMode()].avg;
-function warpNow() {  // the Warp button: Q's markers come off and the whole song is warped again from Bar 1 the picked way
+function warpNow() { handWake();  // the Warp button: Q's markers come off and the whole song is warped again from Bar 1 the picked way
   if (isLocked()) return toast(VER_MSG, 3000, VER_TIP); if (!S.warp) return;
   if (handOn()) return handRegrid(false);
   quantizeWhole(wholeKind()); }
@@ -428,7 +439,7 @@ function handCount(bt, from, mine, end, g, gAt) {  // -> { at: beat number -> se
     got.forEach((x) => at.set(x[0], x[1])); spans.push([m[0], next ? next[0] : Math.min(end, B)]); });
   return spans.length ? { at, held: (B) => spans.some(([a, z]) => B > a && B <= z + 1e-6) } : null;
 }
-function quantize(kind, range, quiet, thin, dry) { if (!dry) handWarpOn();  // dry {avg}: only count the markers it would add (Warp ▾)  // quiet: part of another step (one ⌘Z, its own toast); thin: only the markers needed (Q, Regrid)
+function quantize(kind, range, quiet, thin, dry) { if (!dry) { handWake(); handWarpOn(); }  // dry {avg}: only count the markers it would add (Warp ▾)  // quiet: part of another step (one ⌘Z, its own toast); thin: only the markers needed (Q, Regrid)
   const sr = range || S.selRange; if (dry && (!S.warp || !sr || (handOn() && !S.hand.bpm))) return 0;
   if (!S.warp || !sr || !(sr[1] - sr[0] > 0.01)) return toast('Highlight a stretch first', 3000, 'Then right-click it > Quantize, or press Q for the whole song.');
   if (handOn() && !S.hand.bpm) return toast('Tap the tempo first (T)', 3000, 'Quantize pulls hits onto your grid, so it needs your tempo.');
@@ -603,7 +614,7 @@ function handAnswer(f, pick) {
   if (!f || f.answered) return; f.answered = true; const a = S.hand.answers || (S.hand.answers = []);
   a.push({ t: +f.t.toFixed(3), why: f.why, pick }); S.edit.markers = true; S.dirty = true;
 }
-function handNextUnsure() {
+function handNextUnsure() { if (S.hand && S.hand.woke) return false;  // a parts round: Enter answers the part
   const l = handUnsure(); if (!l.length) return false; const done = S.hand.useen || (S.hand.useen = new Set());
   if (S.hand.flag && S.cursor === S.hand.flag.cur) handAnswer(S.hand.flag, 'mine');  // Enter on a flag: his count stands
   const u = l.find((x) => !done.has(x.n)); if (!u) { S.hand.flag = null; return false; } done.add(u.n);

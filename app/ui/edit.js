@@ -16,8 +16,8 @@ function movedSection() {
 // Andy's card 17:01 Dec 20 (thread "Find what in the app could be unified"): a new 1 ALWAYS redraws the grid from it,
 // wherever it was set (drag, guess A/B, a Check guess, ⌘⇧←/→), his hand markers kept as hints. Only ⌥ (⌥-drag, ⌥←/→)
 // moves the 1 alone.
-function bar1Regrid() { if (isLocked()) return; S.edit.drop = dropTime(); S.edit.regrid = true; S.edit.rebuild = true; S.dirty = true; autoGrid(); }
-function autoGrid() {
+function bar1Regrid() { if (isLocked()) return; if (typeof handWake === 'function') handWake(); S.edit.drop = dropTime(); S.edit.regrid = true; S.edit.rebuild = true; S.dirty = true; autoGrid(); }
+function autoGrid() { if (typeof handWake === 'function') handWake();
   if (!S.song || isLocked() || isSet() || (typeof handOn === 'function' && handOn())) return;  // By hand: the grid is his, nothing is rebuilt  // a Set song saves only when he presses Set song (Dec 16 rule)
   if (!(S.edit.drop !== undefined || (S.edit.section && S.edit.section.length) || movedSection())) return;
   if (S.edit.drop !== undefined) S.edit.regrid = true;  // rebuilt from the Groove, not just renumbered
@@ -181,7 +181,7 @@ function scanTime() { const mk = (S.info && S.info.mark) || {}; return TIMES.inc
 function tfList() {  // the pairs for the open song, the one on now first
   const b = tfBase(), per = tfRaw() / tfPend();
   return tsPairs(tfBpm(b), b.time).map((p) => ({ mult: p.bpm / per, time: p.time, feel: feelOfTime(p.time, b.feel), live: false })); }
-function tfPick(o) { o = { ...o, time: o.time || tfCur().time }; o.feel = feelOfTime(o.time, tfBase().feel);
+function tfPick(o) { o = { ...o, time: o.time || tfCur().time }; o.feel = feelOfTime(o.time, tfBase().feel); if (typeof handWake === 'function') handWake();
   if (typeof handOn === 'function' && handOn()) { const tc = o.time !== tfCur().time; if (tc) tsTime(o.time); if (Math.abs(o.mult - tfBase().mult) > 1e-6 || !S.hand.bpm) return handSetTempo(tfBpm(o));  /* to the hundredth (hand.js handSetTempo) */ if (tc) { buildTrack(); draw(); updateHdr(); } return; }  // by hand: the grid's tempo + the time, at once
   S.tf = tfSame(o, tfBase()) ? null : o; updateHdr(); if (typeof PUSH !== 'undefined') PUSH.leds();
   toast((S.tf ? 'Trying ' : 'Back to ') + tfLabel(o), 2500, S.tf ? 'Set keeps it, Revert goes back' : ''); clearTimeout(S.tfT); S.tfT = setTimeout(tfPreview, 1500); }
@@ -213,7 +213,7 @@ function tfMenuTempo(b) { const cur = tfCur(), l = tfList(), per = tfRaw() / tfP
   const items = l.map((o) => ({ cols: [wpBpmTxt(tfBpm(o)), o.time || '4/4', TS_HINT[o.time] || sp(o), o.time === st && Math.abs(o.mult - tfBase().mult) < 1e-6 && !S.edit.tempo && !S.edit.half && !S.edit.double ? 'Scan' : ''], on: tfSame(o, cur), go: () => tfPick(o) }));
   // Andy 04:45 Dec 21: the tempos Scan hears in other parts of the song, with where they play (same time signature)
   const pt = typeof handPartTempos === 'function' ? handPartTempos(null, tfBpm(cur)) : [];
-  pt.forEach((o, i) => items.push({ sep: i === 0, cols: [o.bpm, cur.time, `${hMSS(o.t0)}–${hMSS(o.t1)}`, ''], on: false, go: () => (typeof handOn === 'function' && handOn() ? handSetTempo(o.bpm) : tfPick({ ...cur, mult: o.bpm / per })) }));
+  pt.forEach((o, i) => items.push({ sep: i === 0, cols: [o.bpm, cur.time, `${hMSS(o.t0)}–${hMSS(o.t1)}`, ''], on: false, go: () => (typeof handWake === 'function' && handWake(), typeof handOn === 'function' && handOn() ? handSetTempo(o.bpm) : tfPick({ ...cur, mult: o.bpm / per })) }));
   items.push({ sep: true, t: 'Tap', key: 'T', on: false, go: () => tfTap() });
   tfList2(b, items); }
 // The song's time signature: his pick, else Scan's guess for a song heard in 3s, else the old count/feel answers.
@@ -252,7 +252,7 @@ function tapPop(want, shown, exact) { let m = $('#tappop'), tr = $('#track'); if
   // A click off the box is now a tap, timed on press; only Set / Keep / Enter / Esc close it.
   m.onpointerdown = (e) => { if (e.button === 0 && !e.target.closest('.la-box')) { e.preventDefault(); tfTap(); } };
   m.onclick = (e) => { const b = e.target.closest('[data-tp]'); if (b) tapPopAnswer(+b.dataset.tp || 0); }; }
-function tapPopAnswer(want) { if (!$('#tappop')) return; tapPopClose(); tfTaps = []; tapWarpBack(); if (!(want > 0) || !S.info) return;  // want: the tempo to set, 0 = keep
+function tapPopAnswer(want) { if (!$('#tappop')) return; tapPopClose(); tfTaps = []; tapWarpBack(); if (!(want > 0) || !S.info) return; if (typeof handWake === 'function') handWake();  // want: the tempo to set, 0 = keep
   if (typeof handOn === 'function' && handOn()) return handSetTempo(want);  // by hand: the grid goes to what he tapped
   const cur = tfCur(); tfPick({ ...cur, mult: want * tfPend() / tfRaw() }); }  // tfBpm of this = want; Set sends it as edit.tempo
 addEventListener('keydown', (e) => { const k = $('#keypop'), r = $('#revask'); if ((!k && !r) || !['Enter', 'Escape'].includes(e.key)) return; e.preventDefault(); e.stopImmediatePropagation();
@@ -261,7 +261,7 @@ addEventListener('keydown', (e) => { if (!$('#tappop') || !['Enter', 'Escape'].i
 // Andy 19:01 Dec 24: nudge the tempo 1 BPM, Bar 1 held where it is (dragging the tempo box, below). By hand (Check) the grid moves at once
 // (hand.js handNudge); on any other song it is tried on like a pick from the tempo list: Set keeps it, Revert goes back.
 // Andy 23:28 Dec 26 ("tempos be able to be 88.23 ... shift drag the tempo to adjust finely"): fine = 0.01 BPM a step.
-function tempoNudge(d, first, fine) { if (!S.info || !S.warp) return;
+function tempoNudge(d, first, fine) { if (!S.info || !S.warp) return; if (typeof handWake === 'function') handWake();
   if (typeof handOn === 'function' && handOn()) { handNudge(d, first, fine); if (typeof rlBar === 'function' && typeof railsOn === 'function' && railsOn()) rlBar(); return; }
   const cur = tfCur(), now = tfBpm(cur), want = Math.max(30, Math.min(250, fine ? Math.round((now + d * 0.01) * 100) / 100 : d > 0 ? Math.floor(now + 1e-6) + d : Math.ceil(now - 1e-6) + d));
   tfPick({ ...cur, mult: want * tfPend() / tfRaw() }); }
@@ -331,8 +331,8 @@ function undoStep(back) {
   if (back && S.gridUndo && S.gridUndo === S.song && S.autoUndoAt != null && S.undo.length === S.autoUndoAt && S.undo.length) { S.undo.pop(); S.autoUndoAt = null; S.edit = {}; S.dirty = false; return gridUndo(); }
   if (back && !S.dirty && !S.undo.length && S.gridUndo && S.gridUndo === S.song) return gridUndo();
   const from = back ? S.undo : S.redo, to = back ? S.redo : S.undo; if (!from.length) return toast(back ? 'Nothing to undo' : 'Nothing to redo');
-  to.push(snapNow()); const [ed, w, d, hb] = JSON.parse(from.pop()); S.edit = ed; S.warp = w; S.dirty = d;
-  if (hb !== undefined && S.hand && S.hand.rel === S.song && hb !== S.hand.bpm) { S.hand.bpm = hb; if (typeof handBpmKeep === 'function') handBpmKeep(S.song, hb); }
+  to.push(snapNow()); const [ed, w, d, hb] = JSON.parse(from.pop()); S.edit = ed; S.warp = w; S.dirty = d; S.wfSkip = true;  // the parts come back with the grid
+  if (hb == null && S.hand && S.hand.woke) handSleep(); else if (hb !== undefined && S.hand && S.hand.rel === S.song && hb !== S.hand.bpm) { S.hand.bpm = hb; if (typeof handBpmKeep === 'function') handBpmKeep(S.song, hb); }
   S.dispPts = null; renderStemCol(); buildTrack(); draw(); updateHdr(); toast(back ? 'Undo' : 'Redo');
 }
 S.undo = []; S.redo = [];

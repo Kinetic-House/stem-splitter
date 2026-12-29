@@ -366,7 +366,7 @@ function buildTrack() {
   $('#partsband').addEventListener('pointerdown', (e) => (stemBarKind() ? sbDown(e) : onPartsDown(e))); $('#partsband').addEventListener('pointermove', (e) => (stemBarKind() ? sbHover(e) : onPartsHover(e))); $('#partsband').addEventListener('pointerleave', () => document.querySelectorAll('#partsband .pt>b.edgeL,#partsband .pt>b.edgeR').forEach((b) => { b.classList.remove('edgeL', 'edgeR'); b.style.cursor = ''; }));
   $('#ruler').addEventListener('contextmenu', (e) => { e.preventDefault(); if (!S.info) return;  // Andy 00:21 Dec 16: the grid lives here (was the Grid chip)
     if (S.warp && onBar1(e)) {  // Andy 21:30 Dec 18: right-click the 1 = redraw the grid from it (a plain drag only moves the 1)
-      const regrid = (clean) => { if (isLocked()) return toast(VER_MSG, 3000, VER_TIP); if (typeof handOn === 'function' && handOn()) return handRegrid(clean); S.edit.drop = dropTime(); S.edit.regrid = true; S.edit.rebuild = true; if (clean) { S.edit.drop_mine = true; delete S.edit.markers; } S.dirty = true; autoGrid(); };
+      const regrid = (clean) => { if (isLocked()) return toast(VER_MSG, 3000, VER_TIP); if (typeof handWake === 'function') handWake(); if (typeof handOn === 'function' && handOn()) return handRegrid(clean); S.edit.drop = dropTime(); S.edit.regrid = true; S.edit.rebuild = true; if (clean) { S.edit.drop_mine = true; delete S.edit.markers; } S.dirty = true; autoGrid(); };
       const bp = wpBpmTxt(tempoNow());  /* Andy 19:47 Dec 21: show the BPM the grid will be set to */ return showCtx([[`Regrid from this 1 at ${bp} BPM`, () => regrid(false)], [`Regrid at ${bp} BPM and drop my markers`, () => regrid(true)]], e); }  // Andy 22:13 Dec 19: start clean when his markers sat on a wrong grid
     showCtx([[`<span style="opacity:.6">Grid now: ${esc(gridLabel())} (follows zoom)</span>`, () => {}], null,
       [`${rulerTime() ? '' : ic('check', 12) + ' '}Show bars and beats`, () => setRulerTime(false)],
@@ -725,7 +725,7 @@ function dragBar1(e) {
       const mv = (m) => { if (Math.abs(m.clientX - x0) < 3 && !S.drag111) return; creepDrag(m, mv); keep.p0 += S.p0 - (keep.p0 - lastD); back();  // keeps a creepDrag scroll
         const t = hitNear(m.clientX, m.altKey); S.drag111 = { t, alt: m.altKey }; lastD = 0; draw(); };  // Andy 17:06 Dec 18: only the 1 moves while held; the grid is rebuilt once on release
       const up = () => { el.removeEventListener('pointermove', mv); el.removeEventListener('pointerup', up); const dg = S.drag111; S.drag111 = null; keep.p0 += S.p0 - (keep.p0 - lastD); back();
-        if (!dg || Math.abs(dg.t - S.warp[k][1]) < 0.0005) return draw(); const zt = dg.t, d = shiftOf(zt); if (typeof handOn === 'function' && handOn()) handMove1(zt); else { move111(zt);
+        if (!dg || Math.abs(dg.t - S.warp[k][1]) < 0.0005) return draw(); const zt = dg.t, d = shiftOf(zt); if (typeof handWake === 'function') handWake(); if (typeof handOn === 'function' && handOn()) handMove1(zt); else { move111(zt);
         bar1Regrid(); }  /* Andy 20:56 Dec 20: dropping the 1 anywhere redraws the grid from it (⌥ pressed mid-drag only turns snapping off) */  /* the server nudges it to the zero line on save (app/bar1.py) */ S.p0 = keep.p0 - d; draw(); };
       el.addEventListener('pointermove', mv); el.addEventListener('pointerup', up); draw(); return;
     }
@@ -1159,12 +1159,13 @@ function warpFollow() {
     S.wfMoved = S.wfMoved || new Set();
     for (const x of f.items) { const nb = beatAt(x.t); if (wfSet(x, nb)) S.wfMoved.add(x.k + ':' + x.i); }
     if (S.edit.parts) S.edit.parts.sort((a, c) => a.b - c.b);
+    if (typeof rlPartsFollowed === 'function') rlPartsFollowed();
   }
   S.wfSkip = false; S.wf = { song: S.song, edit: S.edit, pred: S.pred, info: S.info, sig, tf: !!S.tfOrig, items: wfItems() };
 }
-function warpSnap() { const mv = S.wfMoved; S.wfMoved = null; if (!mv || !mv.size || !S.info || !S.warp) return false; let n = 0;
-  for (const x of wfItems()) if (mv.has(x.k + ':' + x.i) && wfSet(x, x.k === 'parts' && (partsNow()[x.i] || {}).name === 'Intro' ? Math.round(x.b * 2) / 2 : Math.round(x.b))) n++;  // the Intro may sit on an &
-  if (S.edit.parts) S.edit.parts.sort((a, c) => a.b - c.b); S.wf = null; return n > 0; }
+function warpSnap() { const mv = S.wfMoved; S.wfMoved = null; if (!mv || !mv.size || !S.info || !S.warp) return false; let n = 0; const b0 = beatAt(0) - 1e-3, up = (b, g) => (b < b0 ? Math.ceil(b0 / g) * g : b);  // no part starts before the file does
+  for (const x of wfItems()) if (mv.has(x.k + ':' + x.i) && wfSet(x, x.k !== 'parts' ? Math.round(x.b) : (partsNow()[x.i] || {}).name === 'Intro' ? up(Math.round(x.b * 2) / 2, 0.5) : up(Math.round(x.b), 1))) n++;  // the Intro may sit on an &
+  if (S.edit.parts) S.edit.parts.sort((a, c) => a.b - c.b); S.wf = null; if (n && typeof rlPartsFollowed === 'function') rlPartsFollowed(); return n > 0; }
 addEventListener('keyup', () => { if (S.wfMoved && warpSnap()) draw(); });
 // Andy 02:32-02:43 Dec 15: Intros can start on an "and" or be free, so there is no warning mark. Right-click the Intro marker
 // > "Put the Intro on a 1" = one-click fix (the smallest tempo change that puts both the Intro and The One on a 1). Nothing
@@ -1184,7 +1185,7 @@ function wavePeak(a, u, v) {
   WPK[0] = lo; WPK[1] = hi;
 }
 function draw() {
-  const cv = $('#cv'); if (!cv || !S.full) return; if (typeof handFix === 'function') handFix(); warpFollow(); if (typeof wpPrewarm === 'function' && !S.playing) wpPrewarm(); clampView(); renderPads(); renderBands(cv.clientWidth);  // first: a band that grows changes the canvas height
+  const cv = $('#cv'); if (!cv || !S.full) return; if (typeof handFix === 'function') { if (S.edit && (S.edit.markers || S.edit.drop !== undefined)) handWake(); handFix(); } warpFollow(); if (typeof wpPrewarm === 'function' && !S.playing) wpPrewarm(); clampView(); renderPads(); renderBands(cv.clientWidth);  // first: a band that grows changes the canvas height
   barCounter();
   const dpr = devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
   if (cv.width !== W * dpr || cv.height !== H * dpr) { cv.width = W * dpr; cv.height = H * dpr; }
