@@ -94,6 +94,19 @@ def test_writes_undoes_and_touches_nothing_else(lib):
     assert [marks(E, r) for r in rels[:2]] == [before[r] for r in rels[:2]] and marks(E, rels[2])["notes"] == "his"
 
 
+def test_close_calls_of_the_first_run_are_heard_once_more(lib):
+    E, rels, folder = lib
+    for r, why in zip(rels, ("two listens heard two tempos (100 and 103)", "two listens heard two tempos (88 and 176)", "two listens put the 1 on different beats")):
+        E._nb().update(E.rel_to_path(r), by="app", why="library run", scan_sure={"sure": False, "agree": 0.9, "why": why, "run": 1})
+    h = LR.Hands()
+    assert [h.why_not(r) for r in rels[:4]] == [None, "done by a run", "done by a run", None]
+    second = {"cut": 15.0, "beats": [15.0, 15.5], "downs": [15.0]}
+    LR.run(rels[:1], h, folder, None, None, True, say=lambda s: None,
+           listen=lambda r: {**UNSURE, "sure": {**UNSURE["sure"], "why": "two listens heard two tempos (100 and 104)"}, "second": second})
+    assert LR.Hands().why_not(rels[0]) == "done by a run"  # once, not every night
+    assert json.loads((folder / "second.jsonl").read_text()) == {"rel": rels[0], **second}
+
+
 def test_a_new_grid_is_undone_too(lib):
     E, rels, folder = lib
     twice = [x / 2 for x in range(160)]
@@ -181,6 +194,7 @@ def test_hear_puts_scans_own_pieces_together(lib, monkeypatch):
     monkeypatch.setattr(E, "_chord_frames", lambda *a, **k: None)
     got = LR.hear(rels[0])
     assert got["errors"] == [] and got["sure"]["sure"], got
+    assert got["second"] == {"cut": 15.0, "beats": BEATS[30:], "downs": BEATS[32::4]}
     w = got["warp"]
     assert abs(w["bpm"] - 120) < 0.1 and w["trust"] > 0.9 and w["beats"] == [80, 0.5, 40.0]
     from warpmap import WarpMap

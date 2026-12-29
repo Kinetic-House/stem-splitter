@@ -32,6 +32,28 @@ def test_unsure_when_the_two_listens_hear_two_tempos():
     assert not v["sure"] and "two tempos (120 and 60)" in v["why"]
 
 
+def test_one_tempo_heard_on_20_ms_steps_is_not_two_tempos():
+    t = [round(0.59 * i / 0.02) * 0.02 for i in range(64)]  # 101.7 BPM: gaps of 0.58 and 0.60
+    a, b = t, [round(x + 0.01 * (i % 3 == 0), 3) for i, x in enumerate(t)][24:]
+    assert abs(S.steady_tempo(a) - 101.7) < 0.3
+    up = [round(0.591 * i / 0.02) * 0.02 for i in range(64)]
+    dn = [round(0.589 * i / 0.02) * 0.02 for i in range(64)]
+    assert abs(S.tempo_of(up) / S.tempo_of(dn) - 1) > S.SAME_TEMPO  # what the middle gap made of it
+    assert abs(S.steady_tempo(up) / S.steady_tempo(dn) - 1) < 0.01
+    v = S.sure(a, a[0], b, t[24::4])
+    assert v["sure"], v
+
+
+def test_a_beat_at_two_speeds_still_gives_a_number():
+    b = np.cumsum([0.0] + [0.3] * 10 + [0.6] * 10)
+    assert S.steady_tempo(b) == S.tempo_of(b)
+
+
+def test_tempos_really_apart_stay_unsure():
+    b2 = [BEATS[24] + 60 / 126 * i for i in range(40)]
+    assert "two tempos (120 and 126)" in S.sure(BEATS, BEATS[0], b2, b2[::4])["why"]
+
+
 def test_unsure_with_no_bar_1():
     assert S.sure(BEATS, None, BEATS, BEATS[::4])["sure"] is False
 
