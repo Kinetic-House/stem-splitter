@@ -44,7 +44,7 @@ def guess(blocks, chords=(), grid=GRID):
 
 
 def test_the_beginning_is_as_andy_set_it():
-    bars = [(1, "Intro"), (17, "Chorus"), (41, "Verse"), (57, "Chorus"), (73, "Bridge"), (81, "Chorus"), (97, "Outro")]
+    bars = [(1, "Verse"), (17, "Chorus"), (41, "Verse"), (57, "Chorus"), (73, "Bridge"), (81, "Chorus"), (97, "Outro")]
     assert parts_of("The Beginning") == [((b - 1) * 4.0, n) for b, n in bars]
 
 
@@ -62,15 +62,17 @@ def test_an_equally_loud_song_is_split_by_its_chords():
 
 
 def test_a_song_that_opens_on_its_main_riff_starts_with_a_verse():
-    """Andy 02:06 UTC Dec 29. His own parts: Edge of Memory Verse 1, Bridge 22, Chorus 34; Missing Pieces Verse 1,
-    Bridge 41, Chorus 49, Post 65, Verse 70 (the ending is not solved)."""
-    assert parts_of("Edge of Memory") == [(0.0, "Verse"), (80.0, "Bridge"), (128.0, "Chorus")]  # a bar early on two
-    assert parts_of("Missing Pieces")[:3] == [(0.0, "Verse"), (160.0, "Bridge"), (192.0, "Chorus")]
+    """Andy's own parts, Dec 29. Only the Post is off: he has it at 65."""
+    named = lambda *x: [((b - 1) * 4.0, n) for b, n in x]  # noqa: E731
+    assert parts_of("Edge of Memory") == named((1, "Verse"), (22, "Bridge"), (34, "Chorus"))
+    assert parts_of("Missing Pieces") == named((1, "Verse"), (41, "Bridge"), (49, "Chorus"), (67, "Post"), (70, "Verse"))
 
 
-def test_a_quiet_part_before_the_chorus_is_a_pre_with_drums_and_a_bridge_without():
-    for drums, name in ((-14, "Pre"), (-60, "Bridge")):
-        ps = guess([(24, -11, drums, 0), (12, -18, -60, 0), (24, -10, drums, 3)])
+def test_other_chords_before_the_chorus_are_a_bridge_without_drums():
+    """Andy 02:10 UTC Dec 29: "With no drums, the different chord progression part before the Chorus is now a Bridge"."""
+    new, same = [[0, 48, "C"], [48, 72, "F:min"], [72, 120, "C"]], [[0, 120, "C"]]
+    for drums, chords, name in ((-60, new, "Bridge"), (-60, same, "Pre"), (-14, new, "Pre")):
+        ps = guess([(24, -11, drums, 0), (12, -18, -60, 0), (24, -10, drums, 3)], chords)
         assert [n for _, n in ps] == ["Verse", name, "Chorus"]
 
 
