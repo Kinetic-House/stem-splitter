@@ -2743,7 +2743,7 @@ def _fixed_steps(rel: str, edit: dict, m0: dict):
         m1 = mark_of(rel_to_path(rel))
         if sorted(m1.get("my_markers") or []) != sorted(m0.get("my_markers") or []):  # a hint marker he placed or moved
             steps.add(0)
-        if m1.get("drop") is not None and (m0.get("drop") is None or abs(float(m1["drop"]) - float(m0["drop"])) > 0.01):
+        if "drop" in edit and m1.get("drop") is not None and (m0.get("drop") is None or abs(float(m1["drop"]) - float(m0["drop"])) > 0.01):
             steps.add(7)
         if steps:
             import train
@@ -2943,6 +2943,11 @@ def _save_song(rel: str, edit: dict):
                 mk = keep_marks(mk, mark["my_markers"])
                 _fp().write_one(song, mk, "ComplexPro", *ful_range(song, mk), clip=clip_settings(song.parent, song.stem, "ful"))
                 _ledger_mark(song, song.name, asd)
+        # The rebuild puts the 1 on the nearest beat Scan heard, up to half a beat away (Like a Tattoo, Dec 28: 0.46 -> 0.24 s
+        # at his new tempo). The notebook follows the saved warp, which is the 1 he sees and hears.
+        one = next((float(t) for b, t in (read_asd(song) or {}).get("markers") or [] if abs(float(b)) < 1e-6), None)
+        if one is not None and mark.get("drop") is not None and abs(one - float(mark["drop"])) > 0.002:
+            mark = save_mark(song, drop=round(one, 4))
     if any(k in edit for k in ("intro_time", "intro_beat", "pickup_time", "pickup_beat", "markers", "regrid", "drop", "half")):
         pin_marks(song, mark)
     if edit.get("markers") or edit.get("regrid") or "drop" in edit or "half" in edit:
