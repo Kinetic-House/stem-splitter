@@ -711,6 +711,9 @@ def _merge(lab, b_lo, by=None, app=None):
     return out
 
 
+SPAN_MAX = 60.0  # seconds of a highlighted stretch that are listened to
+
+
 def chord_lane(rel: str) -> dict:
     """Every chord as a block where it changes (Andy 21:04-21:15 UTC Dec 16): [{b0, b1, chord, guesses, by, app}].
     A song the listening model read keeps that reading; only his corrections carry to the repeats (_repeats). On a song
@@ -820,6 +823,32 @@ def chord_lane(rel: str) -> dict:
         x["guesses"] = g
         x["src"] = "chords"
     return {"blocks": blocks}
+
+
+def span_chords(rel: str, b0: float, b1: float, n: int = 4) -> list:
+    """Scan's best chords for the stretch he highlighted (beats), likeliest first (Andy 04:54 UTC Dec 29: "selecting the
+    audio section and choosing the app's best prediction, scan for it if it needs to"). Listens to that stretch only and
+    saves nothing. Without the listening model: the chords already read there, the longest first."""
+    from collections import Counter
+    import apart
+    import chords as CH
+    s = E.rel_to_path(rel)
+    ton, bm = E.stem_path(s, "ton"), E._beat_map(s)
+    if not ton or not bm or b1 <= b0:
+        return []
+    a, b = (float(x) for x in bm[1](np.array([b0, b1], float)))
+    a, b = max(0.0, a), min(b, max(0.0, a) + SPAN_MAX)
+    if b <= a:
+        return []
+    if CH.lv_ready():
+        try:
+            return apart.call("chords.lv_span", ton, a, b, n)
+        except Exception as e:  # noqa: BLE001  the saved reading still has something to offer
+            E._log(f"chords of a stretch: {s.name}: not heard ({type(e).__name__}: {e})")
+    ch, t = E._chord_frames(ton)
+    t = np.asarray(t, float)
+    seen = Counter(CH.pretty(c) for c, x in zip(ch, t) if a <= x < b and c != "N")
+    return [c for c, _ in seen.most_common(n)]
 
 
 def set_chord(rel: str, b0: float, chord: str | None, b1: float | None = None, draft: bool = False) -> dict:

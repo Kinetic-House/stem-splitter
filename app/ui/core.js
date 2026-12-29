@@ -58,7 +58,7 @@ function busyWords(path, body) { const rd = BUSY_READS.find(([re]) => re.test(pa
 const api = (path, body, quiet) => (body && path === '/api/song/key' ? withSaving('Saving key…', () => api0(path, body)) : quiet ? api0(path, body) : busyWith(busyWords(path, body), () => api0(path, body)));
 const api0 = async (path, body) => {
   if (body !== undefined && body && body.rel && /^\/api\/song\/save/.test(path)) { if (rowInfo[body.rel]) rowInfo[body.rel].stale = true; delete pvInfo[body.rel]; }
-  if (body !== undefined && !/^\/api\/(scan-rows|song\/save|questions\/answer|cut\/predict|sections|song\/key)/.test(path)) { for (const k in preInfo) delete preInfo[k]; for (const k in prePred) delete prePred[k]; for (const k in rowInfo) rowInfo[k].stale = true; for (const k in pvInfo) delete pvInfo[k]; } // a fix or setting may change other songs
+  if (body !== undefined && !/^\/api\/(scan-rows|song\/save|questions\/answer|cut\/predict|sections|song\/key|song\/chord-guess)/.test(path)) { for (const k in preInfo) delete preInfo[k]; for (const k in prePred) delete prePred[k]; for (const k in rowInfo) rowInfo[k].stale = true; for (const k in pvInfo) delete pvInfo[k]; } // a fix or setting may change other songs
   const r = await fetch(path, body === undefined ? {} : { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Stem-App': '1' }, body: JSON.stringify(body) });
   const j = await r.json().catch(() => ({ error: 'bad reply (' + r.status + ')' }));
   if (!r.ok || j.error) throw new Error(j.error || r.statusText);

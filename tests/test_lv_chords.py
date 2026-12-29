@@ -4,6 +4,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "app"))
 import chords as CH  # noqa: E402
+import numpy as np  # noqa: E402
 
 
 def test_harte_labels_become_app_names():
@@ -112,3 +113,17 @@ def test_a_record_off_concert_pitch_is_measured():
         y = sum(np.sin(2 * np.pi * 440 * 2 ** ((n + off) / 12) * t) for n in (0, 4, 7)).astype(np.float32)
         assert abs(CH.lv_tuning(y, 22050) - off) < 0.05
     assert CH.lv_tuning(np.zeros(22050, np.float32), 22050) == 0.0
+
+
+def test_a_highlighted_stretch_gets_its_likeliest_chords():
+    """Andy 04:54 UTC Dec 29: highlight a stretch, get Scan's best chords for it. One chord must fit the whole stretch."""
+    names = ["N", "Eb:maj", "Eb:maj/b7", "F:min7", "F:7", "C:maj"]
+    obs = np.full((10, 6), -9.0)
+    obs[:, 0] = -0.1          # "no chord" is never offered
+    obs[:3, 1] = -0.5         # Eb only on the first frames
+    obs[:, 3] = -2.0          # Fm7 fits all of it
+    obs[:, 4] = -3.0
+    obs[4, 3] = -np.inf       # one deaf frame counts as -60, not as impossible
+    assert CH.span_rank(names, obs, 1) == ["F7"]
+    obs[4, 3] = -4.0
+    assert CH.span_rank(names, obs, 4) == ["Fm7", "F7", "D#", "C"]  # the app's spelling, a slash bass said once

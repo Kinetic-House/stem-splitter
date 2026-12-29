@@ -312,6 +312,47 @@ def lv_segments(path, downs=None) -> list:
     return lv_decode(list(names), obs, R.DEFAULT_HOP_LENGTH / R.DEFAULT_SR, downs)
 
 
+SPAN_PAD = 0.3  # seconds heard either side of a highlighted stretch: more lets the chords around it leak in (90 made-up one-beat
+#                 chords, root + kind right: 77 with 0.3 s, 68 with 2 s)
+
+
+def lv_span(path, a: float, b: float, n: int = 4) -> list:
+    """The likeliest chords for one stretch of a stem (seconds a to b), best first, as the app names them. He has already
+    said where the chord starts and ends, so nothing is decided about changes: the models only say which one chord fits
+    the whole stretch best (Andy 04:54 UTC Dec 29). [] where nothing plays."""
+    import librosa
+    L = _lv_models()
+    R, torch = L["R"], L["torch"]
+    sr, hop = R.DEFAULT_SR, R.DEFAULT_HOP_LENGTH
+    if a >= librosa.get_duration(path=str(path)):
+        return []
+    t0 = max(0.0, a - SPAN_PAD)
+    y, _ = librosa.load(str(path), sr=sr, mono=True, offset=t0, duration=b + SPAN_PAD - t0)
+    i0, i1 = int((a - t0) * sr), int((b - t0) * sr)
+    if i1 - i0 < hop or len(y) <= i0 or float(np.sqrt(np.mean(y[i0:i1] ** 2))) < 1e-3:
+        return []
+    x = torch.tensor(lv_cqt(y, lv_tuning(y, sr)), dtype=torch.float, device=L["dev"])
+    with torch.no_grad():
+        probs = [net.inference(x) for net in L["nets"]]
+    probs = [np.mean([p[i] for p in probs], axis=0) for i in range(len(probs[0]))]
+    names, obs = L["hmm"].get_chord_tag_obs(probs)
+    f0 = min(round(i0 / hop), len(obs) - 1)
+    return span_rank(list(names), obs[f0:max(f0 + 1, round(i1 / hop))], n)
+
+
+def span_rank(names: list, obs: np.ndarray, n: int = 4) -> list:
+    """The n app chords that explain these frames best together (obs: frames x Harte labels, log likelihoods)."""
+    total = np.maximum(np.asarray(obs, float), -60.0).sum(0)
+    out: list = []
+    for j in np.argsort(-total):
+        c = lv_label(names[j])
+        if c != "N" and pretty(c) not in out:
+            out.append(pretty(c))
+        if len(out) == n:
+            break
+    return out
+
+
 def frames_from_segments(segs: list, hop: float = HOP_S) -> tuple[list, np.ndarray]:
     """Segments -> one app label per frame (hop seconds apart), like read()."""
     end = max((b for _, b, _ in segs), default=0.0)

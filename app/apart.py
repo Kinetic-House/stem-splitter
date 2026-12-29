@@ -26,6 +26,7 @@ import engine as E
 
 ON = False
 TASKS, IDLE, LIMIT_S, MAX_MB = 8, 180, 600, 2500
+SMALL = {"chords.lv_span"}  # a few seconds of sound: doesn't count as a song (MAX_MB still ends the helper)
 LAST: collections.deque = collections.deque(maxlen=8)  # the page's last requests (server.py)
 _EX: dict = {"ex": None, "n": 0, "busy": 0, "at": 0.0, "mb": 0}
 _LOCK = threading.Lock()
@@ -55,14 +56,14 @@ def _pool():
     return ProcessPoolExecutor(1, mp_context=mp.get_context("spawn"), initializer=E._worker_init, initargs=(str(E.ROOT), str(E.STATE)))
 
 
-def _take():
+def _take(small: bool = False):
     with _LOCK:
         if _EX["ex"] is None or _EX["n"] >= TASKS or _EX["mb"] > MAX_MB:
             old = _EX["ex"]
             _EX.update(ex=_pool(), n=0, mb=0)
             if old is not None:
                 old.shutdown(wait=False)  # ends by itself once the song it is on is done
-        _EX.update(n=_EX["n"] + 1, busy=_EX["busy"] + 1)
+        _EX.update(n=_EX["n"] + (0 if small else 1), busy=_EX["busy"] + 1)
         return _EX["ex"]
 
 
@@ -78,7 +79,7 @@ def call(name: str, *args):
         return _run(name, args)
     from concurrent.futures import CancelledError, TimeoutError as Late
     from concurrent.futures.process import BrokenProcessPool
-    ex = _take()
+    ex = _take(name in SMALL)
     try:
         out, mb = ex.submit(_helped, name, args).result(timeout=LIMIT_S)
         with _LOCK:
