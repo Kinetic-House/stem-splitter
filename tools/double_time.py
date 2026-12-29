@@ -41,7 +41,7 @@ def problems(old: list, new: list, m0: dict, m1: dict, bpm: float, note_bpm, x: 
     if len(old) != len(new) or any(abs(x * a[0] - b[0]) > 2e-3 or abs(a[1] - b[1]) > 2e-3 for a, b in zip(sorted(old), sorted(new))):
         out.append(f"warp markers differ ({len(old)} before, {len(new)} after)")
     for k in ("drop", "my_markers", "locked", "confirmed"):
-        if m0.get(k) != m1.get(k):
+        if m0.get(k) != m1.get(k) and not (k == "my_markers" and not m0.get(k) and not m1.get(k)):  # no list = an empty list
             out.append(f"{k} changed: {m0.get(k)} -> {m1.get(k)}")
     p0, p1 = m0.get("parts") or [], m1.get("parts") or []
     if [(p.get("name"), p.get("by")) for p in p0] != [(p.get("name"), p.get("by")) for p in p1]:
