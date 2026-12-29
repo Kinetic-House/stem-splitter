@@ -2,6 +2,7 @@
 // ---------- save / confirm ----------
 // the one warp marker dragged onto a later 1 since the last save (Andy 05:09): it becomes the Section
 function movedSection() {
+  if (((S.info && S.info.mark && S.info.mark.my_markers) || []).length > 1) return null;  // a song he already warped by hand: one more marker is just a marker (Speed of Life, Dec 29: it became the Section and took his Post from bar 17 to 35)
   if (!S.edit.markers || !S.info || !S.info.warp || !S.info.warp.markers || !S.warp) return null;
   const old = new Map(S.info.warp.markers.map((m) => [m[0], m[1]]));
   const moved = S.warp.filter((m) => Math.abs(m[0]) >= 2 && (!old.has(m[0]) || Math.abs(old.get(m[0]) - m[1]) > 0.002));
