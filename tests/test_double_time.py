@@ -74,6 +74,8 @@ def test_half_keeps_the_marker_times_and_the_parts():
     m1 = {**m0, "parts": [{"b": 0, "name": "Verse"}, {"b": 16, "name": "Chorus"}]}
     assert D.problems(old, e["markers"], m0, m1, 66, 66, 0.5) == []
     assert D.problems(old, e["markers"], m0, m0, 66, 66, 0.5) == ["a part moved off its music"]
+    assert D.problems(old, e["markers"], m0, {**m1, "my_markers": []}, 66, 66, 0.5) == []  # Brain Damage had no list at all
+    assert D.problems(old, e["markers"], m0, {**m1, "drop": None}, 66, 66, 0.5) != []
 
 
 def test_half_through_a_real_save_on_a_set_song(tmp_path, monkeypatch):
