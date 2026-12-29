@@ -43,7 +43,8 @@ function shellInit() {
   const tb = document.createElement('div'); tb.id = 'topbar';
   tb.innerHTML = `<div id="tleft"></div>
     <div id="tlev"><span id="tright"></span><i class="tdiv" aria-hidden="true"></i><span class="lvb" id="lvvol"><button class="tb" id="volbtn" aria-label="Volume: click to mute, ↑ ↓ to change" title="Volume\nClick: mute">${ICON.vol}</button><span class="lvpop"><b class="lvv"></b><input type="range" min="0" max="100" orient="vertical" data-shlv="pvVol" aria-label="Volume"></span></span>
-    <span class="lvb" id="lvmet"><button class="tb" id="metbtn" aria-label="Metronome on or off (K), ↑ ↓ to change its level" aria-pressed="false" title="Metronome (K)">${ICON.met}</button><span class="lvpop"><b class="lvv"></b><input type="range" min="0" max="100" orient="vertical" data-shlv="pvClick" aria-label="Metronome level"></span></span></div>`;
+    <span class="lvb" id="lvmet"><button class="tb" id="metbtn" aria-label="Metronome on or off (K), ↑ ↓ to change its level" aria-pressed="false" title="Metronome (K)">${ICON.met}</button><span class="lvpop"><b class="lvv"></b><input type="range" min="0" max="100" orient="vertical" data-shlv="pvClick" aria-label="Metronome level"></span></span>
+    <span class="lvb" id="lvchd"><button class="tb" id="chdbtn" aria-label="Chord sound on or off, ↑ ↓ to change its level" aria-pressed="true" title="Chord sound">${ic('ton')}</button><span class="lvpop"><b class="lvv"></b><input type="range" min="0" max="100" orient="vertical" data-shlv="chordVol" aria-label="Chord sound level"></span></span></div>`;  // Andy 04:11 Dec 29: like the metronome button
   // the frame: right panel | [top bar + list + waveform] (Andy v21; mirrored 06:38 Dec 17: Home/Tests/Export + pads on the left edge)
   const frame = document.createElement('div'); frame.id = 'frame'; const lcol = document.createElement('div'); lcol.id = 'lcol';
   main.parentElement.insertBefore(frame, main); lcol.append(tb, main);
@@ -63,13 +64,13 @@ function shellInit() {
   const st = document.createElement('span'); st.id = 'tstat'; st.setAttribute('aria-hidden', 'true'); S.tstatEl = st;
   // levels: one value each, shared with the song and the list preview
   for (const inp of tb.querySelectorAll('[data-shlv]')) { inp.value = S[inp.dataset.shlv]; inp.addEventListener('input', () => lvSet(inp.dataset.shlv, +inp.value)); }
-  lvShow(); S.lvEls = [$('#lvvol'), $('#lvmet')];
+  lvShow(); S.lvEls = [$('#lvvol'), $('#lvmet'), $('#lvchd')];
   // the sliders sit in hover pop-ups, so Tab skipped into a hidden slider and looked lost; the keyboard turns the level with
   // ↑/↓ on the button instead (UI/UX Pro Max audit Dec 26, item 3)
   for (const el of S.lvEls) { if (!el) continue; const inp = el.querySelector('[data-shlv]'); if (!inp) continue; inp.tabIndex = -1;
     el.querySelector('button').addEventListener('keydown', (e) => { if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return; e.preventDefault(); e.stopPropagation();
       const k = inp.dataset.shlv; lvSet(k, Math.max(0, Math.min(100, (S[k] || 0) + (e.key === 'ArrowUp' ? 5 : -5)))); }); }
-  document.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('#volbtn,#metbtn')) topClick(e); });  // they live in the song bar now
+  document.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('#volbtn,#metbtn,#chdbtn')) topClick(e); });  // they live in the song bar now
   bp.addEventListener('click', panelClick); rp.addEventListener('click', panelClick); rp.addEventListener('change', rpChange);
   rp.addEventListener('dragover', (e) => { if (S.panel === 'export' && e.target.closest('#xbatch,#rptop')) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; const z = $('#xbatch'); if (z) z.classList.add('over'); } });
   rp.addEventListener('dragleave', (e) => { const z = $('#xbatch'); if (z && !$('#rptop').contains(e.relatedTarget)) z.classList.remove('over'); });
@@ -134,8 +135,8 @@ function wrapHooks() {
   // Export button on Exports (it asks first). Dropping a song on the Exports tab no longer sends it.
 }
 // the volume and metronome buttons sit in the song bar, just left of play/stop (Andy v21)
-function lvIntoSongbar() { if (!S.lvEls) S.lvEls = [$('#lvvol'), $('#lvmet')];  // kept by reference: a rebuilt song bar would drop them
-  const tr = $('#trslot'), [v, m] = S.lvEls; if (!tr || !v || !m) return; tr.before(v, m); lvShow(); }
+function lvIntoSongbar() { if (!S.lvEls) S.lvEls = [$('#lvvol'), $('#lvmet'), $('#lvchd')];  // kept by reference: a rebuilt song bar would drop them
+  const tr = $('#trslot'), [v, m, c] = S.lvEls; if (!tr || !v || !m || !c) return; tr.before(v, m, c); lvShow(); }
 function shellHint(h) { let el = $('#rlhint'); const ww = $('#wavewrap');
   if (!h && ww && S.tab === 'learn' && learnAllDone()) h = DONE_H;  // nothing left to learn here: say so (Andy 18:45)
   if (!h || !ww || S.tab !== 'learn') { if (el) el.remove(); for (const id of ['#rlflash']) { const x = $(id); if (x) x.remove(); } return; }
@@ -207,18 +208,21 @@ function openInLearn(rel) {
 function topClick(e) {
   if (e.target.closest('#volbtn')) { if (S.pvVol > 0) { S.volBefore = S.pvVol; lvSet('pvVol', 0); } else lvSet('pvVol', S.volBefore || 80); return; }
   if (e.target.closest('#metbtn')) { toggleClick(); lvShow(); }
+  if (e.target.closest('#chdbtn')) { chordSndToggle(); lvShow(); }
 }
 function lvSet(k, v) {
   S[k] = v; localStorage.setItem('stemapp.' + k, String(v));
   if (k === 'pvVol') { if (S.pv && S.pv.a) S.pv.a.volume = v / 100; if (S.outG) S.outG.gain.value = v / 100; }
   if (k === 'pvClick') { S.clickVol = v; localStorage.setItem('stemapp.clickVol', String(v)); }
+  if (k === 'chordVol') pianoLevel();
   document.querySelectorAll(`[data-lv="${k}"]`).forEach((x) => { x.value = v; });
   lvShow();
 }
 function lvShow() { const tb = $('#topbar'); if (!tb) return;
   for (const inp of (S.lvEls ? S.lvEls.flatMap((x) => [...x.querySelectorAll('[data-shlv]')]) : document.querySelectorAll('[data-shlv]'))) { const v = S[inp.dataset.shlv]; if (+inp.value !== v) inp.value = v; inp.closest('.lvpop').querySelector('.lvv').textContent = v; }
   const vb = S.lvEls ? S.lvEls[0].querySelector('#volbtn') : $('#volbtn'); if (vb) { const m = !S.pvVol; vb.innerHTML = m ? ICON.mute : ICON.vol; vb.classList.toggle('off', m); vb.title = m ? 'Muted\nClick: sound back on' : `Volume ${S.pvVol}\nClick: mute`; }
-  const mb = S.lvEls ? S.lvEls[1].querySelector('#metbtn') : $('#metbtn'); if (mb) { mb.classList.toggle('on', !!S.click); mb.setAttribute('aria-pressed', String(!!S.click)); mb.title = `Metronome ${S.click ? 'on' : 'off'} (K)\nLevel ${S.pvClick}`; } }
+  const mb = S.lvEls ? S.lvEls[1].querySelector('#metbtn') : $('#metbtn'); if (mb) { mb.classList.toggle('on', !!S.click); mb.setAttribute('aria-pressed', String(!!S.click)); mb.title = `Metronome ${S.click ? 'on' : 'off'} (K)\nLevel ${S.pvClick}`; }
+  const cb = S.lvEls ? S.lvEls[2].querySelector('#chdbtn') : $('#chdbtn'); if (cb) { cb.classList.toggle('on', !!S.chordSnd); cb.setAttribute('aria-pressed', String(!!S.chordSnd)); cb.title = `Chord sound ${S.chordSnd ? 'on' : 'off'}\nLevel ${S.chordVol}`; } }
 
 // ---------- the path, from the watched folder down ----------
 function crumbsHome() {
