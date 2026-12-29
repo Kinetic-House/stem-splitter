@@ -30,3 +30,15 @@ async function pianoChord(name) {
   const src = notes.map((n, i) => { const k = have.reduce((a, b) => (Math.abs(b - n) < Math.abs(a - n) ? b : a)), s = actx.createBufferSource();
     s.buffer = PNO.buf[k]; s.playbackRate.value = Math.pow(2, (n - k) / 12); s.connect(g); s.start(w + i * 0.012); return s; });  // rolled very slightly, like a hand
   PNO.on = { g, src }; src[0].onended = () => { if (PNO.on && PNO.on.src === src) PNO.on = null; }; }
+
+// ---- ⌥Space: the chord under the play line, playing or parked, whatever stem is open (Andy 04:13 Dec 29; "no command
+// space" 04:14). The song keeps playing. ----
+function playLineBeat() { if (S.playing && S.playBeat != null) return S.playBeat; const h = handBeat(); return h != null ? h : S.cursor != null ? S.cursor : selBeat(); }
+async function pianoAtLine() {
+  if (!S.chordSnd) return toast('Chord sound is off', 1500, 'The piano button by the metronome turns it on.');
+  const rel = S.song, b = playLineBeat();  // the spot at the press, even if the chords still have to load
+  if (!SB.ton || SB.ton.rel !== rel) { try { await stemBarLoad('ton', rel); } catch (x) { return toast("The chords didn't load.", 1500); } if (S.song !== rel) return; }
+  const c = (stemBarData('ton') || []).find((x) => x.b0 - 1e-3 <= b && b < x.b1 - 1e-3); if (!c || !c.chord) return toast('No chord here.', 1000);
+  return pianoChord(c.chord); }
+addEventListener('keydown', (e) => { if (e.code !== 'Space' || !e.altKey || e.metaKey || e.ctrlKey || e.shiftKey || !S.info || S.infoRel !== S.song || !S.warp || e.target.matches('input:not([type=range]),select,textarea') || $('#overlay').style.display === 'flex') return;
+  e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) pianoAtLine(); }, true);
