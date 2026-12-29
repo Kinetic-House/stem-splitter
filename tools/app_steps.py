@@ -326,6 +326,8 @@ def _ledger_put(folder, key, sha):
     with LEDGER_LOCK:
         f, led = _asd_ledger(folder)
         led[key] = sha
+        if _WRITTEN["of"] == str(STATE):
+            _WRITTEN["shas"].add(sha)
         tmp = f.with_name(f.name + f".{threading.get_ident()}.tmp")
         tmp.write_text(json.dumps(led, indent=1))
         os.replace(tmp, f)
@@ -334,6 +336,26 @@ def _ledger_put(folder, key, sha):
 def _sha(path):
     import hashlib
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+
+_WRITTEN = {"of": None, "shas": set()}
+
+
+def app_wrote(sha) -> bool:
+    """Is this .asd one the app wrote, for whatever folder the song was in then? The ledgers are kept per folder, so a
+    song filed into a new folder left its ledger behind (Dec 23), and the app took its own stem warps for Andy's and
+    never updated them again (Speed of Life, Pet Sounds, Dec 29). A hash is the file's content, so any ledger will do.
+    The old folders' ledgers never change, so they are read once; new entries are added as they are written."""
+    with LEDGER_LOCK:
+        if _WRITTEN["of"] != str(STATE):
+            got = set()
+            for f in STATE.glob("*/asd-ledger.json"):
+                try:
+                    got.update(v for v in json.loads(f.read_text()).values() if isinstance(v, str))
+                except (OSError, ValueError, AttributeError):
+                    continue
+            _WRITTEN.update(of=str(STATE), shas=got)
+        return sha in _WRITTEN["shas"]
 
 
 def phase_to_mark(beats, t_mark):
@@ -869,7 +891,7 @@ def warp_stems(folder, only=None, bases=None, files=None, clip_for=None, start_d
             print(f"skip {stem.name}: {'unknown type' if typ not in sdb else 'no full-song warp'}")
             continue
         sasd = stem.with_name(stem.name + ".asd")
-        if sasd.exists() and fp.live_saved(sasd) and ledger.get("Stems/" + stem.name) != _sha(sasd):
+        if sasd.exists() and fp.live_saved(sasd) and ledger.get("Stems/" + stem.name) != (h := _sha(sasd)) and not app_wrote(h):
             print(f"keep hand-saved warp: {stem.name}")
             continue
         g = fp.tool("read", fasd)
