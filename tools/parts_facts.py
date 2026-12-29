@@ -57,7 +57,8 @@ def about(song: Path, rel: str, m: dict) -> dict:
     wm = WarpMap.of(song)
     g = E._cached_beats(song)
     return {"rel": rel, "parts": m.get("parts"), "drop": m.get("drop"), "markers": [[float(b), float(t)] for b, t in (E.read_asd(song) or {}).get("markers") or []],
-            "scan": SF.parts_for(song, rel),  # what Scan would say on his grid today "bar": E.bar_len(song), "segments": SF.load(rel),
+            "scan": SF.parts_for(song, rel),  # what Scan would say on his grid today
+            "bar": E.bar_len(song), "segments": SF.load(rel),
             "part_times": [round(float(wm.time(float(p["b"]))), 3) for p in m["parts"]] if wm else None,
             "bar1": round(float(wm.time(0)), 3) if wm else None,
             "beats": [round(float(t), 3) for t in g[0]] if g is not None else None,

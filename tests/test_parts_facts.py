@@ -34,3 +34,6 @@ def test_only_his_songs_and_only_its_own_folder(tmp_path, monkeypatch):
     assert len(v) in (16, 17) and v[2] < -60 < -20 < v[12]  # silent, then singing
     assert int(np.argmax(d["vox_chroma"][:, 12])) == 9  # A
     assert {p: p.read_bytes() for p in was} == was
+    F.main(["--out", str(out), "--about"])
+    (a,) = json.loads((out / "about.json").read_text())
+    assert a["rel"] == rel and {"bar", "segments", "scan", "markers", "part_times"} <= set(a)
