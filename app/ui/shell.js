@@ -519,8 +519,8 @@ function doneHtml() { const go = exportRels().length;
 function bubbleHtml(h) {  // the strip's parts, laid out as the box: question, choices, fix line (hover), Next + Skip song
   if (h === DONE_H) return doneHtml();
   const d = document.createElement('div'); d.innerHTML = h;
-  const q = d.querySelector('.rlhq'), ch = d.querySelector('.rlch'), fix = d.querySelector('.rlfix'), go = d.querySelector('.rlgo');
-  return `<div class="bq">${q ? q.innerHTML : ''}${fix ? `<div class="bfix">${fix.innerHTML}</div>` : ''}</div>${ch ? `<div class="bch">${ch.innerHTML}</div>` : ''}<div class="bf">${go ? go.innerHTML : ''}</div>`;
+  const q = d.querySelector('.rlhq'), ch = d.querySelector('.rlch'), fix = d.querySelector('.rlfix'), go = d.querySelector('.rlgo'), rule = d.querySelector('.rlrule');
+  return `<div class="bq">${q ? q.innerHTML : ''}${fix ? `<div class="bfix">${fix.innerHTML}</div>` : ''}</div>${ch ? `<div class="bch">${ch.innerHTML}</div>` : ''}${rule ? `<div class="brule">${rule.innerHTML}</div>` : ''}<div class="bf">${go ? go.innerHTML : ''}</div>`;
 }
 function bubbleBeat() { if (typeof rlQ !== 'function') return null; const q = rlQ(); if (!q) return null;
   if (q.k === 'play' || q.k === 'drums' || q.k === 'done' || q.k === 'wait' || q.kind === 'none') return null;  // the play line shows where these are
@@ -614,6 +614,7 @@ function songScoreHtml() { const rel = S.song; if (!rel) return '<div class="scs
   const r = RES.of();
   const nm = songTitle(rel.split('/').pop()).replace(/\s*\((ful|drm|ton|vox)\)$/, '').replace(/ - /, ' – ');  // same name as the song bar (UI audit Dec 17)
   let h = `<div class="scsong"><div class="schd">This song</div><div class="scname" title="${esc(rel)}">${esc(nm)}</div>`;
+  if (typeof tPartsAgain === 'function' && tPartsAgain()) return h + '<div class="scrow cur"><span class="scn">1</span><span class="scl">Your parts</span><span class="scv"><span class="td">now</span></span></div></div>';  // only his parts are asked
   if (!r) return h + '<div class="trsub">Loading…</div></div>';
   if (typeof tWarpOnly === 'function' && tWarpOnly() && typeof RL !== 'undefined' && RL.rel === rel) return h + warpRowsHtml(rel) + '</div>';
   const order = typeof TORDER !== 'undefined' ? TORDER : [0, 7, 2, 1, 4, 5];
