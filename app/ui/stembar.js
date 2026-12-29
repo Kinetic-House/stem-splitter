@@ -82,7 +82,7 @@ function sbDown(e) { const k = stemBarKind(); if (!k || e.button !== 0 || !S.war
   if (ed) return barEdgeDrag(e, bar, ed.b);
   barBodyDrag(e, bar, { click: (m, b) => { const lc = S.sbLastClick, now = Date.now(); S.sbLastClick = { t: now, x: m.clientX };  // count the double-click here
     if (lc && now - lc.t < 400 && Math.abs(m.clientX - lc.x) < 6) { S.sbLastClick = null; return sbDbl(m); }
-    sbPick(k, b); } }); }  // a click picks it (and parks the play line on its start, like a part)
+    sbPick(k, b); if (k === 'ton') { const c = barStem(k).list().find((q) => Math.abs(q.b - b) < BAR_SAME); if (c && c.n) pianoChord(c.n); } } }); }  // a click picks it (and parks the play line on its start, like a part); a chord also sounds once (piano.js)
 function sbDbl(e) { const k = stemBarKind(); if (!k || !S.warp) return false; e.preventDefault(); if (barLocked()) return true;
   const host = $('#partsband'), raw = xToBeat(e.clientX, host); barAdd(barStem(k), barBeat(raw), e.clientX, host.getBoundingClientRect().bottom); return true; }
 function sbRename(k, b, n, l) { barRename(barStem(k), b, n, l); }
