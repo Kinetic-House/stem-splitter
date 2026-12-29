@@ -71,7 +71,7 @@ function barStem(k) { return {
   ...(k === 'drm' ? { suggest: (b) => sbRanked('drm', b),  // the ⌘R box: all 19, same order
     // "Funk B" typed in the box sets the letter too (coordinator, Dec 17: no "Different beat" row); A-H as Scan uses
     letterOf: (q) => { const m = /^(.*\S)\s+([a-h])$/i.exec(q); return m ? [m[1], m[2].toUpperCase()] : null; } } : {}),
-  ...(k === 'ton' ? { suggest: (b) => tonSuggest(b), typed: (q) => tonChord(q) } : {}),  // Andy 23:25 Dec 17: chord fixing
+  ...(k === 'ton' ? { suggest: (b) => tonSuggest(b), typed: (q) => tonChord(q), hear: (a, b) => tonHear(a, b), play: (n) => pianoChord(n) } : {}),  // Andy 23:25 Dec 17: chord fixing
   keyOf: (i) => (i < 9 ? String(i + 1) : ''),
   color: () => SBCOL[k],
   label: (list, i) => (!list[i] || !list[i].n ? 'the blank space' : k === 'drm' ? `${list[i].n} ${list[i].l || 'A'}` : list[i].n),
@@ -138,7 +138,11 @@ function barNameRow(bar, b, x, y) { let el = $('#namerow'); if (!el) { el = docu
   const key = (i) => (bar.keyOf ? bar.keyOf(i) : '');
   el.innerHTML = ns.map((n, i) => `<button data-i="${i}" class="${n === cur ? 'on' : ''}" style="border-left:4px solid ${bar.color(n)}">${key(i) ? `<span class="nk">${key(i)}</span>` : ''}${esc(n)}</button>`).join('') + (bar.k === 'ton' ? '<button data-i="t">Type…</button>' : '');
   el.style.display = 'flex'; el.style.left = Math.max(8, Math.min(x - 20, innerWidth - el.offsetWidth - 8)) + 'px'; el.style.top = (y + 4) + 'px';
-  const close = () => { el.style.display = 'none'; document.removeEventListener('keydown', onKey, true); document.removeEventListener('pointerdown', out, true); };
+  // the chord under the mouse, or lit with the arrows, sounds once (Andy 04:56 UTC Dec 29); only a mouse that moves counts,
+  // so the box opening under it stays silent
+  let last = null, sayT = 0; const say = (n) => { if (!bar.play) return; clearTimeout(sayT); sayT = setTimeout(() => bar.play(n), 60); };
+  el.onpointermove = (m) => { if (!m.movementX && !m.movementY) return; const bt = m.target.closest('button[data-i]'), n = bt ? shown[+bt.dataset.i] : null; if (n && n !== last) say(n); last = n; };
+  const close = () => { clearTimeout(sayT); BOX.tok++; el.style.display = 'none'; document.removeEventListener('keydown', onKey, true); document.removeEventListener('pointerdown', out, true); };
   const pick = (n) => { close(); if (barRename(bar, b, n)) toast(`${n} starts at ${fmtBeat(b)}`, 1200); };
   const typeChord = async () => { close(); const v = await typeBox('Type the chord', cur || '', 'Use it', 'e.g. Am7, F#, Bbmaj7'); if (v) barRename(bar, b, v); };
   const show = () => el.querySelectorAll('button[data-i]').forEach((bt, i) => bt.classList.toggle('hi', i === hi));
@@ -222,38 +226,50 @@ function barSelTo(bar, a, b, n, l) { if (bar.k === 'ful') return selToPart(a, b,
 function barFillAt(at, sel) { if (barLocked()) return; const a = sel ? Math.round(sel[0] * 2) / 2 : Math.round(at), nx = barStem('drm').list().find((c) => c.b > a + 0.25);
   const z = sel ? Math.round(sel[1] * 2) / 2 : Math.min(a + barLen(), nx ? nx.b : Infinity); if (!(z > a)) return toast('No room for a fill here.', 1500);
   barUndoMark(); const id = setFill('new', a, z); S.sel = 'rg'; S.selRegion = id; draw(); updateHdr(); toast(`Fill at ${fmtBeat(a)}`, 1200); }
+const BOX = { tok: 0 };
 function barTypeBox(bar, at, e, sel) { if (barLocked()) return; let el = $('#renbox'); if (!el) { el = document.createElement('div'); el.id = 'renbox'; document.body.appendChild(el); }
   const list = bar.list(), i = list.reduce((acc, c, j) => (c.b <= at + 1e-6 ? j : acc), -1), c0 = i >= 0 ? list[i] : null;
   // right-click past the last block (or before the first) starts a new one at the nearest line; on a block it sets that block
   const nb = bar.menuSnap ? bar.menuSnap(at) : snapGrid(at), onEnd = !sel && (!c0 || (!c0.n && i === list.length - 1)), b = sel ? sel[0] : onEnd ? nb : c0.b;
   if (!onEnd && !sel) bar.pick(b);
-  const cur = onEnd || (sel && barAt(list, sel[0]) < 0) ? '' : (list[barAt(list, b)] || c0 || {}).n || '', all = bar.names(b), sug = barSuggest(bar, b).concat(bar.k === 'drm' ? ['Fill'] : []), free = bar.k === 'ton', swOn = new Set(all.map((n) => bar.color(n))).size > 1;
+  const cur = onEnd || (sel && barAt(list, sel[0]) < 0) ? '' : (list[barAt(list, b)] || c0 || {}).n || '', all = bar.names(b), free = bar.k === 'ton', swOn = new Set(all.map((n) => bar.color(n))).size > 1;
+  let sug = barSuggest(bar, b).concat(bar.k === 'drm' ? ['Fill'] : []);
   const tags = new Map((bar.nameGroups ? bar.nameGroups(b).flat() : []).filter((x) => x.tag).map((x) => [x.n, x.tag]));
-  let hi = Math.max(0, sug.indexOf(cur)), shown = sug, L = null;  // L: a letter typed after the name ("Funk B")
+  let hearing = !!(sel && bar.hear), heard = [], hi = hearing ? -1 : Math.max(0, sug.indexOf(cur)), shown = sug, L = null;  // L: a letter typed after the name ("Funk B")
   el.innerHTML = `<input type="text" spellcheck="false" autocomplete="off" aria-label="Type a ${bar.word}" placeholder="Type a ${bar.word}…"><div class="rl" role="listbox"></div>`;
   const inp = el.querySelector('input'), rl = el.querySelector('.rl'), pos = e ? { x: e.clientX, y: e.clientY } : sel ? (() => { const r = $('#partsband').getBoundingClientRect(); return { x: r.left + Math.max(0, beatToX(sel[0], r.width)), y: r.top + 22 }; })() : barBlockRect(bar, b);
-  const paint = () => { rl.innerHTML = shown.map((n, j) => { const k = bar.keyOf ? bar.keyOf(all.indexOf(n)) : '';
+  // Tonal with a highlight: Scan listens to just that stretch and its chords go first (Andy 04:54 UTC Dec 29). Until then nothing
+  // is lit, so an early Enter can't take a chord Scan didn't mean.
+  const note = () => (inp.value.trim() || !(sel && bar.hear) || heard.length ? '' : `<div class="mut" role="status">${hearing ? 'Scan is listening…' : 'Scan hears no clear chord here'}</div>`);
+  const paint = () => { rl.innerHTML = note() + shown.map((n, j) => { const k = bar.keyOf ? bar.keyOf(all.indexOf(n)) : '';
     return `<button data-i="${j}" role="option" aria-selected="${n === cur}" class="${j === hi ? 'hi' : ''}${n === cur ? ' on' : ''}"><span class="tk">${n === cur ? ic('check', 12) : ''}</span>${swOn ? barSw(bar.color(n)) : ''}${esc(L ? `${n} ${L}` : n)}${tags.has(n) ? ` <span class="tg">${esc(tags.get(n))}</span>` : ''}${k && all.indexOf(n) >= 0 ? `<span class="ky">${k}</span>` : ''}</button>`; }).join('')
       || `<div class="mut">${free ? 'Not a chord (e.g. Am7, F#, Bbmaj7)' : 'Nothing matches'}</div>`;
     const lit = rl.querySelector('.hi'); if (lit) lit.scrollIntoView({ block: 'nearest' }); };
   const filt = () => { let q = inp.value.trim().toLowerCase(); const sp = bar.letterOf && bar.letterOf(q); L = null;
-    if (sp && sug.some((n) => n.toLowerCase().startsWith(sp[0]))) { q = sp[0]; L = sp[1]; } shown = !q ? sug : sug.filter((n) => n.toLowerCase().startsWith(q)).concat(sug.filter((n) => !n.toLowerCase().startsWith(q) && n.toLowerCase().split(/[\s-]+/).some((w) => w.startsWith(q)))); hi = 0;
+    if (sp && sug.some((n) => n.toLowerCase().startsWith(sp[0]))) { q = sp[0]; L = sp[1]; } shown = !q ? sug : sug.filter((n) => n.toLowerCase().startsWith(q)).concat(sug.filter((n) => !n.toLowerCase().startsWith(q) && n.toLowerCase().split(/[\s-]+/).some((w) => w.startsWith(q)))); hi = q || !(sel && bar.hear) || heard.length ? 0 : -1;
     // Tonal: the chord he typed comes first (lit), so "A" takes A, not the Am7 it starts
     const t = q && bar.typed && bar.typed(inp.value); if (t) { shown = [t, ...shown.filter((n) => n !== t)]; } paint(); };
-  const close = () => { el.style.display = 'none'; document.removeEventListener('pointerdown', out, true); };
+  // the chord under the mouse, or lit with the arrows, sounds once (Andy 04:56 UTC Dec 29); only a mouse that moves counts,
+  // so the box opening under it stays silent
+  let last = null, sayT = 0; const say = (n) => { if (!bar.play) return; clearTimeout(sayT); sayT = setTimeout(() => bar.play(n), 60); };
+  el.onpointermove = (m) => { if (!m.movementX && !m.movementY) return; const bt = m.target.closest('button[data-i]'), n = bt ? shown[+bt.dataset.i] : null; if (n && n !== last) say(n); last = n; };
+  const close = () => { clearTimeout(sayT); BOX.tok++; el.style.display = 'none'; document.removeEventListener('pointerdown', out, true); };
   const take = (n) => { close(); if (!n) return; if (bar.k === 'drm' && n === 'Fill') return barFillAt(at, sel); const l = L || undefined, nm = l ? `${n} ${l}` : n;
     if (sel) { barSelTo(bar, sel[0], sel[1], n, l); return; } if (n === cur && !l) return;
     if (onEnd) { barAdd(bar, b, 0, 0, n, l); toast(`${nm} starts at ${fmtBeat(b)}`, 1000); } else if (barRename(bar, b, n, l)) toast(`${nm} at ${fmtBeat(b)}`, 1000); };
   const out = (p) => { if (!el.contains(p.target)) close(); };
   inp.oninput = filt;
   inp.onkeydown = (k) => { k.stopPropagation();
-    if (k.key === 'Escape') { k.preventDefault(); return close(); }
-    if (k.key === 'ArrowDown' || k.key === 'ArrowUp') { k.preventDefault(); hi = Math.max(0, Math.min(shown.length - 1, hi + (k.key === 'ArrowDown' ? 1 : -1))); paint(); return; }
-    if (k.key === 'Enter') { k.preventDefault(); return take(shown[hi] || null); } };
+    if (k.key === 'Escape') { k.preventDefault(); if (bar.play) pianoStop(); return close(); }
+    if (k.key === 'ArrowDown' || k.key === 'ArrowUp') { k.preventDefault(); hi = Math.max(0, Math.min(shown.length - 1, hi + (k.key === 'ArrowDown' ? 1 : -1))); paint(); if (shown[hi]) say(shown[hi]); return; }
+    if (k.key === 'Enter') { k.preventDefault(); if (hi < 0) return; return take(shown[hi] || null); } };
   el.onclick = (c) => { const bt = c.target.closest('button[data-i]'); if (bt) return take(shown[+bt.dataset.i]); };
   paint(); el.style.display = 'block'; const w = el.offsetWidth, h = el.offsetHeight;
   el.style.left = Math.max(8, Math.min(pos.x, innerWidth - w - 8)) + 'px'; el.style.top = Math.max(8, Math.min(pos.y + 4, innerHeight - h - 8)) + 'px';
-  inp.focus(); setTimeout(() => document.addEventListener('pointerdown', out, true), 0); }
+  inp.focus(); setTimeout(() => document.addEventListener('pointerdown', out, true), 0);
+  const tok = ++BOX.tok; if (hearing) bar.hear(sel[0], sel[1]).catch(() => []).then((g) => { if (tok !== BOX.tok) return;  // closed, or another box since
+    hearing = false; heard = g; const lit = hi >= 0 ? shown[hi] : null; tags.clear(); g.forEach((n) => tags.set(n, 'Scan')); sug = [...new Set([...g, ...sug])];
+    filt(); if (lit && shown.includes(lit)) { hi = shown.indexOf(lit); paint(); } }); }  // what he already lit stays lit
 const barRenameBox = (bar, b) => barTypeBox(bar, b, null);  // ⌘R: the same box, at the picked block
 // ⌘R only while a block is picked or bars are selected (otherwise the browser reloads the page as usual)
 addEventListener('keydown', (e) => { if (!(e.metaKey || e.ctrlKey) || e.shiftKey || e.altKey || (e.key !== 'r' && e.key !== 'R') || !S.info || e.target.matches('input,select,textarea')) return;

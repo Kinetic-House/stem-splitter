@@ -415,6 +415,9 @@ class H(BaseHTTPRequestHandler):
             elif u.path == "/api/song/lane":  # Andy 21:04 Dec 16: the Lane for the drum / vocal stem
                 import lanes
                 self._json(lanes.lane(body["rel"], body.get("stem") or "drm"))
+            elif u.path == "/api/song/chord-guess":  # the stretch he highlighted on Tonal: Scan's best chords for it (Dec 29)
+                import lanes
+                self._json({"chords": lanes.span_chords(body["rel"], float(body["b0"]), float(body["b1"]))})
             elif u.path == "/api/song/lane-section":  # Enter on a section in a Lane step (Andy 21:35)
                 import lanes
                 self._json(lanes.section_done(body["rel"], body["stem"], float(body["b0"]), bool(body.get("draft", True))))

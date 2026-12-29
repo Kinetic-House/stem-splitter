@@ -70,6 +70,8 @@ function tonKeyChords() { const k = tonChord((S.chords && S.chords.rel === S.son
   const minor = k.endsWith('m') && !k.endsWith('dim'), pc = TON_PC[k.replace(/m$/, '')];
   const deg = minor ? [[0, 'm'], [5, 'm'], [7, 'm'], [8, ''], [3, ''], [10, ''], [7, '']] : [[0, ''], [5, ''], [7, ''], [9, 'm'], [2, 'm'], [4, 'm']];
   return deg.map(([d, q]) => TON_ROOTS[(pc + d) % 12] + q); }
+// Scan's best chords for a highlighted stretch: it listens to just that (server: lanes.span_chords); nothing is saved
+async function tonHear(a, b) { const r = await api('/api/song/chord-guess', { rel: S.song, b0: a, b1: b }, true); return (r && r.chords) || []; }
 function tonSuggest(b) { return [...new Set([...sbNames('ton', b), ...tonKeyChords()])]; }
 
 // ---- mouse ----
