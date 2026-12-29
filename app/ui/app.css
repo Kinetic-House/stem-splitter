@@ -741,7 +741,7 @@ body.shell #songbar .nm{flex:0 1 auto;min-width:0;max-width:100%}
 body.shell #songbar #sbmid{margin:0}
 body.shell #songbar.ubar>#tstat{flex:1 1 0;min-width:max-content}
 /* Andy 07:27 Dec 16: in Learn, volume, metronome, Play/Stop and the bar count look normal (not dimmed); key + tempo stay quiet unless asked */
-body.rails #songbar #sbmid > #lvvol,body.rails #songbar #sbmid > #lvmet,body.rails #songbar #sbmid > #trslot,body.rails #songbar #sbmid > #barctr{opacity:1}
+body.rails #songbar #sbmid > #lvvol,body.rails #songbar #sbmid > #lvmet,body.rails #songbar #sbmid > #lvchd,body.rails #songbar #sbmid > #trslot,body.rails #songbar #sbmid > #barctr{opacity:1}
 
 /* Andy 07:51 Dec 16: part name blocks fill their whole width (no dark 1 px gap); the shared part line sits on top */
 #wavewrap>#partsband .pt b{right:0}#partsband .pjoin{z-index:2;pointer-events:none}
@@ -912,7 +912,7 @@ body.shell #songbar .nm{max-width:100%;line-height:20px}
 #songbar #sbmid .lvb>.tb,#songbar #sbmid .tp,#songbar #sbmid .tb.q{height:20px;min-height:20px;min-width:0;padding:0 var(--sp-2);border:0;border-radius:0;box-shadow:none;background:var(--tool-cell);color:var(--grey-200);font:400 var(--fs-body)/20px var(--font);font-variant-numeric:tabular-nums}
 #songbar #sbmid .tp{width:26px;padding:0}
 #songbar #sbmid .lvb>.tb:hover,#songbar #sbmid .tp:hover,#songbar #sbmid .tb.q:hover:not(:disabled){background:var(--tool-cell-hover);color:var(--grey-0)}
-#songbar #sbmid #lvvol>.tb{border-radius:var(--radius) 0 0 var(--radius)}#songbar #sbmid #lvmet{margin-left:-5px}#songbar #sbmid #lvmet>.tb{border-radius:0 var(--radius) var(--radius) 0}
+#songbar #sbmid #lvvol>.tb{border-radius:var(--radius) 0 0 var(--radius)}#songbar #sbmid #lvmet,#songbar #sbmid #lvchd{margin-left:-5px}#songbar #sbmid #lvchd>.tb{border-radius:0 var(--radius) var(--radius) 0}
 #songbar #sbmid #trB{gap:1px}#songbar #sbmid #trB .tp:first-child{border-radius:var(--radius) 0 0 var(--radius)}#songbar #sbmid #trB .tp:last-child{border-radius:0 var(--radius) var(--radius) 0}
 #songbar #sbmid #playbtn.on{color:var(--play-on)}
 #songbar #sbmid .lvb>.tb.on,#songbar #sbmid .lvb>.tb[aria-pressed=true]{color:var(--needs)}
