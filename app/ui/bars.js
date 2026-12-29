@@ -157,6 +157,20 @@ function barNameRow(bar, b, x, y) { let el = $('#namerow'); if (!el) { el = docu
   el.onclick = (c) => { const bt = c.target.closest('button[data-i]'); if (!bt) return; if (bt.dataset.i === 't') return typeChord(); pick(ns[+bt.dataset.i]); };
   setTimeout(() => { document.addEventListener('keydown', onKey, true); document.addEventListener('pointerdown', out, true); }, 0); }
 
+// ---- ⌘E splits, like Live (Andy 06:38 UTC Dec 29) ----
+// A highlight: a cut at its start and at its end; none: one cut at the play line. Every piece keeps its block's name, so
+// ⌘R or a right-click then changes only that piece. Blank spaces and spots where a block already starts aren't cut.
+const barSel = () => (S.selRange && S.selRange[1] - S.selRange[0] > 0.01 ? S.selRange.slice() : null);
+function barSplit(bar) { if (barLocked()) return; const sr = barSel(); if (!sr && S.cursor == null) return toast('Highlight a stretch first, or set the play line.', 2000);
+  const list = bar.list(), at = [...new Set((sr || [S.cursor]).map((b) => bar.snap(b)))], end = list.length ? barEndBeat(list, list.length - 1) : 0, cuts = [];
+  at.forEach((b) => { const prev = list.filter((c) => c.b < b - BAR_SAME).pop(); if (barAt(list, b) < 0 && prev && prev.n && b < end - BAR_SAME) cuts.push({ ...prev, b, by: 'andy' }); });
+  if (!cuts.length) return toast('Nothing to split here.', 2000, `Highlight part of a ${bar.word}, then ⌘E.`);
+  barUndoMark(); if (!bar.put(barTidy(list.concat(cuts)))) return; const b0 = sr ? at[0] : cuts[0].b;
+  barPickAt(bar, barAt(bar.list(), b0) >= 0 ? b0 : cuts[0].b, !sr); if (sr) { S.selRange = sr; draw(); updateHdr(); }
+  toast(`Split at ${cuts.map((c) => fmtBeat(c.b)).join(' and ')}`, 1500, '⌘Z undoes it'); }
+addEventListener('keydown', (e) => { if (!(e.metaKey || e.ctrlKey) || e.shiftKey || e.altKey || (e.key !== 'e' && e.key !== 'E') || !S.info || e.target.matches('input,select,textarea') || $('#overlay').style.display === 'flex') return;
+  const bar = barNow(); if (!bar || !S.warp || $('#track').classList.contains('loading')) return; e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) barSplit(bar); }, true);
+
 // ---- mouse: drag an edge to move a start; the last block's right edge leaves a blank (dragged back to the end, it goes) ----
 function barEdgeDrag(e, bar, b0) { if (barLocked()) return; const host = e.currentTarget, list0 = bar.list(); let j = barAt(list0, b0); const endDrag = j < 0;
   if (endDrag) { list0.push({ b: b0, n: '', by: 'andy' }); list0.sort((a, b) => a.b - b.b); j = barAt(list0, b0); }
@@ -207,7 +221,10 @@ function barMenuItems(bar, at, e) { const list = bar.list(), i = list.reduce((ac
   return items; }
 // Andy 3:20 PM Dec 17: right-click and ⌘R are the SAME box: type to pick what kind of part (groove, chord, voice) it is.
 // 3:21 PM: nothing else in it (no rename/chords/new/move/remove/note rows): Delete removes, double-click adds, drag moves.
-function barMenu(bar, e) { const at = xToBeat(e.clientX, $('#partsband')); barTypeBox(bar, at, e); draw(); updateHdr(); return true; }
+// A highlight that isn't just the block itself (Andy 06:38 UTC Dec 29, bar 80 of a two-bar chord): the box names the highlight, as on the waveform.
+function barMenu(bar, e) { const at = xToBeat(e.clientX, $('#partsband')), sr = barSel(), list = bar.list(), i = list.reduce((acc, c, j) => (c.b <= at + 1e-6 ? j : acc), -1);
+  const same = sr && i >= 0 && Math.abs(list[i].b - sr[0]) < BAR_SAME && Math.abs(barEndBeat(list, i) - sr[1]) < BAR_SAME, on = sr && !same && at >= sr[0] && at <= sr[1];
+  barTypeBox(bar, on ? sr[0] : at, e, on ? sr : undefined); draw(); updateHdr(); return true; }
 // ---- the type box: ⌘R on a picked block or a right-click (Andy 2:40 / 3:20 PM Dec 17) ----
 // A box at the block: type to filter the suggestions (the bar's own order: Scan's guesses first where it has them,
 // then its names), ↑ ↓ move, Enter takes the lit one, Esc cancels. Tonal also takes any chord you type.
@@ -217,7 +234,7 @@ function barBlockRect(bar, b) { const r = $('#partsband').getBoundingClientRect(
   return { x, y: el ? Math.min(el.bottom, r.top + 40) : r.top + 22 }; }
 // a waveform selection becomes one block from its start to its end; the block after keeps the name it had there
 function barSelTo(bar, a, b, n, l) { if (bar.k === 'ful') return selToPart(a, b, n) !== false;
-  const list = bar.list(), atEnd = list.filter((c) => c.b <= b + BAR_SAME).pop(), out = list.filter((c) => c.b < a - BAR_SAME || c.b > b + BAR_SAME);
+  const list = bar.list(), atEnd = list.filter((c) => c.b <= b + BAR_SAME).pop(), out = list.filter((c) => c.b < a - BAR_SAME || c.b > b - BAR_SAME);  // the block that starts where the highlight ends stays (it was dropped until Dec 29: naming The Widow's bar 80 also took 81-82)
   out.push({ ...bar.fresh(list.filter((c) => c.b < a - BAR_SAME).pop()), n, b: a, by: 'andy', ...(l ? { l } : {}) });
   if (!list.some((c) => Math.abs(c.b - b) < BAR_SAME)) out.push(atEnd && atEnd.n ? { ...atEnd, b, by: 'andy' } : { b, n: '', by: 'andy' });
   barUndoMark(); if (!bar.put(barTidy(out))) return false; S.selRange = null; barPickAt(bar, a); draw(); updateHdr(); toast(`${n}: ${fmtBeat(a)} to ${fmtBeat(b)}`, 1200); return true; }
