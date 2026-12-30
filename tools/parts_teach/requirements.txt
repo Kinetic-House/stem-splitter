@@ -1,0 +1,11 @@
+# listen.py's own venv (Python 3.11 or 3.12), away from the app's. teach.py needs torch, x-transformers and safetensors.
+torch==2.8.0
+torchaudio==2.8.0
+transformers==4.51.1
+x-transformers==2.4.14
+muq==0.1.0
+omegaconf
+einops
+safetensors
+soundfile
+soxr

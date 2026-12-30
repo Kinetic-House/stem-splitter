@@ -17,6 +17,8 @@ Andy's rules, turning its segments into parts on his bars:
 - Verses that touch are one long Verse (parttypes.join_verses, Dec 28).
 - A start that had to move more than a beat to reach a 1 is "unsure" (drawn orange; Check stops on every line anyway).
 
+Songs the taught AI has heard (partsai.py, Dec 30) get its parts instead; the rest keep these.
+
 to_parts() is pure (no audio, no files); parts_for() reads a song's file and its warp.
 """
 from __future__ import annotations
@@ -26,6 +28,7 @@ import json
 import math
 
 import nosing
+import partsai
 import pickup
 import parttypes as PT
 from pathlib import Path
@@ -141,8 +144,9 @@ def parts_for(song: Path, rel: str | None = None, segs=None, markers=None, on_sc
     from warpmap import WarpMap
     rel = rel or E.path_to_rel(song)
     unsung = nosing.load(rel) is not None if segs is None else False  # a song nobody sings on goes by its energy and chords
+    taught = partsai.load(rel) if segs is None and not unsung else None  # taught Andy's sections (Dec 30)
     segs = load(rel) if segs is None else segs
-    if segs is None and not unsung:
+    if segs is None and not unsung and taught is None:
         return None
     wm = None if on_screen and markers else WarpMap.of(song)
     if wm is None and markers and len(markers) >= 2:
@@ -157,4 +161,6 @@ def parts_for(song: Path, rel: str | None = None, segs=None, markers=None, on_sc
         lead_of = None
     if unsung:
         return nosing.parts_for(rel, wm, E.bar_len(song), lead_of)
+    if taught is not None:
+        return partsai.guess(*taught, wm, lead_of)
     return to_parts(segs, wm.beat, E.bar_len(song), lead_of)

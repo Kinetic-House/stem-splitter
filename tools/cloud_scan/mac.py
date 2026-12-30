@@ -132,6 +132,9 @@ def apply(args):
             if r.get("songformer"):  # the one-trip catch-up (modal_app.py::listen) also finds the parts
                 import songformer as SF
                 SF.save(s["rel"], r["songformer"], model="SongFormer (Modal)")
+            if r.get("partsai"):  # and the copy taught Andy's sections
+                import partsai
+                partsai.save(s["rel"], r["partsai"])
             kept += 1
         except (OSError, ValueError) as e:
             print(f"skip {Path(s['ful']).name}: {e}")
