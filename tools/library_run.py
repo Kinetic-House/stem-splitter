@@ -157,7 +157,7 @@ def hear(rel: str) -> dict:
     heard = E.sure_listen(song, b, {k: {"t": v} for k, v in firsts.items()})
     lap("second listen")
     sh = H.song_hits(song, b, d)
-    one, sv = E.sure_of(b, E.scan_bar1(song, b, d, firsts, sh.get("clear", sh["ful"])), heard)
+    one, sv = E.sure_of(b, E.scan_bar1(song, b, d, firsts, sh.get("clear", sh["ful"])), heard, d)
     out = {"sure": sv, "bar1": None if one is None else round(float(one), 4), "errors": [heard[k] for k in ("second_error", "drums_error") if heard.get(k)]}
     if heard.get("second_error"):  # not an answer about the song: leave it for the next run
         raise RuntimeError(heard["second_error"])

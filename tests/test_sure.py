@@ -104,6 +104,27 @@ def test_engine_is_unsure_when_the_second_listen_disagrees_or_is_missing():
     assert E.sure_of(BEATS, None, {})[1]["sure"] is False
 
 
+def test_an_unsure_song_starts_on_the_first_drum_hit():
+    """Light, Off the table, Maybe (Dec 30): Andy's Bar 1 is the first drum hit; Scan took a later bar."""
+    import engine as E
+    unsure = {"second": {"cut": 12.0, "beats": BEATS[24:], "downs": BEATS[26::4]}, "level": [1.0] * len(BEATS)}
+    hit = {**unsure, "first_hit": float(BEATS[0]) + 0.02}
+    t, v = E.sure_of(BEATS, BEATS[8], hit, BEATS[::4])
+    assert t == BEATS[0] and v["first_hit"] and v["sure"] is False
+    assert E.sure_of(BEATS, BEATS[8], hit, BEATS[1::4])[0] == BEATS[8]  # not a 1 by the listener's bar lines
+    assert E.sure_of(BEATS, BEATS[8], {**hit, "first_hit": float(BEATS[0]) + 0.2}, BEATS[::4])[0] == BEATS[8]  # between beats
+    late = [1.0] + [0.0] * 15 + [1.0] * (len(BEATS) - 16)  # one early hit, the drums come in 4 bars later
+    assert E.sure_of(BEATS, BEATS[16], {**hit, "level": late}, BEATS[::4])[0] == BEATS[16]
+    assert E.sure_of(BEATS, BEATS[8], unsure, BEATS[::4])[0] == BEATS[8]  # no drums heard
+
+
+def test_a_sure_song_keeps_its_bar_1():
+    import engine as E
+    heard = {"second": {"cut": 12.0, "beats": BEATS[24:], "downs": BEATS[24::4]}, "level": [1.0] * len(BEATS), "first_hit": float(BEATS[0])}
+    t, v = E.sure_of(BEATS, BEATS[8], heard, BEATS[::4])
+    assert t == BEATS[8] and v["sure"] is True and "first_hit" not in v
+
+
 def test_second_listen_hears_the_song_from_40_percent_in(tmp_path):
     import soundfile as sf
     sr = 8000

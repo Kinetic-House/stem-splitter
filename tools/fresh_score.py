@@ -41,7 +41,7 @@ def hear(E, song: Path) -> dict:
     t = E.scan_bar1(song, b, d)
     sv = None
     if t is not None:
-        t, sv = E.sure_of(b, t, heard)
+        t, sv = E.sure_of(b, t, heard, d)
     return {"beats": [round(float(x), 4) for x in b], "downs": [round(float(x), 4) for x in d], "note": str(note)[:200],
             "time": time_sig, "bar1": None if t is None else round(float(t), 4), "sure": sv,
             "second_error": heard.get("second_error"), "drums_error": heard.get("drums_error")}
