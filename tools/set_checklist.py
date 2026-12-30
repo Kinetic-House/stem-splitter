@@ -158,7 +158,7 @@ def main():
         if any(r["name"].startswith(a.name) for r in testruns._read()["runs"]):
             sys.exit(f"a round named {a.name} is there already")
         body = {"rels": [r for r, _, _ in rows], "name": a.name, "asks": "parts", "look": {r: t for r, t, _ in rows}, "seen": [r for r, _, d in rows if d]}
-        q = urllib.request.Request(a.url + "/api/tests/review", json.dumps(body).encode(), {"Content-Type": "application/json"})
+        q = urllib.request.Request(a.url + "/api/tests/review", json.dumps(body).encode(), {"Content-Type": "application/json", "X-Stem-App": "1"})
         print(urllib.request.urlopen(q, timeout=120).read().decode()[:80])
 
 
