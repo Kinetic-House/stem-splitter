@@ -22,6 +22,10 @@ const URL = process.argv[2] || 'http://localhost:8770/', SHOTS = process.argv[3]
   if (SHOTS) await p.screenshot({ path: SHOTS + '/partsagain.png' });
   await enter(1); const pr = await look(); ok('A5 a long Pre is fine: the whole build-up', /^Pre/.test(pr.q) && !pr.off && /any length/.test(pr.rule) && Math.abs(pr.next - a.next) < 1, pr);
   await enter(1); const sh = await look(); ok('A5b a part under 4 bars says so, the short opening does not', /only 2 bars/.test(sh.off) && !a.off && Math.abs(sh.next - a.next) < 1, sh);
+  const off = await p.evaluate(() => { const at = (...l) => { let b = 0; return l.map(([name, n]) => { const x = { b, name }; b += n * barLen(); return x; }); };
+    const end = ['Verse', 8]; return { pre2: partRuleOff(at(['Verse', 8], ['Pre', 2], end), 1), ins2: partRuleOff(at(['Chorus', 8], ['Instrumental', 2], end), 1), pre1: partRuleOff(at(['Verse', 8], ['Pre', 1], end), 1),
+      post2: partRuleOff(at(['Chorus', 8], ['Post', 2], end), 1), late: partRuleOff(at(['Chorus', 8], ['Instrumental', 8], ['Post', 4], end), 2), none: partRuleOff(at(['Verse', 8], ['Post', 4], end), 1) }; });
+  ok('A5c a Pre or Instrumental may be 2 bars, a Post needs 4 and a Chorus somewhere before it', !off.pre2 && !off.ins2 && /1 bar/.test(off.pre1) && /2 bars/.test(off.post2) && !off.late && /no Chorus/.test(off.none), off);
   await enter(2); await opened(rels[1]); await p.waitForTimeout(800); const c = await look();
   ok('A6 no change: nothing written on the song, the set song comes next with the same stops', c.song === rels[1] && c.set && c.qs.length === 6 && !writes().length, { c, w: writes() });
   await enter(1); await p.keyboard.press('7'); await p.waitForTimeout(400); const r7 = await look();

@@ -22,16 +22,16 @@ TYPES = (
 )
 # Andy's rule for each part, one short line, shown under Check's Parts question (07:25 UTC Dec 29: "remind me what the rules
 # are for each section"). From his cards Dec 17-28, his words on drops (07:28) and the grill "lets solidify this" (07:33-08:18
-# Dec 29). Solos = Instrumental comes from his own marks (Sunshine of Your Love).
+# Dec 29). Pre, Post, Instrumental, Outro: his nine answers and song fixes 23:26-00:04 UTC Dec 29-30. Solos = Instrumental comes from his own marks (Sunshine of Your Love).
 RULES = {
     "Intro": "An opening that starts smaller than the full band. It ends when the band comes in or real singing starts; talk and ad-libs are fine.",
     "Verse": "Starts at the first sung words, however quiet. Verses that touch are one, unless the band comes in or drops out.",
-    "Pre": "The whole build-up to the Chorus, any length. A sung hook right before a drop is a Pre too.",
+    "Pre": "Leads into the Chorus, any length, from where the singing changes. The same music is a Pre each time. A sung hook before a drop too.",
     "Chorus": "The main hook, sung, or the drop. Two in a row are one, unless the band comes in or drops out.",
-    "Post": "A new hook or chant right after the Chorus. Only the band there = Instrumental, unless nobody sings in the song.",
+    "Post": "New singing after the main hook, 4 bars or more. Only the band there = Instrumental, unless nobody sings in the song.",
     "Bridge": "New music, heard only once. If it comes back it's a Verse, or a Pre when it leads into a Chorus.",
-    "Instrumental": "No lead singing: the band alone, even on the hook, or a solo. Oohs and ad-libs are fine.",
-    "Outro": "Only a new ending. A Chorus repeating to the fade stays Chorus.",
+    "Instrumental": "No lead singing: the band alone, even on the hook, or a solo, 2 bars or more. Talk, oohs and ad-libs are fine.",
+    "Outro": "A new ending, or the band dropping away as the song winds down, even with singing. A Chorus repeating to the fade stays Chorus.",
 }
 for i, t in enumerate(TYPES):
     t["rule"] = RULES[t["name"]]
