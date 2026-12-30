@@ -82,7 +82,7 @@ function testsHtml() {
   const tLeft = cur ? cur.rels.filter((r) => !testDone(r)).length : 0, mine = mineCount(), total = tLeft + (mine || 0);
   const bar = run ? `<div class="tbar" aria-hidden="true"><i style="width:${run.rels.length ? Math.round(100 * run.done.length / run.rels.length) : 0}%"></i></div>` : '';
   if (learn) { const line = S.checkMine ? `Your songs · ${plN(mine || 0, 'song')} left` : run ? (testRoundLine(run) || `${esc(run.name)} · ${run.done.length} of ${run.rels.length} checked`) : '';
-    return `<div class="rpbody tnew tsmall"><div class="tlab" style="margin-top:0">Check</div><div class="tline"><span>${line}</span></div>${S.checkMine ? '' : bar}</div>`; }  // while checking the song's steps take the room
+    return `<div class="rpbody tnew tsmall"><div class="tlab" style="margin-top:0">Check</div><div class="tline"><span>${line}</span></div>${S.song && lookOf(S.song) ? `<div class="tlook">${esc(lookOf(S.song))}</div>` : ''}${S.checkMine ? '' : bar}</div>`; }  // while checking the song's steps take the room
   if (S.stepOpen && STEP_INFO[S.stepOpen]) return stepHtml(S.stepOpen, run);  // Andy 20:00 Dec 18: a bar opens its details in this same panel, back arrow on top
   // Andy Dec 26 ("can we make this more simple?", card): the Lab shows the test, not his whole library. The test's name
   // (its menu: switch, rename, make the next), a big "26 of 26 checked", then only the steps Check has scored; his own
@@ -99,7 +99,7 @@ function testsHtml() {
     : `<button class="tadd" data-tnext>+ Add ${T.size} more songs</button><button class="tadd" data-tnext="intro" title="Songs where Scan hears more than 4 beats of music before its Bar 1">+ Add ${T.size} intro songs</button>`;
   return `<div class="rpbody tnew"><div class="tlab" style="margin-top:0">Lab</div><div class="tsub">${name}</div>
     <div class="tbig"><b>${run.done.length} of ${run.rels.length}</b><span class="of">checked</span></div>
-    <div class="tlab tlabrow"><span>Scan right so far</span></div>${rows || '<div class="tsub">Nothing checked yet</div>'}${then}${add}</div>`;
+    ${run.kind === 'review' && !rows ? '' : `<div class="tlab tlabrow"><span>Scan right so far</span></div>${rows || '<div class="tsub">Nothing checked yet</div>'}`}${then}${add}</div>`;
 }
 const hlNumL = (n) => Number(n || 0).toLocaleString('en-US');
 const plN = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
@@ -185,6 +185,20 @@ function scanMarks(rel) { if (!testsOnly()) return null; const r = testsShownRun
 // Andy 19:46 UTC Dec 27: on the Lab, a Test column names the round each song belongs to ("Loose acoustic songs"); the server's run.rounds
 function testRoundOf(rel) { if (!testsOnly()) return ''; const r = testsShownRun(); const x = r && (r.rounds || []).find((q) => q.rels.includes(rel)); return x ? x.name : ''; }
 function testCellHtml(rel) { const n = testRoundOf(rel); return n ? `<span class="tstname" title="Test: ${esc(n)}">${esc(n)}</span>` : ''; }
+// Andy 01:56 UTC Dec 30 ("can you make these into a checklist in the lab with what to look for in a column?"): a review
+// round made with a text per song (run.look) is a checklist. The Lab's list then shows a tick, the song and what to look
+// for, nothing else. Check ticks a song on its last Enter; a click on the tick puts it on or takes it off.
+const lookRun = () => { const r = testsOnly() ? testsShownRun() : null; return r && r.look && Object.keys(r.look).length ? r : null; };
+const lookOf = (rel) => { const r = lookRun(); return (r && r.look[rel]) || ''; };
+const lookDone = (rel) => { const r = lookRun(); return !!r && r.done.includes(rel); };
+function tickCellHtml(rel) { if (!lookRun()) return ''; const on = lookDone(rel);
+  return `<button class="lktick${on ? ' on' : ''}" data-lktick="${esc(rel)}" role="checkbox" aria-checked="${on}" aria-label="Checked" title="${on ? 'Checked\nClick: take the tick off' : 'Not checked yet\nClick: tick it'}">${on ? ic('check', 12) : ''}</button>`; }
+async function lookToggle(rel) { const run = lookRun(); if (!run) return; const on = !run.done.includes(rel);
+  const put = (v) => { run.done = run.done.filter((r) => r !== rel).concat(v ? [rel] : []); S.testTodoKey = null; listChanged(); renderTray(); shellRender(true); if (typeof hlRender === 'function') hlRender(); };
+  put(on);
+  try { await api('/api/tests/seen', { run: run.id, rel, seen: on }); testsLoad(true); } catch (x) { put(!on); status(`The tick wasn’t saved: ${x.message}`, 5000); } }
+document.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('[data-lktick]'); if (!b) return; e.preventDefault(); e.stopPropagation(); lookToggle(b.dataset.lktick); }, true);
+document.addEventListener('dblclick', (e) => { if (e.target.closest && e.target.closest('[data-lktick]')) e.stopPropagation(); }, true);
 function scanRank(rel) { const m = scanMarks(rel); return m ? -SCAN_KEYS.filter(([k]) => m[k] === 'ok').length : 1; }  // most right on top, unset songs last
 function scanCellHtml(rel) { const m = scanMarks(rel); if (!m) return '';
   const tip = SCAN_KEYS.map(([k, l]) => `${l}: ${m[k] === 'ok' ? 'Scan right' : m[k] === 'fix' ? 'Scan missed' : 'not scored'}`).join(' · ');
