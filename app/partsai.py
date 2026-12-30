@@ -1,7 +1,7 @@
 """Scan's parts from the parts AI taught Andy's sections (Andy 05:29 UTC Dec 30 2026: "ok teach the ai the 69 songs").
 
 SongFormer was taught on the songs he ticked in the Lab list "Set songs: sections" (tools/parts_teach). On ticked songs
-it had never heard it found 77% of his parts on the right bar and 56% with the right name too; SongFormer as it came,
+it had never heard it found 75% of his parts on the right bar and 55% with the right name too; SongFormer as it came,
 65% and 44% (his goal: 70%).
 
 It runs where the songs are split (modal_app.py), and leaves one file per song here: STATE/partsai/<key>.json = {"rel",
