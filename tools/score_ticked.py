@@ -94,6 +94,7 @@ def main():
     ap.add_argument("--round", default="Set songs: sections")
     ap.add_argument("--old", default="Your parts, with singing")
     ap.add_argument("--json", default="")
+    ap.add_argument("--was", nargs="*", default=[], help='"Artist - Song=Old Artist - Old Song": a new name the words can\'t match')
     ap.add_argument("-v", action="store_true")
     a = ap.parse_args()
     import engine as E
@@ -114,6 +115,7 @@ def main():
     old = {r for x in runs if x["name"] == a.old for r in x["rels"]}
     ticked = [r for r in run["rels"] if r in set(run.get("seen") or [])]
     keep, copies = one_copy(ticked)
+    was = {fold(x.split("=", 1)[0]): "x/" + x.split("=", 1)[1] + ".flac" for x in a.was}
     ai = []
     for f in SF.DIR.glob("*.json"):
         try:
@@ -137,7 +139,7 @@ def main():
             continue
         end, segs, how = float(w.beat(dur)), None, "own"
         if nosing.load(rel) is None and SF.load(rel) is None:
-            hit = same_song(rel, dur, ai)
+            hit = same_song(was.get(title(rel), rel), dur, ai)
             if hit:
                 segs, how = hit[2], f"was {song_name(hit[1])}, {hit[0]:.1f} s off"
             else:
