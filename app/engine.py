@@ -1618,6 +1618,7 @@ def refit_from_anchor(song: Path, drop_t: float, anchor):
     """Andy 2026-12-12 05:09: the fix flow is the Drop plus one warp marker dragged onto a later 1 (any bar after the
     Drop; further apart = steadier tempo). The grid is rebuilt from those two: straight between, following the band
     outside them. Works with or without an Intro."""
+    import numpy as np
     import feel
     kb, ta = float(anchor[0]), float(anchor[1])
     kb = round(kb / 4) * 4  # Andy 05:12: it sits on a section change, a whole number of bars from the Drop
@@ -1629,6 +1630,10 @@ def refit_from_anchor(song: Path, drop_t: float, anchor):
     if not out:
         return None
     nb, nd, note = out
+    was, now = float(np.median(np.diff(b))), float(np.median(np.diff(nb)))
+    if not 0.4 < now / was < 2.5:  # Love and Happiness (Set, Dec 30): a mark counted in other bars made 100 BPM into 21.8; half and double stay possible
+        _log(f"{song.name}: not re-tracked from your marker ({60 / now:.1f} BPM, the song is at {60 / was:.1f})")
+        return None
     store_beats(song, nb, nd, note)
     _log(f"{song.name}: {note}")
     return note
