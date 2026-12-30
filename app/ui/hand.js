@@ -389,11 +389,11 @@ function thinSmooth(pts, canGo, avg) {
     const sxx = nb.reduce((a, x) => a + (x[0] - mb) ** 2, 0), sxy = nb.reduce((a, x) => a + (x[0] - mb) * (x[1] - mt), 0);
     const c = m.slice(); c[1] = Math.round((mt + (sxx ? sxy / sxx : 0) * (m[0] - mb)) * 1000) / 1000; return c; });
 }
-function thinMarks(list, cand, tolMs, avg) {
+function thinMarks(list, cand, tolMs, avg, soft) {  // soft: beats with no hit under them (a Set)
   const tol = (tolMs == null ? THIN_MS : tolMs) / 1000;
   // Andy 20:38 Dec 26 ("tighten the first downbeat of every 16 beats … Shook Me bar 9 should be as tight as possible"): the 1 of
   // bars 5, 9, 13 … (every 16 beats from Bar 1) keeps a marker right on its own hit, never averaged; the rest follows the band
-  const canGo = (m) => cand(m) && Math.abs(m[0] - Math.round(m[0])) < 1e-6 && m[0] !== 0 && !handEdgeAt(m) && !(m[0] > 0 && Math.round(m[0]) % PHRASE_BEATS === 0);
+  const canGo = (m) => cand(m) && Math.abs(m[0] - Math.round(m[0])) < 1e-6 && m[0] !== 0 && !handEdgeAt(m) && !(m[0] > 0 && Math.round(m[0]) % PHRASE_BEATS === 0 && !(soft && soft.has(m[0])));  // Dec 30: in a stop (Ballroom Blitz 1:29) there is no hit to be tight on, and the pin jerked the tempo 14 BPM
   const pts = thinSmooth(list.slice().sort((p, q) => p[0] - q[0]), canGo, avg == null ? THIN_AVG : avg);  // candidates come back as copies at the band's average time
   // the average can carry a beat past a marker that stays (his, close by): that beat is dropped, never his
   for (let i = 0, last = null; i < pts.length; i++) if (!canGo(pts[i])) last = pts[i]; else { const next = pts.slice(i + 1).find((x) => !canGo(x));
@@ -445,7 +445,7 @@ function quantize(kind, range, quiet, thin, dry) { if (!dry) { handWake(); handW
   if (handOn() && !S.hand.bpm) return toast('Tap the tempo first (T)', 3000, 'Quantize pulls hits onto your grid, so it needs your tempo.');
   if (!dry) S.quantLast = kind; const g = quantStep(kind), win = 0.25 * 60 / handGridBpm(), hits = quantHits();
   if (!hits.length) return dry ? 0 : toast('No hits heard in this song yet.');
-  const mine = handMine(S.warp), keep = mine.map((m) => m[0]), add = [];
+  const mine = handMine(S.warp), keep = mine.map((m) => m[0]), add = [], soft = new Set(), played = hitList().slice().sort((a, b) => a - b);  // soft: beats nobody plays on; quantHits() fills quiet spots with Scan's own beats, which aren't hits
   // Andy 05:17 Dec 21 "make drum fills not get warped and land on the original song's down beat": no markers inside a fill
   // (Scan's guesses and his), so it plays as the drummer played it; the 1 after it is pinned to the grid like any beat
   const fs = typeof fillsNow === 'function' ? fillsNow() : [], gone = fs.filter((f) => f.removed && f.t), over = (a, z) => gone.some((f) => a < +f.t[1] && z > +f.t[0]);
@@ -479,7 +479,7 @@ function quantize(kind, range, quiet, thin, dry) { if (!dry) { handWake(); handW
       const t = GB[gA[1] + Math.round(B - gA[0])]; if (t != null && (!add.length || t > add[add.length - 1][1])) add.push([B, hR3(t)]); continue; }
     if (cnt && !own && cnt.held(B)) { const t = cnt.at.get(B); if (t == null || B === 0 || keep.some((x) => Math.abs(x - B) < Math.min(g, 1) / 2 - 1e-6)) continue;
       if (fl.some(([a, z]) => t > a + 0.03 && t < z - 0.03)) continue;  // inside a drum fill: it plays as recorded
-      const h = nearIn(hits, t, COUNT_SNAP); prev = [B, h == null ? t : h]; prevHis = false; grid = gAt(prev[1]); spb = grid; add.push([B, hR3(prev[1])]); continue; }
+      const h = nearIn(hits, t, COUNT_SNAP); if (nearIn(played, t, COUNT_SNAP) == null) soft.add(B); prev = [B, h == null ? t : h]; prevHis = false; grid = gAt(prev[1]); spb = grid; add.push([B, hR3(prev[1])]); continue; }
     { const G = gAt(prev[1]); if (Math.abs(G - grid) > 1e-9) { grid = G; spb = G; } }  // a stretch Scan hears at its own speed starts or ends
     if (own) { prev = [own[0], own[1]]; prevHis = !handThin(own); grid = gAt(own[1]); spb = grid; continue; }  // each marker already there starts the guess afresh at his tempo
     if (B === 0 || keep.some((x) => Math.abs(x - B) < Math.min(g, 1) / 2 - 1e-6)) continue;  // his markers stay
@@ -501,7 +501,7 @@ function quantize(kind, range, quiet, thin, dry) { if (!dry) { handWake(); handW
   // in order on both sides (beats and seconds), so no stretch runs backwards; a new marker crossing one of his loses
   const all = mine.map((m) => [m[0], m[1], 1]).concat(add.map((m) => [m[0], m[1], 0])).sort((p, q) => p[0] - q[0]), out = [];
   for (const m of all) { const late = () => out.length && m[1] <= out[out.length - 1][1] + 0.01; while (m[2] && late() && !out[out.length - 1][2]) out.pop(); if (!late()) out.push(m); }
-  const dense = out.filter((m) => !m[2]).length, outT = thin ? thinMarks(out, (m) => !m[2], null, dry ? dry.avg : warpAvg()) : out;
+  const dense = out.filter((m) => !m[2]).length, outT = thin ? thinMarks(out, (m) => !m[2], null, dry ? dry.avg : warpAvg(), soft) : out;
   if (thin) { out.length = 0; out.push(...outT); }
   const n = out.filter((m) => !m[2]).length; if (dry) return n;
   if (!n) return quiet ? 0 : toast(`${HQUANT[kind]}: nothing to add`, 3000, 'No hit sits within a 16th of a beat there, or your markers already cover it.');

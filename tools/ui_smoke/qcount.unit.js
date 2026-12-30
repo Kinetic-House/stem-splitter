@@ -24,6 +24,8 @@ const make = (o = {}) => { const n = o.n || 240, at = (k) => 2 + 0.6 * k + (o.dr
   const hits = beats.map((t) => +(t + (o.wob || 0) * (rnd() - 0.5)).toFixed(4)); return { beats, hits: { ful: hits, drm: hits }, bar1: 2, dur: at(n - 1) + 3, bpm: 100 }; };
 const timeAt = (w, b) => { let i = w.findIndex((m) => m[0] >= b); i = i < 1 ? (i < 0 ? w.length - 1 : 1) : i; const [p, z] = [w[i - 1], w[i]]; return p[1] + (b - p[0]) * (z[1] - p[1]) / (z[0] - p[0]); };
 const has = (w, his) => his.every((h) => w.some((m) => m[0] === h[0] && m[1] === h[1]));
+{ const s = make(); s.beats[160] -= 0.05; s.hits.ful = s.hits.ful.filter((t, k) => k < 155 || k > 163); s.hits.drm = s.hits.ful; const w = q(s), b = w.map((m) => m[0]);
+  ok('C0 a stop: no marker where nobody plays, the 1s around it keep theirs', !b.includes(160) && b.includes(144) && b.includes(176) && [...Array(20)].every((_, i) => Math.abs(timeAt(w, 150 + i) - (2 + 0.6 * (150 + i))) < 0.012), w); }
 // a breakdown where only the hits a bit under a beat apart are left: the old walk is led off the count
 const lure = make(); { const from = lure.beats[80], keep = lure.hits.ful.filter((t) => t < from || t > from + 24), add = []; for (let t = from; t < from + 24; t += 0.51) add.push(+t.toFixed(4)); lure.hits.ful = keep.concat(add).sort((x, y) => x - y); lure.hits.drm = lure.hits.ful; }
 ok('C1 off-count hits: the old Q loses the count', Math.abs(timeAt(old(lure), 200) - lure.beats[200]) > 0.3, timeAt(old(lure), 200) - lure.beats[200]);
