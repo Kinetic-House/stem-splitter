@@ -1446,16 +1446,19 @@ def sure_listen(s: Path, b, firsts: dict | None = None) -> dict:
     try:
         fd = drum_stem(s)
         if fd and Path(fd).exists() and ((firsts or {}).get("drm") or {}).get("t") is not None:
-            k, c = SU.drum_levels_of(fd, b)
-            out["kick"], out["crack"] = [round(float(x), 3) for x in k], [round(float(x), 3) for x in c]
+            k, c, lv = SU.drum_levels_of(fd, b)
+            out["kick"], out["crack"], out["level"] = ([round(float(x), 3) for x in v] for v in (k, c, lv))
+            out["first_hit"] = next(iter(stem_hits(s, "drm") or []), None)
     except Exception as e:  # noqa: BLE001
         out["drums_error"] = f"{type(e).__name__}: {e}"[:200]
     return out
 
 
-def sure_of(b, bar1, heard: dict | None) -> tuple[float | None, dict]:
+def sure_of(b, bar1, heard: dict | None, downs=None) -> tuple[float | None, dict]:
     """Scan's Bar 1 after the snare-beat fix, and whether Scan is sure of the song: (bar1, {"sure", "agree", "why",
-    "moved"}). Arithmetic only (sure.py), so the parent does it from what the worker heard."""
+    "moved"}). On a song it isn't sure of, Bar 1 goes to the first drum hit when the drums play from there and it is a 1
+    by the listener's bar lines (downs); the song stays marked unsure. Arithmetic only (sure.py), so the parent does it
+    from what the worker heard."""
     import numpy as np
     import sure as SU
     heard = heard or {}
@@ -1471,6 +1474,11 @@ def sure_of(b, bar1, heard: dict | None) -> tuple[float | None, dict]:
     sec = heard.get("second") or {}
     b2 = [x for x in sec.get("beats") or [] if x >= (sec.get("cut") or 0)]
     v = SU.sure(b, bar1, b2, sec.get("downs") or []) if sec else {"sure": False, "agree": 0.0, "why": "no second listen"}
+    if bar1 is not None and not v["sure"]:
+        j = SU.first_hit_one(b, downs, heard.get("first_hit"), heard.get("level"))
+        if j is not None and float(b[j]) != float(bar1):
+            bar1, moved = float(b[j]), 0
+            v = {**v, "first_hit": True}
     return bar1, {**v, "agree": round(float(v["agree"]), 2), "moved": int(moved)}
 
 
@@ -4711,11 +4719,13 @@ def _drop_and_clips(s, r, marks, answers, pre=None, writer=None):
         _log(f"{s.name}: hits skipped ({e})")
     t = scan_bar1(s, b, d, firsts, band)
     if pre.get("sure_in") is not None:  # heard in the worker on a first listen (sure_listen); old scans keep no answer
-        t, sv = sure_of(b, t, pre["sure_in"])
+        t, sv = sure_of(b, t, pre["sure_in"], d)
         save_mark(s, scan_sure=sv)
         tray_update(r, scan_unsure=None if sv["sure"] else (sv["why"] or "unsure"))
         if sv["moved"]:
             _log(f"{s.name}: Bar 1 was on a snare beat, moved {sv['moved']:+d} beat")
+        if sv.get("first_hit"):
+            _log(f"{s.name}: not sure of Bar 1, so it goes on the first drum hit ({t:.2f}s)")
     if t is not None:
         save_mark(s, drop=round(t, 4), drop_how=BAR1_GUESS_HOW, confirmed=False)
     if "MISMATCH" in note or "TEMPO OFF" in note or "TEMPO JUMP" in note:
@@ -5306,8 +5316,18 @@ def grid_for_drop(song: Path, drop: float, fresh=None) -> str | None:
         return None
     P = float(np.median(np.diff(b[:17])))
     tol = min(GRID_DROP_TOL, P / 4)  # Andy 20:56 Dec 18 (Girl Gone Bad): a 1 dragged 0.16 s off a beat (under a quarter beat) snapped back
-    if float(np.min(abs(_grid_back(b, drop - P) - drop))) <= tol:
+    if float(np.min(abs(b - drop))) <= tol:
         return None
+    back = _grid_back(b, drop - P)
+    k = int(np.argmin(abs(back - drop)))
+    if abs(back[k] - drop) <= tol:
+        # Funny Cars (Andy set Bar 1 by ear, Dec 30): his 1 at 1.38 s sat one beat before the first beat Scan heard (1.98),
+        # so the warp had no beat there and put his 1 on 1.98. The beats before the first heard one are only counted
+        # back, so his spot is the better one: the grid gets them, with the 1 exactly where he put it.
+        back[k] = drop
+        store_beats(song, back, _grid_back(d, drop - 4 * P), note)
+        _log(f"{song.name}: Bar 1 at {drop:.2f}s is before the first beat Scan heard: the grid now starts there")
+        return "counted back"
     rb, rd, rn = fresh if fresh is not None else __import__("apart").call("engine.track_beats", song)[:3]
     rb, rd = np.asarray(rb, float), np.asarray(rd, float)
     same_tempo = len(rb) >= 4 and abs(np.log(float(np.median(np.diff(rb))) / P)) <= np.log(1.03)  # Andy 21:30 Dec 19: a tapped

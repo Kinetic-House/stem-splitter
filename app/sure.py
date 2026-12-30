@@ -155,6 +155,29 @@ def snare_shift(beats, bar1: float | None, kick, crack) -> int:
     return -1
 
 
+FIRST_HIT_NEAR = 0.06  # s: the first drum hit must sit this close to a beat to count as that beat
+FULL_DRUMS = 0.5  # a beat's drums are "full" at this share of the song's loud level (its 75th percentile)
+STEADY_WITHIN = 8  # beats: the drums play steadily from their first hit when 4 full beats in a row start this soon
+
+
+def first_hit_one(beats, downs, first_hit: float | None, level) -> int | None:
+    """The beat of the first drum hit, when the drums play steadily from it and it is a 1 by the listener's own bar
+    lines; else None. Used on songs Scan isn't sure of: his Bar 1 there is the song's first drum hit, where Scan took
+    a later bar or the snare-beat rule moved a right 1 off it. On his 254 checked and ticked songs (Dec 30) it put 5
+    more on a real 1 and lost none."""
+    b, lv = np.asarray(beats, float), np.asarray(level if level is not None else [], float)
+    if first_hit is None or len(b) < BAR or len(lv) != len(b) or downs is None or not len(downs):
+        return None
+    j = _index_of(b, float(first_hit))
+    if abs(b[j] - float(first_hit)) > FIRST_HIT_NEAR:
+        return None
+    full = lv >= FULL_DRUMS * np.percentile(lv, 75)
+    if not lv.any() or not any(full[k:k + BAR].all() for k in range(j, min(j + STEADY_WITHIN + 1, len(b) - BAR + 1))):
+        return None
+    pos = np.bincount([_index_of(b, float(d)) % BAR for d in downs], minlength=BAR)
+    return j if j % BAR == int(np.argmax(pos)) else None
+
+
 # ---- the listening (the only part that reads audio) ----
 
 N_FFT, HOP = 2048, 512
@@ -205,14 +228,16 @@ def _at_beats(env: np.ndarray, beats: np.ndarray, sr: int) -> np.ndarray:
     return out
 
 
-def drum_levels(y: np.ndarray, sr: int, beats) -> tuple[np.ndarray, np.ndarray]:
-    """(kick, crack): how hard the Drums stem's low end and the snare's crack hit on each beat."""
+def drum_levels(y: np.ndarray, sr: int, beats) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """(kick, crack, level): how hard the Drums stem's low end and the snare's crack hit on each beat, and how loud the
+    drums are there."""
     b = np.asarray(beats, float)
     S = _spec(np.asarray(y, np.float32))
-    return _at_beats(_band_jump(S, sr, *KICK), b, sr), _at_beats(_band_jump(S, sr, *CRACK), b, sr)
+    loud = np.log1p(100 * (S ** 2).sum(axis=1))
+    return _at_beats(_band_jump(S, sr, *KICK), b, sr), _at_beats(_band_jump(S, sr, *CRACK), b, sr), _at_beats(loud, b, sr)
 
 
-def drum_levels_of(stem, beats) -> tuple[np.ndarray, np.ndarray]:
+def drum_levels_of(stem, beats) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     import soundfile as sf
     y, sr = sf.read(str(stem), dtype="float32", always_2d=True)
     return drum_levels(y.mean(axis=1), sr, beats)
