@@ -5306,8 +5306,18 @@ def grid_for_drop(song: Path, drop: float, fresh=None) -> str | None:
         return None
     P = float(np.median(np.diff(b[:17])))
     tol = min(GRID_DROP_TOL, P / 4)  # Andy 20:56 Dec 18 (Girl Gone Bad): a 1 dragged 0.16 s off a beat (under a quarter beat) snapped back
-    if float(np.min(abs(_grid_back(b, drop - P) - drop))) <= tol:
+    if float(np.min(abs(b - drop))) <= tol:
         return None
+    back = _grid_back(b, drop - P)
+    k = int(np.argmin(abs(back - drop)))
+    if abs(back[k] - drop) <= tol:
+        # Funny Cars (Andy set Bar 1 by ear, Dec 30): his 1 at 1.38 s sat one beat before the first beat Scan heard (1.98),
+        # so the warp had no beat there and put his 1 on 1.98. The beats before the first heard one are only counted
+        # back, so his spot is the better one: the grid gets them, with the 1 exactly where he put it.
+        back[k] = drop
+        store_beats(song, back, _grid_back(d, drop - 4 * P), note)
+        _log(f"{song.name}: Bar 1 at {drop:.2f}s is before the first beat Scan heard: the grid now starts there")
+        return "counted back"
     rb, rd, rn = fresh if fresh is not None else __import__("apart").call("engine.track_beats", song)[:3]
     rb, rd = np.asarray(rb, float), np.asarray(rd, float)
     same_tempo = len(rb) >= 4 and abs(np.log(float(np.median(np.diff(rb))) / P)) <= np.log(1.03)  # Andy 21:30 Dec 19: a tapped
