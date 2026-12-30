@@ -46,6 +46,17 @@ def test_drifting_band_is_followed():
     assert off([[0.0, 2.0], [100.0, 62.0]], s) > 0.05  # what a straight grid does
 
 
+def test_a_stop_gets_no_marker_of_its_own():
+    """Ballroom Blitz 1:29 (Andy's rebuild, Dec 30 2026): the band stops for 9 beats and the 1 of bar 41 falls in it; the listener's
+    guess there was pinned as if it were a hit, and the tempo jerked by 14 BPM."""
+    s = song()
+    s["beats"][160] -= 0.05
+    s["hits"] = {k: [t for i, t in enumerate(v) if not 155 <= i <= 163] for k, v in s["hits"].items()}
+    m = WarpMap(W.markers(**s))
+    assert all(abs(m.time(float(k)) - (2 + 0.6 * k)) < 0.012 for k in range(150, 170))
+    assert 144.0 in m.b and 160.0 not in m.b and 176.0 in m.b
+
+
 def test_a_missed_or_extra_beat_does_not_shift_the_bars():
     s = song()
     s["beats"] = [t for k, t in enumerate(s["beats"]) if k not in (40, 90, 91)] + [s["beats"][120] + 0.1]
@@ -96,11 +107,12 @@ def test_same_rules_as_the_page():
         lead = sorted(round(rnd.uniform(0.05, s["bar1"] - 0.1), 3) for _ in range(seed % 6))
         s["hits"] = {"ful": s["hits"]["ful"], "drm": sorted(lead + s["hits"]["drm"]), "ton": [], "vox": []}
         s["dense"] = [[0.0, W._r3(s["bar1"])]] + W._count(sorted(s["beats"]), s["hits"]["ful"], s["bar1"], 60 / s["bpm"], [])
+        s["soft"] = [m[0] for m in s["dense"][1:] if (seed + m[0]) % 3 == 0]
         songs.append(s)
     r = subprocess.run(["node", str(ROOT / "tests/scanwarp_page.js")], input=json.dumps({"songs": songs, "pickup": pickup.for_page()}),
                        capture_output=True, text=True, check=True)
     for s, page in zip(songs, json.loads(r.stdout)):
-        for mine, theirs in ((W._thin(s["dense"]), page["thin"]),
+        for mine, theirs in ((W._thin(s["dense"], set(s["soft"])), page["thin"]),
                              (W._before(sorted(s["beats"]), s["hits"], None, W._r3(s["bar1"]), 60 / s["bpm"]), page["before"])):
             assert len(mine) == len(theirs)
             for m, t in zip(mine, theirs):
