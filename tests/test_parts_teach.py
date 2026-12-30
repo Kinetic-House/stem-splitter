@@ -34,4 +34,4 @@ def test_bar_by_bar_finds_the_parts_it_clearly_hears(tmp_path):
     s = song(tmp_path, 0, "a")
     nl = torch.zeros(len(s.x), 128)
     nl[torch.arange(len(s.x)), s.y.clamp(min=0)] = 4.0
-    assert T.bars(nl, s.edge * 6 - 3, s, T.habits([s]), 1.0, 0.5, 0.5) == s.his
+    assert T.bars(T.nine(nl), (s.edge * 6 - 3).numpy(), s, T.habits([s]), (1.0, 0.5, 0.5)) == s.his

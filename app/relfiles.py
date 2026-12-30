@@ -1,7 +1,7 @@
 """What was heard about a song outside the app, kept in one small file per song named after its library path:
 STATE/<folder>/<sha1 of the path>.json = {"rel": path, ...}. songformer/ = the parts AI's answer (songformer.py),
 alt-grids/ = the other beat finders' beats (engine.grids_file), nosing/ = what the music does in a song nobody sings on
-(nosing.py).
+(nosing.py), partsai/ = what the parts AI taught his sections heard (partsai.py).
 
 The name follows the path, so a song that is renamed or moved must take its files along, or the app no longer finds
 them. Dec 28 2026: Scan's [Key BPM] names had left about 1 parts file in 3 behind, and those songs quietly showed the
@@ -17,7 +17,7 @@ from pathlib import Path
 
 import engine as E
 
-FOLDERS = ("songformer", "alt-grids", "nosing")
+FOLDERS = ("songformer", "alt-grids", "nosing", "partsai")
 
 
 def path_for(folder: str, rel: str) -> Path:

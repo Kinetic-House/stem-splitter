@@ -90,9 +90,10 @@ def segs(ton_path):
 
 def take_split(link) -> int:
     """Keep what the one Modal trip heard for a split's songs (modal_app.Trip writes <link>/.listen/<file>.json):
-    md_beat_this's beats for the full song, lv-chordia's chords for its new Tonal stem, SongFormer's parts. A song
+    md_beat_this's beats for the full song, lv-chordia's chords for its new Tonal stem, SongFormer's parts and the taught parts AI's (partsai.py). A song
     is taken once its stems are home (the Tonal stem must be there); its file is then removed."""
     import engine as E
+    import partsai
     import songformer as SF
     n = 0
     for f in sorted((Path(link) / ".listen").glob("*.json")):
@@ -116,6 +117,11 @@ def take_split(link) -> int:
                 put(vox, "voices", row["voices"], sig(vox))
             if row.get("songformer"):
                 SF.save(E.path_to_rel(song), row["songformer"], model="SongFormer (Modal)")
+            if row.get("partsai"):
+                try:
+                    partsai.save(E.path_to_rel(song), row["partsai"])
+                except (ValueError, KeyError, TypeError) as e:
+                    E._log(f"cloud: {f.name}: the taught parts were not kept ({e})")  # SongFormer's own parts stand
             n += 1
         except (OSError, ValueError, KeyError) as e:
             E._log(f"cloud: {f.name} not kept ({e})")

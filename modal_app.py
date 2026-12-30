@@ -85,9 +85,17 @@ sf_image = (
     modal.Image.debian_slim(python_version="3.11")
     .apt_install("ffmpeg", "libsndfile1")
     .pip_install_from_requirements(str(REPO / "tools" / "cloud_scan" / "songformer-requirements.txt"))
+    .add_local_file(str(REPO / "tools" / "parts_teach" / "gather.py"), "/root/parts_ai/gather.py")
+    .add_local_file(str(REPO / "tools" / "parts_teach" / "listen.py"), "/root/parts_ai/listen.py")
+    .add_local_file(str(REPO / "tools" / "parts_teach" / "guess.py"), "/root/parts_ai/guess.py")
+    .add_local_file(str(REPO / "tools" / "parts_teach" / "net.py"), "/root/parts_ai/net.py")
     .add_local_python_source("stemsplit")
 )
 sf_volume = modal.Volume.from_name("songformer", create_if_missing=True)
+# SongFormer taught Andy's sections (Dec 30 2026, tools/parts_teach, app/partsai.py). The folder holds taught.safetensors
+# (the taught piece), muq_config2.json, msd_stats.json and musicfm/, uploaded once, and model.safetensors, which
+# taught_ready() puts together from the files already on the Volume. Without them parts() gives SongFormer's parts only.
+TAUGHT = "/vol/taught"
 # All-In-One (Kim & Nam 2023, the maintained all-in-one-infer: pure-PyTorch attention, no NATTEN build), for the
 # parts bake-off against SongFormer (Andy's grill Q9, tools/parts_bakeoff.py). It separates the song itself (HTDemucs).
 a1_image = (
@@ -269,7 +277,8 @@ class DrumEars:
 
 @app.function(image=sf_image, gpu=GPU, volumes={"/vol": sf_volume, INBOX_DIR: inbox}, timeout=60 * 60, max_containers=MAX_GPUS)
 def parts(keys: list) -> dict:
-    """SongFormer on a batch of full songs on the inbox Volume: {key: [[start, end, label], ...]} or {key: "error"}."""
+    """SongFormer on a batch of full songs on the inbox Volume: {key: [[start, end, label], ...]} or {key: "error"}, and
+    under "taught" what the copy taught Andy's sections heard: {key: answer} (none when it isn't there or fails)."""
     import json
     import os
     import subprocess
@@ -296,7 +305,40 @@ def parts(keys: list) -> dict:
             out[k] = [[round(float(x["start"]), 3), round(float(x["end"]), 3), x["label"]] for x in json.loads(r.read_text())]
         except Exception:  # noqa: BLE001
             out[k] = "SongFormer: " + (p.stdout + p.stderr)[-300:]
+    out["taught"] = _taught(names, tmp)
     return out
+
+
+def _taught(names: dict, tmp: Path) -> dict:
+    """{inbox key: the taught parts AI's answer (app/partsai.py keeps it)}. Never stops SongFormer's own parts."""
+    import json
+    import subprocess
+
+    if not names or not all((Path(TAUGHT) / f).exists() for f in ("taught.safetensors", "model.safetensors")):
+        return {}
+    try:
+        (tmp / "songs.json").write_text(json.dumps([{"key": f.stem, "path": str(f)} for f in names.values()]))
+        for cmd in (["listen.py", "--model", TAUGHT, "--songs", str(tmp / "songs.json"), "--out", str(tmp / "heard"), "--device", "cuda"],
+                    ["guess.py", "--taught", f"{TAUGHT}/taught.safetensors", "--heard", str(tmp / "heard"), "--out", str(tmp / "taught.json")]):
+            p = subprocess.run(["python", "/root/parts_ai/" + cmd[0], *cmd[1:]], capture_output=True, text=True, timeout=30 * 60)
+            print(p.stdout[-2000:], p.stderr[-1000:])
+            p.check_returncode()
+        got = json.loads((tmp / "taught.json").read_text())
+        return {k: got[f.stem] for k, f in names.items() if f.stem in got}
+    except Exception as e:  # noqa: BLE001
+        print(f"taught parts: {type(e).__name__}: {e}")
+        return {}
+
+
+@app.function(image=sf_image, volumes={"/vol": sf_volume}, timeout=30 * 60, memory=16384)
+def taught_ready():
+    """Once, after the taught files are uploaded: `modal run modal_app.py::taught_ready`."""
+    import subprocess
+
+    if not (Path(TAUGHT) / "model.safetensors").exists():
+        subprocess.run(["python", "/root/parts_ai/gather.py", "--volume", "/vol", "--out", TAUGHT], check=True)
+        sf_volume.commit()
+    print("ready:", sorted(p.name for p in Path(TAUGHT).iterdir()))
 
 
 def inbox_key(track: Path) -> str:
@@ -452,6 +494,7 @@ def structure(songs: str):
     for c in a1_calls:
         a1.update(c.get())
     sf = sf_call.get()
+    sf.pop("taught", None)
     for name, got in (("songformer", sf), ("allin1", a1)):
         (Path(songs).parent / f"{name}.json").write_text(json.dumps({keys[k]: v for k, v in got.items()}, indent=1))
         print(f"  {name}: {sum(isinstance(v, list) for v in got.values())} of {len(keys)} songs")
@@ -541,6 +584,7 @@ class Trip:
                 got = {k: f"SongFormer: {type(e).__name__}: {e}"[:300] for k in keys}
             for k in keys:
                 self.songs[k]["songformer"] = got.get(k, "SongFormer: no answer")
+                self.songs[k]["partsai"] = (got.get("taught") or {}).get(k)
             self.sf.remove(item)
         for key, x in list(self.songs.items()):
             if "ears" not in x or "songformer" not in x or "voices" not in x or "drum_ears" not in x:
@@ -550,7 +594,8 @@ class Trip:
             sfr = x["songformer"]
             vo = x["voices"] or {}
             row = {"full": x["full"], "sig": x["sig"], "md_beats": e.get("md_beats"), "lv_segs": e.get("lv_segs"),
-                   "songformer": sfr if isinstance(sfr, list) else None, "secs": e.get("secs"), "ears": e.get("ears"),
+                   "songformer": sfr if isinstance(sfr, list) else None, "partsai": x.get("partsai"),
+                   "secs": e.get("secs"), "ears": e.get("ears"),
                    "voices": None if vo.get("error") or not vo else vo,
                    "drum_ears": None if de.get("error") or not de else de,
                    "errors": [m for m in (e.get("error"), None if isinstance(sfr, list) else sfr, vo.get("error"),
@@ -632,6 +677,7 @@ def _listen(manifest: str, gpus: int = 0, no_voices: bool = False, parts_only: b
                 sfr = got.get(x["sf_up_key"])
                 row = {"id": x["id"], "md_beats": e.get("md_beats"), "lv_segs": e.get("lv_segs"), "secs": e.get("secs"),
                        "songformer": sfr if isinstance(sfr, list) else None,
+                       "partsai": (got.get("taught") or {}).get(x["sf_up_key"]),
                        "voices": vo if vo and not vo.get("error") else None,
                        "drum_ears": de if de and not de.get("error") else None,
                        "errors": [m_ for m_ in (e.get("error"), None if isinstance(sfr, list) else sfr, vo.get("error"),
