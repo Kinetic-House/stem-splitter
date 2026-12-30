@@ -6,7 +6,8 @@
 DIR holds SongFormer's files (huggingface.co/ASLP-lab/SongFormer: model.safetensors, muq_config2.json, msd_stats.json,
 musicfm/). songs.json = [{"key": …, "path": …}]. Each .npz: x = 1024 numbers, 8.333 times a second (what SongFormer's
 own first layers make of its two listeners, MuQ and MusicFM), dur = seconds. A song already there is skipped, so a stopped run
-goes on. The two listeners run one after the other: only one is in memory at a time.
+goes on. The two listeners run one after the other: only one is in memory at a time, and each does the same sums in small
+pieces (`lean`): the plain way needs over 10 GB for a 200 s song, which Andy's 16 GB Mac doesn't have.
 """
 from __future__ import annotations
 
@@ -36,6 +37,45 @@ def windows(n: int) -> list:
     return [(a, min(a + WIN * SR, n)) for a in range(0, n, WIN * SR) if min(a + WIN * SR, n) - a > 1024]
 
 
+def lean(net, steps: int = 256):
+    """The listener with the same answer in far less memory: its first (picture) layers a few seconds at a time, its attention
+    `steps` rows at a time, and no layers after the one that is read."""
+    import math
+    import torch
+    from transformers.models.wav2vec2_conformer.modeling_wav2vec2_conformer import Wav2Vec2ConformerSelfAttention as Att
+
+    def attend(self, hidden_states, attention_mask=None, relative_position_embeddings=None, output_attentions=False):
+        if attention_mask is not None or self.position_embeddings_type == "relative" or self.training:
+            raise ValueError("only for listening, with turning positions and no mask")
+        b, n, _ = hidden_states.shape
+        h = hidden_states
+        if self.position_embeddings_type == "rotary":
+            h = self._apply_rotary_embedding(h, relative_position_embeddings)
+        q, k, v = (f(z).view(b, n, self.num_heads, self.head_size).transpose(1, 2)
+                   for f, z in ((self.linear_q, h), (self.linear_k, h), (self.linear_v, hidden_states)))
+        k = k.transpose(-2, -1)
+        o = torch.cat([torch.softmax(torch.matmul(q[:, :, i:i + steps], k) / math.sqrt(self.head_size), dim=-1) @ v
+                       for i in range(0, n, steps)], dim=2)
+        return self.linear_out(o.transpose(1, 2).reshape(b, n, -1)), None
+
+    def picture(front, x, piece: int = 1024, edge: int = 32):  # both a multiple of 4: it makes 1 step of every 4 frames
+        n, out = x.shape[-1], []
+        for i in range(0, n, piece):
+            a = max(0, i - edge)
+            y = front(x[..., a:min(n, i + piece + edge)])
+            out.append(y[:, (i - a) // 4:(i - a) // 4 + piece // 4])
+        return torch.cat(out, dim=1)
+
+    m = getattr(net, "model", net)
+    m.conformer.layers = m.conformer.layers[:LAYER + 1]
+    for z in m.conformer.modules():
+        if isinstance(z, Att):
+            z.forward = attend.__get__(z)
+    front = m.conv.forward
+    m.conv.forward = lambda x: picture(front, x)
+    return net
+
+
 def hear(net, x, a: int, b: int):
     """Layer 10 over the whole window, and over the same window heard 30 s at a time."""
     import torch
@@ -50,6 +90,7 @@ def main():
     ap.add_argument("--songs", required=True)
     ap.add_argument("--out", required=True)
     ap.add_argument("--device", default="")
+    ap.add_argument("--plain", action="store_true", help="the listeners' own way, which needs far more memory (to compare)")
     a = ap.parse_args()
     os.environ.setdefault("PYTORCH_ENABLE_MPS_FALLBACK", "1")
     root, out = Path(a.model).resolve(), Path(a.out)
@@ -73,7 +114,7 @@ def main():
                 k = k if k in have else k.replace(x, y) if k.replace(x, y) in have else k.replace(y, x) if k.replace(y, x) in have else k
             ren[k] = v
         net.load_state_dict(ren)
-        return net.eval().to(dev)
+        return (net if a.plain else lean(net)).eval().to(dev)
 
     def muq():
         from muq import MuQ
@@ -83,6 +124,10 @@ def main():
 
     def musicfm():
         from musicfm.model.musicfm_25hz import MusicFM25Hz
+        from transformers.models.wav2vec2_conformer import modeling_wav2vec2_conformer as W
+        # its settings would be fetched from huggingface.co; they are the same as the ones in muq_config2.json
+        cfg = W.Wav2Vec2ConformerConfig(**json.loads((root / "muq_config2.json").read_text())["w2v2_config"])
+        W.Wav2Vec2ConformerConfig.from_pretrained = classmethod(lambda cls, *_a, **_k: cfg)
         net = fit(MusicFM25Hz(is_flash=False, stat_path=str(root / "msd_stats.json")), weights("musicfm."))
         return lambda x: net.get_predictions(x[None])[1][LAYER]
 
