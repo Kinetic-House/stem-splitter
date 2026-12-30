@@ -67,3 +67,12 @@ def test_a_tapped_tempo_is_kept_when_bar1_moves(monkeypatch):
     drop = float(bt[5])
     assert E.grid_for_drop(Path("x"), drop, fresh=(bt, bt[::4], "bt")) == "moved"
     assert abs(60 / np.median(np.diff(saved["b"])) - 65) < 0.01 and np.min(abs(saved["b"] - drop)) < 1e-6
+
+
+def test_a_one_before_the_first_heard_beat_stays_there(monkeypatch):
+    """Funny Cars, Dec 30: Bar 1 set at 1.38 s, one beat before the first beat Scan heard, jumped to that beat (1.98)."""
+    saved = _setup(monkeypatch, 1.98 + 0.63 * np.arange(100))
+    assert E.grid_for_drop(Path("x"), 1.375, fresh=([], [], "")) == "counted back"
+    b = saved["b"]
+    assert float(b[np.argmin(abs(b - 1.375))]) == 1.375 and np.all(np.diff(b) > 0.5)
+    assert np.allclose(b[-100:], 1.98 + 0.63 * np.arange(100))  # the beats Scan heard don't move
