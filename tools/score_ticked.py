@@ -50,6 +50,30 @@ def title(rel: str) -> str:
     return fold(KEY.sub("", song_name(rel)))
 
 
+OLD = re.compile(r"^(?:[A-G][#b]?m?\s+-\s+\d+(?:\.\d+)?\s+-\s+|\d+(?:\.\d+)?_[A-G][#b]?m?\s+)")  # "Am - 120.00 - ", "118_A#m "
+TAIL = re.compile(r"\s*[(\[](?:ful|full|drm|ton|vox|stereo mix|single version|original version)[)\]]", re.I)
+SMALL = {"the", "a", "of", "and", "feat", "ft"}
+
+
+def words(rel: str) -> tuple[set, set]:
+    """(artist words, title words) of a file name, old names too: "Am - 120.00 - Artist - Song - C (ful).flac"."""
+    n = OLD.sub("", KEY.sub("", TAIL.sub("", song_name(rel))))
+    artist, _, song = n.partition(" - ")
+    return set(fold(artist).split()) - SMALL, set(fold(KEY.sub("", song) or artist).split()) - SMALL
+
+
+def same_song(rel: str, dur: float, saved: list):
+    """The saved guess of a renamed song: as long to within 2.5 s, a word of the artist in common, and every title word of
+    the shorter name in the longer one ("Because of You" was "All Because of You"). saved: [(rel, segments)]."""
+    a, t = words(rel)
+    hits = []
+    for r, segs in saved:
+        b, u = words(r)
+        if segs and a & b and t & u and (t <= u or u <= t) and abs(segs[-1][1] - dur) < 2.5:
+            hits.append((abs(segs[-1][1] - dur), r, segs))
+    return min(hits, default=None, key=lambda h: h[0])
+
+
 def one_copy(rels: list) -> tuple[list, list]:
     """(the songs with each title once, the copies left out). The first one stays."""
     seen, keep, out = set(), [], []
@@ -90,11 +114,11 @@ def main():
     old = {r for x in runs if x["name"] == a.old for r in x["rels"]}
     ticked = [r for r in run["rels"] if r in set(run.get("seen") or [])]
     keep, copies = one_copy(ticked)
-    ai = collections.defaultdict(list)
+    ai = []
     for f in SF.DIR.glob("*.json"):
         try:
             d = json.loads(f.read_text())
-            ai[title(d["rel"])].append([(float(x), float(y), str(n)) for x, y, n in d["segments"]])
+            ai.append((d["rel"], [(float(x), float(y), str(n)) for x, y, n in d["segments"]]))
         except (OSError, ValueError, KeyError, TypeError):
             pass
     rows, none, used = [], [], []
@@ -113,9 +137,10 @@ def main():
             continue
         end, segs, how = float(w.beat(dur)), None, "own"
         if nosing.load(rel) is None and SF.load(rel) is None:
-            segs = next((s for s in ai.get(title(rel), []) if s and abs(s[-1][1] - dur) < 2.5), None)
-            how = "by title"
-            if segs is None:
+            hit = same_song(rel, dur, ai)
+            if hit:
+                segs, how = hit[2], f"was {song_name(hit[1])}, {hit[0]:.1f} s off"
+            else:
                 none.append((rel, "no saved guess"))
                 continue
         elif nosing.load(rel) is not None:
