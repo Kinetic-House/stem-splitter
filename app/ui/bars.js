@@ -45,6 +45,7 @@ const BAR_FUL = {
     if (S.chords && S.chords.rel === S.song) { const h = chordOf(c);  // Andy 19:38 Dec 16: right-click a part to fix its chords
       out.push([`Chords: ${h && h.letters.length ? esc(h.letters.join(' ')) : 'none heard'}${h && h.by === 'andy' ? ' (yours)' : ''} · type to fix…`, () => chordBox(c.b, lab)]); }
     return out; },
+  menuTail: (list, i) => { const out = [], past = partsPast(list); if (past.length && i >= 0 && !past.includes(list[i]) && past.includes(list[i + 1])) out.push([`Remove ${pastWord(past)} past the end of the song`, () => { if (barLocked()) return; barUndoMark(); if (BAR_FUL.put(BAR_FUL.list().filter((q) => !partsPast([q]).length))) pastGone(past); }]); return out; },  // Andy 01:03 UTC Dec 30: parts he can't scroll to
   // Scan's guess for this spot first (tagged), then every part type in key order
   nameGroups: (b) => { const sc = fulScanAt(b); return sc ? [[{ n: sc, tag: 'Scan' }], PART_NAMES.filter((n) => n !== sc).map((n) => ({ n }))] : [PART_NAMES.map((n) => ({ n }))]; },
   // the ⌘R box lists the parts in key order 1-8 (Intro, Verse, Pre, Chorus…), so the list matches the number keys
@@ -93,7 +94,8 @@ function barStem(k) { return {
 }; }
 // the bar on screen: a stem's while its clip is picked, else Full's
 function barNow() { const k = stemBarKind(); return k ? barStem(k) : S.warp ? BAR_FUL : null; }
-function barEndBeat(list, i) { if (i + 1 < list.length) return list[i + 1].b; const sb = soundBeats(); return sb ? Math.max(sb[3], list[i].b + barLen()) : list[i].b + barLen() * 8; }
+function barEndBeat(list, i) { if (i + 1 < list.length && !(partsPast([list[i + 1]]).length && !partsPast([list[i]]).length)) return list[i + 1].b; const sb = soundBeats();  // a next start past the end of the file: this one ends with the sound
+  return sb ? Math.max(sb[3], list[i].b + barLen()) : list[i].b + barLen() * 8; }
 function barPickAt(bar, b, span) { const list = bar.list(), i = barAt(list, b); bar.pick(b); S.cursor = b; if (span && i >= 0) S.selRange = [b, barEndBeat(list, i)]; draw(); updateHdr(); }
 
 // ---- the edits ----

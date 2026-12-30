@@ -371,9 +371,15 @@ function onBandMenu(e) { e.preventDefault(); if (!S.info || !S.warp) return; con
   if (!items.length) items.push([isLoop ? 'Set Bar 1 and parts first' : 'No part after this point', () => {}]);
   showCtx(items, e); }
 function partLabels(ps) { const n = {}; return ps.map((p) => { if (!p.name) return ''; n[p.name] = (n[p.name] || 0) + 1; return (PART_TYPE[p.name] || { numbered: true }).numbered ? `${p.name} ${n[p.name]}` : p.name; }); }  // same rule as parttypes.labels
+// parts that start at or after the end of the file (left there by an old grid): the view can't scroll to them
+function partsPast(ps) { const end = S.warp && S.full && S.full.dur ? beatAt(S.full.dur) : null; return end == null ? [] : ps.filter((p) => p.b >= end - 0.01); }
+function pastGone(gone) { toast(`Removed ${pastWord(gone)} past the end of the song`, 3500, `⌘Z brings ${gone.length === 1 ? 'it' : 'them'} back.`); }
+const pastWord = (gone) => `${gone.length} old part${gone.length === 1 ? '' : 's'}`;
 function setParts(ps) { ps = ps.slice().sort((a, b) => a.b - b.b);
   { const b0 = S.warp && S.full ? beatAt(0) : null; if (b0 != null) ps = ps.map((p, i) => (i === 0 && p.b < b0 - 0.001 ? { ...p, b: Math.ceil(b0 * 2 - 1e-6) / 2 } : p)); }  // Dec 15: no part (the Intro) starts before the file does
   ps = ps.reduce((o, p) => { const q = o[o.length - 1]; if (q && Math.abs(q.b - p.b) < 0.01) { if (!!p.name >= !!q.name) o[o.length - 1] = p; } else o.push(p); return o; }, []);  // Dec 15: one part per beat (a blank left on a named start stacked up), named wins
+  // Andy 01:03 UTC Dec 30: old parts past the end of the file can't be seen or reached, so they never refuse an Outro: his Outro clears them
+  if (partsPast(ps).some((p) => p.name) && ps.some((p) => (PART_TYPE[p.name] || {}).place === 'last' && !partsPast([p]).length)) { const gone = partsPast(ps); ps = ps.filter((p) => !gone.includes(p)); setTimeout(() => pastGone(gone), 0); }
   { const bad = ps.find((p, i) => { const t = PART_TYPE[p.name]; return !!t && (t.place === 'first' ? i > 0 : t.place === 'last' && ps.slice(i + 1).some((q) => q.name)); });  // Intro always first (Andy 2026-12-14), Outro always last (2026-12-17): parttypes.misplaced
     if (bad) { const t = PART_TYPE[bad.name]; toast(t.place === 'last' ? `${t.name} is always the last part` : `The ${t.name} is always the first part`, 2600, t.place === 'last' ? `Press ${t.key} on the last part.` : 'Nothing changed: your parts before it stay.'); S.partNo = true; setTimeout(() => { S.partNo = false; }, 0); if (S.undo && S.undo.length) S.undo.pop(); return false; } }
   S.edit.parts = ps; S.edit.parts_mine = true; S.dirty = true;  /* he changed the parts himself (partowner.py) */ syncIntro(ps);
