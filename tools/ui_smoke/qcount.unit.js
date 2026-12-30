@@ -12,9 +12,10 @@ function page(src) {
   vm.createContext(ctx);
   const song = ui('song.js'), a = song.indexOf('function interp(x, pts'), z = song.indexOf('const beatAt =');
   vm.runInContext('const mapPts = () => S.warp;' + song.slice(a, z) + song.slice(z).split('\n')[0], ctx); vm.runInContext(src, ctx);
-  return (s) => { Object.assign(ctx.S, { song: 's', handQ: {}, info: { beats: s.beats, hits: s.hits, fills_all: (s.fills || []).map((t) => ({ t })), loose: !!s.loose }, full: { dur: s.dur }, edit: {},
+  const go = (s) => { Object.assign(ctx.S, { song: 's', handQ: {}, info: { beats: s.beats, hits: s.hits, fills_all: (s.fills || []).map((t) => ({ t })), loose: !!s.loose }, full: { dur: s.dur }, edit: {},
     warp: [[0, s.bar1], ...(s.his || [])].sort((x, y) => x[0] - y[0]), hand: { rel: 's', bpm: s.bpm, guess: s.bpm } });
   return JSON.parse(vm.runInContext('handFix(); quantizeWhole(wholeKind()); handFix(); JSON.stringify(S.warp.filter((m) => !handEdge(m)))', ctx)); };
+  go.vm = (c) => vm.runInContext(c, ctx); return go;
 }
 const src = ui('hand.js'), q = page(src), old = page(src.replace('const cnt = GB ? null : handCount(', 'const cnt = null && handCount('));
 if (!src.includes('const cnt = GB ? null : handCount(')) throw new Error('hand.js quantize changed: update this test');
@@ -24,6 +25,12 @@ const make = (o = {}) => { const n = o.n || 240, at = (k) => 2 + 0.6 * k + (o.dr
   const hits = beats.map((t) => +(t + (o.wob || 0) * (rnd() - 0.5)).toFixed(4)); return { beats, hits: { ful: hits, drm: hits }, bar1: 2, dur: at(n - 1) + 3, bpm: 100 }; };
 const timeAt = (w, b) => { let i = w.findIndex((m) => m[0] >= b); i = i < 1 ? (i < 0 ? w.length - 1 : 1) : i; const [p, z] = [w[i - 1], w[i]]; return p[1] + (b - p[0]) * (z[1] - p[1]) / (z[0] - p[0]); };
 const has = (w, his) => his.every((h) => w.some((m) => m[0] === h[0] && m[1] === h[1]));
+{ const s = make(); s.beats[160] -= 0.05; s.hits.ful = s.hits.ful.filter((t, k) => k < 155 || k > 163); s.hits.drm = s.hits.ful; const w = q(s), b = w.map((m) => m[0]);
+  ok('C0 a stop: no marker where nobody plays, the 1s around it keep theirs', !b.includes(160) && b.includes(144) && b.includes(176) && [...Array(20)].every((_, i) => Math.abs(timeAt(w, 150 + i) - (2 + 0.6 * (150 + i))) < 0.012), w); }
+// a regrid counts his kept markers on Scan's beats, not on a straight line (Dec 30): a song that speeds up 3% keeps bar numbers
+{ const run = page(src), beats = [2]; for (let k = 1; k < 600; k++) beats.push(beats[k - 1] + 0.71 - 0.03 * k / 600); const s = { beats, hits: { ful: beats, drm: beats }, bar1: 2, dur: beats[599] + 3, bpm: 86, his: [[560, beats[560]]] }; run(s);
+  const got = run.vm(`JSON.stringify(handRebeat([[0, 2], [7, ${beats[560]}], [9, ${beats[120]}]]).map((m) => m[0]))`);
+  ok('C5 Regrid counts his markers on the heard beats', got === '[0,120,560]', got); }
 // a breakdown where only the hits a bit under a beat apart are left: the old walk is led off the count
 const lure = make(); { const from = lure.beats[80], keep = lure.hits.ful.filter((t) => t < from || t > from + 24), add = []; for (let t = from; t < from + 24; t += 0.51) add.push(+t.toFixed(4)); lure.hits.ful = keep.concat(add).sort((x, y) => x - y); lure.hits.drm = lure.hits.ful; }
 ok('C1 off-count hits: the old Q loses the count', Math.abs(timeAt(old(lure), 200) - lure.beats[200]) > 0.3, timeAt(old(lure), 200) - lure.beats[200]);

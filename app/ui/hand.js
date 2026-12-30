@@ -143,7 +143,17 @@ function handWarpOn() {
 // Andy 18:28 UTC Dec 29 ("some of the bpm and grids are wrong allow to change them there"): a round that asks only his parts
 // opens with the warp left alone; his first grid change (tempo, Bar 1, a warp marker, Warp) turns by hand on, so the grid
 // goes where he puts it, nothing is saved before the last Enter, and his parts follow the music (song.js warpFollow).
-function handWake() {
+// Andy 03:15 UTC Dec 30 (Little More Baby: his 359 markers became 19 loose ones): on a Set song Regrid was left for the
+// server, which rebuilt the grid by its older 30 ms rule, and a tempo tried on threw Q's markers away at Set. whole = he
+// pressed Q, Warp or Regrid: a Set song then goes by hand too, at the tempo he is trying on, else the one saved with it.
+// A tempo tried on at half or double (over 10% away) still goes the old way: every part and loop is recounted there.
+function handWake(whole) {
+  if (whole === true && !handOn() && S.song && S.info && S.infoRel === S.song && S.warp && S.warp.length && isSet() && !isLocked()) {
+    const o = S.tf || null, k = o ? o.mult / tfBase().mult : 1; if (Math.abs(k - 1) > 0.1 || ['tempo', 'half', 'double'].some((x) => S.edit[x])) return;
+    const t = o ? tfBpm(o) : 0, m = /^tempo \S+ by Andy \(([\d.]+);/.exec(S.info.tempo_note || ''), was = S.handBpm[S.song]; if (o) tfClear();
+    handAsSaved(); S.hand.woke = true; S.hand.keptWas = was;
+    const bpm = t || (!was && m && Math.abs(+m[1] / S.hand.guess - 1) < 0.1 ? +m[1] : 0); if (bpm > 0) { S.hand.bpm = hR2(bpm); S.hand.ofMap = false; if (t) handBpmKeep(S.song, S.hand.bpm); }
+    return; }
   if (handOn() || !S.song || !S.info || S.infoRel !== S.song || !S.warp || !S.warp.length || isLocked() || !(typeof tPartsAgain === 'function' && tPartsAgain())) return;
   handAsSaved(); S.hand.woke = true; S.hand.keptWas = S.handBpm[S.song];
 }
@@ -367,7 +377,7 @@ const WARP_MODES = { bars2: { avg: 8, name: 'Follow the band, 2 bars', tip: 'Few
 let warpPick = null; try { localStorage.removeItem('stemapp.warpMode'); } catch (x) { /* nothing kept */ }
 const warpMode = () => warpPick && WARP_MODES[warpPick] ? warpPick : (typeof gridHits === 'function' && gridHits() ? 'pin' : 'bars2');  // on PLPDP's (or BeatNet+'s) beats Q pins every one (Andy 20:25 Dec 27, Feel It: "could now be gridded tighter")
 const warpAvg = () => WARP_MODES[warpMode()].avg;
-function warpNow() { handWake();  // the Warp button: Q's markers come off and the whole song is warped again from Bar 1 the picked way
+function warpNow() { handWake(true);  // the Warp button: Q's markers come off and the whole song is warped again from Bar 1 the picked way
   if (isLocked()) return toast(VER_MSG, 3000, VER_TIP); if (!S.warp) return;
   if (handOn()) return handRegrid(false);
   quantizeWhole(wholeKind()); }
@@ -389,11 +399,11 @@ function thinSmooth(pts, canGo, avg) {
     const sxx = nb.reduce((a, x) => a + (x[0] - mb) ** 2, 0), sxy = nb.reduce((a, x) => a + (x[0] - mb) * (x[1] - mt), 0);
     const c = m.slice(); c[1] = Math.round((mt + (sxx ? sxy / sxx : 0) * (m[0] - mb)) * 1000) / 1000; return c; });
 }
-function thinMarks(list, cand, tolMs, avg) {
+function thinMarks(list, cand, tolMs, avg, soft) {  // soft: beats with no hit under them (a Set)
   const tol = (tolMs == null ? THIN_MS : tolMs) / 1000;
   // Andy 20:38 Dec 26 ("tighten the first downbeat of every 16 beats … Shook Me bar 9 should be as tight as possible"): the 1 of
   // bars 5, 9, 13 … (every 16 beats from Bar 1) keeps a marker right on its own hit, never averaged; the rest follows the band
-  const canGo = (m) => cand(m) && Math.abs(m[0] - Math.round(m[0])) < 1e-6 && m[0] !== 0 && !handEdgeAt(m) && !(m[0] > 0 && Math.round(m[0]) % PHRASE_BEATS === 0);
+  const canGo = (m) => cand(m) && Math.abs(m[0] - Math.round(m[0])) < 1e-6 && m[0] !== 0 && !handEdgeAt(m) && !(m[0] > 0 && Math.round(m[0]) % PHRASE_BEATS === 0 && !(soft && soft.has(m[0])));  // Dec 30: in a stop (Ballroom Blitz 1:29) there is no hit to be tight on, and the pin jerked the tempo 14 BPM
   const pts = thinSmooth(list.slice().sort((p, q) => p[0] - q[0]), canGo, avg == null ? THIN_AVG : avg);  // candidates come back as copies at the band's average time
   // the average can carry a beat past a marker that stays (his, close by): that beat is dropped, never his
   for (let i = 0, last = null; i < pts.length; i++) if (!canGo(pts[i])) last = pts[i]; else { const next = pts.slice(i + 1).find((x) => !canGo(x));
@@ -439,13 +449,13 @@ function handCount(bt, from, mine, end, g, gAt) {  // -> { at: beat number -> se
     got.forEach((x) => at.set(x[0], x[1])); spans.push([m[0], next ? next[0] : Math.min(end, B)]); });
   return spans.length ? { at, held: (B) => spans.some(([a, z]) => B > a && B <= z + 1e-6) } : null;
 }
-function quantize(kind, range, quiet, thin, dry) { if (!dry) { handWake(); handWarpOn(); }  // dry {avg}: only count the markers it would add (Warp ▾)  // quiet: part of another step (one ⌘Z, its own toast); thin: only the markers needed (Q, Regrid)
+function quantize(kind, range, quiet, thin, dry) { if (!dry) { handWake(true); handWarpOn(); }  // dry {avg}: only count the markers it would add (Warp ▾)  // quiet: part of another step (one ⌘Z, its own toast); thin: only the markers needed (Q, Regrid)
   const sr = range || S.selRange; if (dry && (!S.warp || !sr || (handOn() && !S.hand.bpm))) return 0;
   if (!S.warp || !sr || !(sr[1] - sr[0] > 0.01)) return toast('Highlight a stretch first', 3000, 'Then right-click it > Quantize, or press Q for the whole song.');
   if (handOn() && !S.hand.bpm) return toast('Tap the tempo first (T)', 3000, 'Quantize pulls hits onto your grid, so it needs your tempo.');
   if (!dry) S.quantLast = kind; const g = quantStep(kind), win = 0.25 * 60 / handGridBpm(), hits = quantHits();
   if (!hits.length) return dry ? 0 : toast('No hits heard in this song yet.');
-  const mine = handMine(S.warp), keep = mine.map((m) => m[0]), add = [];
+  const mine = handMine(S.warp), keep = mine.map((m) => m[0]), add = [], soft = new Set(), played = hitList().slice().sort((a, b) => a - b);  // soft: beats nobody plays on; quantHits() fills quiet spots with Scan's own beats, which aren't hits
   // Andy 05:17 Dec 21 "make drum fills not get warped and land on the original song's down beat": no markers inside a fill
   // (Scan's guesses and his), so it plays as the drummer played it; the 1 after it is pinned to the grid like any beat
   const fs = typeof fillsNow === 'function' ? fillsNow() : [], gone = fs.filter((f) => f.removed && f.t), over = (a, z) => gone.some((f) => a < +f.t[1] && z > +f.t[0]);
@@ -479,7 +489,7 @@ function quantize(kind, range, quiet, thin, dry) { if (!dry) { handWake(); handW
       const t = GB[gA[1] + Math.round(B - gA[0])]; if (t != null && (!add.length || t > add[add.length - 1][1])) add.push([B, hR3(t)]); continue; }
     if (cnt && !own && cnt.held(B)) { const t = cnt.at.get(B); if (t == null || B === 0 || keep.some((x) => Math.abs(x - B) < Math.min(g, 1) / 2 - 1e-6)) continue;
       if (fl.some(([a, z]) => t > a + 0.03 && t < z - 0.03)) continue;  // inside a drum fill: it plays as recorded
-      const h = nearIn(hits, t, COUNT_SNAP); prev = [B, h == null ? t : h]; prevHis = false; grid = gAt(prev[1]); spb = grid; add.push([B, hR3(prev[1])]); continue; }
+      const h = nearIn(hits, t, COUNT_SNAP); if (nearIn(played, t, COUNT_SNAP) == null) soft.add(B); prev = [B, h == null ? t : h]; prevHis = false; grid = gAt(prev[1]); spb = grid; add.push([B, hR3(prev[1])]); continue; }
     { const G = gAt(prev[1]); if (Math.abs(G - grid) > 1e-9) { grid = G; spb = G; } }  // a stretch Scan hears at its own speed starts or ends
     if (own) { prev = [own[0], own[1]]; prevHis = !handThin(own); grid = gAt(own[1]); spb = grid; continue; }  // each marker already there starts the guess afresh at his tempo
     if (B === 0 || keep.some((x) => Math.abs(x - B) < Math.min(g, 1) / 2 - 1e-6)) continue;  // his markers stay
@@ -501,7 +511,7 @@ function quantize(kind, range, quiet, thin, dry) { if (!dry) { handWake(); handW
   // in order on both sides (beats and seconds), so no stretch runs backwards; a new marker crossing one of his loses
   const all = mine.map((m) => [m[0], m[1], 1]).concat(add.map((m) => [m[0], m[1], 0])).sort((p, q) => p[0] - q[0]), out = [];
   for (const m of all) { const late = () => out.length && m[1] <= out[out.length - 1][1] + 0.01; while (m[2] && late() && !out[out.length - 1][2]) out.pop(); if (!late()) out.push(m); }
-  const dense = out.filter((m) => !m[2]).length, outT = thin ? thinMarks(out, (m) => !m[2], null, dry ? dry.avg : warpAvg()) : out;
+  const dense = out.filter((m) => !m[2]).length, outT = thin ? thinMarks(out, (m) => !m[2], null, dry ? dry.avg : warpAvg(), soft) : out;
   if (thin) { out.length = 0; out.push(...outT); }
   const n = out.filter((m) => !m[2]).length; if (dry) return n;
   if (!n) return quiet ? 0 : toast(`${HQUANT[kind]}: nothing to add`, 3000, 'No hit sits within a 16th of a beat there, or your markers already cover it.');
@@ -522,10 +532,20 @@ function handRegrid(clean) {
 // Andy 01:11 Dec 27 ("regrid ... its showing 102 after the tempo on the toolbar says 97", You Ain't Right): the markers a
 // regrid keeps stay on their hits, but their beat numbers were counted at the old tempo (beat 395 at 4:29 pinned the song
 // to 102). Each one is counted again on the straight grid at his tempo from Bar 1 (nearest beat); two on one beat keep the closer.
+// Dec 30: a straight count is beats off by the end of a song that drifts (Little More Baby at 88: 2 beats by 6:54), so where
+// Scan's listener is at his tempo its own beats are counted instead. -> seconds -> beat number (with its fraction), or null
+function handHeardCount(one) {
+  const b = ((S.info && S.info.beats) || []).slice().sort((x, y) => x - y), spb = 60 / S.hand.bpm; if (b.length < 16) return null;
+  const gaps = b.slice(1).map((t, i) => t - b[i]).sort((x, y) => x - y), g = gaps[gaps.length >> 1]; if (!(g > 0) || Math.abs(g / spb - 1) > 0.15) return null;
+  const N = [0]; for (let i = 1; i < b.length; i++) N.push(N[i - 1] + Math.max(1, Math.round((b[i] - b[i - 1]) / g)));
+  const at = (t) => { if (t < b[0] - 0.5 * g || t > b[b.length - 1] + 0.5 * g) return null; let i = 0; while (i < b.length - 2 && b[i + 1] <= t) i++;
+    return N[i] + (t - b[i]) * (N[i + 1] - N[i]) / (b[i + 1] - b[i]); };
+  const n1 = at(one); return n1 == null || Math.abs(n1 - Math.round(n1)) > 0.25 ? null : (t) => { const n = at(t); return n == null ? null : n - Math.round(n1); };
+}
 function handRebeat(w) {
   const one = w.find((m) => m[0] === 0); if (!one || !S.hand || !S.hand.bpm) return w;
-  const k = S.hand.bpm / 60, by = new Map();
-  for (const m of w) { if (m[0] === 0) continue; const x = (m[1] - one[1]) * k, b = Math.round(x); if (b === 0) continue;
+  const k = S.hand.bpm / 60, by = new Map(), heard = handHeardCount(one[1]);
+  for (const m of w) { if (m[0] === 0) continue; const h = heard && heard(m[1]), x = h == null ? (m[1] - one[1]) * k : h, b = Math.round(x); if (b === 0) continue;
     const was = by.get(b); if (!was || Math.abs(x - b) < was.off) by.set(b, { m: [b, m[1]], off: Math.abs(x - b) }); }
   return [one, ...[...by.values()].map((o) => o.m)].sort((p, r) => p[0] - r[0]);
 }

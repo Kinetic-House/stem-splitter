@@ -45,8 +45,8 @@ def tempo(beats, bar1: float) -> float | None:
     return warpmap.song_tempo([[i - k, t] for i, t in enumerate(b) if i >= k])
 
 
-def _count(beats: list, hits: list, bar1: float, main: float, fills: list) -> list:
-    """Every beat Scan's listener heard from Bar 1 on, on the hit it belongs to (within SNAP), else where it was heard.
+def _count(beats: list, hits: list, bar1: float, main: float, fills: list, soft: set | None = None) -> list:
+    """soft, when given, gets the beats with no hit under them. Every beat Scan's listener heard from Bar 1 on, on the hit it belongs to (within SNAP), else where it was heard.
 
     The listener keeps the count. The page's Q counts by itself from hit to hit, and on Andy's checked songs that lost
     or gained a beat on 46 of the 117 songs Scan was sure of; this did on 17, and no song got worse (tools/warp_score.py,
@@ -63,6 +63,8 @@ def _count(beats: list, hits: list, bar1: float, main: float, fills: list) -> li
         if any(a + 0.03 < t < z - 0.03 for a, z in fills):  # a drum fill plays as the drummer played it
             continue
         h = _near(hits, t, SNAP)
+        if h is None and soft is not None:
+            soft.add(float(B))
         out.append([float(B), _r3(t if h is None else h)])
     return out
 
@@ -121,10 +123,11 @@ def _before(beats: list, hits: dict, drm_all, bar1: float, main: float) -> list:
     return out
 
 
-def _thin(pts: list) -> list:
-    """Only the markers the song needs (hand.js thinSmooth + thinMarks at "follow the band, 2 bars")."""
+def _thin(pts: list, soft=()) -> list:
+    """Only the markers the song needs (hand.js thinSmooth + thinMarks at "follow the band, 2 bars"). The 1 of every 4 bars
+    is pinned on its hit; in soft (no hit there: a stop, a held note) it goes like any other beat."""
     whole = lambda m: abs(m[0] - round(m[0])) < 1e-6
-    can = [whole(m) and m[0] != 0 and not (m[0] > 0 and round(m[0]) % PHRASE == 0) for m in pts]
+    can = [whole(m) and m[0] != 0 and not (m[0] > 0 and round(m[0]) % PHRASE == 0 and m[0] not in soft) for m in pts]
     on = [m for m in pts if whole(m)]
     bs = [m[0] for m in on]
     sm = []
@@ -179,8 +182,8 @@ def markers(beats, hits: dict, bar1: float, dur: float, bpm: float | None = None
     if steady.sure(f):
         beat = 60 / f["bpm"]
         return [[round(-one / beat, 4), 0.0]] * (one > 0.05) + [[0.0, one], [round((dur - one) / beat, 4), round(dur, 4)]]
-    main = 60 / float(bpm)
-    add = _count(b, sorted(map(float, hits.get("ful") or [])), one, main, [(float(a), float(z)) for a, z in fills if z > a])
+    main, soft = 60 / float(bpm), set()
+    add = _count(b, sorted(map(float, hits.get("ful") or [])), one, main, [(float(a), float(z)) for a, z in fills if z > a], soft)
     if loose:
         add = [m for m in add if m[0] % 4 == 0]
     add += _before(b, hits, drm_all, one, main)
@@ -193,7 +196,7 @@ def markers(beats, hits: dict, bar1: float, dur: float, bpm: float | None = None
                 out.pop()
         out.append(m)
     if not loose:
-        out = _thin(out)
+        out = _thin(out, soft)
     a, z = out[0], out[-1]  # the end markers: before the first and after the last, the song runs at its one tempo
     if a[1] > 0.05:
         out.insert(0, [_r3(a[0] - a[1] / main), 0.0])

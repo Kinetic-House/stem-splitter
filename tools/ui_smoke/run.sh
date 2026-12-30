@@ -39,6 +39,7 @@ for i in $(seq 40); do curl -s -o /dev/null "localhost:$PORT/" && break; sleep 0
 node "$HERE/scandone.test.js" "http://localhost:$PORT/" "${SHOTS:-$SB/shots}" || rc=1  # test songs open with Scan's work done (Andy 2026-12-21)
 node "$HERE/thin.test.js" "http://localhost:$PORT/" "${SHOTS:-$SB/shots}" || rc=1  # Q and Regrid use only the warp markers needed (Andy 2026-12-26)
 node "$HERE/setparts.test.js" "http://localhost:$PORT/" || rc=1  # a Set song's parts stay on their audio on a grid change (Dec 29)
+node "$HERE/setregrid.test.js" "http://localhost:$PORT/" || rc=1  # Q, Warp and Regrid on a Set song use Q's rules (Andy Dec 30)
 node "$HERE/pastend.test.js" "http://localhost:$PORT/" || rc=1  # old parts past the end of the song never refuse an Outro (Andy Dec 30)
 node "$HERE/hand.test.js" "http://localhost:$PORT/" || rc=1  # warp a song by hand, tempo from his markers (Andy 2026-12-20)
 node "$HERE/nudge.test.js" "http://localhost:$PORT/" "${SHOTS:-$SB/shots}" || rc=1  # drag the tempo box 1 BPM at a time, Bar 1 held (Andy 2026-12-24)
