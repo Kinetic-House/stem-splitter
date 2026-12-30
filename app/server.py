@@ -370,7 +370,7 @@ class H(BaseHTTPRequestHandler):
             elif u.path == "/api/tests/review":  # his finished songs walked again; asks "parts" = only their parts (Dec 29)
                 import testruns
                 try:
-                    self._json(testruns.review_run(body.get("rels") or [], body.get("name") or "Check again", body.get("what") or "", body.get("asks") or ""))
+                    self._json(testruns.review_run(body.get("rels") or [], body.get("name") or "Check again", body.get("what") or "", body.get("asks") or "", body.get("look"), body.get("seen")))
                 except ValueError as e:
                     self._json({"error": str(e)}, 400)
             elif u.path == "/api/song/parts-save":  # a parts-only review round's change: the parts and nothing else (Dec 29)
@@ -381,7 +381,7 @@ class H(BaseHTTPRequestHandler):
             elif u.path == "/api/tests/seen":  # a review round: he looked at this song (Dec 28)
                 import testruns
                 try:
-                    self._json(testruns.review_seen(body["run"], body["rel"]))
+                    self._json(testruns.review_seen(body["run"], body["rel"], body.get("seen", True)))
                 except ValueError as e:
                     self._json({"error": str(e)}, 400)
             elif u.path == "/api/song/parts-keep":  # Scan's parts guess kept for the score when he walks the parts

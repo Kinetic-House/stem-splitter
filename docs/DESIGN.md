@@ -600,6 +600,10 @@ colour means something:
   none. Only the drawing changes: stored keys, file names and Live tags keep `#` and `b`, and typing either finds the
   song (Bbm finds A#m, `keyFold`).
 - Live gets both `Chords|1-b6-b7` and `Chord names|A#m F# G#` for every part loop (`engine.chord_tags`).
+- **A checklist in the Lab** (Andy Dec 30: "make these into a checklist in the lab with what to look for in a column"): a
+  round made with a text per song (`testruns.review_run(look=)`) lists only ☐ | ▶ | Song · Artist | What to look for; the
+  other columns come back with the next round. The tick is a 16px box in a 24px target, saves at once and never changes
+  the song; checking the song in Check ticks it too. Check shows the song's text whole under the round's name (`.tlook`).
 
 ## 34. The footer (Andy's grill, Dec 23 2026, thread "Make the footer easier to read")
 Like Live's status bar. Pictures: `app-mockups/footer-2026-12-23/` in the project files.

@@ -14,10 +14,11 @@ const SL_GAP = 6;        // .lrow column-gap
 const SL_PICK = 6;       // the picked mark at the row's left
 const SL_PLAY_W = 28;    // the ▶ column (its 20 px button centred, clear of the song name: Andy Dec 24)
 const SL_SONG_MIN = 200; // Song · Artist never gets narrower than this
-const SL_LEFT = ['status', 'scan', 'test'];  // scan: Lab only (tests.js scanCellHtml)
+const SL_LEFT = ['status', 'tick', 'scan', 'test'];  // scan: Lab only (tests.js scanCellHtml)
 const SL_TAGS = ['bpm', 'key', 'chords', 'genre', 'drums', 'feel'];
-const SL_HEAD = { status: 'Status', scan: 'Scan', test: 'Test', bpm: 'BPM', key: 'Key', feel: 'Time', chords: 'Chords', drums: 'Drums', genre: 'Genre', date: 'Date Modified' };
-const SL_TIP = { test: 'Test\nWhich Check test the song is part of', bpm: 'Live tag Tempo', key: 'Live tag Key\nBlue major, red minor', chords: 'Live tags Chords and Chord names\nOne box per part, in the part’s colour\nHover a box: its chords\nScroll sideways: see more\nRight-click: switch what the row shows',
+const SL_LOOK_HIDES = ['status', 'scan', 'test', 'date', ...SL_TAGS];  // a Lab checklist (tests.js lookRun) shows only tick, song and What to look for
+const SL_HEAD = { status: 'Status', tick: '', look: 'What to look for', scan: 'Scan', test: 'Test', bpm: 'BPM', key: 'Key', feel: 'Time', chords: 'Chords', drums: 'Drums', genre: 'Genre', date: 'Date Modified' };
+const SL_TIP = { tick: 'Checked\nClick: sort by it', look: 'What to look for in each song\nHover a row: all of it', test: 'Test\nWhich Check test the song is part of', bpm: 'Live tag Tempo', key: 'Live tag Key\nBlue major, red minor', chords: 'Live tags Chords and Chord names\nOne box per part, in the part’s colour\nHover a box: its chords\nScroll sideways: see more\nRight-click: switch what the row shows',
   genre: 'Live tag Genre', drums: 'Live tag Groove', feel: 'Live tag Time', date: 'Date modified\nThe song’s last change: downloaded, filed, scanned, set or exported\nHover a date: which' };
 // The status words of the Library and Exports lists, in one place (Dec 24 architecture review idea 2): libStatus
 // (tray.js), the Exports list (shell.js), the main button (maingo.js) and the status menu all use these.
@@ -88,13 +89,15 @@ function slLeftW(c, hidden = []) { return SL_PICK + SL_GAP + slShown(SL_LEFT, hi
 // Chords grows by half of the list's spare width past the first 400 px (Andy's audit pick 1, Dec 25): on the big monitor
 // it shows more part boxes instead of leaving a gap before Date Modified, while the M1 window keeps nearly today's widths. Song · Artist gives up half of that, so the tag block stays centred.
 function slCols(tab, c, hidden = []) {
+  if (!hidden.includes('look')) return `${SL_PICK}px ${c.tick}px ${SL_PLAY_W}px clamp(${SL_SONG_MIN}px,30%,420px) minmax(0,1fr) 0px`;  // the checklist: the text gets the room
   const ch = !hidden.includes('chords'), xtra = `max(0px,(100% - ${slMinW(tab, c, hidden) + 400}px) * 0.5)`;
   const song = `max(${SL_SONG_MIN}px,calc(50% - ${Math.round(slLeftW(c, hidden) + SL_GAP + slTagsW(c, hidden) / 2)}px${ch ? ` - ${xtra} / 2` : ''}))`;
   return [SL_PICK + 'px'].concat(slShown(SL_LEFT, hidden).map((k) => c[k] + 'px'), [SL_PLAY_W + 'px', song], slShown(SL_TAGS, hidden).map((k) => k === 'chords' ? `calc(${c[k]}px + ${xtra})` : c[k] + 'px'),
     ['minmax(0,1fr)'], hidden.includes('date') ? [] : [c.date + 'px']).join(' ');
 }
-function slMinW(tab, c, hidden = []) { return 13 + slLeftW(c, hidden) + SL_SONG_MIN + SL_GAP + slTagsW(c, hidden) + SL_GAP * 2 + (hidden.includes('date') ? 0 : c.date); }
-const SL_NOSCAN = ['scan', 'test'];  // Downloads and Exports have no Scan column
+function slMinW(tab, c, hidden = []) { if (!hidden.includes('look')) return 13 + SL_PICK + c.tick + SL_PLAY_W + SL_SONG_MIN * 2 + SL_GAP * 5;
+  return 13 + slLeftW(c, hidden) + SL_SONG_MIN + SL_GAP + slTagsW(c, hidden) + SL_GAP * 2 + (hidden.includes('date') ? 0 : c.date); }
+const SL_NOSCAN = ['tick', 'scan', 'test', 'look'];  // Downloads and Exports have no Lab columns
 // Downloads and Exports also hide a tag column that's empty for every song in the list, as the Library does (tray.js
 // fitCols): songs not split yet have no BPM, key, chords, groove or time (UI/UX Pro Max audit Dec 26, item 5)
 const SL_HAS = { bpm: (d) => !!(d && d.bpm), key: (d) => !!(d && d.key), chords: (d) => !!(d && (d.chords || (d.cparts || []).length)), drums: (d) => !!(d && d.drums),
@@ -139,8 +142,8 @@ function slHeadHtml(tab, ar, hidden = []) {
   const top = slStTop(tab), grip = (k) => `<i class="colgrip" data-col="${k}" title="Drag: resize"></i>`;
   const hd = (k) => k === 'status'
     ? `<span class="c-status sthd" data-sthd="1" style="position:relative" title="Status${top ? `: ${esc(top)} on top` : ''}\nClick: bring the next status to the top">${top ? `<b>${esc(top)}</b> ${ic('up', 10)}` : 'Status'}${grip('status')}</span>`
-    : `<span class="c-${k}" data-sort="${k}"${k === 'chords' ? ' data-chhd="1"' : ''} style="position:relative" title="${esc(SL_TIP[k] || '')}">${SL_HEAD[k]}${ar(k)}${grip(k)}</span>`;
-  return `<div class="lrow lhead"><span></span>${SL_LEFT.map(hd).join('')}<span class="pvh" title="Play"></span><span class="c-song"><span data-sort="title" class="sh2">Song${ar('title')}</span> · <span data-sort="artist" class="sh2">Artist${ar('artist')}</span></span>${SL_TAGS.map(hd).join('')}<span class="c-spare"></span><span class="c-date" data-sort="date" style="position:relative" title="${esc(SL_TIP.date)}">${SL_HEAD.date}${ar('date')}</span></div>`;
+    : `<span class="c-${k}" data-sort="${k}"${k === 'chords' ? ' data-chhd="1"' : ''} style="position:relative" title="${esc(SL_TIP[k] || '')}">${SL_HEAD[k]}${ar(k)}${k === 'tick' || k === 'look' ? '' : grip(k)}</span>`;
+  return `<div class="lrow lhead"><span></span>${SL_LEFT.map(hd).join('')}<span class="pvh" title="Play"></span><span class="c-song"><span data-sort="title" class="sh2">Song${ar('title')}</span> · <span data-sort="artist" class="sh2">Artist${ar('artist')}</span></span>${SL_TAGS.map(hd).join('')}${hd('look')}<span class="c-spare"></span><span class="c-date" data-sort="date" style="position:relative" title="${esc(SL_TIP.date)}">${SL_HEAD.date}${ar('date')}</span></div>`;
 }
 // a sort arrow like the Library's (Date: first click = newest first)
 function slArrow(sort) { return (k) => sort && sort[0] === k ? ((sort[1] > 0) !== (k === 'date') ? ' ' + ic('up', 10) : ' ' + ic('down', 10)) : ''; }

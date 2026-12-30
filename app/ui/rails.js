@@ -47,7 +47,7 @@ function rlBuild(step) {
     // Andy 2026-12-22 (parts grill): in a Parts test Check stops on every part change Scan (SongFormer) put down:
     // it plays from a bar before the line, Enter keeps it, a number renames it, drag moves it
     if (typeof tPartsOnly === 'function' && (tPartsOnly() || tPartsToo())) { if (S.partsFor !== rel) return [{ k: 'wait' }];
-      const ps = partsNow().filter((p) => p.name || tPartsAgain()); if (ps.length) return ps.map((p) => ({ k: 'pline', kind: 'part', b: p.b })); }
+      const ps = rlStopParts(); if (ps.length) return ps.map((p) => ({ k: 'pline', kind: 'part', b: p.b })); }
     if (['starts', 'names', 'fills'].some((k) => rlAsk(rel, k)) || (RL.introInParts && rlAsk(rel, 'intro'))) qs.push({ k: 'play' });
   } else if (LANE_STEP[step]) {  // Drums / Chords / Vocals: one question per section of the Lane (Andy 21:34-21:35)
     const st = LANE_STEP[step], d = SB[st];
@@ -91,8 +91,11 @@ function rlPartsDone() { if (!rlOnParts() || RL.busy) return; const ps = partsNo
   if (!tPartsAgain() && !isLocked() && ps.some((p) => p.by !== 'andy')) { partUndo(); setParts(ps.map(({ unsure, at, src, ...p }) => ({ ...p, by: 'andy' }))); }
   RL.qs.forEach((x) => { x.seen = true; }); RL.i = RL.qs.length - 1; return rlYes(); }
 const rlUnseen = () => { const l = RL.qs, c = RL.i; return [...l.keys()].map((k) => (c + 1 + k) % l.length).find((k) => k !== c && !l[k].seen); };  // the next part he hasn't been on, from here on, then from the top
+// the parts Check stops on: a round over his own parts also asks one with no name, but never an old part past the end of
+// the song (nothing plays there; right-click the last part removes those)
+const rlStopParts = () => { const ps = partsNow(), past = tPartsAgain() ? partsPast(ps) : []; return ps.filter((p) => (p.name || tPartsAgain()) && !past.includes(p)); };
 // the grid changed under the parts (song.js warpFollow): the same stops, at their parts' new beats
-function rlPartsFollowed() { if (!railsOn() || RL.rel !== S.song || RL.step !== 2 || !tPartsAgain()) return; const ps = partsNow(), l = RL.qs.filter((q) => q.k === 'pline');
+function rlPartsFollowed() { if (!railsOn() || RL.rel !== S.song || RL.step !== 2 || !tPartsAgain()) return; const ps = rlStopParts(), l = RL.qs.filter((q) => q.k === 'pline');
   if (l.length !== ps.length) return rlPartsEdited(); l.forEach((q, i) => { q.b = ps[i].b; }); }
 function rlPartsArrived(rel) { if (railsOn() && S.song === rel && RL.rel === rel && RL.step === 2 && RL.qs.some((q) => q.k === 'wait')) rlStart(2); }
 function rlLaneChanged(k) { const q = rlQ(); if (!railsOn() || !q || q.k !== 'lane' || q.st !== k) return; for (const x of RL.qs) if (x.k === 'lane') x.done = sbOk(k, x.b); rlBar(); }
@@ -265,7 +268,7 @@ async function rlYes_() { const q = rlQ(); if (!q) return await trainEnter();
     if (q.k === 'pline') { const ps = partsNow(), j = ps.findIndex((p) => Math.abs(p.b - q.b) < 0.6);  // Enter keeps Scan's line: it is his answer now
       if (j >= 0 && ps[j].by !== 'andy' && !isLocked() && !tPartsAgain()) { partUndo(); const { unsure, at, src, ...p } = ps[j]; setParts(ps.map((x, i) => (i === j ? { ...p, by: 'andy' } : x))); }
       ttick('starts'); ttick('names');
-      for (const p of partsNow()) if (p.name && p.b > q.b + 0.6 && !RL.qs.some((x) => x.k === 'pline' && Math.abs(x.b - p.b) < 0.6)) RL.qs.push({ k: 'pline', kind: 'part', b: p.b });  // a part he added on the way gets its own stop
+      for (const p of rlStopParts()) if (p.name && p.b > q.b + 0.6 && !RL.qs.some((x) => x.k === 'pline' && Math.abs(x.b - p.b) < 0.6)) RL.qs.push({ k: 'pline', kind: 'part', b: p.b });  // a part he added on the way gets its own stop
       RL.qs.sort((a, c) => (a.k === 'pline' && c.k === 'pline' ? a.b - c.b : 0)); RL.i = RL.qs.indexOf(q); q.seen = true;
       const nx = rlUnseen(); if (nx != null) { RL.i = nx; return rlGo(); } RL.i = RL.qs.length - 1; }
     if (q.k === 'lane') { const rel = S.song;  // Enter finishes the section: its untouched blocks count as right; the rest of the song is heard again with his fixes

@@ -58,6 +58,8 @@ def rename(old_rel: str, new_rel: str):
                 run["rels"] = [new_rel if r == old_rel else r for r in run["rels"]]
                 if run.get("seen"):
                     run["seen"] = [new_rel if r == old_rel else r for r in run["seen"]]
+                if old_rel in (run.get("look") or {}):
+                    run["look"][new_rel] = run["look"].pop(old_rel)
                 hit = True
         if hit:
             _write(d)
@@ -151,7 +153,7 @@ def _view() -> dict:
             rels = [r for r in rels if _here(r)]
             seen = set(run.get("seen") or [])
             out.append({"id": run["id"], "name": run["name"], "for": run.get("for", ""), "made": run.get("made"), "rels": rels,
-                        "kind": REVIEW, "asks": run.get("asks", ""), "done": [r for r in rels if r in seen], "bar1": [], "score": {}, "marks": {},
+                        "kind": REVIEW, "asks": run.get("asks", ""), "look": {r: t for r, t in (run.get("look") or {}).items() if r in rels}, "done": [r for r in rels if r in seen], "bar1": [], "score": {}, "marks": {},
                         "rounds": [{"name": run["name"], "rels": rels}]})
             continue
         if run.get("kind") == CHORDS:  # done once he walked its chords in this round, or set it (his Beats, Bar 1, Parts: an earlier round)
@@ -249,13 +251,15 @@ def rels_of(run_id: int) -> list:
     return next((r["rels"] for r in runs if r["id"] == run_id), [])
 
 
-def review_run(rels: list, name: str, what: str = "", asks: str = "") -> dict:
+def review_run(rels: list, name: str, what: str = "", asks: str = "", look: dict | None = None, seen: list | None = None) -> dict:
     """Andy 00:17 UTC Dec 28 ("can i go through these on my own and make sure they are the way i want them?"): songs he
     already set or checked, walked again with HIS tempo, Bar 1 and warp markers showing. The run only lists them: their
     Check records, scores and earlier runs stay as they are. Enter marks a song seen (review_seen); only a change saves.
     asks "parts" (Andy 07:25 UTC Dec 29, "a check for 40 songs with singing ... make sure i set them right"): only the
     parts are asked, one stop per part of his, and a change saves only them (engine.save_parts). The parts as they are now
-    are copied to STATE/undo/parts-round-<id>.json first."""
+    are copied to STATE/undo/parts-round-<id>.json first.
+    look {rel: text} (Andy 01:56 UTC Dec 30, "a checklist in the lab with what to look for in a column") makes the round a
+    checklist: the Lab lists its songs with a tick and that text; seen = the songs already ticked."""
     if asks not in ("", "parts"):
         raise ValueError("a review round asks everything or only parts")
     rels = [r for r in dict.fromkeys(rels) if _here(r)]
@@ -270,20 +274,22 @@ def review_run(rels: list, name: str, what: str = "", asks: str = "") -> dict:
             f.parent.mkdir(parents=True, exist_ok=True)
             f.write_text(json.dumps(was, ensure_ascii=False, indent=1))
         d["runs"].append({"id": rid, "name": _free_name(d, name), "for": what, "kind": REVIEW, **({"asks": asks} if asks else {}),
-                          "made": time.strftime("%Y-%m-%d %H:%M"), "rels": rels, "seen": []})
+                          **({"look": {r: str(look.get(r) or "") for r in rels}} if look else {}),
+                          "made": time.strftime("%Y-%m-%d %H:%M"), "rels": rels, "seen": [r for r in rels if r in set(seen or [])]})
         _write(d)
     return {"id": rid, "rels": rels}
 
 
-def review_seen(run_id: int, rel: str) -> dict:
-    """Enter on the last question of a review song: he has looked at it (and kept or changed his answer)."""
+def review_seen(run_id: int, rel: str, seen: bool = True) -> dict:
+    """Enter on the last question of a review song: he has looked at it (and kept or changed his answer). The tick in a
+    checklist's list does the same, and seen=False takes it off again."""
     with _LOCK:
         d = _read()
         run = next((r for r in d["runs"] if r["id"] == int(run_id) and r.get("kind") in (REVIEW, CHORDS)), None)
         if not run or rel not in run["rels"]:
             raise ValueError("This song is not in that round.")
-        if rel not in run.setdefault("seen", []):
-            run["seen"].append(rel)
+        if (rel in run.setdefault("seen", [])) != bool(seen):
+            run["seen"] = run["seen"] + [rel] if seen else [r for r in run["seen"] if r != rel]
             _write(d)
     return {"seen": len(run["seen"])}
 

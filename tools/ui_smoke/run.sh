@@ -99,6 +99,8 @@ node "$HERE/highlight.test.js" "http://localhost:$PORT/" "${SHOTS:-$SB/shots}" |
 node "$HERE/partsagain.test.js" "http://localhost:$PORT/" "${SHOTS:-$SB/shots}" || rc=1
 ( export STEMAPP_STATE="$SB/state" STEMAPP_ROOT="$SB/Music Stems" STEMAPP_HOME="$SB/Stem App" STEMAPP_NOTEBOOKS="$SB/nb"; python3 "$HERE/seed_partsagain.py" "$SB" >/dev/null ) || rc=1
 node "$HERE/partsopen.test.js" "http://localhost:$PORT/" "${SHOTS:-$SB/shots}" || rc=1  # every part open at once, Song done at any moment (Andy Dec 29)
+( export STEMAPP_STATE="$SB/state" STEMAPP_ROOT="$SB/Music Stems" STEMAPP_HOME="$SB/Stem App" STEMAPP_NOTEBOOKS="$SB/nb"; python3 "$HERE/seed_lookrun.py" >/dev/null ) || rc=1
+node "$HERE/lookrun.test.js" "http://localhost:$PORT/" "${SHOTS:-$SB/shots}" || rc=1  # a checklist in the Lab: tick + What to look for (Andy Dec 30)
 pkill -f sandbox_server.py; sleep 0.5; rm -rf "$SB"; tar xzf "$BASE" -C "$(dirname "$SB")"  # pick the closest beat grid in Check (Andy Dec 27)
 python3 "$HERE/seed_grids.py" "$SB" || rc=1
 ( export STEMAPP_ROOT="$SB/Music Stems" STEMAPP_STATE="$SB/state" STEMAPP_HOME="$SB/Stem App" STEMAPP_NOTEBOOKS="$SB/nb" STEMAPP_SINGERS=off STEMAPP_PORT=$PORT
