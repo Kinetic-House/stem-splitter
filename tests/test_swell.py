@@ -34,3 +34,16 @@ def test_nothing_moves_without_swell_gap_and_drum():
     two[int(1.700 * SR):int(1.705 * SR)] = 0.5  # one short click before
     assert after_swell(two, SR, 1.706) is None
     assert after_swell(song()[:SR], SR, 0.99) is None
+
+
+def test_scan_puts_bar_1_on_the_kick(tmp_path, monkeypatch):
+    import engine as E
+    import soundfile as sf
+    f = tmp_path / "drm.flac"
+    sf.write(str(f), song().astype("float32") * 0.9, SR)
+    monkeypatch.setattr(E, "drum_stem", lambda s: f)
+    beats = np.arange(1.72, 60, 60 / 138)
+    assert abs(E.scan_bar1(f, beats, beats[::4], {"drm": 1.72, "ton": 1.72}, hits=[1.721]) - 1.740) <= 0.0015
+    assert E.off_swell(tmp_path / "x", 2.4) == 2.4
+    monkeypatch.setattr(E, "drum_stem", lambda s: None)
+    assert E.off_swell(f, 1.721) == 1.721
