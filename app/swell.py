@@ -13,7 +13,7 @@ import numpy as np
 BEFORE, REACH = 40, 40   # ms: a swell plays all of this before t; the gap and the drum come within this after it
 GAP, QUIET = 4, 0.15     # ms of near silence between them, under this share of the swell
 LOUDER = 1.2             # the drum's peak against the swell
-START = 0.25             # the drum starts where it reaches this share of its peak (Good Love: the riser's tail reaches 0.23)
+START = 0.10             # the drum starts where it reaches this share of its peak
 FLOOR = 0.10             # and that peak is a real drum, not the stem's own noise (Just Because: 0.03)
 
 
