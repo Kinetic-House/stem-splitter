@@ -175,7 +175,9 @@ def test_redo_locks_the_hits_and_goes_back_in_one_step(lib, monkeypatch, tmp_pat
     hits = [h[0]] + [round(t + rnd.uniform(-0.02, 0.02), 4) for t in h[1:]]
     was = DR.scanwarp.markers(b, {"ful": hits, "drm": hits}, 1.0, h[-1] + 2, 88.0, average=True)
     got = {"b": b, "hits": {"ful": hits, "drm": hits}, "bar1": 1.0, "dur": h[-1] + 2, "fills": [], "loose": False, "drm_all": hits}
-    monkeypatch.setattr(H, "for_warp", lambda song, sh: (sh, hits))
+    monkeypatch.setattr(H, "for_warp", lambda song, sh: (dict(sh), hits))
+    monkeypatch.setattr(H, "drum_kinds", lambda song: {"kick": hits[::2], "snare": hits[1::2]})
+    monkeypatch.setattr(H, "drum_starts", lambda song: {})
     old = []
     for r in rels[:3]:
         g = E._nb().grid(E.rel_to_path(r))
@@ -202,3 +204,12 @@ def test_redo_leaves_a_song_whose_count_would_change():
     was = [[0.0, 1.0], [100.0, h[96]], [170.0, h[166]]]
     got = {"b": b, "hits": {"ful": h, "drm": h}, "bar1": 1.0, "dur": h[-1] + 2, "fills": [], "loose": False, "drm_all": h}
     assert DR.relock(was, got)["why"] == "the count changes"
+
+
+def test_a_bar_1_between_the_kicks_is_held_back():
+    """Neighborhood #1 (Andy Dec 31): Scan's 1 half a beat after a kick; the kicks were locked to a count that starts wrong."""
+    b, h = ALCHEMIST
+    was = DR.scanwarp.markers(b, {"ful": h, "drm": h}, h[0], h[-1] + 2, 88.0, average=True)
+    got = {"b": b, "hits": {"ful": h, "drm": h}, "bar1": h[0], "dur": h[-1] + 2, "fills": [], "loose": False, "drm_all": h}
+    assert DR.relock(was, {**got, "beat_drums": [t + 0.34 for t in h]}).get("why") == "Bar 1 is between two drum hits"
+    assert DR.one_off(h[0], b, h) < 0.05 and DR.one_off(h[0], b, []) == 0.0

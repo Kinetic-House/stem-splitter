@@ -308,7 +308,7 @@ def warp(beats, hits, bar1, dur, bpm, fills, loose, drm_all, line) -> dict:
     on = played(beats, hits.get("ful") or [], bar1, main, fills)
     a = offs(line, on, main)
     mk = scanwarp.markers(beats, hits, bar1, dur, bpm, fills, loose, drm_all, corners=corners(beats))
-    mk = with_intro(mk, beats, bar1, main, hits.get("ful") or ())
+    mk = with_intro(mk, beats, bar1, main, [*(hits.get("ful") or ()), *(hits.get("ton_all") or ())])
     if len(mk) < 3 or any(z[0] <= y[0] or z[1] <= y[1] for y, z in zip(mk, mk[1:])):
         return {"now": a, "what": "left", "why": "no clean markers"}
     z = offs(mk, on, main)
@@ -335,6 +335,16 @@ def speeds(mk: list) -> float:
     return round(max((max(q / p, p / q) - 1 for p, q in zip(v, v[1:])), default=0.0), 3)
 
 
+def one_off(bar1: float, beats, drums) -> float:
+    """How far Bar 1 is from the nearest kick or snare in beats there, 0 to 1; about 0.5 = between two of them (Neighborhood #1)."""
+    b = np.sort(np.asarray(beats, float))
+    D = np.sort(np.asarray(drums or [], float))
+    d = np.diff(b[(b > bar1 - 4) & (b < bar1 + 6)])
+    if not len(D) or len(d) < 4:
+        return 0.0
+    return round(min(1.0, float(np.min(np.abs(D - bar1))) / float(np.median(d))), 2)
+
+
 def relock(was: list, got: dict) -> dict:
     """The song's markers `was` against the ones judge() makes now (scanwarp._lock), on the same hits. "warp" only when they
     are better, no stretch is worse, the count is the same and the playback doesn't jerk."""
@@ -350,7 +360,8 @@ def relock(was: list, got: dict) -> dict:
            "jump": [speeds(was), speeds(new)], "drums": [round(on_beat(m, got["drm_all"], got["bar1"], main), 3) for m in (was, new)]}
     d = np.abs(z.beat(a.time(k)) - k)
     slip = float(max((np.median(d[i:i + 8]) for i in range(max(1, len(d) - 7))), default=0.0)) if len(d) else 0.0  # one beat the old average cut across is no slip
-    why = ("the count changes" if slip > 0.3 else "the playback would jerk" if out["jump"][1] > max(WOBBLE, out["jump"][0] + 0.02)
+    out["one off"] = one_off(got["bar1"], got["b"], got.get("beat_drums"))
+    why = ("Bar 1 is between two drum hits" if 0.35 <= out["one off"] <= 0.65 else "the count changes" if slip > 0.3 else "the playback would jerk" if out["jump"][1] > max(WOBBLE, out["jump"][0] + 0.02)
            else "a stretch gets worse" if any(q < p - 0.1 for _, n, p, q in out["windows"] if n >= 8)
            else "the drums alone sit worse" if out["drums"][1] < out["drums"][0] - 0.02
            else "no better" if out["then"]["w10"] < out["now"]["w10"] + 0.02 else None)
@@ -374,7 +385,10 @@ def redo(rows: list, heard: Path, hands, songs: int | None = None, say=print) ->
             continue
         try:
             sh, drm = H.for_warp(song, got["hits"])
-            j = relock(r["markers"], {**got, "hits": sh, "drm_all": drm or []})
+            sh["ton_all"] = E.stem_hits(song, "ton") or []
+            kinds, at = H.drum_kinds(song) or {}, H.drum_starts(song)
+            main = [at.get(round(float(t), 4), float(t)) for k in ("kick", "snare") for t in kinds.get(k) or []]
+            j = relock(r["markers"], {**got, "hits": sh, "drm_all": drm or [], "beat_drums": main})
             out.append({"rel": r["rel"], "kind": "locked", "at": E._nb().position(song), **j, "beats": r["beats"]})
         except Exception as e:  # noqa: BLE001
             out.append({"rel": r["rel"], "kind": "locked", "what": "error", "why": f"{type(e).__name__}: {e}"[:200]})
@@ -401,6 +415,7 @@ def hear(rel: str) -> dict:
     fl = [f["t"] for f in FL.find(song, b, d, float(d[0]) if len(d) else None, one_per_kind=False)]
     sh, drm_all = H.for_warp(song, sh)
     keep = {k: [round(float(t), 4) for t in sh.get(k) or []] for k in ("ful", "drm", "ton", "vox")}
+    keep["ton_all"] = E.stem_hits(song, "ton") or []  # every note, softer ones too: what an intro without drums is played on
     return {"b": [float(x) for x in b], "hits": keep, "bar1": float(one), "dur": sf.info(str(song)).duration, "fills": [[float(x) for x in f] for f in fl],
             "loose": bool(E.loose_song(song, b)), "drm_all": drm_all or []}
 
@@ -549,7 +564,7 @@ def intro_truth(rows: list) -> list:
             continue
         bpm = SU.steady_tempo(sorted(b), 0.08)
         was = scanwarp.markers(b, {"ful": r["band_hits"], "drm": r.get("drm_hits")}, one, r["dur"], bpm, loose=WS.is_loose(r))
-        now = with_intro(was, b, one, 60 / bpm, r["band_hits"])
+        now = with_intro(was, b, one, 60 / bpm, [*r["band_hits"], *(r.get("ton_all") or (r.get("hits") or {}).get("ton") or ())])
         if len(was) < 2 or now == was or not any(0 < m[1] < one - 0.05 for m in his):  # no marker of his there: only his line, carried back
             continue
         H = WarpMap(his)
