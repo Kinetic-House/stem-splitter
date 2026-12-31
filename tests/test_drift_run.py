@@ -40,13 +40,23 @@ def test_a_steady_song_stays_straight():
     assert r["what"] == "on the grid" and r["markers"] == []
 
 
-def test_another_tempo_altogether_is_left():
-    r = look(*band([(60, 88), (80, 60), (30, 88)]))
-    assert r["what"] == "left" and r["why"].startswith("another tempo: about 60") and "0:4" in r["why"]
+def quiet(b, hits, a, z):
+    return look(b, [h for h in hits if not a <= h < z])
 
 
-def test_a_slow_ending_is_warped_up_to_there():
-    r = look(*band([(80, 88), (8, 91), (40, 88), (30, 54)]))
+@pytest.mark.parametrize("bpm", [60, 110, 118, 54])
+def test_another_tempo_is_followed_where_the_hits_show_it(bpm):
+    r = look(*band([(100, 88), (80, bpm), (60, 88)]))
+    assert r["what"] == "warp" and r["follows"] and r["far"].startswith("another tempo") and r["then"]["w40"] > 0.95
+
+
+def test_another_tempo_nobody_plays_is_left():
+    r = quiet(*band([(60, 88), (40, 60), (45, 88)]), 42, 999)
+    assert r["what"] == "left" and r["why"].startswith("another tempo: about 60") and "0:4" in r["why"] and not r["markers"]
+
+
+def test_a_quiet_slow_ending_is_warped_up_to_there():
+    r = quiet(*band([(80, 88), (8, 91), (40, 88), (30, 54)]), 89, 999)
     end = r["markers"][-1]
     assert r["what"] == "warp" and 86 < r["until"] < 89 and r["markers"][-2][1] < r["until"] and not r["then"]["bad"] and r["now"]["bad"]
     assert abs((end[1] - r["markers"][-2][1]) / (end[0] - r["markers"][-2][0]) * r["bpm"] / 60 - 1) < 0.01  # its one tempo from there

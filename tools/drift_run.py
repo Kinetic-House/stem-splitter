@@ -12,8 +12,9 @@ A song is taken only when library_run says it isn't Andy's (his, checked, in a C
 no markers yet. It gets "scan_warp" in its notebook, as a library run writes it: no .asd, never Set. Bar 1 and the tempo
 stay as the page shows them. A song Scan never called sure keeps, or gets, the unsure mark.
 
-Left alone and listed: a stretch at another tempo altogether (over FAR off and not simply half or double; when it only comes
-in the second half, as The Alchemist's slow ending, the song is warped up to there), and a song the markers don't clearly help.
+A song that goes to another tempo altogether (over FAR off) is followed there too, onto its one tempo, when its hits show the
+beats (FOLLOW); if they don't, and it only happens in the second half (The Alchemist's drumless ending), it is warped up to there.
+Left alone and listed: the other songs with another tempo, and songs the markers don't clearly help.
 """
 from __future__ import annotations
 
@@ -37,6 +38,7 @@ HEARD = 6       # beats with a hit under them, for a stretch to count
 FAR = 1.25      # a stretch this much slower or faster is another tempo
 HALF = 0.12     # this near half or double, the listener only counted every second or every half beat: the count holds
 SHIFT = 0.010   # s: a steady song's drums this far behind or ahead of its grid by the same amount all song (ESC, Dec 31)
+FOLLOW = 0.6    # beats with a hit under them from another tempo on, to follow it
 MOST = 0.5      # another tempo only after this much of the song (a slow ending): warped up to there
 TAKE = {None, "done by a run", "hard: tempo jump or odd tempo", "hard: tempo moves"}
 MOVES = "the tempo moves in this song"
@@ -133,6 +135,49 @@ def far(beats, bar1: float, main: float) -> tuple[str, float] | None:
     return f"another tempo: about {60 / main / r[j]:.0f} instead of {60 / main:.0f} BPM at {int(t // 60)}:{int(t % 60):02d}", t
 
 
+def level(beats, bar1: float, main: float) -> list:
+    """The beats with every stretch counted at the level (as heard, every second, or twice as many) nearest the main tempo, so
+    one beat of the list is one beat of the grid also where the song goes to another tempo."""
+    b = [t for t in sorted(map(float, beats)) if t >= bar1 - 0.05]
+    d = np.diff(b)
+    pre = [t for t in sorted(map(float, beats)) if t < bar1 - 0.05]
+    if len(d) < 9:
+        return pre + b
+    g = np.array([np.median(d[max(0, i - 4):i + 5]) for i in range(len(d))]) / main
+    out, half = [b[0]], False
+    for t0, t1, r in zip(b, b[1:], g):
+        if r > 2 ** 0.5:
+            out += [(t0 + t1) / 2, t1]
+            half = False
+        elif r < 0.5 ** 0.5 and not half:
+            half = True  # every second beat
+        else:
+            out.append(t1)
+            half = False
+    return pre + out
+
+
+def corners(beats) -> list:
+    """Where the beat goes over 10% faster or slower within a bar (s)."""
+    b = np.sort(np.asarray(beats, float))
+    d = np.diff(b)
+    if len(d) < 16:
+        return []
+    c = np.array([abs(np.log(np.median(d[i:i + 4]) / np.median(d[i - 4:i]))) if 4 <= i <= len(d) - 4 else 0.0 for i in range(len(d))])
+    top = lambda i: i - 6 + int(np.argmax(np.r_[np.zeros(6), c, np.zeros(6)][i:i + 13]))  # noqa: E731
+    out = []
+    for i in np.flatnonzero(c > np.log(1.1)):
+        if top(i) == i:  # the step itself: the gap that differs most from the one before, near by
+            j = max(range(max(1, i - 2), min(len(d), i + 3)), key=lambda q: abs(np.log(d[q] / d[q - 1])))
+            out.append(float(b[j]))
+    return out
+
+
+def there(beats, ful, bar1: float, start: float) -> float:
+    """From where the other tempo starts: the share of beats with a hit under them."""
+    return scanwarp.on_hits(beats, {"ful": ful}, max(bar1, start))
+
+
 def shift(beats, bar1: float, on: list, main: float, now: dict) -> dict | None:
     """A song at one steady tempo whose Bar 1 sits on a hit a little off the main groove: the straight grid moved onto the
     groove. Only counted and listed ("shift"); write() leaves it alone."""
@@ -158,25 +203,38 @@ def judge(beats, hits: dict, bar1: float, dur: float, fills=(), loose: bool = Fa
     if out["now"]["n"] < 32:
         return {**out, "what": "too few hits"}
     if not out["now"]["bad"]:
+        w = far(beats, bar1, 60 / bpm)
+        if w:  # Scan heard another tempo, but no hits show it
+            return {**out, "far": w[0], "what": "left", "why": w[0]}
         return {**out, **(shift(beats, bar1, on, 60 / bpm, out["now"]) or {"what": "on the grid"})}
-    w = far(beats, bar1, 60 / bpm)
-    if w:
-        out["why"] = w[0]
-        if w[1] - bar1 < MOST * (max(beats) - bar1):
-            return {**out, "what": "left"}
-        out["until"], beats = round(w[1], 2), [t for t in beats if t < w[1]]  # the straight grid goes on from there
-        on = played(beats, ful, bar1, 60 / bpm, fills)
-        out["now"] = offs(line, on, 60 / bpm)
-        if not out["now"]["bad"]:
-            return {**out, "what": "left"}
-    mk = scanwarp.markers(beats, hits, bar1, dur, bpm, fills, loose, drm_all)
-    if len(mk) < 3 or any(z[0] <= a[0] or z[1] <= a[1] for a, z in zip(mk, mk[1:])):
-        return {**out, "what": "left", "why": "no clean markers"}
-    out["then"] = offs(mk, on, 60 / bpm)
-    a, z = out["now"], out["then"]
-    if z["bad"] or z["w40"] < a["w40"] or z["w20"] < a["w20"]:
-        return {**out, "what": "left", "why": "the markers don't clearly help"}
-    return {**out, "what": "warp", "markers": mk}
+    main = 60 / bpm
+    w = far(beats, bar1, main)
+    if not w:
+        return {**out, **warp(beats, hits, bar1, dur, bpm, fills, loose, drm_all, line)}
+    out["far"] = w[0]
+    b = level(beats, bar1, main)
+    if there(b, ful, bar1, w[1]) >= FOLLOW:  # the drums (or the band) show where the beats of the other tempo fall
+        got = warp(b, hits, bar1, dur, bpm, fills, loose, drm_all, line)
+        if got["what"] == "warp":
+            return {**out, **got, "follows": True}
+    if w[1] - bar1 < MOST * (max(beats) - bar1):
+        return {**out, "what": "left", "why": w[0]}
+    got = warp([t for t in b if t < w[1]], hits, bar1, dur, bpm, fills, loose, drm_all, line)  # the straight grid goes on from there
+    return {**out, **got, "until": round(w[1], 2)} if got["what"] == "warp" else {**out, "what": "left", "why": w[0]}
+
+
+def warp(beats, hits, bar1, dur, bpm, fills, loose, drm_all, line) -> dict:
+    """The markers for these beats against the straight grid `line`."""
+    main = 60 / bpm
+    on = played(beats, hits.get("ful") or [], bar1, main, fills)
+    a = offs(line, on, main)
+    mk = scanwarp.markers(beats, hits, bar1, dur, bpm, fills, loose, drm_all, corners=corners(beats))
+    if len(mk) < 3 or any(z[0] <= y[0] or z[1] <= y[1] for y, z in zip(mk, mk[1:])):
+        return {"now": a, "what": "left", "why": "no clean markers"}
+    z = offs(mk, on, main)
+    if not a["bad"] or z["bad"] or z["w40"] < a["w40"] or z["w20"] < a["w20"]:
+        return {"now": a, "then": z, "what": "left", "why": "the markers don't clearly help"}
+    return {"now": a, "then": z, "what": "warp", "markers": mk}
 
 
 # ---------- the library ----------
@@ -215,8 +273,10 @@ def plan(rels, hands, say=print, heard: Path | None = None) -> dict:
     rows, left, had = [], {}, {}
     if heard and heard.exists():
         had = {(x["rel"], x["at"]): x["got"] for x in map(json.loads, heard.read_text().splitlines())}
+    whys = {r: hands.why_not(r) for r in rels}  # songs whose tempo moves first, then the ones never warped, then the rest
+    rels = sorted(rels, key=lambda r: 0 if str(whys[r]).startswith("hard: tempo") else 1 if whys[r] in TAKE and E.mark_of(E.rel_to_path(r)).get("scan_warp") else 2)
     for i, rel in enumerate(rels):
-        w = hands.why_not(rel)
+        w = whys[rel]
         m = E.mark_of(E.rel_to_path(rel)) if w in TAKE else {}
         if w in TAKE and (m.get("scan_warp") or {}).get("markers"):
             w = "has Scan's markers"
@@ -320,7 +380,7 @@ def truth(rows: list) -> list:
         a = WS.judge(r, straight(r["beats"], float(r["his_drop"])))
         z = WS.judge(r, j["markers"]) if j["markers"] else None
         if a:
-            out.append({"rel": r["rel"], "what": j["what"], "why": j.get("why"), "trust": j["trust"], "straight": a, "markers": z})
+            out.append({"rel": r["rel"], "what": j["what"], "far": j.get("far"), "follows": j.get("follows", False), "trust": j["trust"], "straight": a, "markers": z})
     return out
 
 
@@ -345,6 +405,9 @@ def main(argv=None):
     if a.do == "truth":
         import warp_score as WS
         got = [x for x in truth(WS.load(a.file)["rows"])]
+        for x in got:
+            if x["far"]:
+                print(f"{x['what']:<5} follows {x['follows']!s:<5} {x['far']} | near {x['straight']['near']:.0%} -> {x['markers']['near'] if x['markers'] else 0:.0%}, slipped {x['straight']['slipped']:.0%} -> {x['markers']['slipped'] if x['markers'] else 0:.0%} | {Path(x['rel']).stem}")
         for lo, hi in ((0, 0.5), (0.5, 0.7), (0.7, 0.9), (0.9, 1.01), (0, 1.01)):
             q = [x for x in got if x["markers"] and lo <= x["trust"] < hi]
             if q:
