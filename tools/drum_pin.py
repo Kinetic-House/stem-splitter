@@ -6,7 +6,7 @@ hit every 16 beats. Here every marker is a real hit of the Drums stem, at the mo
 every beat a drum plays on lies within TOL of the grid (LOOSE where the drummer's own wobble would make the playback jerk). The beat count is that of the warp it starts from; it is never
 taken from the drums, so bars and parts keep their numbers.
 
-  python tools/drum_pin.py OUT.json REL ... [--tol MS]     reads only; OUT.json fits tools/put_warp.py
+  python tools/drum_pin.py OUT.json REL ... [--tol MS] [--lead tambourine] [--lone MS]     reads only; OUT.json fits tools/put_warp.py
 
 What happens where no drum plays on 8 beats or more: the markers of the starting warp stay there. Before Bar 1: his markers stay.
 """
@@ -30,7 +30,7 @@ TOL = 0.005    # s: a drum hit on a beat may lie this far off the line between t
 LOOSE = 0.012  # s: ... or this far, where a marker less keeps the playback from jerking
 LONE = 0.025   # s: a hit this far off the line between the hits beside it is a push, a flam or a fill, not the beat
 JERK = 0.05    # the speed of two neighbouring stretches may differ this much before a marker is worth dropping
-STEEP = 0.12   # in a stretch without drums, a marker that bends the speed more than this off the song's tempo goes
+STEEP = 0.12   # in a stretch without drums, a marker that bends the speed this much more than the starting warp does there goes
 GAP = 8        # beats with no drum hit: the drums are out
 MOST = 0.12    # a beat this much shorter or longer than the starting warp's there: the hit isn't this beat's
 
@@ -54,7 +54,7 @@ def attack(x, sr: int, t: float, back: float = 0.045, on: float = 0.03) -> float
     return a / sr + i * w / sr
 
 
-def pins(ref: WarpMap, hits, end: float, main=()) -> dict:
+def pins(ref: WarpMap, hits, end: float, main=(), lone: float = LONE) -> dict:
     """{beat: seconds}: the drum hit each whole beat from Bar 1 belongs to. main: the kicks and snares among the hits;
     one of them within the window wins over a hat or tambourine nearer by."""
     H, M = sorted(map(float, hits)), sorted(map(float, main))
@@ -92,7 +92,7 @@ def pins(ref: WarpMap, hits, end: float, main=()) -> dict:
         line = [out[a] + (out[c] - out[a]) * (b - a) / (c - a) for a, b, c in zip(bs, bs[1:], bs[2:]) if c - a <= GAP]
         mid = [b for a, b, c in zip(bs, bs[1:], bs[2:]) if c - a <= GAP]
         e = [abs(out[b] - x) for b, x in zip(mid, line)]
-        if not e or max(e) <= LONE:
+        if not e or max(e) <= lone:
             break
         n = int(np.argmax(e))
         near = [t for t in H[bisect.bisect_left(H, line[n] - TOL * 2):bisect.bisect_right(H, line[n] + TOL * 2)]]
@@ -132,11 +132,11 @@ def needed(pts: list, tol: float = TOL) -> list:
     return [pts[i] for i in keep]
 
 
-def warp(ref: list, saved: list, hits, dur: float, main=(), tol: float = TOL) -> list:
+def warp(ref: list, saved: list, hits, dur: float, main=(), tol: float = TOL, one: float | None = None, lone: float = LONE) -> list:
     """The whole warp: saved's own markers up to Bar 1, the drum hits after it, ref's markers where the drums are out."""
     R, S = WarpMap(ref), WarpMap(saved)
-    one = float(S.time(0.0))
-    got = pins(R, hits, dur - 0.05, main)
+    one = float(S.time(0.0)) if one is None else one
+    got = pins(R, hits, dur - 0.05, main, lone)
     if not got:
         return []
     pts = [[0.0, one]] + [[b, got[b]] for b in sorted(got)]
@@ -144,13 +144,14 @@ def warp(ref: list, saved: list, hits, dur: float, main=(), tol: float = TOL) ->
     run = [pts[0]]
     beat = song_tempo(saved)
     beat = 60 / beat if beat else (R.t[-1] - one) / R.b[-1]
-    calm = lambda new, last: [m for m in new if abs((m[1] - last[1]) / (m[0] - last[0]) / beat - 1) <= STEEP]
+    bends = lambda a, z: abs((z[1] - a[1]) / (float(R.time(z[0])) - float(R.time(a[0]))) - 1) > STEEP
+    calm = lambda new, last: [m for m in new if not bends(last, m)]
     for p, q in zip(pts, pts[1:]):
         if q[0] - p[0] >= GAP:
             out += needed(run, tol)[1:]
             lean = lambda b: np.interp(b, [p[0], q[0]], [p[1] - float(R.time(p[0])), q[1] - float(R.time(q[0]))])  # noqa: B023
             fill = calm([[b, t + float(lean(b))] for b, t in ref if p[0] + 1 < b < q[0] - 1], p)
-            while fill and abs((q[1] - fill[-1][1]) / (q[0] - fill[-1][0]) / beat - 1) > STEEP:
+            while fill and bends(fill[-1], q):
                 fill.pop()
             out += fill + [q]
             run = [q]
@@ -195,7 +196,7 @@ def jumps(mk: list) -> dict:
     return {"max": round(float(j.max()), 3), "at": round(mk[len(mk) - len(s) + int(np.argmax(j))][1], 1), "over5": int((j > 0.05).sum()), "of": len(j)} if len(j) else {}
 
 
-def song(rel: str, tol: float) -> dict:
+def song(rel: str, tol: float, lead: str = "drums", lone: float = LONE) -> dict:
     import drift_run as DR
     import engine as E
     import hits as HI
@@ -206,8 +207,11 @@ def song(rel: str, tol: float) -> dict:
     x, sr = sf.read(str(E.stem_path(s, "drm")), dtype="float32", always_2d=True)
     x, dur = x.mean(1), sf.info(str(s)).duration
     at = {t: attack(x, sr, t) for v in kinds.values() for t in v}
-    hits, main = sorted(at.values()), sorted(at[t] for k in ("kick", "snare") for t in kinds.get(k, []))
+    first = ("other",) if lead == "tambourine" else ("kick", "snare")
+    hits, main = sorted(at.values()), sorted(at[t] for k in first for t in kinds.get(k, []))
     S, one = WarpMap(saved), float(WarpMap(saved).time(0.0))
+    if m.get("drop") is not None and abs(float(m["drop"]) - one) <= 0.005:  # his Bar 1, to the last digit
+        one = float(m["drop"])
     got = DR.hear(rel)
     heard = DR.look({**got, "bar1": one}).get("markers") or []
     parts = [float(p["b"]) for p in m.get("parts") or [] if p.get("b") is not None]
@@ -215,7 +219,7 @@ def song(rel: str, tol: float) -> dict:
     for name, ref in {"saved": saved, "heard": heard}.items():
         if len(ref) < 2:
             continue
-        mk = warp(ref, saved, hits, dur, main, tol)
+        mk = warp(ref, saved, hits, dur, main, tol, one, lone)
         if len(mk) < 2:
             continue
         N, k = WarpMap(mk), np.arange(0, np.floor(S.beat(dur - 1)))
@@ -235,10 +239,12 @@ def main(argv=None):
     ap.add_argument("out", type=Path)
     ap.add_argument("rel", nargs="+")
     ap.add_argument("--tol", type=float, default=1000 * TOL)
+    ap.add_argument("--lead", choices=("drums", "tambourine"), default="drums", help="the sound that wins where two are near the beat")
+    ap.add_argument("--lone", type=float, default=1000 * LONE, help="ms a single hit may be off the hits beside it and still be pinned")
     a = ap.parse_args(argv)
     out = []
     for rel in a.rel:
-        r = song(rel, a.tol / 1000)
+        r = song(rel, a.tol / 1000, a.lead, a.lone / 1000)
         ok = [k for k, v in r["from"].items() if v["count_same"]]
         good = lambda k: sum((q[1] or 0) * (q[3] or 0) for q in r["from"][k]["score"])  # noqa: B023,E731
         r["pick"] = max(ok, key=good) if ok else None

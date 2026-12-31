@@ -72,3 +72,17 @@ def test_the_music_before_bar_1_stays():
     ref = [[float(k), float(t[k])] for k in range(0, 240, 16)]
     mk = DP.warp(ref, ref, hits, t[-1] + 1, t)
     assert abs(WarpMap(mk).time(-2.0) - WarpMap(ref).time(-2.0)) < 0.002
+
+
+def test_a_slow_ending_he_warped_keeps_its_count():
+    t, _ = drummer(drift=0)
+    ref = [[float(k), float(2 + k * 0.6)] for k in range(0, 200, 8)] + [[208.0, 2 + 200 * 0.6 + 7.5], [216.0, 2 + 200 * 0.6 + 15.5]]
+    S = WarpMap(ref)
+    W = WarpMap(DP.warp(ref, ref, t[:190], S.time(218.0), t[:190]))
+    assert abs(W.beat(S.time(214.0)) - 214) < 0.1
+
+
+def test_bar_1_is_his_to_the_digit():
+    t, _ = drummer()
+    ref = [[float(k), float(t[k])] for k in range(0, 240, 8)]
+    assert [0.0, 1.997] in DP.warp(ref, ref, t, t[-1] + 1, t, one=1.997)
