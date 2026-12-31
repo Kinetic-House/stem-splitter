@@ -3,7 +3,7 @@
 
 Scan's and Q's usual markers sit on the band's average timing (hand.js THIN_AVG, his pick of Dec 26), with one marker on a
 hit every 16 beats. Here every marker is a real hit of the Drums stem, at the moment the sound starts in the audio, and
-every beat a drum plays on lies within TOL of the grid. The beat count is that of the warp it starts from; it is never
+every beat a drum plays on lies within TOL of the grid (LOOSE where the drummer's own wobble would make the playback jerk). The beat count is that of the warp it starts from; it is never
 taken from the drums, so bars and parts keep their numbers.
 
   python tools/drum_pin.py OUT.json REL ... [--tol MS]     reads only; OUT.json fits tools/put_warp.py
@@ -22,11 +22,15 @@ import numpy as np
 
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [p for p in (str(HERE.parent / "app"), str(HERE)) if p not in sys.path]
-from warpmap import WarpMap  # noqa: E402
+from warpmap import WarpMap, song_tempo  # noqa: E402
 
 WINDOWS = (0.09, 0.06, 0.045)  # s around where the beat is expected; it closes in as the drift is learned
 SIDE = 4       # beats either side that say how far the drums are off here
 TOL = 0.005    # s: a drum hit on a beat may lie this far off the line between two markers
+LOOSE = 0.012  # s: ... or this far, where a marker less keeps the playback from jerking
+LONE = 0.025   # s: a hit this far off the line between the hits beside it is a push, a flam or a fill, not the beat
+JERK = 0.05    # the speed of two neighbouring stretches may differ this much before a marker is worth dropping
+STEEP = 0.12   # in a stretch without drums, a marker that bends the speed more than this off the song's tempo goes
 GAP = 8        # beats with no drum hit: the drums are out
 MOST = 0.12    # a beat this much shorter or longer than the starting warp's there: the hit isn't this beat's
 
@@ -83,6 +87,19 @@ def pins(ref: WarpMap, hits, end: float, main=()) -> dict:
             continue
         out[b] = t
         last = (b, t)
+    for _ in range(len(out)):  # the furthest lone hit first: another drum hit on the line takes its place, or it goes
+        bs = sorted(out)
+        line = [out[a] + (out[c] - out[a]) * (b - a) / (c - a) for a, b, c in zip(bs, bs[1:], bs[2:]) if c - a <= GAP]
+        mid = [b for a, b, c in zip(bs, bs[1:], bs[2:]) if c - a <= GAP]
+        e = [abs(out[b] - x) for b, x in zip(mid, line)]
+        if not e or max(e) <= LONE:
+            break
+        n = int(np.argmax(e))
+        near = [t for t in H[bisect.bisect_left(H, line[n] - TOL * 2):bisect.bisect_right(H, line[n] + TOL * 2)]]
+        if near:
+            out[mid[n]] = min(near, key=lambda t: abs(t - line[n]))
+        else:
+            del out[mid[n]]
     return out
 
 
@@ -99,7 +116,20 @@ def needed(pts: list, tol: float = TOL) -> list:
             w = a + 1 + int(np.argmax(e))
             keep.add(w)
             todo += [(a, w), (w, z)]
-    return [pts[i] for i in sorted(keep)]
+    keep = sorted(keep)
+    speed = lambda a, z: (pts[z][1] - pts[a][1]) / (pts[z][0] - pts[a][0])
+    while len(keep) > 2:  # the worst jerk first, while every hit stays within LOOSE
+        jerk = [(abs(speed(b, c) / speed(a, b) - 1), n) for n, (a, b, c) in enumerate(zip(keep, keep[1:], keep[2:]), 1)]
+        for j, n in sorted(jerk, reverse=True):
+            a, z = keep[n - 1], keep[n + 1]
+            if j <= JERK:
+                return [pts[i] for i in keep]
+            if all(abs(pts[i][1] - pts[a][1] - (pts[i][0] - pts[a][0]) * speed(a, z)) <= max(LOOSE, tol) for i in range(a + 1, z)):
+                keep.pop(n)
+                break
+        else:
+            break
+    return [pts[i] for i in keep]
 
 
 def warp(ref: list, saved: list, hits, dur: float, main=(), tol: float = TOL) -> list:
@@ -112,23 +142,31 @@ def warp(ref: list, saved: list, hits, dur: float, main=(), tol: float = TOL) ->
     pts = [[0.0, one]] + [[b, got[b]] for b in sorted(got)]
     out = [pts[0]]
     run = [pts[0]]
+    beat = song_tempo(saved)
+    beat = 60 / beat if beat else (R.t[-1] - one) / R.b[-1]
+    calm = lambda new, last: [m for m in new if abs((m[1] - last[1]) / (m[0] - last[0]) / beat - 1) <= STEEP]
     for p, q in zip(pts, pts[1:]):
         if q[0] - p[0] >= GAP:
             out += needed(run, tol)[1:]
             lean = lambda b: np.interp(b, [p[0], q[0]], [p[1] - float(R.time(p[0])), q[1] - float(R.time(q[0]))])  # noqa: B023
-            out += [[b, t + float(lean(b))] for b, t in ref if p[0] + 1 < b < q[0] - 1] + [q]
+            fill = calm([[b, t + float(lean(b))] for b, t in ref if p[0] + 1 < b < q[0] - 1], p)
+            while fill and abs((q[1] - fill[-1][1]) / (q[0] - fill[-1][0]) / beat - 1) > STEEP:
+                fill.pop()
+            out += fill + [q]
             run = [q]
         else:
             run.append(q)
     out += needed(run, tol)[1:]
     b, t = out[-1]
     late = t - float(R.time(b))
-    out += [[x, y + late] for x, y in ref if x > b + 1 and t < y + late < dur - 0.05]
+    out += calm([[x, y + late] for x, y in ref if x > b + 1 and t < y + late < dur - 0.05], out[-1])
     b, t = out[-1]
-    beat = (float(R.time(R.beat(dur))) - float(R.time(R.beat(dur) - 4))) / 4
     if t < dur - 0.05:
         out.append([b + (dur - t) / beat, dur])
-    return [[float(x), float(y)] for x, y in saved if x < -1e-6] + [[round(x, 4), round(y, 4)] for x, y in out]
+    before = [[float(x), float(y)] for x, y in saved if x < -1e-6]
+    if not before and one > 0.05:  # nothing pinned there: the music before Bar 1 stays where it plays now
+        before = [[round(float(S.beat(0.0)), 4), 0.0]]
+    return before + [[round(x, 4), round(y, 4)] for x, y in out]
 
 
 def score(mk: list, hits, one: float, sec: float = 20.0) -> list:
@@ -150,12 +188,18 @@ def score(mk: list, hits, one: float, sec: float = 20.0) -> list:
     return out
 
 
+def jumps(mk: list) -> dict:
+    """How much the playback speed changes from one stretch to the next: the largest, and how many are over 5%."""
+    s = np.array([(z[1] - a[1]) / (z[0] - a[0]) for a, z in zip(mk, mk[1:]) if a[0] >= 0])
+    j = np.abs(s[1:] / s[:-1] - 1)
+    return {"max": round(float(j.max()), 3), "at": round(mk[len(mk) - len(s) + int(np.argmax(j))][1], 1), "over5": int((j > 0.05).sum()), "of": len(j)} if len(j) else {}
+
+
 def song(rel: str, tol: float) -> dict:
     import drift_run as DR
     import engine as E
     import hits as HI
     import soundfile as sf
-    from warpmap import song_tempo
     s = E.rel_to_path(rel)
     saved = sorted([float(b), float(t)] for b, t in (E.read_asd(s) or {}).get("markers") or [])
     kinds, m = HI.drum_kinds(s) or {}, E.mark_of(s) or {}
@@ -180,7 +224,7 @@ def song(rel: str, tol: float) -> dict:
         whole = [i for i, (b, _) in enumerate(mk) if b >= 0][:-1]
         rows[name] = {"markers": mk, "count_same": bool(np.all(np.abs(slip) < 0.35)), "slip_from": next((round(float(S.time(i))) for i, v in zip(k, slip) if abs(v) >= 0.35), None),
                       "parts_ms": [[p, round(1000 * float(N.time(p) - S.time(p)))] for p in parts], "score": score(mk, hits, one), "on_hits": sum(min(abs(t - h) for h in hits) < 1e-3 for _, t in (mk[i] for i in whole)),
-                      "stretch": [round(float(r[whole].min()), 3), round(float(r[whole].max()), 3)] if whole else None}
+                      "jumps": jumps(mk), "stretch": [round(float(r[whole].min()), 3), round(float(r[whole].max()), 3)] if whole else None}
     lag = [1000 * (t - a) for t, a in at.items()]
     return {"rel": rel, "bar1": round(one, 4), "bpm": round(song_tempo(saved), 3), "was": saved, "hits": {k: len(v) for k, v in kinds.items()}, "hit_lag_ms": [round(float(q), 1) for q in np.percentile(lag, (10, 50, 90))] if lag else None,
             "saved_score": score(saved, hits, one), "from": rows}
@@ -205,7 +249,7 @@ def main(argv=None):
         print("  from s: beats with a drum, within 10 ms, 20 ms, middle ms, all hits on a 16th or triplet")
         for k, sc in [("NOW", r["saved_score"])] + [(k, v["score"]) for k, v in r["from"].items()]:
             v = r["from"].get(k)
-            print(f"  {k}" + (f": {len(v['markers'])} markers, {v['on_hits']} on a hit, count same {v['count_same']} (from {v['slip_from']} s), stretch {v['stretch']}, parts {v['parts_ms']}" if v else f": {len(r['was'])} markers"))
+            print(f"  {k}" + (f": {len(v['markers'])} markers, {v['on_hits']} on a hit, count same {v['count_same']} (from {v['slip_from']} s), stretch {v['stretch']}, jumps {v['jumps']}, parts {v['parts_ms']}" if v else f": {len(r['was'])} markers"))
             for q in sc:
                 print("    ", *q)
     a.out.write_text(json.dumps(out))
