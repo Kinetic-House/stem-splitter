@@ -93,6 +93,22 @@ def test_a_plan_hears_a_song_once(lib, monkeypatch, tmp_path):  # noqa: F811
     assert DR.summary(one["rows"]) == {"new": {"warp": 6}}
 
 
+def test_an_intro_without_drums_follows_the_beats_heard():
+    """The Alchemist: 8 bars of synth at 88.7, the drums in at 88, and only the singer's pickup as hits before them."""
+    b, h = band([(32, 88.7), (80, 88), (8, 91), (60, 88)], start=0.02)
+    hits, one = h[32:], h[32]
+    vox = [one - 2.45, one - 0.76, one - 0.71, one - 0.49, one - 0.34]
+    r = DR.judge(b, {"ful": hits, "drm": hits, "vox": vox}, one, h[-1] + 2, drm_all=hits)
+    m = DR.WarpMap(r["markers"])
+    assert r["what"] == "warp" and max(abs(m.time(k - 32) - h[k]) for k in range(0, 32, 4)) < 0.02
+    assert all(0.9 < 60 / 88 / ((z[1] - y[1]) / (z[0] - y[0])) < 1.1 for y, z in zip(r["markers"], r["markers"][1:]))
+    assert DR.with_intro([[-1.0, 1.0], [0.0, 1.7]], [1.0], 1.7, 0.68) == [[-1.0, 1.0], [0.0, 1.7]]  # a plain pickup stays
+    wild = [[-12.0, 0.0], [-8.0, 5.0], [-6.0, 5.4], [0.0, 8.0], [100.0, 68.0]]
+    back = DR.with_intro(wild, [8 - 0.6 * k for k in range(13)], 8.0, 0.6)
+    assert not DR.jumpy(back) and abs(DR.WarpMap(back).time(-8) - 3.2) < 0.01
+    assert DR.with_intro(wild, [], 8.0, 0.6) == [[-13.333, 0.0], *wild[3:]]  # nothing heard there: the one tempo
+
+
 def test_no_hits_no_verdict():
     b, _ = ALCHEMIST
     assert DR.judge(b, {"ful": [], "drm": []}, 1.0, 130.0)["what"] == "too few hits"
