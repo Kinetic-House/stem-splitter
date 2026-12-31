@@ -148,6 +148,13 @@ function handWarpOn() {
 // pressed Q, Warp or Regrid: a Set song then goes by hand too, at the tempo he is trying on, else the one saved with it.
 // A tempo tried on at half or double (over 10% away) still goes the old way: every part and loop is recounted there.
 function handWake(whole) {
+  // Andy Dec 31 (Neighborhood #1: "i just set where the beat 1 should be but the q didnt work"): Scan's own warp markers, not saved
+  // yet, counted as his, so Q kept every one at its old beat. A new 1, Q, Warp or Regrid now takes the song by hand with
+  // all of them as ticks, which Q clears.
+  const sw = whole && !handOn() && S.song && S.info && S.infoRel === S.song && S.warp && S.warp.length && !S.tf && !isLocked() && typeof scanWarp === 'function' && scanWarp(S.info);
+  if (sw && (sw.markers || []).length > 2 && sw.bpm > 0) {
+    const was = S.handBpm[S.song]; handAsSaved(); Object.assign(S.hand, { woke: true, scanned: true, keptWas: was, bpm: hR2(sw.bpm), ofMap: false });
+    handQKeep(new Set(sw.markers.map((m) => m[1]))); return; }
   if (whole === true && !handOn() && S.song && S.info && S.infoRel === S.song && S.warp && S.warp.length && isSet() && !isLocked()) {
     const o = S.tf || null, k = o ? o.mult / tfBase().mult : 1; if (Math.abs(k - 1) > 0.1 || ['tempo', 'half', 'double'].some((x) => S.edit[x])) return;
     const t = o ? tfBpm(o) : 0, m = /^tempo \S+ by Andy \(([\d.]+);/.exec(S.info.tempo_note || ''), was = S.handBpm[S.song]; if (o) tfClear();
@@ -202,7 +209,7 @@ const handEdgeAt = (m) => { const d = handDur(); return m[0] !== 0 && (Math.abs(
 function handEdit(edit) {
   if (!handOn()) return edit; handFix();
   delete edit.regrid; delete edit.rebuild; delete edit.anchor; delete edit.tempo; delete edit.half; delete edit.double; delete edit.tempoMult;
-  if (S.hand.bpm) edit.hand_bpm = S.hand.bpm;
+  if (S.hand.bpm && !(S.hand.scanned && S.hand.bpm === hR2(S.info.mark.scan_warp.bpm))) edit.hand_bpm = S.hand.bpm;  // Scan's own tempo kept: its beats stay as heard
   if (S.hand.answers && S.hand.answers.length) edit.flag_answers = S.hand.answers;  // his answers on the orange flags (Andy 18:12 Dec 21) // his tapped tempo: the song's beat grid on the server, outranking the file name's BPM
   edit.markers = S.warp; const t = S.warp.filter(handEdge).map((m) => m[1]); if (t.length) edit.auto_mk = (edit.auto_mk || []).concat(t);
   return edit;
@@ -229,6 +236,7 @@ function handMove1(t) {
   partUndo(); S.warp = kept.concat([[0, hR3(t)]]).sort((x, y) => x[1] - y[1]); handFix();
   if (n) toast(`Bar 1 moved past ${n} warp marker${n > 1 ? 's' : ''}: removed`, 2500, '⌘Z brings them back.');
   S.edit.markers = true; S.edit.drop = hR3(t); S.dirty = true; S.sel = 'w' + S.warp.findIndex((m) => m[0] === 0);
+  if (S.hand.scanned && S.hand.bpm) return quantizeWhole(wholeKind());  // Scan's warp was counted from the old 1: again from his
   buildTrack(); draw(); updateHdr();
 }
 // ---------- Quantize (Andy 22:33-22:42 Dec 20): highlight a stretch > right-click > Quantize > every beat / bar / hit.
@@ -588,7 +596,10 @@ function handRebeat(w) {
 // Andy's grill 17:11-17:16 UTC Dec 27: a drumless song whose beat wanders (server's "loose") is warped with a marker on
 // every bar, following the guitar; every other song keeps Q's fewest markers (2-bar averaging)
 const wholeKind = () => (S.info && S.info.loose && !(typeof gridHits === 'function' && gridHits()) ? 'bar' : 'beat');  // on PLPDP's beats Q follows every one of them (Andy 20:12: "i set the beat 1 and then q grids those pdpdp beats")
-function quantizeWhole(kind) { if (!S.warp || !handDur()) return; quantize(kind, [0, beatAt(handDur()) - 0.01], false, HAND_THIN && kind === 'beat'); }  // Q (every beat) = fewest markers; ⇧Q every bar as before
+function quantizeWhole(kind) { if (!S.warp || !handDur()) return; handWake(true);
+  // Q starts afresh from Bar 1: its own ticks go first (they were counted from where the 1 was then), his markers stay
+  if (handOn() && S.hand.bpm && HAND_THIN && kind === 'beat' && quantHits().length && S.warp.some((m) => m[0] !== 0 && handThin(m))) { partUndo(); S.warp = S.warp.filter((m) => m[0] === 0 || !handThin(m)); handFix(); }
+  quantize(kind, [0, beatAt(handDur()) - 0.01], false, HAND_THIN && kind === 'beat'); }  // Q (every beat) = fewest markers; ⇧Q every bar as before
 // Andy's card 01:51 Dec 26: songs warped before keep their markers; right-click a warp marker > "Use fewer warp markers"
 // thins Q's own markers (thin ticks) the same way. His own markers and Bar 1 stay; ⌘Z undoes it.
 function thinWarpItem() {

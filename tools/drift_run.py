@@ -158,7 +158,28 @@ def jumpy(mk: list) -> bool:
     return any(max(x, 1 / x) > 1 + JUMPY for x in r)
 
 
-def with_intro(mk: list, beats, bar1: float, main: float) -> list:
+def on_intro_hits(mk: list, pts: list, bar1: float, main: float, hits) -> list | None:
+    """mk with every beat of the intro (pts, counted back from Bar 1) locked to the hit it is played on, as from Bar 1 on: the
+    guitar or synth before the drums come in. Andy Dec 31, Stuck Between Stations: "i just fixed the intro", 16 beats of guitar
+    that had one marker. None when the hits show too few of the beats, or mk already sits on them."""
+    H = sorted(float(h) for h in hits if h < bar1 - 0.05)
+    at = [scanwarp._near(H, t, scanwarp.SNAP) for _, t in pts]
+    on = [[k, round(h, 3)] for (k, _), h in zip(pts, at) if h is not None]
+    if len(on) < max(4, FOLLOW * len(pts)):
+        return None
+    pre = scanwarp._lock([[k, round(h, 3) if h is not None else t] for (k, t), h in zip(pts, at)] + [[0.0, round(bar1, 3)]],
+                         {k for (k, _), h in zip(pts, at) if h is None})[:-1]
+    if not pre:
+        return None
+    if pre[0][1] > 0.05:
+        pre.insert(0, [round(pre[0][0] - pre[0][1] / main, 3), 0.0])
+    new = pre + [m for m in mk if m[0] >= 0]
+    k, t = np.array(on, float).T
+    tight = lambda m: float(np.mean(np.abs(WarpMap(m).beat(t) - k) * main <= 0.0125))  # noqa: E731
+    return new if tight(new) >= tight(mk) + 0.05 and not jumpy([x for x in new if x[1] > 0 or x[0] >= 0]) else None
+
+
+def with_intro(mk: list, beats, bar1: float, main: float, hits=()) -> list:
     """mk with its music before Bar 1 on the beats Scan's listener heard there, counted back from Bar 1.
 
     scanwarp takes the first hit before Bar 1 as a pickup. In an intro without drums that can be the singer's first word
@@ -168,8 +189,6 @@ def with_intro(mk: list, beats, bar1: float, main: float) -> list:
     b = [t for t in sorted(map(float, beats)) if t < bar1 - 0.3 * main]
     own = [m for m in mk if m[0] < 0 and m[1] > 0]  # not the end marker at 0 s
     late = len(b) >= INTRO and (not own or own[0][1] >= b[0] + INTRO * main)
-    if not late and not (own and own[0][0] < -4.5 and jumpy(mk)):
-        return mk
     pts, k = [], 0
     for t, nxt in zip(reversed(b), [bar1, *reversed(b)]):
         n = max(1, round((nxt - t) / main))
@@ -177,6 +196,12 @@ def with_intro(mk: list, beats, bar1: float, main: float) -> list:
             break  # not one count from here back
         k -= n
         pts.insert(0, [float(k), round(t, 3)])
+    if hits and len(pts) >= INTRO:
+        got = on_intro_hits(mk, pts, bar1, main, hits)
+        if got:
+            return got
+    if not late and not (own and own[0][0] < -4.5 and jumpy(mk)):
+        return mk
     if late and steady_tempo([t for t in beats if t >= bar1 - 0.05]):
         return mk  # played to a click: the intro is too, and the straight line holds it better than beats heard without drums
     if len(pts) < INTRO:
@@ -283,7 +308,7 @@ def warp(beats, hits, bar1, dur, bpm, fills, loose, drm_all, line) -> dict:
     on = played(beats, hits.get("ful") or [], bar1, main, fills)
     a = offs(line, on, main)
     mk = scanwarp.markers(beats, hits, bar1, dur, bpm, fills, loose, drm_all, corners=corners(beats))
-    mk = with_intro(mk, beats, bar1, main)
+    mk = with_intro(mk, beats, bar1, main, hits.get("ful") or ())
     if len(mk) < 3 or any(z[0] <= y[0] or z[1] <= y[1] for y, z in zip(mk, mk[1:])):
         return {"now": a, "what": "left", "why": "no clean markers"}
     z = offs(mk, on, main)
@@ -524,7 +549,7 @@ def intro_truth(rows: list) -> list:
             continue
         bpm = SU.steady_tempo(sorted(b), 0.08)
         was = scanwarp.markers(b, {"ful": r["band_hits"], "drm": r.get("drm_hits")}, one, r["dur"], bpm, loose=WS.is_loose(r))
-        now = with_intro(was, b, one, 60 / bpm)
+        now = with_intro(was, b, one, 60 / bpm, r["band_hits"])
         if len(was) < 2 or now == was or not any(0 < m[1] < one - 0.05 for m in his):  # no marker of his there: only his line, carried back
             continue
         H = WarpMap(his)

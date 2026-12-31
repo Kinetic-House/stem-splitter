@@ -26,3 +26,11 @@ def test_his_marks_leaves_out_the_apps_drift_markers():
     new = [[0, 0.3], [4, 2.31], [8, 4.3], [12, 6.35]]
     assert E.his_marks(old, new, [], auto=[6.35]) == [2.31]
     assert E.his_marks(old, new, [], auto=None) == [2.31, 6.35]
+
+
+def test_scans_own_bar_1_never_becomes_his_marker():
+    """Neighborhood #1 (Andy Dec 31): he moved Bar 1 on a song Scan had warped; Scan's old 1 at 27.99 was pinned as his."""
+    before = {"drop": 27.99, "drop_how": E.BAR1_GUESS_HOW, "scan_warp": {"markers": [[-4, 25.9], [0, 27.99], [500, 288.333]]}}
+    new = [[-48, 0.0], [0, 26.098], [4, 27.99], [548, 288.333]]
+    assert E.his_marks([], new, [], [0.0, *E.scan_times(before)]) == []
+    assert E.scan_times({"drop": 3.0, "drop_how": "Andy"}) == []

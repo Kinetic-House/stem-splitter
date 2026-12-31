@@ -109,6 +109,17 @@ def test_an_intro_without_drums_follows_the_beats_heard():
     assert DR.with_intro(wild, [], 8.0, 0.6) == [[-13.333, 0.0], *wild[3:]]  # nothing heard there: the one tempo
 
 
+def test_a_guitar_intro_sits_on_the_guitar():
+    """Stuck Between Stations: 16 beats of loose guitar before the drums had one marker (Andy: "i just fixed the intro")."""
+    b, h = band([(16, 121), (8, 126), (160, 129)], start=0.4)
+    guitar = [t + 0.015 * (-1) ** k for k, t in enumerate(h[:24])]
+    one = h[24]
+    mk = [[-24.0, guitar[0]], [0.0, one], [160.0, one + 160 * 60 / 129]]
+    new = DR.with_intro(mk, b, one, 60 / 129, guitar + h[24:])
+    m = DR.WarpMap(new)
+    assert np.mean([abs(m.time(k - 24.0) - t) < 0.013 for k, t in enumerate(guitar)]) > 0.9 and [m for m in new if m[0] >= 0] == mk[1:]
+
+
 def test_no_hits_no_verdict():
     b, _ = ALCHEMIST
     assert DR.judge(b, {"ful": [], "drm": []}, 1.0, 130.0)["what"] == "too few hits"

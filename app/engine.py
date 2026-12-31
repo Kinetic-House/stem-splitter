@@ -2775,6 +2775,14 @@ def bar1_move_only(edit: dict, refit=None) -> bool:
             and not any(edit.get(k) for k in ("markers", "half", "double", "tempo", "anchor", "fit_intro", "rebuild")))
 
 
+def scan_times(mark: dict) -> list:
+    """Times of the markers Scan itself put on the song: its warp in the notebook, and Bar 1 while that was still a guess. Andy
+    Dec 31 (Neighborhood #1): he moved Bar 1, and Scan's old 1, half a beat off the kick, was pinned as a marker of his."""
+    sw = (mark.get("scan_warp") or {}).get("markers") or []
+    drop = mark.get("drop")
+    return [float(t) for _, t in sw] + ([float(drop)] if drop is not None and (sw or mark.get("drop_how") == BAR1_GUESS_HOW) else [])
+
+
 def his_marks(old, new, before, auto=None) -> list:
     """Times of the warp markers Andy placed or moved himself: those this save brings that weren't there, plus the
     earlier ones still there. Renumbering keeps a marker's time, so it doesn't count; Bar 1 has its own field. auto:
@@ -2900,7 +2908,7 @@ def _save_song(rel: str, edit: dict):
         fields["my_markers"] = []
     elif edit.get("markers") or edit.get("rebuild"):  # which markers are his: a regrid puts those back
         was = (read_asd(song) or {}).get("markers") or []
-        fields["my_markers"] = his_marks(was, edit.get("markers") or was, before.get("my_markers"), edit.get("auto_mk"))
+        fields["my_markers"] = his_marks(was, edit.get("markers") or was, before.get("my_markers"), [*(edit.get("auto_mk") or []), *scan_times(before)])
     if edit.get("rebuild"):  # "Regrid from this 1": markers he had moved but not saved are recorded above, then rebuilt around
         edit = {k: v for k, v in edit.items() if k != "markers"}
     mark = save_mark(song, **fields)
