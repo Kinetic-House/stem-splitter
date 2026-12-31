@@ -30,6 +30,7 @@ def test_nothing_moves_without_swell_gap_and_drum():
     assert after_swell(song(swell=0.0), SR, 1.740) is None  # a plain kick
     assert after_swell(song(gap=0.0), SR, 1.721) is None  # no gap
     assert after_swell(song(kick=0.1), SR, 1.721) is None  # nothing louder follows
+    assert after_swell(song() * 0.03, SR, 1.721) is None  # a nearly silent stem
     two = song(swell=0.0)
     two[int(1.700 * SR):int(1.705 * SR)] = 0.5  # one short click before
     assert after_swell(two, SR, 1.706) is None
