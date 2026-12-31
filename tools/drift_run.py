@@ -174,6 +174,8 @@ def with_intro(mk: list, beats, bar1: float, main: float) -> list:
             break  # not one count from here back
         k -= n
         pts.insert(0, [float(k), round(t, 3)])
+    if late and steady_tempo([t for t in beats if t >= bar1 - 0.05]):
+        return mk  # played to a click: the intro is too, and the straight line holds it better than beats heard without drums
     if len(pts) < INTRO:
         return mk if late else [[round(-bar1 / main, 3), 0.0]] + [m for m in mk if m[0] >= 0]
     pre = scanwarp._thin([*pts, [0.0, round(bar1, 3)]])[:-1]
@@ -437,6 +439,12 @@ def truth(rows: list) -> list:
     return out
 
 
+def wobble(b: list) -> int:
+    """How unevenly the beats were heard (ms): the middle distance from the middle of their two neighbours."""
+    b = np.asarray(b, float)
+    return round(1000 * float(np.median(np.abs(b[1:-1] - (b[:-2] + b[2:]) / 2)))) if len(b) > 2 else 0
+
+
 def intro_truth(rows: list) -> list:
     """The music before his Bar 1: how near his own beats there the markers land, without and with with_intro()."""
     import sure as SU
@@ -458,7 +466,8 @@ def intro_truth(rows: list) -> list:
         near = lambda mk: float(np.mean(np.abs(WarpMap(mk).time(np.round(WarpMap(mk).beat(t))) - t) <= 0.04))  # noqa: E731
         if len(k) >= 4:
             out.append({"rel": r["rel"], "beats": len(k), "straight": near(straight(b, one)), "was": near(was), "now": near(now),
-                        "his": sum(0 < m[1] < one - 0.05 for m in his)})
+                        "off": round(1000 * float(np.median(np.abs(WarpMap(straight(b, one)).time(np.round(WarpMap(now).beat(np.array([x for x in b if x < one])))) - np.array([x for x in b if x < one]))))),
+                        "wobble": wobble([x for x in b if x < one]), "his": sum(0 < m[1] < one - 0.05 for m in his)})
     return out
 
 
@@ -508,7 +517,7 @@ def main(argv=None):
             if x["by"]:
                 print(f"  {x['was']:+.0f} ms, moved {x['by']:+.0f} -> {x['was'] + x['by']:+.0f} | {Path(x['rel']).stem}")
         for x in intro_truth(rows):
-            print(f"  intro, {x['beats']} beats ({x['his']} of his markers): within 40 ms of his, straight {x['straight']:.0%}, before {x['was']:.0%}, now {x['now']:.0%} | {Path(x['rel']).stem}")
+            print(f"  intro, {x['beats']} beats ({x['his']} of his markers): within 40 ms of his, straight {x['straight']:.0%}, before {x['was']:.0%}, now {x['now']:.0%} | wobble {x['wobble']} off {x['off']} ms | {Path(x['rel']).stem}")
         got = truth(rows)
         for x in got:
             if x["what"] == "warp" and x["most"]:
