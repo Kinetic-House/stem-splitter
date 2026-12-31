@@ -428,10 +428,10 @@ function lockMarks(list, cand, soft, alt) {
   while (todo.length) { const [a, z] = todo.pop(); let w = -1, e = THIN_MS / 1000 + 1e-9; for (let i = a + 1; i < z; i++) { const d = Math.abs(P[i][1] - line(a, i, z)); if (d > e) { e = d; w = i; } }
     if (w >= 0) { keep.add(w); todo.push([a, w], [w, z]); } }
   const K = [...keep].sort((a, b) => a - b), speed = (a, z) => (P[z][1] - P[a][1]) / (P[z][0] - P[a][0]);
-  for (const [most, loose] of [[LOCK_JERK, LOCK_LOOSE], [LOCK_STEEP, LOCK_LOOSER]]) for (;;) { const jerk = [];  // the worst jerk first; one that could be heard may cost a little more
+  for (const [most, loose, lone] of [[LOCK_JERK, LOCK_LOOSE, 0], [LOCK_STEEP, LOCK_LOOSER, 0], [LOCK_STEEP, LOCK_LOOSER, 1]]) for (;;) { const jerk = [];  // the worst jerk first; one that could be heard may cost a little more, or the one pushed hit that causes it
     for (let n = 1; n < K.length - 1; n++) if (P[K[n]].go) jerk.push([Math.abs(speed(K[n], K[n + 1]) / speed(K[n - 1], K[n]) - 1), n]);
     jerk.sort((x, y) => y[0] - x[0] || x[1] - y[1]);
-    const hit = jerk.find(([j, n]) => { if (j <= most) return false; for (let i = K[n - 1] + 1; i < K[n + 1]; i++) if (Math.abs(P[i][1] - line(K[n - 1], i, K[n + 1])) > loose + 1e-9) return false; return true; });
+    const hit = jerk.find(([j, n]) => { if (j <= most) return false; let off = 0; for (let i = K[n - 1] + 1; i < K[n + 1]; i++) if (Math.abs(P[i][1] - line(K[n - 1], i, K[n + 1])) > loose + 1e-9) off++; return off <= lone; });
     if (!hit) break; K.splice(hit[1], 1); }
   return K.map((i) => P[i]);
 }

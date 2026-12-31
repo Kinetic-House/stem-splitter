@@ -110,6 +110,16 @@ def test_a_band_that_goes_to_another_speed_keeps_its_corner():
     assert max(abs(m.time(float(k)) - x) for k, x in enumerate(beats)) <= W.LOOSE + 0.001
 
 
+def test_one_pushed_hit_does_not_jerk_the_playback():
+    s = song()
+    for k in (60, 61, 120):
+        s["hits"]["ful"][k] = round(s["beats"][k] + (0.039 if k != 61 else 0), 4)
+        s["beats"][k] += 0.02 if k != 61 else 0
+    mk = W.markers(**s)
+    v = [(z[1] - y[1]) / (z[0] - y[0]) for y, z in zip(mk, mk[1:])]
+    assert max(abs(q / p - 1) for p, q in zip(v, v[1:])) <= W.STEEP
+
+
 def test_doubt_when_beats_have_no_hits():
     s = song(wobble=0.01)
     assert W.on_hits(s["beats"], s["hits"], s["bar1"]) == 1.0

@@ -150,7 +150,8 @@ def _lock(pts: list, soft=(), alt=()) -> list:
     A hit more than LONE off the line between the hits beside it is a push or a fill: another hit of the Drums stem (alt)
     on that line takes its place (a tambourine that keeps time beside a pushed kick), or it gets no marker.
     Where the band goes to another speed the hit is on the line of the bar before or after it (turn), so it stays. Then the fewest
-    markers that keep every hit within THIN_MS, or within LOOSE where one less keeps the playback from jerking (LOOSER where the jerk is over STEEP)."""
+    markers that keep every hit within THIN_MS, or within LOOSE where one less keeps the playback from jerking (LOOSER where the jerk is over STEEP;
+    if one single hit is all that causes it, that hit is a push too)."""
     whole = lambda m: abs(m[0] - round(m[0])) < 1e-6
     can = [whole(m) and m[0] != 0 for m in pts]
     is_soft = [c and m[0] in soft for m, c in zip(pts, can)]
@@ -193,10 +194,10 @@ def _lock(pts: list, soft=(), alt=()) -> list:
             todo += [(a, w), (w, z)]
     keep = sorted(keep)
     speed = lambda a, z: (P[z][1] - P[a][1]) / (P[z][0] - P[a][0])
-    for most, loose in ((JERK, LOOSE), (STEEP, LOOSER)):  # the worst jerk first; one that could be heard may cost a little more
+    for most, loose, lone in ((JERK, LOOSE, 0), (STEEP, LOOSER, 0), (STEEP, LOOSER, 1)):  # the worst jerk first; one that could be heard may cost a little more
         while True:
             jerk = sorted((-abs(speed(b, c) / speed(a, b) - 1), n) for n, (a, b, c) in enumerate(zip(keep, keep[1:], keep[2:]), 1) if P[b][2])
-            n = next((n for j, n in jerk if -j > most and all(abs(P[i][1] - line(keep[n - 1], i, keep[n + 1])) <= loose + 1e-9 for i in range(keep[n - 1] + 1, keep[n + 1]))), None)
+            n = next((n for j, n in jerk if -j > most and sum(abs(P[i][1] - line(keep[n - 1], i, keep[n + 1])) > loose + 1e-9 for i in range(keep[n - 1] + 1, keep[n + 1])) <= lone), None)
             if n is None:
                 break
             keep.pop(n)
