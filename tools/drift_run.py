@@ -323,7 +323,8 @@ def relock(was: list, got: dict) -> dict:
     x, y = windows(was, on, main), windows(new, on, main)
     out = {**j, "was": was, "now": offs(was, on, main), "then": offs(new, on, main), "windows": [[p[0], p[1], p[2], q[2]] for p, q in zip(x, y)],
            "jump": [speeds(was), speeds(new)], "drums": [round(on_beat(m, got["drm_all"], got["bar1"], main), 3) for m in (was, new)]}
-    slip = float(np.max(np.abs(z.beat(a.time(k)) - k))) if len(k) else 0.0
+    d = np.abs(z.beat(a.time(k)) - k)
+    slip = float(max((np.median(d[i:i + 8]) for i in range(max(1, len(d) - 7))), default=0.0)) if len(d) else 0.0  # one beat the old average cut across is no slip
     why = ("the count changes" if slip > 0.3 else "the playback would jerk" if out["jump"][1] > max(WOBBLE, out["jump"][0] + 0.02)
            else "a stretch gets worse" if any(q < p - 0.1 for _, n, p, q in out["windows"] if n >= 8)
            else "the drums alone sit worse" if out["drums"][1] < out["drums"][0] - 0.02

@@ -141,6 +141,9 @@ def test_same_rules_as_the_page():
         s["dense"] = [[0.0, W._r3(s["bar1"])]] + W._count(sorted(s["beats"]), s["hits"]["ful"], s["bar1"], 60 / s["bpm"], [])
         s["soft"] = [m[0] for m in s["dense"][1:] if (seed + m[0]) % 3 == 0]
         s["alt"] = sorted(t + rnd.uniform(-0.03, 0.03) for t in s["beats"])
+        if seed % 3 == 0:  # a loose drummer: jerks to ease
+            for m in s["dense"][1:-1]:
+                m[1] = W._r3(m[1] + rnd.uniform(-0.018, 0.018))
         if seed % 2:  # pushed hits, and 40 beats nobody plays on
             for m in s["dense"][20:200:23]:
                 m[1] = W._r3(m[1] - 0.055)

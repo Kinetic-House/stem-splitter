@@ -405,7 +405,7 @@ function thinSmooth(pts, canGo, avg) {
 // beat. A hit more than LOCK_LONE off the line between the hits beside it is a push or a fill: another Drums hit (alt) on that line
 // takes its place, or it gets no marker. Then the fewest markers that keep every hit within THIN_MS, or within LOCK_LOOSE where one
 // less keeps the playback from jerking.
-const LOCK_LONE = 0.04, LOCK_LOOSE = 0.012, LOCK_JERK = 0.05, LOCK_QUIET = 16;
+const LOCK_LONE = 0.04, LOCK_LOOSE = 0.012, LOCK_JERK = 0.05, LOCK_QUIET = 16, LOCK_STEEP = 0.14, LOCK_LOOSER = 0.02;
 function lockMarks(list, cand, soft, alt) {
   const pts = list.slice().sort((p, q) => p[0] - q[0]), whole = (m) => Math.abs(m[0] - Math.round(m[0])) < 1e-6;
   const canGo = (m) => cand(m) && whole(m) && m[0] !== 0 && !handEdgeAt(m), isSoft = (m) => canGo(m) && !!soft && soft.has(m[0]);
@@ -428,11 +428,12 @@ function lockMarks(list, cand, soft, alt) {
   while (todo.length) { const [a, z] = todo.pop(); let w = -1, e = THIN_MS / 1000 + 1e-9; for (let i = a + 1; i < z; i++) { const d = Math.abs(P[i][1] - line(a, i, z)); if (d > e) { e = d; w = i; } }
     if (w >= 0) { keep.add(w); todo.push([a, w], [w, z]); } }
   const K = [...keep].sort((a, b) => a - b), speed = (a, z) => (P[z][1] - P[a][1]) / (P[z][0] - P[a][0]);
-  for (;;) { const jerk = [];  // the worst jerk first
+  for (const [most, loose] of [[LOCK_JERK, LOCK_LOOSE], [LOCK_STEEP, LOCK_LOOSER]]) for (;;) { const jerk = [];  // the worst jerk first; one that could be heard may cost a little more
     for (let n = 1; n < K.length - 1; n++) if (P[K[n]].go) jerk.push([Math.abs(speed(K[n], K[n + 1]) / speed(K[n - 1], K[n]) - 1), n]);
     jerk.sort((x, y) => y[0] - x[0] || x[1] - y[1]);
-    const hit = jerk.find(([j, n]) => { if (j <= LOCK_JERK) return false; for (let i = K[n - 1] + 1; i < K[n + 1]; i++) if (Math.abs(P[i][1] - line(K[n - 1], i, K[n + 1])) > LOCK_LOOSE + 1e-9) return false; return true; });
-    if (!hit) return K.map((i) => P[i]); K.splice(hit[1], 1); }
+    const hit = jerk.find(([j, n]) => { if (j <= most) return false; for (let i = K[n - 1] + 1; i < K[n + 1]; i++) if (Math.abs(P[i][1] - line(K[n - 1], i, K[n + 1])) > loose + 1e-9) return false; return true; });
+    if (!hit) break; K.splice(hit[1], 1); }
+  return K.map((i) => P[i]);
 }
 function thinMarks(list, cand, tolMs, avg, soft) {  // soft: beats with no hit under them (a Set)
   const tol = (tolMs == null ? THIN_MS : tolMs) / 1000;

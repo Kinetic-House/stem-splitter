@@ -22,6 +22,7 @@ import warpmap
 
 THIN_MS, LONE_MS, THIN_AVG, PHRASE = 5.0, 15.0, 8, 16  # hand.js THIN_MS, LONE_MS, THIN_AVG, PHRASE_BEATS
 LONE, LOOSE, JERK, QUIET = 0.04, 0.012, 0.05, 16  # _lock (hand.js LOCK_*): s, s, share of the speed, beats
+STEEP, LOOSER = 0.14, 0.02  # ... and where the speed would jump more than Andy has heard and liked (E.T.I., Answer)
 PICK_CLOSE = 0.025
 SNAP = 0.04  # s: a hit this near a heard beat is that beat (hand.js quantize, onIt)
 TRUST = 0.9  # on_hits: of 117 checked songs Scan was sure of, 60 reach it and 54 of those match his warp (85 of all 117)
@@ -149,7 +150,7 @@ def _lock(pts: list, soft=(), alt=()) -> list:
     A hit more than LONE off the line between the hits beside it is a push or a fill: another hit of the Drums stem (alt)
     on that line takes its place (a tambourine that keeps time beside a pushed kick), or it gets no marker.
     Where the band goes to another speed the hit is on the line of the bar before or after it (turn), so it stays. Then the fewest
-    markers that keep every hit within THIN_MS, or within LOOSE where one less keeps the playback from jerking."""
+    markers that keep every hit within THIN_MS, or within LOOSE where one less keeps the playback from jerking (LOOSER where the jerk is over STEEP)."""
     whole = lambda m: abs(m[0] - round(m[0])) < 1e-6
     can = [whole(m) and m[0] != 0 for m in pts]
     is_soft = [c and m[0] in soft for m, c in zip(pts, can)]
@@ -192,12 +193,14 @@ def _lock(pts: list, soft=(), alt=()) -> list:
             todo += [(a, w), (w, z)]
     keep = sorted(keep)
     speed = lambda a, z: (P[z][1] - P[a][1]) / (P[z][0] - P[a][0])
-    while True:  # the worst jerk first
-        jerk = sorted(((-abs(speed(b, c) / speed(a, b) - 1), n) for n, (a, b, c) in enumerate(zip(keep, keep[1:], keep[2:]), 1) if P[b][2]))
-        n = next((n for j, n in jerk if -j > JERK and all(abs(P[i][1] - line(keep[n - 1], i, keep[n + 1])) <= LOOSE + 1e-9 for i in range(keep[n - 1] + 1, keep[n + 1]))), None)
-        if n is None:
-            return [P[i][:2] for i in keep]
-        keep.pop(n)
+    for most, loose in ((JERK, LOOSE), (STEEP, LOOSER)):  # the worst jerk first; one that could be heard may cost a little more
+        while True:
+            jerk = sorted((-abs(speed(b, c) / speed(a, b) - 1), n) for n, (a, b, c) in enumerate(zip(keep, keep[1:], keep[2:]), 1) if P[b][2])
+            n = next((n for j, n in jerk if -j > most and all(abs(P[i][1] - line(keep[n - 1], i, keep[n + 1])) <= loose + 1e-9 for i in range(keep[n - 1] + 1, keep[n + 1]))), None)
+            if n is None:
+                break
+            keep.pop(n)
+    return [P[i][:2] for i in keep]
 
 
 def _thin(pts: list, soft=()) -> list:
