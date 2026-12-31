@@ -39,6 +39,7 @@ FAR = 1.25      # a stretch this much slower or faster is another tempo
 HALF = 0.12     # this near half or double, the listener only counted every second or every half beat: the count holds
 SHIFT = 0.010   # s: a steady song's drums this far behind or ahead of its grid by the same amount all song (ESC, Dec 31)
 FOLLOW = 0.6    # beats with a hit under them from another tempo on, to follow it
+GOOD = 0.85     # beats within 40 ms, for a warp that leaves a stretch off
 MOST = 0.5      # another tempo only after this much of the song (a slow ending): warped up to there
 TAKE = {None, "done by a run", "hard: tempo jump or odd tempo", "hard: tempo moves"}
 MOVES = "the tempo moves in this song"
@@ -213,10 +214,12 @@ def judge(beats, hits: dict, bar1: float, dur: float, fills=(), loose: bool = Fa
         return {**out, **warp(beats, hits, bar1, dur, bpm, fills, loose, drm_all, line)}
     out["far"] = w[0]
     b = level(beats, bar1, main)
-    if there(b, ful, bar1, w[1]) >= FOLLOW:  # the drums (or the band) show where the beats of the other tempo fall
+    out["there"] = round(there(b, ful, bar1, w[1]), 2)
+    if out["there"] >= FOLLOW:  # the drums (or the band) show where the beats of the other tempo fall
         got = warp(b, hits, bar1, dur, bpm, fills, loose, drm_all, line)
         if got["what"] == "warp":
             return {**out, **got, "follows": True}
+        out["tried"] = got.get("then")
     if w[1] - bar1 < MOST * (max(beats) - bar1):
         return {**out, "what": "left", "why": w[0]}
     got = warp([t for t in b if t < w[1]], hits, bar1, dur, bpm, fills, loose, drm_all, line)  # the straight grid goes on from there
@@ -232,7 +235,8 @@ def warp(beats, hits, bar1, dur, bpm, fills, loose, drm_all, line) -> dict:
     if len(mk) < 3 or any(z[0] <= y[0] or z[1] <= y[1] for y, z in zip(mk, mk[1:])):
         return {"now": a, "what": "left", "why": "no clean markers"}
     z = offs(mk, on, main)
-    if not a["bad"] or z["bad"] or z["w40"] < a["w40"] or z["w20"] < a["w20"]:
+    most = z["w40"] >= GOOD and len(z["bad"]) <= len(a["bad"]) / 4  # a bar or two of it still off, out of many
+    if not a["bad"] or (z["bad"] and not most) or z["w40"] < a["w40"] or z["w20"] < a["w20"]:
         return {"now": a, "then": z, "what": "left", "why": "the markers don't clearly help"}
     return {"now": a, "then": z, "what": "warp", "markers": mk}
 
@@ -380,7 +384,7 @@ def truth(rows: list) -> list:
         a = WS.judge(r, straight(r["beats"], float(r["his_drop"])))
         z = WS.judge(r, j["markers"]) if j["markers"] else None
         if a:
-            out.append({"rel": r["rel"], "what": j["what"], "far": j.get("far"), "follows": j.get("follows", False), "trust": j["trust"], "straight": a, "markers": z})
+            out.append({"rel": r["rel"], "what": j["what"], "far": j.get("far"), "follows": j.get("follows", False), "there": j.get("there"), "tried": j.get("tried"), "most": bool((j.get("then") or {}).get("bad")), "trust": j["trust"], "straight": a, "markers": z})
     return out
 
 
@@ -431,8 +435,10 @@ def main(argv=None):
                 print(f"  {x['was']:+.0f} ms, moved {x['by']:+.0f} -> {x['was'] + x['by']:+.0f} | {Path(x['rel']).stem}")
         got = truth(rows)
         for x in got:
+            if x["what"] == "warp" and x["most"]:
+                print(f"warped, a stretch still off: near {x['straight']['near']:.0%} -> {x['markers']['near']:.0%} | {Path(x['rel']).stem}")
             if x["far"]:
-                print(f"{x['what']:<5} follows {x['follows']!s:<5} {x['far']} | near {x['straight']['near']:.0%} -> {x['markers']['near'] if x['markers'] else 0:.0%}, slipped {x['straight']['slipped']:.0%} -> {x['markers']['slipped'] if x['markers'] else 0:.0%} | {Path(x['rel']).stem}")
+                print(f"{x['what']:<5} follows {x['follows']!s:<5} {x['far']} | hits there {x['there']} tried {x['tried']} | near {x['straight']['near']:.0%} -> {x['markers']['near'] if x['markers'] else 0:.0%}, slipped {x['straight']['slipped']:.0%} -> {x['markers']['slipped'] if x['markers'] else 0:.0%} | {Path(x['rel']).stem}")
         for lo, hi in ((0, 0.5), (0.5, 0.7), (0.7, 0.9), (0.9, 1.01), (0, 1.01)):
             q = [x for x in got if x["markers"] and lo <= x["trust"] < hi]
             if q:
