@@ -36,6 +36,7 @@ STRETCH = 16    # beats: 4 bars
 HEARD = 6       # beats with a hit under them, for a stretch to count
 FAR = 1.25      # a stretch this much slower or faster is another tempo
 HALF = 0.12     # this near half or double, the listener only counted every second or every half beat: the count holds
+SHIFT = 0.010   # s: a steady song's drums this far behind or ahead of its grid by the same amount all song (ESC, Dec 31)
 TAKE = {None, "done by a run", "hard: tempo jump or odd tempo", "hard: tempo moves"}
 MOVES = "the tempo moves in this song"
 
@@ -98,9 +99,9 @@ def played(beats, hits, bar1: float, main: float, fills=()) -> list:
 
 
 def offs(mk: list, on: list, main: float) -> dict:
-    """The played beats against the grid mk: share within 20 and 40 ms, and every 4 bars' middle offset (ms, + = late)."""
+    """The played beats against the grid mk: share within 10, 20 and 40 ms, and every 4 bars' middle offset (ms, + = late)."""
     if not on:
-        return {"n": 0, "w20": 0.0, "w40": 0.0, "worst": 0.0, "bad": []}
+        return {"n": 0, "w10": 0.0, "w20": 0.0, "w40": 0.0, "worst": 0.0, "bad": []}
     k, t = np.array(on, float).T
     e = (WarpMap(mk).beat(t) - k) * main
     out = []
@@ -109,7 +110,7 @@ def offs(mk: list, on: list, main: float) -> dict:
         if len(q) >= HEARD:
             out.append((int(a // 4) + 1, float(np.median(q))))
     bad = [[bar, round(x * 1000)] for bar, x in out if abs(x) > OFF]
-    return {"n": len(k), "w20": round(float(np.mean(np.abs(e) <= 0.02)), 3), "w40": round(float(np.mean(np.abs(e) <= 0.04)), 3),
+    return {"n": len(k), "w10": round(float(np.mean(np.abs(e) <= 0.01)), 3), "w20": round(float(np.mean(np.abs(e) <= 0.02)), 3), "w40": round(float(np.mean(np.abs(e) <= 0.04)), 3),
             "worst": round(max((abs(x) for _, x in out), default=0) * 1000), "bad": bad}
 
 
@@ -129,6 +130,19 @@ def far(beats, bar1: float, main: float) -> str | None:
     return f"another tempo: about {60 / main / r[i]:.0f} instead of {60 / main:.0f} BPM at {int(b[i] // 60)}:{int(b[i] % 60):02d}"
 
 
+def shift(beats, bar1: float, on: list, main: float, now: dict) -> dict | None:
+    """A song at one steady tempo whose Bar 1 sits on a hit a little off the main groove: the straight grid moved onto the
+    groove. Only counted and listed ("shift"); write() leaves it alone."""
+    if not steady_tempo(beats) or not on:
+        return None
+    k, t = np.array(on, float).T
+    by = float(np.median((WarpMap(straight(beats, bar1)).beat(t) - k) * main))
+    if abs(by) < SHIFT:
+        return None
+    z = offs(straight(beats, bar1 + by), on, main)
+    return {"what": "shift", "by": round(by * 1000, 1), "then": z} if z["w10"] >= now["w10"] + 0.2 and not z["bad"] else None
+
+
 def judge(beats, hits: dict, bar1: float, dur: float, fills=(), loose: bool = False, drm_all=None) -> dict:
     """One song on paper: the straight grid, the markers, and whether to write them."""
     import sure as SU
@@ -140,7 +154,7 @@ def judge(beats, hits: dict, bar1: float, dur: float, fills=(), loose: bool = Fa
     if out["now"]["n"] < 32:
         return {**out, "what": "too few hits"}
     if not out["now"]["bad"]:
-        return {**out, "what": "on the grid"}
+        return {**out, **(shift(beats, bar1, on, 60 / bpm, out["now"]) or {"what": "on the grid"})}
     w = far(beats, bar1, 60 / bpm)
     if w:
         return {**out, "what": "left", "why": w}
@@ -155,8 +169,8 @@ def judge(beats, hits: dict, bar1: float, dur: float, fills=(), loose: bool = Fa
 
 
 # ---------- the library ----------
-def look(rel: str) -> dict:
-    """judge() for a song of the library, from what the app already heard."""
+def hear(rel: str) -> dict:
+    """What judge() needs of a song of the library, from what the app already heard."""
     import engine as E
     import fills as FL
     import hits as H
@@ -168,15 +182,28 @@ def look(rel: str) -> dict:
     if one is None:
         one = E.scan_bar1(song, b, d, hits=sh.get("clear", sh["ful"]))
     if one is None:
-        return {"what": "left", "why": "no Bar 1 found"}
+        return {"bar1": None}
     fl = [f["t"] for f in FL.find(song, b, d, float(d[0]) if len(d) else None, one_per_kind=False)]
-    got = judge([float(x) for x in b], sh, float(one), sf.info(str(song)).duration, fl, E.loose_song(song, b), E.stem_hits(song, "drm"))
-    return {**got, "beats": [len(b), round(float(b[0]), 4), round(float(b[-1]), 4)]}
+    keep = {k: [round(float(t), 4) for t in sh.get(k) or []] for k in ("ful", "drm", "ton", "vox")}
+    return {"b": [float(x) for x in b], "hits": keep, "bar1": float(one), "dur": sf.info(str(song)).duration, "fills": [[float(x) for x in f] for f in fl],
+            "loose": bool(E.loose_song(song, b)), "drm_all": [float(t) for t in E.stem_hits(song, "drm") or []]}
 
 
-def plan(rels, hands, say=print) -> dict:
+def look(got: dict) -> dict:
+    """judge() on what hear() returned."""
+    if got["bar1"] is None:
+        return {"what": "left", "why": "no Bar 1 found"}
+    b = got["b"]
+    return {**judge(b, got["hits"], got["bar1"], got["dur"], got["fills"], got["loose"], got["drm_all"]), "beats": [len(b), round(b[0], 4), round(b[-1], 4)]}
+
+
+def plan(rels, hands, say=print, heard: Path | None = None) -> dict:
+    """heard: a file (a line per song) that keeps what hear() found, so a stopped plan goes on where it was and a changed
+    rule is judged again without hearing."""
     import engine as E
-    rows, left = [], {}
+    rows, left, had = [], {}, {}
+    if heard and heard.exists():
+        had = {(x["rel"], x["at"]): x["got"] for x in map(json.loads, heard.read_text().splitlines())}
     for i, rel in enumerate(rels):
         w = hands.why_not(rel)
         m = E.mark_of(E.rel_to_path(rel)) if w in TAKE else {}
@@ -188,7 +215,14 @@ def plan(rels, hands, say=print) -> dict:
         sv = m.get("scan_sure") or {}
         kind = (w or "new").replace("hard: ", "") if w != "done by a run" else "sure, no markers" if m.get("scan_warp") else "unsure"
         try:
-            rows.append({"rel": rel, "kind": kind, "at": E._nb().position(E.rel_to_path(rel)), "was_why": sv.get("why"), **look(rel)})
+            at = E._nb().position(E.rel_to_path(rel))
+            got = had.get((rel, at))
+            if got is None:
+                got = hear(rel)
+                if heard:
+                    with heard.open("a") as f:
+                        f.write(json.dumps({"rel": rel, "at": at, "got": got}) + "\n")
+            rows.append({"rel": rel, "kind": kind, "at": at, "was_why": sv.get("why"), **look(got)})
         except Exception as e:  # noqa: BLE001  one bad song never ends the run
             rows.append({"rel": rel, "kind": kind, "what": "error", "why": f"{type(e).__name__}: {e}"[:200]})
         if i % 200 == 199:
@@ -316,7 +350,7 @@ def main(argv=None):
     hands = LR.Hands()
     if a.do == "plan":
         rels = [a.rel] if a.rel else [r for r, x in hands.tray.items() if x.get("st") == "done"]
-        got = plan(rels, hands, say=lambda s: print(s, flush=True))
+        got = plan(rels, hands, say=lambda s: print(s, flush=True), heard=a.out and a.out.with_suffix(".heard.jsonl"))
         if a.out:
             a.out.write_text(json.dumps(got))
         print(json.dumps({"songs": summary(got["rows"]), "left out": got["left out"]}, indent=1))

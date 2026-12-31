@@ -51,6 +51,23 @@ def test_half_and_double_keep_the_count(bpm):
     assert r["what"] == "warp" and r["then"]["w40"] > 0.95
 
 
+def test_a_groove_behind_bar_1_is_only_listed():
+    b, hits = band([(300, 138)])
+    hits = hits[:64] + [round(h + 0.018, 4) for h in hits[64:]]
+    r = look(b, hits)
+    assert r["what"] == "shift" and 15 < r["by"] < 20 and r["then"]["w20"] > 0.95 and r["markers"] == []
+
+
+def test_a_plan_hears_a_song_once(lib, monkeypatch, tmp_path):  # noqa: F811
+    E, rels, _ = lib
+    b, hits = ALCHEMIST
+    n = []
+    monkeypatch.setattr(DR, "hear", lambda r: n.append(r) or {"b": b, "hits": {"ful": hits, "drm": hits}, "bar1": 1.0, "dur": 130.0, "fills": [], "loose": False, "drm_all": hits})
+    one = DR.plan(rels, LR.Hands(), heard=tmp_path / "h.jsonl")
+    assert DR.plan(rels, LR.Hands(), heard=tmp_path / "h.jsonl") == one and n == rels
+    assert DR.summary(one["rows"]) == {"new": {"warp": 6}}
+
+
 def test_no_hits_no_verdict():
     b, _ = ALCHEMIST
     assert DR.judge(b, {"ful": [], "drm": []}, 1.0, 130.0)["what"] == "too few hits"
