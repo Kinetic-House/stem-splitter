@@ -238,6 +238,9 @@ def warp(beats, hits, bar1, dur, bpm, fills, loose, drm_all, line) -> dict:
     most = z["w40"] >= GOOD and len(z["bad"]) <= len(a["bad"]) / 4  # a bar or two of it still off, out of many
     if not a["bad"] or (z["bad"] and not most) or z["w40"] < a["w40"] or z["w20"] < a["w20"]:
         return {"now": a, "then": z, "what": "left", "why": "the markers don't clearly help"}
+    d = played(beats, drm_all or [], bar1, main, fills)  # every raw drum hit, not only the ones the markers sit on
+    if len(d) >= 32 and offs(mk, d, main)["w40"] < offs(line, d, main)["w40"]:
+        return {"now": a, "then": z, "what": "left", "why": "the drums alone sit worse"}
     return {"now": a, "then": z, "what": "warp", "markers": mk}
 
 
