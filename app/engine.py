@@ -1985,10 +1985,11 @@ def heard(rel: str) -> dict:
             import hits as H
             sh = H.song_hits(song, b, d)
             clear = sh.get("clear", sh["ful"]) or None  # what Scan's own Bar 1 guess lands on (hits.band_hits)
-            sh, ra = H.for_warp(song, sh)  # each drum hit where its sound starts (Andy Dec 31: warp to the Drums stem's hits)
             out["hits"] = {k: sh[k] for k in ("ful", "drm", "ton", "vox")}
             try:  # Andy 20:23 Dec 21 (Barry White): every drum onset, fills included, for lining up a pickup before Bar 1
                 # (hits["drm"] keeps only the main pattern, which dropped the fill into Bar 1)
+                sh, ra = H.for_warp(song, sh)  # each drum hit where its sound starts (Andy Dec 31: warp to the Drums stem's hits)
+                out["hits"] = {k: sh[k] for k in ("ful", "drm", "ton", "vox")}
                 if ra is not None:
                     out["drm_all"] = [round(float(t), 4) for t in ra]
             except Exception as e:  # noqa: BLE001
