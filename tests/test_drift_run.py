@@ -75,6 +75,14 @@ def test_a_groove_behind_bar_1_is_only_listed():
     assert r["what"] == "shift" and 15 < r["by"] < 20 and r["then"]["w20"] > 0.95 and r["markers"] == []
 
 
+def test_markers_that_take_the_drums_off_are_refused():
+    """Secret Love (Dec 31): the markers followed the band, and the drums, on the straight grid until then, left it."""
+    b, hits = ALCHEMIST
+    on = [round(1 + k * DR.page_beat(b), 4) for k in range(180)]
+    r = DR.judge(b, {"ful": hits, "drm": on}, 1.0, hits[-1] + 2, drm_all=on)
+    assert r["what"] == "left" and r["why"] == "the drums alone sit worse"
+
+
 def test_a_plan_hears_a_song_once(lib, monkeypatch, tmp_path):  # noqa: F811
     E, rels, _ = lib
     b, hits = ALCHEMIST

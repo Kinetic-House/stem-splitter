@@ -4890,7 +4890,7 @@ def scan_bar1(song: Path, b, d, firsts: dict | None = None, hits=None, early: fl
 
 def off_swell(song: Path, t: float) -> float:
     """t, or the start of the drum right after it when t is the end of a noise swell (swell.py; Andy Dec 31, We Dont Care).
-    Reads half a second of the Drums stem. Of 254 songs he checked it moves none; of 3,600 the library run did, 3."""
+    Reads half a second of the Drums stem. Of 254 songs he checked it moves none; of 3,600 the library run did, 2."""
     f = drum_stem(song)
     if not f:
         return t
