@@ -1,0 +1,131 @@
+"""The drift run (tools/drift_run.py): only songs whose drums leave the straight grid, only untouched ones, undone in one step."""
+import json
+import random
+import shutil
+import subprocess
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+from test_run_library import LR, lib, marks  # noqa: F401
+import drift_run as DR
+
+
+def band(parts, start=1.0):
+    """Beats played at [(beats, bpm), ...]; as Scan hears them (20 ms steps), and the hits."""
+    t, hits = start, []
+    for n, bpm in parts:
+        for _ in range(n):
+            hits.append(round(t, 4))
+            t += 60 / bpm
+    return [round(round(x / 0.02) * 0.02, 2) for x in hits], hits
+
+
+ALCHEMIST = band([(80, 88), (8, 91), (92, 88)])
+
+
+def look(beats, hits):
+    return DR.judge(beats, {"ful": hits, "drm": hits}, hits[0], hits[-1] + 2)
+
+
+def test_a_push_of_two_bars_is_found_and_warped():
+    r = look(*ALCHEMIST)
+    assert r["what"] == "warp" and r["now"]["bad"] and not r["then"]["bad"] and r["then"]["w40"] > 0.95 > r["now"]["w40"]
+    assert r["markers"][0][0] < 0 and [0.0, 1.0] in r["markers"]
+
+
+def test_a_steady_song_stays_straight():
+    r = look(*band([(200, 120.3)]))
+    assert r["what"] == "on the grid" and r["markers"] == []
+
+
+def quiet(b, hits, a, z):
+    return look(b, [h for h in hits if not a <= h < z])
+
+
+@pytest.mark.parametrize("bpm", [60, 110, 118, 54])
+def test_another_tempo_is_followed_where_the_hits_show_it(bpm):
+    r = look(*band([(100, 88), (80, bpm), (60, 88)]))
+    assert r["what"] == "warp" and r["follows"] and r["far"].startswith("another tempo") and r["then"]["w40"] > 0.95
+
+
+def test_another_tempo_nobody_plays_is_left():
+    r = quiet(*band([(60, 88), (40, 60), (45, 88)]), 42, 999)
+    assert r["what"] == "left" and r["why"].startswith("another tempo: about 60") and "0:4" in r["why"] and not r["markers"]
+
+
+def test_a_quiet_slow_ending_is_warped_up_to_there():
+    r = quiet(*band([(80, 88), (8, 91), (40, 88), (30, 54)]), 89, 999)
+    end = r["markers"][-1]
+    assert r["what"] == "warp" and 86 < r["until"] < 89 and r["markers"][-2][1] < r["until"] and not r["then"]["bad"] and r["now"]["bad"]
+    assert abs((end[1] - r["markers"][-2][1]) / (end[0] - r["markers"][-2][0]) * r["bpm"] / 60 - 1) < 0.01  # its one tempo from there
+
+
+@pytest.mark.parametrize("bpm", [45, 178])
+def test_half_and_double_keep_the_count(bpm):
+    r = look(*band([(120, 88), (60, bpm), (60, 88)]))
+    assert r["what"] == "warp" and r["then"]["w40"] > 0.95
+
+
+def test_a_groove_behind_bar_1_is_only_listed():
+    b, hits = band([(300, 138)])
+    hits = hits[:64] + [round(h + 0.018, 4) for h in hits[64:]]
+    r = look(b, hits)
+    assert r["what"] == "shift" and 15 < r["by"] < 20 and r["then"]["w20"] > 0.95 and r["markers"] == []
+
+
+def test_a_plan_hears_a_song_once(lib, monkeypatch, tmp_path):  # noqa: F811
+    E, rels, _ = lib
+    b, hits = ALCHEMIST
+    n = []
+    monkeypatch.setattr(DR, "hear", lambda r: n.append(r) or {"b": b, "hits": {"ful": hits, "drm": hits}, "bar1": 1.0, "dur": 130.0, "fills": [], "loose": False, "drm_all": hits})
+    one = DR.plan(rels, LR.Hands(), heard=tmp_path / "h.jsonl")
+    assert DR.plan(rels, LR.Hands(), heard=tmp_path / "h.jsonl") == one and n == rels
+    assert DR.summary(one["rows"]) == {"new": {"warp": 6}}
+
+
+def test_no_hits_no_verdict():
+    b, _ = ALCHEMIST
+    assert DR.judge(b, {"ful": [], "drm": []}, 1.0, 130.0)["what"] == "too few hits"
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="needs node")
+def test_the_grid_is_the_pages_own():
+    rnd = random.Random(4)
+    sets = [ALCHEMIST[0], band([(200, 120.3)])[0], band([(300, 95.1)])[0], band([(30, 95)])[0], band([(100, 80), (100, 84)])[0]]
+    sets += [[round(x + rnd.choice((0, 0, 0, 0.02, -0.02, 0.06)), 2) for x in s] for s in sets]
+    sets.append(sets[1][:50] + sets[1][53:])
+    js = json.loads(subprocess.run(["node", str(Path(__file__).with_name("drift_page.js"))], input=json.dumps(sets), capture_output=True, text=True, check=True).stdout)
+    assert np.allclose(js, [DR.page_beat(s) for s in sets], atol=1e-9)
+    assert sum(DR.steady_tempo(s) is not None for s in sets) >= 3
+
+
+def test_writes_only_untouched_songs_and_undoes(lib):  # noqa: F811
+    E, rels, folder = lib
+    b, hits = ALCHEMIST
+    base = {"what": "warp", "kind": "unsure", "beats": [80, 0.5, 40.0], **{k: v for k, v in look(b, hits).items() if k not in ("what", "beats")}}
+    for r in rels[:2]:
+        E.save_mark(E.rel_to_path(r), scan_sure={"sure": False, "why": "two listens put the 1 on different beats", "run": 2})
+    rows = [{**base, "rel": r, "at": E._nb().position(E.rel_to_path(r))} for r in rels[:4]]
+    E._nb().update(E.rel_to_path(rels[1]), by="andy", why="notes", notes="his")  # his now
+    E.save_mark(E.rel_to_path(rels[3]), notes="x")  # changed since the plan
+    before = {r: marks(E, r) for r in rels}
+    assert DR.write(rows, LR.Hands(), folder, None, False, say=lambda s: None) == {} and marks(E, rels[0]) == before[rels[0]]
+    rep = DR.write(rows, LR.Hands(), folder, None, True)
+    assert rep["warped"] == 2 and rep["left alone"] == {"Andy's": 1, "changed since the plan": 1} and rep["errors"] == rep["other notebooks changed"] == []
+    a, c = marks(E, rels[0]), marks(E, rels[2])
+    assert a["scan_warp"]["markers"] == base["markers"] and a["drop"] == 1.0 and a["notes"] == "kept" and not a.get("locked")
+    assert E.unsure_word(a) == "two listens put the 1 on different beats" and E.unsure_word(c) == DR.MOVES
+    assert not list(E.ROOT.rglob("*.asd")) and [marks(E, r) for r in (rels[1], *rels[3:])] == [before[r] for r in (rels[1], *rels[3:])]
+    assert DR.keep(rows[0], LR.Hands(), folder) == "has Scan's markers"
+    LR.undo(folder, write=True, say=lambda s: None)
+    assert [marks(E, r) for r in rels] == [before[r] for r in rels]
+
+
+def test_a_shift_brings_bar_1_nearer_his():
+    b, hits = band([(300, 138)])
+    late = [hits[0], *(round(h + 0.018, 4) for h in hits[1:])]  # the swell before the first kick was read as the kick
+    row = {"rel": "a.flac", "beats": b, "band_hits": late, "scan_bar1_now": hits[0], "his_drop": hits[0] + 0.018}
+    x, = DR.one_truth([row])
+    assert x["steady"] and x["was"] == -18 and abs(x["was"] + x["by"]) < 2

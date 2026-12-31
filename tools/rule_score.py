@@ -17,9 +17,10 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-RULES = ("strum", "soft_drums", "drums_in", "snap")
+RULES = ("strum", "soft_drums", "drums_in", "snap", "swell")
 SAYS = {"strum": "no drums: first strong strum", "soft_drums": "soft drums judged on their own level",
-        "drums_in": "Bar 1 where the drums come in", "snap": "land on the nearest hit"}
+        "drums_in": "Bar 1 where the drums come in", "snap": "land on the nearest hit",
+        "swell": "off a noise swell, onto the drum right after it"}
 
 
 def variants():

@@ -4816,7 +4816,7 @@ def scan_bar1(song: Path, b, d, firsts: dict | None = None, hits=None, early: fl
     too, Andy 02:23). A downbeat up to `early` s before the first sound still counts (the hit lands just after the
     line). Downbeats are carried back in whole bars when the music starts before the tracker's first one. The guess
     lands on a band hit within `snap` s. None when neither stem plays. `skip` leaves named rules out ("strum",
-    "soft_drums", "drums_in", "snap"): only tools/rule_score.py passes it, to score each rule alone (Andy's
+    "soft_drums", "drums_in", "snap", "swell"): only tools/rule_score.py passes it, to score each rule alone (Andy's
     card Dec 27: each rule earns its place)."""
     import numpy as np
     if firsts is None:
@@ -4883,7 +4883,28 @@ def scan_bar1(song: Path, b, d, firsts: dict | None = None, hits=None, early: fl
         j = int(np.argmin(np.abs(H - t))) if len(H) else -1
         if j >= 0 and abs(H[j] - t) <= snap:
             t = float(H[j])
+            if "swell" not in skip:
+                t = off_swell(song, t)
     return max(0.0, t)
+
+
+def off_swell(song: Path, t: float) -> float:
+    """t, or the start of the drum right after it when t is the end of a noise swell (swell.py; Andy Dec 31, We Dont Care).
+    Reads half a second of the Drums stem. Of 254 songs he checked it moves none; of 3,600 the library run did, 3."""
+    f = drum_stem(song)
+    if not f:
+        return t
+    try:
+        import soundfile as sf
+        import swell
+        with sf.SoundFile(str(f)) as h:
+            a = max(0, int((t - 0.2) * h.samplerate))
+            h.seek(min(a, h.frames))
+            x = h.read(int(0.5 * h.samplerate), dtype="float32", always_2d=True).mean(1)
+            got = swell.after_swell(x, h.samplerate, t - a / h.samplerate)
+            return t if got is None else round(got + a / h.samplerate, 4)
+    except Exception:  # noqa: BLE001  an unreadable stem: the hit stands
+        return t
 
 
 SPILL_SHARE, SPILL_P90 = 0.15, -15.0  # Mac Dec 27 (114 songs): catches All Right Now + Another Fool only

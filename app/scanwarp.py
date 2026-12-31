@@ -8,7 +8,7 @@ drumless song gets a marker on every bar.
 
 Arithmetic on lists only: no audio is read and nothing is saved. Who may be written to is the caller's job.
 
-    markers(beats, hits, bar1, dur, bpm=None, fills=(), loose=False, drm_all=None) -> [[beat, seconds], ...]
+    markers(beats, hits, bar1, dur, bpm=None, fills=(), loose=False, drm_all=None, corners=()) -> [[beat, seconds], ...]
     on_hits(beats, hits, bar1) -> 0 to 1; under TRUST the markers are doubtful
 """
 from __future__ import annotations
@@ -164,12 +164,15 @@ def _thin(pts: list, soft=()) -> list:
 
 
 def markers(beats, hits: dict, bar1: float, dur: float, bpm: float | None = None, fills=(), loose: bool = False,
-            drm_all=None, notes=None) -> list:
+            drm_all=None, notes=None, corners=()) -> list:
     """The song's warp as Scan would set it, in beats from Bar 1; [] when there is no beat to go by.
 
     notes: every note start of the Tonal stem, given only for a song with hardly any drums. When they show it was played to
     one steady tempo (steady.py), the warp is that exact tempo with no markers but the two ends: the beat listener slips on
     such songs (Obsession, Ready for Love) and the notes don't.
+
+    corners: seconds where the song goes to another tempo; the averaging stops there, or it rounds the change off (154 ms late
+    on 88 to 60).
 
     beats: Scan's beats (s). hits: hits.song_hits ({"ful", "drm", "ton", "vox"}). fills: [(start, end)] in seconds,
     left as the drummer played them. loose: engine.loose_song (a drumless song that wanders: a marker every bar)."""
@@ -196,7 +199,9 @@ def markers(beats, hits: dict, bar1: float, dur: float, bpm: float | None = None
                 out.pop()
         out.append(m)
     if not loose:
-        out = _thin(out, soft)
+        cut = sorted({min(range(len(out)), key=lambda i: abs(out[i][1] - c)) for c in corners} - {0, len(out) - 1})
+        ends = [0, *cut, len(out) - 1]
+        out = out[:1] + [m for x, y in zip(ends, ends[1:]) for m in _thin(out[x:y + 1], soft)[1:]] if cut else _thin(out, soft)
     a, z = out[0], out[-1]  # the end markers: before the first and after the last, the song runs at its one tempo
     if a[1] > 0.05:
         out.insert(0, [_r3(a[0] - a[1] / main), 0.0])
