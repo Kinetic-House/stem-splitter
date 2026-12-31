@@ -12,8 +12,8 @@ A song is taken only when library_run says it isn't Andy's (his, checked, in a C
 no markers yet. It gets "scan_warp" in its notebook, as a library run writes it: no .asd, never Set. Bar 1 and the tempo
 stay as the page shows them. A song Scan never called sure keeps, or gets, the unsure mark.
 
-Left alone and listed: a stretch at another tempo altogether (over FAR off and not simply half or double), and a song the
-markers don't clearly help.
+Left alone and listed: a stretch at another tempo altogether (over FAR off and not simply half or double; when it only comes
+in the second half, as The Alchemist's slow ending, the song is warped up to there), and a song the markers don't clearly help.
 """
 from __future__ import annotations
 
@@ -37,6 +37,7 @@ HEARD = 6       # beats with a hit under them, for a stretch to count
 FAR = 1.25      # a stretch this much slower or faster is another tempo
 HALF = 0.12     # this near half or double, the listener only counted every second or every half beat: the count holds
 SHIFT = 0.010   # s: a steady song's drums this far behind or ahead of its grid by the same amount all song (ESC, Dec 31)
+MOST = 0.5      # another tempo only after this much of the song (a slow ending): warped up to there
 TAKE = {None, "done by a run", "hard: tempo jump or odd tempo", "hard: tempo moves"}
 MOVES = "the tempo moves in this song"
 
@@ -114,20 +115,22 @@ def offs(mk: list, on: list, main: float) -> dict:
             "worst": round(max((abs(x) for _, x in out), default=0) * 1000), "bad": bad}
 
 
-def far(beats, bar1: float, main: float) -> str | None:
-    """A stretch of 8 gaps at another tempo: why this song can't be followed by one count."""
+def far(beats, bar1: float, main: float) -> tuple[str, float] | None:
+    """The first stretch of 8 gaps at another tempo: (why this song can't be followed past it by one count, where it starts)."""
     b = np.array([t for t in sorted(map(float, beats)) if t >= bar1 - 0.05])
     d = np.diff(b)
     if len(d) < 8:
-        return "too few beats"
+        return "too few beats", 0.0
     g = d / main
     for q in (0.5, 2):
         g = np.where(np.abs(d / main / q - 1) <= HALF, g / q, g)
     r = np.array([np.median(g[i:i + 8]) for i in range(len(g) - 7)])
     if max(r.max(), 1 / r.min()) <= FAR:
         return None
-    i = int(np.argmax(np.maximum(r, 1 / r)))
-    return f"another tempo: about {60 / main / r[i]:.0f} instead of {60 / main:.0f} BPM at {int(b[i] // 60)}:{int(b[i] % 60):02d}"
+    i = int(np.argmax(np.maximum(r, 1 / r) > FAR))
+    j = min(i + 8, len(r) - 1)  # the tempo it goes to, not the first step there
+    t = float(b[i + 3])  # 5 of the 8 gaps are at it
+    return f"another tempo: about {60 / main / r[j]:.0f} instead of {60 / main:.0f} BPM at {int(t // 60)}:{int(t % 60):02d}", t
 
 
 def shift(beats, bar1: float, on: list, main: float, now: dict) -> dict | None:
@@ -150,14 +153,22 @@ def judge(beats, hits: dict, bar1: float, dur: float, fills=(), loose: bool = Fa
     bpm = SU.steady_tempo(sorted(beats), 0.08)
     out = {"bar1": round(float(bar1), 4), "bpm": round(bpm, 3), "trust": round(scanwarp.on_hits(beats, hits, bar1), 3), "markers": []}
     on = played(beats, ful, bar1, 60 / bpm, fills)
-    out["now"] = offs(straight(beats, bar1), on, 60 / bpm)
+    line = straight(beats, bar1)
+    out["now"] = offs(line, on, 60 / bpm)
     if out["now"]["n"] < 32:
         return {**out, "what": "too few hits"}
     if not out["now"]["bad"]:
         return {**out, **(shift(beats, bar1, on, 60 / bpm, out["now"]) or {"what": "on the grid"})}
     w = far(beats, bar1, 60 / bpm)
     if w:
-        return {**out, "what": "left", "why": w}
+        out["why"] = w[0]
+        if w[1] - bar1 < MOST * (max(beats) - bar1):
+            return {**out, "what": "left"}
+        out["until"], beats = round(w[1], 2), [t for t in beats if t < w[1]]  # the straight grid goes on from there
+        on = played(beats, ful, bar1, 60 / bpm, fills)
+        out["now"] = offs(line, on, 60 / bpm)
+        if not out["now"]["bad"]:
+            return {**out, "what": "left"}
     mk = scanwarp.markers(beats, hits, bar1, dur, bpm, fills, loose, drm_all)
     if len(mk) < 3 or any(z[0] <= a[0] or z[1] <= a[1] for a, z in zip(mk, mk[1:])):
         return {**out, "what": "left", "why": "no clean markers"}

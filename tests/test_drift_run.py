@@ -41,8 +41,15 @@ def test_a_steady_song_stays_straight():
 
 
 def test_another_tempo_altogether_is_left():
-    r = look(*band([(120, 88), (40, 60)]))
-    assert r["what"] == "left" and r["why"].startswith("another tempo") and "1:2" in r["why"]
+    r = look(*band([(60, 88), (80, 60), (30, 88)]))
+    assert r["what"] == "left" and r["why"].startswith("another tempo: about 60") and "0:4" in r["why"]
+
+
+def test_a_slow_ending_is_warped_up_to_there():
+    r = look(*band([(80, 88), (8, 91), (40, 88), (30, 54)]))
+    end = r["markers"][-1]
+    assert r["what"] == "warp" and 86 < r["until"] < 89 and r["markers"][-2][1] < r["until"] and not r["then"]["bad"] and r["now"]["bad"]
+    assert abs((end[1] - r["markers"][-2][1]) / (end[0] - r["markers"][-2][0]) * r["bpm"] / 60 - 1) < 0.01  # its one tempo from there
 
 
 @pytest.mark.parametrize("bpm", [45, 178])
