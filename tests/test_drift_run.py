@@ -121,3 +121,11 @@ def test_writes_only_untouched_songs_and_undoes(lib):  # noqa: F811
     assert DR.keep(rows[0], LR.Hands(), folder) == "has Scan's markers"
     LR.undo(folder, write=True, say=lambda s: None)
     assert [marks(E, r) for r in rels] == [before[r] for r in rels]
+
+
+def test_a_shift_brings_bar_1_nearer_his():
+    b, hits = band([(300, 138)])
+    late = [hits[0], *(round(h + 0.018, 4) for h in hits[1:])]  # the swell before the first kick was read as the kick
+    row = {"rel": "a.flac", "beats": b, "band_hits": late, "scan_bar1_now": hits[0], "his_drop": hits[0] + 0.018}
+    x, = DR.one_truth([row])
+    assert x["steady"] and x["was"] == -18 and abs(x["was"] + x["by"]) < 2

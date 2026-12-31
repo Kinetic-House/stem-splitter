@@ -384,6 +384,22 @@ def truth(rows: list) -> list:
     return out
 
 
+def one_truth(rows: list) -> list:
+    """Scan's Bar 1 against his, before and after shift(): songs where both are on the same beat."""
+    import sure as SU
+    out = []
+    for r in rows:
+        one, his, b = r.get("scan_bar1_now"), r.get("his_drop"), r.get("beats") or []
+        if one is None or his is None or len(b) < 48 or not r.get("band_hits") or abs(one - his) > 0.12:
+            continue
+        main = 60 / SU.steady_tempo(sorted(b), 0.08)
+        on = played(b, r["band_hits"], one, main)
+        now = offs(straight(b, one), on, main)
+        got = shift(b, one, on, main, now) if not now["bad"] else None
+        out.append({"rel": r["rel"], "steady": steady_tempo(b) is not None, "was": round((one - his) * 1000, 1), "by": got["by"] if got else 0.0})
+    return out
+
+
 def summary(rows: list) -> dict:
     t: dict = {}
     for r in rows:
@@ -404,7 +420,16 @@ def main(argv=None):
     a = ap.parse_args(argv)
     if a.do == "truth":
         import warp_score as WS
-        got = [x for x in truth(WS.load(a.file)["rows"])]
+        rows = WS.load(a.file)["rows"]
+        ones = one_truth(rows)
+        for name, q in (("all", ones), ("steady", [x for x in ones if x["steady"]]), ("moved", [x for x in ones if x["by"]])):
+            if q:
+                w, z = np.abs([x["was"] for x in q]), np.abs([x["was"] + x["by"] for x in q])
+                print(f"Bar 1, {name}: {len(q)} songs | ms off his, median {np.median(w):.0f} -> {np.median(z):.0f} | within 10 ms {np.mean(w <= 10):.0%} -> {np.mean(z <= 10):.0%} | nearer {np.sum(z < w - 3)}, further {np.sum(z > w + 3)}")
+        for x in ones:
+            if x["by"]:
+                print(f"  {x['was']:+.0f} ms, moved {x['by']:+.0f} -> {x['was'] + x['by']:+.0f} | {Path(x['rel']).stem}")
+        got = truth(rows)
         for x in got:
             if x["far"]:
                 print(f"{x['what']:<5} follows {x['follows']!s:<5} {x['far']} | near {x['straight']['near']:.0%} -> {x['markers']['near'] if x['markers'] else 0:.0%}, slipped {x['straight']['slipped']:.0%} -> {x['markers']['slipped'] if x['markers'] else 0:.0%} | {Path(x['rel']).stem}")
