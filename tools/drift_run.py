@@ -458,7 +458,7 @@ def intro_truth(rows: list) -> list:
         bpm = SU.steady_tempo(sorted(b), 0.08)
         was = scanwarp.markers(b, {"ful": r["band_hits"], "drm": r.get("drm_hits")}, one, r["dur"], bpm, loose=WS.is_loose(r))
         now = with_intro(was, b, one, 60 / bpm)
-        if len(was) < 2 or now == was:
+        if len(was) < 2 or now == was or not any(0 < m[1] < one - 0.05 for m in his):  # no marker of his there: only his line, carried back
             continue
         H = WarpMap(his)
         k = np.arange(np.ceil(H.beat(max(b[0], 0.0))), np.round(H.beat(one)))
