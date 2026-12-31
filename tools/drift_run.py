@@ -40,6 +40,7 @@ HALF = 0.12     # this near half or double, the listener only counted every seco
 SHIFT = 0.010   # s: a steady song's drums this far behind or ahead of its grid by the same amount all song (ESC, Dec 31)
 FOLLOW = 0.6    # beats with a hit under them from another tempo on, to follow it
 GOOD = 0.85     # beats within 40 ms, for a warp that leaves a stretch off
+WORSE = 0.05    # the raw drum hits may lose this much of on_beat() to the markers, not more (Secret Love lost 12 points)
 MOST = 0.5      # another tempo only after this much of the song (a slow ending): warped up to there
 TAKE = {None, "done by a run", "hard: tempo jump or odd tempo", "hard: tempo moves"}
 MOVES = "the tempo moves in this song"
@@ -116,6 +117,14 @@ def offs(mk: list, on: list, main: float) -> dict:
     bad = [[bar, round(x * 1000)] for bar, x in out if abs(x) > OFF]
     return {"n": len(k), "w10": round(float(np.mean(np.abs(e) <= 0.01)), 3), "w20": round(float(np.mean(np.abs(e) <= 0.02)), 3), "w40": round(float(np.mean(np.abs(e) <= 0.04)), 3),
             "worst": round(max((abs(x) for _, x in out), default=0) * 1000), "bad": bad}
+
+
+def on_beat(mk: list, drums, bar1: float, main: float) -> float:
+    """Of the raw drum hits near a beat of mk (whichever beat, so no count is trusted), the share within 40 ms of it."""
+    b = WarpMap(mk).beat(np.array([t for t in drums or [] if t >= bar1 - 0.05], float))
+    e = np.abs(b - np.round(b))
+    e = e[e <= 0.15] * main
+    return float(np.mean(e <= 0.04)) if len(e) >= 32 else 0.0
 
 
 def far(beats, bar1: float, main: float) -> tuple[str, float] | None:
@@ -238,8 +247,7 @@ def warp(beats, hits, bar1, dur, bpm, fills, loose, drm_all, line) -> dict:
     most = z["w40"] >= GOOD and len(z["bad"]) <= len(a["bad"]) / 4  # a bar or two of it still off, out of many
     if not a["bad"] or (z["bad"] and not most) or z["w40"] < a["w40"] or z["w20"] < a["w20"]:
         return {"now": a, "then": z, "what": "left", "why": "the markers don't clearly help"}
-    d = played(beats, drm_all or [], bar1, main, fills)  # every raw drum hit, not only the ones the markers sit on
-    if len(d) >= 32 and offs(mk, d, main)["w40"] < offs(line, d, main)["w40"]:
+    if on_beat(mk, drm_all, bar1, main) < on_beat(line, drm_all, bar1, main) - WORSE:
         return {"now": a, "then": z, "what": "left", "why": "the drums alone sit worse"}
     return {"now": a, "then": z, "what": "warp", "markers": mk}
 
