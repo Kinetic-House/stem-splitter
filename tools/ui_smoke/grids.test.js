@@ -36,7 +36,7 @@ const URL = process.argv[2] || 'http://localhost:8771/', SHOTS = process.argv[3]
   const Q = await p.evaluate(() => { gridUse('plpdp'); S.info.loose = true; const kind = wholeKind(), mode = warpMode(); quantizeWhole('beat');
     const pl = gridList().find((x) => x[0] === 'plpdp')[1].beats, mk = handMine(S.warp).filter((m) => m[0] > 0), on = mk.filter((m) => pl.some((t) => Math.abs(t - m[1]) < 1e-3)).length;
     S.info.loose = false; gridUse('scan'); return { kind, mode, back: warpMode(), n: mk.length, on }; });
-  ok('G10 then Q pins a warp marker on PLPDP\'s beats, every beat (Andy 20:12, 20:25)', Q.kind === 'beat' && Q.mode === 'pin' && Q.back === 'bars2' && Q.n > 3 && Q.on === Q.n, Q);
+  ok('G10 then Q pins a warp marker on PLPDP\'s beats, every beat (Andy 20:12, 20:25)', Q.kind === 'beat' && Q.mode === 'pin' && Q.back === 'pin' && Q.n > 3 && Q.on === Q.n, Q);
   const F = await p.evaluate(() => { const was = S.info.grids, sc = gridList()[0][1], B = sc.beats.slice().sort((a, b) => a - b), P = [];
     B.forEach((t, i) => { P.push(t + 0.01); if (i >= 40 && i < 60 && B[i + 1]) P.push((t + B[i + 1]) / 2); });  // a stretch at double time
     S.info.grids = { ...was, plpdp: { ...was.plpdp, beats: P, downs: P.filter((_, i) => i % 4 === 0) } }; const f = gridList().find((x) => x[0] === 'plpdp')[1];

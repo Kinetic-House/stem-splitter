@@ -26,7 +26,7 @@ const make = (o = {}) => { const n = o.n || 240, at = (k) => 2 + 0.6 * k + (o.dr
 const timeAt = (w, b) => { let i = w.findIndex((m) => m[0] >= b); i = i < 1 ? (i < 0 ? w.length - 1 : 1) : i; const [p, z] = [w[i - 1], w[i]]; return p[1] + (b - p[0]) * (z[1] - p[1]) / (z[0] - p[0]); };
 const has = (w, his) => his.every((h) => w.some((m) => m[0] === h[0] && m[1] === h[1]));
 { const s = make(); s.beats[160] -= 0.05; s.hits.ful = s.hits.ful.filter((t, k) => k < 155 || k > 163); s.hits.drm = s.hits.ful; const w = q(s), b = w.map((m) => m[0]);
-  ok('C0 a stop: no marker where nobody plays, the 1s around it keep theirs', !b.includes(160) && b.includes(144) && b.includes(176) && [...Array(20)].every((_, i) => Math.abs(timeAt(w, 150 + i) - (2 + 0.6 * (150 + i))) < 0.012), w); }
+  ok('C0 a stop: no marker where nobody plays, the beats around it stay put', !b.some((x) => x > 154 && x < 164) && [...Array(20)].every((_, i) => Math.abs(timeAt(w, 150 + i) - (2 + 0.6 * (150 + i))) < 0.012), w); }
 // a regrid counts his kept markers on Scan's beats, not on a straight line (Dec 30): a song that speeds up 3% keeps bar numbers
 { const run = page(src), beats = [2]; for (let k = 1; k < 600; k++) beats.push(beats[k - 1] + 0.71 - 0.03 * k / 600); const s = { beats, hits: { ful: beats, drm: beats }, bar1: 2, dur: beats[599] + 3, bpm: 86, his: [[560, beats[560]]] }; run(s);
   const got = run.vm(`JSON.stringify(handRebeat([[0, 2], [7, ${beats[560]}], [9, ${beats[120]}]]).map((m) => m[0]))`);

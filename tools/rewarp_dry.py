@@ -88,13 +88,13 @@ def song(rel: str, heard: Path | None) -> dict:
         n = json.loads(f.read_text()).get("new")
         if n:
             lists["heard again"] = (n["beats"], n["downs"])
-    h = H.song_hits(s, *map(np.asarray, lists["notebook"]))
+    h, drm_all = H.for_warp(s, H.song_hits(s, *map(np.asarray, lists["notebook"])))
     parts = [float(p["b"]) for p in m.get("parts") or [] if p.get("b") is not None]
     rows, mks = {}, {}
     for k, (b, d) in lists.items():
         b = at_his_level(b, bpm)
         fl = [x["t"] for x in FL.find(s, np.asarray(b), np.asarray(d, float), one, one_per_kind=False)]
-        mk = scanwarp.markers(b, h, one, dur, bpm, fl, E.loose_song(s, b), E.stem_hits(s, "drm"))
+        mk = scanwarp.markers(b, h, one, dur, bpm, fl, E.loose_song(s, b), drm_all)
         if len(mk) >= 2:
             rows[k], mks[k] = compare(his, mk, h, dur, parts), mk
     if not rows:

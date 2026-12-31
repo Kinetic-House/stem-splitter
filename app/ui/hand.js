@@ -370,12 +370,13 @@ const THIN_AVG = 8;
 const PHRASE_BEATS = 16;  // every 4 bars from Bar 1 is pinned tight
 // Andy 20:12 UTC Dec 26 ("A, but can we add these others as options? maybe make a warp button that drop down its options"):
 // the Warp button in the song bar warps the whole song with the picked way; its ▾ picks the way (remembered app-wide).
-const WARP_MODES = { bars2: { avg: 8, name: 'Follow the band, 2 bars', tip: 'Fewest markers. Each hit keeps the drummer\'s feel.' },
-  bars1: { avg: 4, name: 'Follow the band, 1 bar', tip: 'A few more markers, a little tighter.' },
-  pin: { avg: 0, name: 'Pin every hit', tip: 'Every hit within 5 ms of its beat. Many markers.' } };
-// Andy 20:23 Dec 26 "by default its average over 2 bars": a plain Warp / Q / Regrid is always 2 bars; a pick in ▾ warps once that way, not remembered
+const WARP_MODES = { pin: { avg: 0, name: 'Lock every hit', tip: 'Every drum hit on its beat. Without drums, the Tonal hits.' },
+  bars1: { avg: 4, name: 'Follow the band, 1 bar', tip: 'Fewer markers. Hits can sit a little off.' },
+  bars2: { avg: 8, name: 'Follow the band, 2 bars', tip: 'Fewest markers. Each hit keeps the drummer\'s feel.' } };
+// Andy Dec 31 ("use the drums stem hits to warp in", then "yes very goood" to six songs warped so): a plain Warp / Q / Regrid locks every hit
+// (it averaged over 2 bars since Dec 26); a pick in ▾ warps once that way, not remembered
 let warpPick = null; try { localStorage.removeItem('stemapp.warpMode'); } catch (x) { /* nothing kept */ }
-const warpMode = () => warpPick && WARP_MODES[warpPick] ? warpPick : (typeof gridHits === 'function' && gridHits() ? 'pin' : 'bars2');  // on PLPDP's (or BeatNet+'s) beats Q pins every one (Andy 20:25 Dec 27, Feel It: "could now be gridded tighter")
+const warpMode = () => warpPick && WARP_MODES[warpPick] ? warpPick : 'pin';
 const warpAvg = () => WARP_MODES[warpMode()].avg;
 function warpNow() { handWake(true);  // the Warp button: Q's markers come off and the whole song is warped again from Bar 1 the picked way
   if (isLocked()) return toast(VER_MSG, 3000, VER_TIP); if (!S.warp) return;
@@ -388,7 +389,7 @@ function warpCounts() {  // Andy 20:21 Dec 26 "can the options also show how man
   S.warp = was; return out; }
 function warpMenu(e) {
   const cnt = warpCounts(), num = (k) => cnt[k] == null ? '' : ` <span class="mut">· ${cnt[k]} marker${cnt[k] === 1 ? '' : 's'}</span>`;
-  const cur = 'bars2', items = [['Warp the whole song', null]].concat(Object.entries(WARP_MODES).map(([k, v]) => [`${ic(k === cur ? 'dot' : 'circle', 12)} ${v.name}${num(k)}<span class="mut" style="display:block;margin-left:18px;font-size:11px">${v.tip}</span>`,
+  const cur = 'pin', items = [['Warp the whole song', null]].concat(Object.entries(WARP_MODES).map(([k, v]) => [`${ic(k === cur ? 'dot' : 'circle', 12)} ${v.name}${num(k)}<span class="mut" style="display:block;margin-left:18px;font-size:11px">${v.tip}</span>`,
     () => { warpPick = k; try { warpNow(); } finally { warpPick = null; } }]));
   showCtx(items, e); }
 function thinSmooth(pts, canGo, avg) {
@@ -398,6 +399,40 @@ function thinSmooth(pts, canGo, avg) {
     const n = nb.length, mb = nb.reduce((a, x) => a + x[0], 0) / n, mt = nb.reduce((a, x) => a + x[1], 0) / n;
     const sxx = nb.reduce((a, x) => a + (x[0] - mb) ** 2, 0), sxy = nb.reduce((a, x) => a + (x[0] - mb) * (x[1] - mt), 0);
     const c = m.slice(); c[1] = Math.round((mt + (sxx ? sxy / sxx : 0) * (m[0] - mb)) * 1000) / 1000; return c; });
+}
+// Every hit on its beat (scanwarp.py _lock, the same rules; tests/test_scanwarp.py runs both). Every marker is a hit where it was played,
+// never an average. A beat nobody plays on (soft) gets none; only in 16 beats or more without a hit does Scan's average time hold every 8th
+// beat. A hit more than LOCK_LONE off the line between the hits beside it is a push or a fill: another Drums hit (alt) on that line
+// takes its place, or it gets no marker. Then the fewest markers that keep every hit within THIN_MS, or within LOCK_LOOSE where one
+// less keeps the playback from jerking.
+const LOCK_LONE = 0.04, LOCK_LOOSE = 0.012, LOCK_JERK = 0.05, LOCK_QUIET = 16;
+function lockMarks(list, cand, soft, alt) {
+  const pts = list.slice().sort((p, q) => p[0] - q[0]), whole = (m) => Math.abs(m[0] - Math.round(m[0])) < 1e-6;
+  const canGo = (m) => cand(m) && whole(m) && m[0] !== 0 && !handEdgeAt(m), isSoft = (m) => canGo(m) && !!soft && soft.has(m[0]);
+  const sm = soft && soft.size ? thinSmooth(pts, canGo, THIN_AVG) : pts, hard = pts.filter((m) => !isSoft(m)).map((m) => m[0]);
+  let P = []; pts.forEach((m, k) => { const c = m.slice(); c.go = canGo(m);
+    if (isSoft(m)) { let i = 0; while (i < hard.length && hard[i] <= m[0]) i++; const a = i ? hard[i - 1] : null, z = i < hard.length ? hard[i] : null;
+      if (Math.round(m[0]) % 8 || Math.min(a == null ? LOCK_QUIET : m[0] - a, z == null ? LOCK_QUIET : z - m[0]) < 4 || (z == null ? pts[pts.length - 1][0] : z) - (a == null ? pts[0][0] : a) < LOCK_QUIET) return;
+      c[1] = sm[k][1]; }
+    P.push(c); });
+  P = P.filter((p, i) => !p.go || ((i === 0 || p[1] > P[i - 1][1] + 0.001) && (i === P.length - 1 || p[1] < P[i + 1][1] - 0.001)));
+  const line = (i, j, k) => P[i][1] + (P[k][1] - P[i][1]) * (P[j][0] - P[i][0]) / (P[k][0] - P[i][0]);
+  const turn = (j) => [[j - 1, j - 3], [j + 1, j + 3]].some(([i, k]) => k >= 0 && k < P.length && Math.abs(P[j][1] - line(i, j, k)) <= LOCK_LONE / 2);  // the band goes to another speed here: it stays
+  for (let n = 2 * P.length; n > 0; n--) { let w = -1, e = LOCK_LONE;  // the furthest lone hit first
+    for (let j = 1; j < P.length - 1; j++) if (P[j].go && P[j + 1][0] - P[j - 1][0] <= 8 && !turn(j)) { const d = Math.abs(P[j][1] - line(j - 1, j, j + 1)); if (d > e) { e = d; w = j; } }
+    if (w < 0) break; const at = line(w - 1, w, w + 1); let h = null; for (const t of alt || []) if (Math.abs(t - at) <= 0.01 && (h == null || Math.abs(t - at) < Math.abs(h - at))) h = t;
+    if (h == null) P.splice(w, 1); else P[w][1] = Math.round(h * 1000) / 1000; }
+  if (P.length < 3) return P;
+  const keep = new Set([0, P.length - 1]); P.forEach((p, i) => { if (!p.go) keep.add(i); });
+  const ends = [...keep].sort((a, b) => a - b), todo = ends.slice(1).map((z, i) => [ends[i], z]);
+  while (todo.length) { const [a, z] = todo.pop(); let w = -1, e = THIN_MS / 1000 + 1e-9; for (let i = a + 1; i < z; i++) { const d = Math.abs(P[i][1] - line(a, i, z)); if (d > e) { e = d; w = i; } }
+    if (w >= 0) { keep.add(w); todo.push([a, w], [w, z]); } }
+  const K = [...keep].sort((a, b) => a - b), speed = (a, z) => (P[z][1] - P[a][1]) / (P[z][0] - P[a][0]);
+  for (;;) { const jerk = [];  // the worst jerk first
+    for (let n = 1; n < K.length - 1; n++) if (P[K[n]].go) jerk.push([Math.abs(speed(K[n], K[n + 1]) / speed(K[n - 1], K[n]) - 1), n]);
+    jerk.sort((x, y) => y[0] - x[0] || x[1] - y[1]);
+    const hit = jerk.find(([j, n]) => { if (j <= LOCK_JERK) return false; for (let i = K[n - 1] + 1; i < K[n + 1]; i++) if (Math.abs(P[i][1] - line(K[n - 1], i, K[n + 1])) > LOCK_LOOSE + 1e-9) return false; return true; });
+    if (!hit) return K.map((i) => P[i]); K.splice(hit[1], 1); }
 }
 function thinMarks(list, cand, tolMs, avg, soft) {  // soft: beats with no hit under them (a Set)
   const tol = (tolMs == null ? THIN_MS : tolMs) / 1000;
@@ -511,13 +546,13 @@ function quantize(kind, range, quiet, thin, dry) { if (!dry) { handWake(true); h
   // in order on both sides (beats and seconds), so no stretch runs backwards; a new marker crossing one of his loses
   const all = mine.map((m) => [m[0], m[1], 1]).concat(add.map((m) => [m[0], m[1], 0])).sort((p, q) => p[0] - q[0]), out = [];
   for (const m of all) { const late = () => out.length && m[1] <= out[out.length - 1][1] + 0.01; while (m[2] && late() && !out[out.length - 1][2]) out.pop(); if (!late()) out.push(m); }
-  const dense = out.filter((m) => !m[2]).length, outT = thin ? thinMarks(out, (m) => !m[2], null, dry ? dry.avg : warpAvg(), soft) : out;
+  const dense = out.filter((m) => !m[2]).length, avg = dry ? dry.avg : warpAvg(), outT = !thin ? out : avg || GB ? thinMarks(out, (m) => !m[2], null, avg, soft) : lockMarks(out, (m) => !m[2], soft, (S.info && S.info.drm_all) || []);  // a finder's beats aren't hits: each stays pinned as before
   if (thin) { out.length = 0; out.push(...outT); }
   const n = out.filter((m) => !m[2]).length; if (dry) return n;
   if (!n) return quiet ? 0 : toast(`${HQUANT[kind]}: nothing to add`, 3000, 'No hit sits within a 16th of a beat there, or your markers already cover it.');
   if (!quiet) partUndo(); S.warp = out.map((m) => [m[0], m[1]]); if (handOn()) { handFix(); const q = handQSet(); out.forEach((m) => { if (!m[2]) q.add(m[1]); }); handQKeep(q); }
   S.edit.markers = true; S.dirty = true; if (quiet) return n; buildTrack(); draw(); updateHdr();
-  if (thin) return toast(`Lined up with ${n} warp marker${n > 1 ? 's' : ''} · ${WARP_MODES[warpMode()].name}`, 3000, `${warpAvg() ? `Only where the band drifts more than ${THIN_MS} ms off the beat on average` : `Every hit within ${THIN_MS} ms`} (a marker on every beat would be ${dense}). Warp ▾ picks the way. ⌘Z undoes it.`);
+  if (thin) return toast(`Lined up with ${n} warp marker${n > 1 ? 's' : ''} · ${WARP_MODES[warpMode()].name}`, 3000, `${warpAvg() ? `Only where the band drifts more than ${THIN_MS} ms off the beat on average` : 'Every hit on its beat'} (a marker on every beat would be ${dense}). Warp ▾ picks the way. ⌘Z undoes it.`);
   toast(`Quantized: ${n} warp marker${n > 1 ? 's' : ''} added (${HQUANT[kind].toLowerCase()})`, 3000, '⌘Z undoes it. ⌘U repeats it on another stretch.');
 }
 // Q / Shift-Q on the warp step: the whole song from Bar 1, every beat / every bar (Andy's card 23:06 Dec 20)

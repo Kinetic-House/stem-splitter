@@ -153,3 +153,41 @@ def test_a_shift_brings_bar_1_nearer_his():
     row = {"rel": "a.flac", "beats": b, "band_hits": late, "scan_bar1_now": hits[0], "his_drop": hits[0] + 0.018}
     x, = DR.one_truth([row])
     assert x["steady"] and x["was"] == -18 and abs(x["was"] + x["by"]) < 2
+
+
+def test_redo_locks_the_hits_and_goes_back_in_one_step(lib, monkeypatch, tmp_path):  # noqa: F811
+    """Andy Dec 31: "use the drums stem hits to warp in"; the songs warped by the average get every hit on its beat."""
+    import hits as H
+    E, rels, folder = lib
+    rnd = random.Random(3)
+    b, h = band([(80, 88), (8, 91), (92, 88)])
+    hits = [h[0]] + [round(t + rnd.uniform(-0.02, 0.02), 4) for t in h[1:]]
+    was = DR.scanwarp.markers(b, {"ful": hits, "drm": hits}, 1.0, h[-1] + 2, 88.0, average=True)
+    got = {"b": b, "hits": {"ful": hits, "drm": hits}, "bar1": 1.0, "dur": h[-1] + 2, "fills": [], "loose": False, "drm_all": hits}
+    monkeypatch.setattr(H, "for_warp", lambda song, sh: (sh, hits))
+    old = []
+    for r in rels[:3]:
+        g = E._nb().grid(E.rel_to_path(r))
+        old.append({"rel": r, "what": "warp", "kind": "unsure", "at": E._nb().position(E.rel_to_path(r)), "bar1": 1.0, "bpm": 88.0, "trust": 1.0, "markers": was, "now": {}, "then": {},
+                    "beats": [len(g[0]), round(float(g[0][0]), 4), round(float(g[0][-1]), 4)]})
+    (tmp_path / "h.jsonl").write_text("".join(json.dumps({"rel": r["rel"], "at": r["at"], "got": got}) + "\n" for r in old))
+    assert DR.write(old, LR.Hands(), folder, None, True)["warped"] == 3
+    before = {r: marks(E, r) for r in rels}
+    E._nb().update(E.rel_to_path(rels[2]), by="andy", why="notes", notes="his")  # his now
+    new = DR.redo(old, tmp_path / "h.jsonl", LR.Hands())
+    assert [r["what"] for r in new["rows"]] == ["warp", "warp"] and new["left out"] == {"Andy's": 1}
+    r = new["rows"][0]
+    assert r["then"]["w10"] > 0.95 > r["now"]["w10"] and all(q >= 0.8 for *_, q in r["windows"]) and r["slip"] < 0.1
+    two = folder.with_name(folder.name + "-lock")
+    rep = DR.write(new["rows"], LR.Hands(), two, None, True)
+    assert rep["warped"] == 2 and not rep["errors"] and E.mark_of(E.rel_to_path(rels[0]))["scan_warp"]["markers"] == r["markers"]
+    assert DR.write(new["rows"], LR.Hands(), two, None, True)["left alone"] == {"has other markers": 2}
+    LR.undo(two, None, True, say=lambda s: None)
+    assert marks(E, rels[0]) == before[rels[0]]
+
+
+def test_redo_leaves_a_song_whose_count_would_change():
+    b, h = ALCHEMIST
+    was = [[0.0, 1.0], [100.0, h[96]], [170.0, h[166]]]
+    got = {"b": b, "hits": {"ful": h, "drm": h}, "bar1": 1.0, "dur": h[-1] + 2, "fills": [], "loose": False, "drm_all": h}
+    assert DR.relock(was, got)["why"] == "the count changes"

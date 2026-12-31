@@ -22,6 +22,7 @@ import numpy as np
 
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [p for p in (str(HERE.parent / "app"), str(HERE)) if p not in sys.path]
+from hits import attack  # noqa: E402, F401
 from warpmap import WarpMap, song_tempo  # noqa: E402
 
 WINDOWS = (0.09, 0.06, 0.045)  # s around where the beat is expected; it closes in as the drift is learned
@@ -33,25 +34,6 @@ JERK = 0.05    # the speed of two neighbouring stretches may differ this much be
 STEEP = 0.12   # in a stretch without drums, a marker that bends the speed this much more than the starting warp does there goes
 GAP = 8        # beats with no drum hit: the drums are out
 MOST = 0.12    # a beat this much shorter or longer than the starting warp's there: the hit isn't this beat's
-
-
-def attack(x, sr: int, t: float, back: float = 0.045, on: float = 0.03) -> float:
-    """Where the sound of the hit at t starts: the first ms that rises over a quarter of the way to the hit's peak."""
-    a = max(0, int((t - back) * sr))
-    w = max(1, sr // 1000)
-    seg = np.abs(x[a:int((t + on) * sr)])
-    n = len(seg) // w
-    if n < 20:
-        return t
-    env = seg[:n * w].reshape(n, w).max(1)
-    p = int(np.argmax(env))
-    low = float(np.median(env[:10]))
-    if env[p] < 2 * low + 1e-4:
-        return t
-    i = p
-    while i > 0 and env[i - 1] > low + 0.25 * (env[p] - low):
-        i -= 1
-    return a / sr + i * w / sr
 
 
 def pins(ref: WarpMap, hits, end: float, main=(), lone: float = LONE) -> dict:
