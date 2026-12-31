@@ -41,6 +41,8 @@ SHIFT = 0.010   # s: a steady song's drums this far behind or ahead of its grid 
 FOLLOW = 0.6    # beats with a hit under them from another tempo on, to follow it
 GOOD = 0.85     # beats within 40 ms, for a warp that leaves a stretch off
 WORSE = 0.05    # the raw drum hits may lose this much of on_beat() to the markers, not more (Secret Love lost 12 points)
+INTRO = 8       # beats heard before Bar 1, to follow the intro by them
+JUMPY = 0.15    # a stretch of the intro this much off the song's one tempo is not trusted to its hits
 MOST = 0.5      # another tempo only after this much of the song (a slow ending): warped up to there
 TAKE = {None, "done by a run", "hard: tempo jump or odd tempo", "hard: tempo moves"}
 MOVES = "the tempo moves in this song"
@@ -145,6 +147,41 @@ def far(beats, bar1: float, main: float) -> tuple[str, float] | None:
     return f"another tempo: about {60 / main / r[j]:.0f} instead of {60 / main:.0f} BPM at {int(t // 60)}:{int(t % 60):02d}", t
 
 
+def jumpy(mk: list) -> bool:
+    """A stretch before Bar 1 over JUMPY off the song's one tempo (which mk's last stretch runs at)."""
+    main = (mk[-1][1] - mk[-2][1]) / (mk[-1][0] - mk[-2][0])
+    pre = [m for m in mk if m[0] <= 0]
+    r = [(z[1] - y[1]) / (z[0] - y[0]) / main for y, z in zip(pre, pre[1:])]
+    return any(max(x, 1 / x) > 1 + JUMPY for x in r)
+
+
+def with_intro(mk: list, beats, bar1: float, main: float) -> list:
+    """mk with its music before Bar 1 on the beats Scan's listener heard there, counted back from Bar 1.
+
+    scanwarp takes the first hit before Bar 1 as a pickup. In an intro without drums that can be the singer's first word
+    while the band has been playing for 7 bars (The Alchemist, Andy Dec 31: "the alchemist intro is still off"): one jerky
+    bar, and the rest at the song's one tempo. And on a loose intro its markers can jump about (JUMPY). In both cases: the beats
+    heard, as far back as they keep one count, and the song's one tempo before that. A short pickup stays as it is."""
+    b = [t for t in sorted(map(float, beats)) if t < bar1 - 0.3 * main]
+    own = [m for m in mk if m[0] < 0 and m[1] > 0]  # not the end marker at 0 s
+    late = len(b) >= INTRO and (not own or own[0][1] >= b[0] + INTRO * main)
+    if not late and not (own and own[0][0] < -4.5 and jumpy(mk)):
+        return mk
+    pts, k = [], 0
+    for t, nxt in zip(reversed(b), [bar1, *reversed(b)]):
+        n = max(1, round((nxt - t) / main))
+        if abs((nxt - t) / n / main - 1) > FAR - 1:
+            break  # not one count from here back
+        k -= n
+        pts.insert(0, [float(k), round(t, 3)])
+    if len(pts) < INTRO:
+        return mk if late else [[round(-bar1 / main, 3), 0.0]] + [m for m in mk if m[0] >= 0]
+    pre = scanwarp._thin([*pts, [0.0, round(bar1, 3)]])[:-1]
+    if pre[0][1] > 0.05:
+        pre.insert(0, [round(pre[0][0] - pre[0][1] / main, 3), 0.0])
+    return pre + [m for m in mk if m[0] >= 0]
+
+
 def level(beats, bar1: float, main: float) -> list:
     """The beats with every stretch counted at the level (as heard, every second, or twice as many) nearest the main tempo, so
     one beat of the list is one beat of the grid also where the song goes to another tempo."""
@@ -241,6 +278,7 @@ def warp(beats, hits, bar1, dur, bpm, fills, loose, drm_all, line) -> dict:
     on = played(beats, hits.get("ful") or [], bar1, main, fills)
     a = offs(line, on, main)
     mk = scanwarp.markers(beats, hits, bar1, dur, bpm, fills, loose, drm_all, corners=corners(beats))
+    mk = with_intro(mk, beats, bar1, main)
     if len(mk) < 3 or any(z[0] <= y[0] or z[1] <= y[1] for y, z in zip(mk, mk[1:])):
         return {"now": a, "what": "left", "why": "no clean markers"}
     z = offs(mk, on, main)
@@ -399,6 +437,31 @@ def truth(rows: list) -> list:
     return out
 
 
+def intro_truth(rows: list) -> list:
+    """The music before his Bar 1: how near his own beats there the markers land, without and with with_intro()."""
+    import sure as SU
+    import warp_score as WS
+    out = []
+    for r in rows:
+        his = sorted((float(x), float(t)) for x, t in r.get("asd_markers") or [])
+        one, b = r.get("his_drop"), r.get("beats") or []
+        if one is None or len(b) < 48 or len(his) < 3 or not r.get("band_hits") or any(z[1] <= y[1] for y, z in zip(his, his[1:])):
+            continue
+        bpm = SU.steady_tempo(sorted(b), 0.08)
+        was = scanwarp.markers(b, {"ful": r["band_hits"], "drm": r.get("drm_hits")}, one, r["dur"], bpm, loose=WS.is_loose(r))
+        now = with_intro(was, b, one, 60 / bpm)
+        if len(was) < 2 or now == was:
+            continue
+        H = WarpMap(his)
+        k = np.arange(np.ceil(H.beat(max(b[0], 0.0))), np.round(H.beat(one)))
+        t = H.time(k)
+        near = lambda mk: float(np.mean(np.abs(WarpMap(mk).time(np.round(WarpMap(mk).beat(t))) - t) <= 0.04))  # noqa: E731
+        if len(k) >= 4:
+            out.append({"rel": r["rel"], "beats": len(k), "straight": near(straight(b, one)), "was": near(was), "now": near(now),
+                        "his": sum(0 < m[1] < one - 0.05 for m in his)})
+    return out
+
+
 def one_truth(rows: list) -> list:
     """Scan's Bar 1 against his, before and after shift(): songs where both are on the same beat."""
     import sure as SU
@@ -444,6 +507,8 @@ def main(argv=None):
         for x in ones:
             if x["by"]:
                 print(f"  {x['was']:+.0f} ms, moved {x['by']:+.0f} -> {x['was'] + x['by']:+.0f} | {Path(x['rel']).stem}")
+        for x in intro_truth(rows):
+            print(f"  intro, {x['beats']} beats ({x['his']} of his markers): within 40 ms of his, straight {x['straight']:.0%}, before {x['was']:.0%}, now {x['now']:.0%} | {Path(x['rel']).stem}")
         got = truth(rows)
         for x in got:
             if x["what"] == "warp" and x["most"]:
