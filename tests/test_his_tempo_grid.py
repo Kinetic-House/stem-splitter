@@ -34,3 +34,27 @@ def test_beats_that_cant_reach_his_tempo_come_from_his_warp(monkeypatch):
 def test_beats_that_fit_his_tempo_stay_the_listeners(monkeypatch):
     heard = list(np.arange(0.19, 197.0, 0.5))
     assert np.allclose(_saved(monkeypatch, heard, 120.0, WARP)["b"], _saved(monkeypatch, heard, 120.0, None)["b"])
+
+
+def test_a_half_speed_stretch_gives_way_to_his_warp(monkeypatch):
+    """Stand Still: right tempo on the whole, but a stretch counted at half speed."""
+    heard = np.concatenate([np.arange(0, 60, 0.5), np.arange(60, 100, 1.0), np.arange(100, 200, 0.5)])
+    warp = [[-40, 0.0], [360, 200.0]]
+    got = {}
+    monkeypatch.setattr(E, "beats_for", lambda s: (heard, heard[::4], "one beat level"))
+    monkeypatch.setattr(E, "recount_beats", lambda *a: None)
+    monkeypatch.setattr(E, "store_beats", lambda s, b, d, n: got.update(b=b, d=d, n=n))
+    assert E.beats_from_his_warp(Path("x.flac"), warp, {"drop": 20.0}, {}, 200.0)
+    assert np.allclose(np.diff(got["b"]), 0.5) and 20.0 in np.round(got["d"], 6)
+    assert E.andy_tempo(got["n"]) is None
+    got.clear()
+    assert not E.beats_from_his_warp(Path("x.flac"), [[0, 0.0], [120, 60.0]], {"drop": 0.0}, {}, 200.0) and not got
+
+
+def test_his_warps_beats_run_on_past_its_markers():
+    b, d = E.warp_beats([[0, 10.0], [20, 20.0], [20.03125, 20.015625]], 30.0)
+    assert abs(b[0]) < 1e-6 and abs(b[-1] - 30) < 1e-6 and len(b) == 61 and 10.0 in np.round(d, 6)
+
+
+def test_a_left_out_intro_is_no_slip():
+    assert not E.lost_count(np.arange(20, 190, 0.5), [[-40, 0.0], [360, 200.0]])
