@@ -1987,7 +1987,9 @@ def heard(rel: str) -> dict:
             clear = sh.get("clear", sh["ful"]) or None  # what Scan's own Bar 1 guess lands on (hits.band_hits)
             out["hits"] = {k: sh[k] for k in ("ful", "drm", "ton", "vox")}
             try:  # Andy 20:23 Dec 21 (Barry White): every drum onset, fills included, for lining up a pickup before Bar 1
-                ra = stem_hits(song, "drm")  # (hits["drm"] keeps only the main pattern, which dropped the fill into Bar 1)
+                # (hits["drm"] keeps only the main pattern, which dropped the fill into Bar 1)
+                sh, ra = H.for_warp(song, sh)  # each drum hit where its sound starts (Andy Dec 31: warp to the Drums stem's hits)
+                out["hits"] = {k: sh[k] for k in ("ful", "drm", "ton", "vox")}
                 if ra is not None:
                     out["drm_all"] = [round(float(t), 4) for t in ra]
             except Exception as e:  # noqa: BLE001
@@ -2773,6 +2775,14 @@ def bar1_move_only(edit: dict, refit=None) -> bool:
             and not any(edit.get(k) for k in ("markers", "half", "double", "tempo", "anchor", "fit_intro", "rebuild")))
 
 
+def scan_times(mark: dict) -> list:
+    """Times of the markers Scan itself put on the song: its warp in the notebook, and Bar 1 while that was still a guess. Andy
+    Dec 31 (Neighborhood #1): he moved Bar 1, and Scan's old 1, half a beat off the kick, was pinned as a marker of his."""
+    sw = (mark.get("scan_warp") or {}).get("markers") or []
+    drop = mark.get("drop")
+    return [float(t) for _, t in sw] + ([float(drop)] if drop is not None and (sw or mark.get("drop_how") == BAR1_GUESS_HOW) else [])
+
+
 def his_marks(old, new, before, auto=None) -> list:
     """Times of the warp markers Andy placed or moved himself: those this save brings that weren't there, plus the
     earlier ones still there. Renumbering keeps a marker's time, so it doesn't count; Bar 1 has its own field. auto:
@@ -2898,7 +2908,7 @@ def _save_song(rel: str, edit: dict):
         fields["my_markers"] = []
     elif edit.get("markers") or edit.get("rebuild"):  # which markers are his: a regrid puts those back
         was = (read_asd(song) or {}).get("markers") or []
-        fields["my_markers"] = his_marks(was, edit.get("markers") or was, before.get("my_markers"), edit.get("auto_mk"))
+        fields["my_markers"] = his_marks(was, edit.get("markers") or was, before.get("my_markers"), [*(edit.get("auto_mk") or []), *scan_times(before)])
     if edit.get("rebuild"):  # "Regrid from this 1": markers he had moved but not saved are recorded above, then rebuilt around
         edit = {k: v for k, v in edit.items() if k != "markers"}
     mark = save_mark(song, **fields)

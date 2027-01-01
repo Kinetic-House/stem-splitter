@@ -138,6 +138,52 @@ def clear_attacks(song: Path, hits=None, rise: float = CLEAR_DB, floor: float = 
     return out
 
 
+def attack(x, sr: int, t: float, back: float = 0.045, on: float = 0.03) -> float:
+    """Where the sound of the hit at t starts: the first ms that rises over a quarter of the way to the hit's peak."""
+    a = max(0, int((t - back) * sr))
+    w = max(1, sr // 1000)
+    seg = np.abs(x[a:int((t + on) * sr)])
+    n = len(seg) // w
+    if n < 20:
+        return t
+    env = seg[:n * w].reshape(n, w).max(1)
+    p = int(np.argmax(env))
+    low = float(np.median(env[:10]))
+    if env[p] < 2 * low + 1e-4:
+        return t
+    i = p
+    while i > 0 and env[i - 1] > low + 0.25 * (env[p] - low):
+        i -= 1
+    return a / sr + i * w / sr
+
+
+def drum_starts(song: Path) -> dict:
+    """{hit: where its sound starts} for every hit of the Drums stem (s). The hit finder marks a hit up to 10 ms early."""
+    f, hits = E.stem_path(song, "drm"), E.stem_hits(song, "drm")
+    if not f or not hits:
+        return {}
+
+    def make():
+        import soundfile as sf
+        x, sr = sf.read(str(f), dtype="float32", always_2d=True)
+        x = x.mean(1)
+        return [[round(float(t), 4), round(attack(x, sr, float(t)), 4)] for t in hits]
+    return dict(map(tuple, _cache(song, "drumstarts1", make)))
+
+
+def for_warp(song: Path, sh: dict) -> tuple:
+    """song_hits as the warp uses them, and every drum hit: each drum hit at the start of its sound, so a marker sits on what
+    Andy sees in the waveform. "clear", which Scan's Bar 1 goes by, is left as it is."""
+    raw = E.stem_hits(song, "drm")
+    try:
+        at = drum_starts(song)
+    except Exception as e:  # noqa: BLE001
+        E._log(f"{song.name}: drum starts skipped ({e})")
+        at = {}
+    move = lambda ts: sorted({at.get(round(float(t), 4), float(t)) for t in ts})  # noqa: E731
+    return {**sh, "ful": move(sh["ful"]), "drm": move(sh["drm"])}, None if raw is None else move(raw)
+
+
 def few_drums(drm: list, beats) -> bool:
     """No drums, or so few hits (under one in 4 beats) that the band is what keeps time."""
     return len(drm) < max(1, len(beats)) / 4

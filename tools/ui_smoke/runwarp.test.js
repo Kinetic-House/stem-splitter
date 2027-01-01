@@ -22,5 +22,12 @@ const URL = process.argv[2] || 'http://localhost:8771/';
   ok('W3 opening it saves nothing', !c.dirty && saves.length === 0, saves.length);
   await p.evaluate(() => setSong(true)); await p.waitForTimeout(800);
   const e = (saves[0] || {}).edit || {}; ok('W4 Set keeps the warp on screen, as Scan\'s markers', JSON.stringify(e.markers) === JSON.stringify(mk) && (e.auto_mk || []).length === mk.length && !e.regrid && !e.draft, e);
+  // Andy Dec 31, Neighborhood #1: Scan's 1 half a beat off; he drags it onto the kick and presses Q: every beat from his 1, no rebuild on the server
+  saves.length = 0; await p.evaluate((r) => openSong(r, true), rel); await p.waitForTimeout(500); await p.waitForFunction(() => S.warp && S.info.beats, null, { timeout: 30000 }); await p.waitForTimeout(800);
+  const m = await p.evaluate(async (t) => { const w = (ms) => new Promise((r) => setTimeout(r, ms)); handWake('one'); handMove1(t); await w(400); const mid = S.warp.map((x) => x[0]); quantizeWhole(wholeKind()); await w(400);
+    const off = Math.max(...S.info.beats.filter((x) => x > t && x < handDur() - 2).map((x) => { const b = beatAt(x); return Math.abs(b - Math.round(b)); })); const o = { hand: handOn(), one: secAt(0), off, mine: S.warp.filter((x) => x[0] !== 0 && !handEdge(x)).every((x) => Number.isInteger(x[0])) }; await saveSong(true); return o; }, B[11]);
+  const e6 = (saves.pop() || {}).edit || {};
+  ok('W6 his new 1 on a song Scan warped: the whole song counted from it', m.hand && Math.abs(m.one - B[11]) < 1e-3 && m.off < 0.05 && m.mine, m);
+  ok('W7 saved as it looks: nothing for the server to rebuild, the beats stay as heard', e6.markers && !e6.regrid && !e6.rebuild && !e6.hand_bpm, Object.keys(e6));
   ok('W5 no page errors', errs.length === 0, errs);
   console.log(`${pass}/${pass + fail} library run warp checks passed`); await b.close(); process.exit(fail ? 1 : 0); })();

@@ -54,7 +54,7 @@ def test_a_stop_gets_no_marker_of_its_own():
     s["hits"] = {k: [t for i, t in enumerate(v) if not 155 <= i <= 163] for k, v in s["hits"].items()}
     m = WarpMap(W.markers(**s))
     assert all(abs(m.time(float(k)) - (2 + 0.6 * k)) < 0.012 for k in range(150, 170))
-    assert 144.0 in m.b and 160.0 not in m.b and 176.0 in m.b
+    assert not any(154 < b < 164 for b in m.b)
 
 
 def test_a_missed_or_extra_beat_does_not_shift_the_bars():
@@ -76,6 +76,48 @@ def test_fill_plays_as_recorded_and_loose_song_gets_bars():
     assert not [m for m in W.markers(**s, fills=[(a, z)]) if a + 0.03 < m[1] < z - 0.03]
     mk = W.markers(**s, loose=True)
     assert all(m[0] % 4 == 0 for m in mk[1:-1]) and len(mk) >= 59
+
+
+def test_every_marker_is_a_hit_and_every_hit_is_on_its_beat():
+    """Andy Dec 31 2026: "Still Believe its still off use the drums stem hits to warp in"."""
+    s = song(drift=0.05, wobble=0.012)
+    hits, mk = s["hits"]["ful"], W.markers(**s)
+    assert all(min(abs(m[1] - h) for h in hits) < 0.001 for m in mk[1:-1] if m[0])
+    m = WarpMap(mk)
+    e = [abs(m.time(float(k)) - h) for k, h in enumerate(hits)]
+    assert max(e[1:]) <= W.LOOSE + 0.001 and sum(x <= 0.01 for x in e) > 0.95 * len(e)
+    old = WarpMap(W.markers(**s, average=True))
+    assert sum(abs(old.time(float(k)) - h) <= 0.01 for k, h in enumerate(hits)) < 0.9 * len(hits)
+
+
+def test_a_pushed_kick_gives_way_to_the_tambourine_on_the_beat():
+    s = song(wobble=0.004)
+    for k in (50, 90, 130):
+        s["hits"]["ful"][k] = round(s["beats"][k] - 0.039, 4)
+        s["beats"][k] -= 0.01
+    s["hits"]["ful"][90] = round(2 + 90 * 0.6 - 0.049, 4)
+    m = WarpMap(W.markers(**s, drm_all=[2 + 0.6 * k for k in range(240)]))
+    assert abs(m.time(90.0) - (2 + 90 * 0.6)) < 0.012
+
+
+def test_a_band_that_goes_to_another_speed_keeps_its_corner():
+    t, beats = 1.0, []
+    for n, bpm in ((100, 88), (80, 118), (60, 88)):
+        for _ in range(n):
+            beats.append(round(t, 4))
+            t += 60 / bpm
+    m = WarpMap(W.markers(beats, {"ful": beats, "drm": beats}, 1.0, t, 88))
+    assert max(abs(m.time(float(k)) - x) for k, x in enumerate(beats)) <= W.LOOSE + 0.001
+
+
+def test_one_pushed_hit_does_not_jerk_the_playback():
+    s = song()
+    for k in (60, 61, 120):
+        s["hits"]["ful"][k] = round(s["beats"][k] + (0.039 if k != 61 else 0), 4)
+        s["beats"][k] += 0.02 if k != 61 else 0
+    mk = W.markers(**s)
+    v = [(z[1] - y[1]) / (z[0] - y[0]) for y, z in zip(mk, mk[1:])]
+    assert max(abs(q / p - 1) for p, q in zip(v, v[1:])) <= W.STEEP
 
 
 def test_doubt_when_beats_have_no_hits():
@@ -108,11 +150,20 @@ def test_same_rules_as_the_page():
         s["hits"] = {"ful": s["hits"]["ful"], "drm": sorted(lead + s["hits"]["drm"]), "ton": [], "vox": []}
         s["dense"] = [[0.0, W._r3(s["bar1"])]] + W._count(sorted(s["beats"]), s["hits"]["ful"], s["bar1"], 60 / s["bpm"], [])
         s["soft"] = [m[0] for m in s["dense"][1:] if (seed + m[0]) % 3 == 0]
+        s["alt"] = sorted(t + rnd.uniform(-0.03, 0.03) for t in s["beats"])
+        if seed % 3 == 0:  # a loose drummer: jerks to ease
+            for m in s["dense"][1:-1]:
+                m[1] = W._r3(m[1] + rnd.uniform(-0.018, 0.018))
+        if seed % 2:  # pushed hits, and 40 beats nobody plays on
+            for m in s["dense"][20:200:23]:
+                m[1] = W._r3(m[1] - 0.055)
+            s["soft"] = sorted({*s["soft"], *range(100, 140)})
         songs.append(s)
     r = subprocess.run(["node", str(ROOT / "tests/scanwarp_page.js")], input=json.dumps({"songs": songs, "pickup": pickup.for_page()}),
                        capture_output=True, text=True, check=True)
     for s, page in zip(songs, json.loads(r.stdout)):
         for mine, theirs in ((W._thin(s["dense"], set(s["soft"])), page["thin"]),
+                             (W._lock(s["dense"], set(s["soft"]), s["alt"]), page["lock"]),
                              (W._before(sorted(s["beats"]), s["hits"], None, W._r3(s["bar1"]), 60 / s["bpm"]), page["before"])):
             assert len(mine) == len(theirs)
             for m, t in zip(mine, theirs):

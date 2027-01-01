@@ -165,8 +165,9 @@ def hear(rel: str) -> dict:
     out["second"] = {"cut": sec.get("cut"), **{k: [round(float(x), 3) for x in sec.get(k) or []] for k in ("beats", "downs")}}
     if sv.get("sure") and one is not None:
         fl = [f["t"] for f in FL.find(song, b, d, float(d[0]) if len(d) else None, one_per_kind=False)]
+        sh, drm_all = H.for_warp(song, sh)
         trust, bpm = scanwarp.on_hits(b, sh, one), even_tempo(b)
-        mk = scanwarp.markers(b, sh, one, sf.info(str(song)).duration, bpm, fl, E.loose_song(song, b), E.stem_hits(song, "drm")) if trust >= scanwarp.TRUST else []
+        mk = scanwarp.markers(b, sh, one, sf.info(str(song)).duration, bpm, fl, E.loose_song(song, b), drm_all) if trust >= scanwarp.TRUST else []
         if any(y[0] <= x[0] or y[1] <= x[1] for x, y in zip(mk, mk[1:])):
             raise RuntimeError("the markers are out of order")
         out["warp"] = {"bar1": out["bar1"], "bpm": round(bpm, 3), "trust": round(trust, 3), "markers": mk,

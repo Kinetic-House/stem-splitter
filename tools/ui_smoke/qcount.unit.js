@@ -26,7 +26,14 @@ const make = (o = {}) => { const n = o.n || 240, at = (k) => 2 + 0.6 * k + (o.dr
 const timeAt = (w, b) => { let i = w.findIndex((m) => m[0] >= b); i = i < 1 ? (i < 0 ? w.length - 1 : 1) : i; const [p, z] = [w[i - 1], w[i]]; return p[1] + (b - p[0]) * (z[1] - p[1]) / (z[0] - p[0]); };
 const has = (w, his) => his.every((h) => w.some((m) => m[0] === h[0] && m[1] === h[1]));
 { const s = make(); s.beats[160] -= 0.05; s.hits.ful = s.hits.ful.filter((t, k) => k < 155 || k > 163); s.hits.drm = s.hits.ful; const w = q(s), b = w.map((m) => m[0]);
-  ok('C0 a stop: no marker where nobody plays, the 1s around it keep theirs', !b.includes(160) && b.includes(144) && b.includes(176) && [...Array(20)].every((_, i) => Math.abs(timeAt(w, 150 + i) - (2 + 0.6 * (150 + i))) < 0.012), w); }
+  ok('C0 a stop: no marker where nobody plays, the beats around it stay put', !b.some((x) => x > 154 && x < 164) && [...Array(20)].every((_, i) => Math.abs(timeAt(w, 150 + i) - (2 + 0.6 * (150 + i))) < 0.012), w); }
+// Andy Dec 31 (Neighborhood #1): the song opened with Scan's markers and Bar 1 half a beat off the kick; he moved the 1 and pressed Q
+{ const run = page(src), s = make({ drift: 0.03 }); run(s); const kick = s.beats[4], got = run.vm(`(() => { const s = ${JSON.stringify({ beats: s.beats })};
+  this.buildTrack = () => {}; this.isSet = () => false; this.infoRel = 0; this.scanWarp = (i) => (i.saved ? null : i.mark.scan_warp); this.beatAt = this.beatAt || ((t) => interp(t, S.warp, 1, 0));
+  const old = [[0, 2.3]]; for (let k = 1; k < 200; k++) old.push([k, +(s.beats[k] + 0.3).toFixed(3)]);
+  Object.assign(S, { hand: null, handQ: {}, handBpm: {}, handSongs: new Set(), infoRel: 's', tf: null, warp: old.map((m) => m.slice()) }); S.info.mark = { scan_warp: { bpm: 100, markers: old } }; this.tempoNow = () => 100;
+  handWake('one'); handMove1(${kick}); const a = JSON.stringify(S.warp); quantizeWhole('beat'); handFix(); return JSON.stringify({ on: handOn(), a: JSON.parse(a), w: S.warp.filter((m) => !handEdge(m)) }); })()`);
+  const o = JSON.parse(got); ok('C9 his new 1 on a song with Scan\'s warp: every beat counted from it, none of Scan\'s old markers left', o.on && [o.a.filter((m) => m[1] > 0 && m[1] < s.dur - 0.01), o.w].every((w) => w.every((m) => Number.isInteger(m[0])) && [...Array(180)].every((_, k) => Math.abs(timeAt(w, k) - s.beats[k + 4]) < 0.013)), o); }
 // a regrid counts his kept markers on Scan's beats, not on a straight line (Dec 30): a song that speeds up 3% keeps bar numbers
 { const run = page(src), beats = [2]; for (let k = 1; k < 600; k++) beats.push(beats[k - 1] + 0.71 - 0.03 * k / 600); const s = { beats, hits: { ful: beats, drm: beats }, bar1: 2, dur: beats[599] + 3, bpm: 86, his: [[560, beats[560]]] }; run(s);
   const got = run.vm(`JSON.stringify(handRebeat([[0, 2], [7, ${beats[560]}], [9, ${beats[120]}]]).map((m) => m[0]))`);

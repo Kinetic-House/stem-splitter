@@ -725,7 +725,7 @@ function dragBar1(e) {
       const mv = (m) => { if (Math.abs(m.clientX - x0) < 3 && !S.drag111) return; creepDrag(m, mv); keep.p0 += S.p0 - (keep.p0 - lastD); back();  // keeps a creepDrag scroll
         const t = hitNear(m.clientX, m.altKey); S.drag111 = { t, alt: m.altKey }; lastD = 0; draw(); };  // Andy 17:06 Dec 18: only the 1 moves while held; the grid is rebuilt once on release
       const up = () => { el.removeEventListener('pointermove', mv); el.removeEventListener('pointerup', up); const dg = S.drag111; S.drag111 = null; keep.p0 += S.p0 - (keep.p0 - lastD); back();
-        if (!dg || Math.abs(dg.t - S.warp[k][1]) < 0.0005) return draw(); const zt = dg.t, d = shiftOf(zt); if (typeof handWake === 'function') handWake(); if (typeof handOn === 'function' && handOn()) handMove1(zt); else { move111(zt);
+        if (!dg || Math.abs(dg.t - S.warp[k][1]) < 0.0005) return draw(); const zt = dg.t, d = shiftOf(zt); if (typeof handWake === 'function') handWake('one'); if (typeof handOn === 'function' && handOn()) handMove1(zt); else { move111(zt);
         bar1Regrid(); }  /* Andy 20:56 Dec 20: dropping the 1 anywhere redraws the grid from it (⌥ pressed mid-drag only turns snapping off) */  /* the server nudges it to the zero line on save (app/bar1.py) */ S.p0 = keep.p0 - d; draw(); };
       el.addEventListener('pointermove', mv); el.addEventListener('pointerup', up); draw(); return;
     }

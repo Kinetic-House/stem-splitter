@@ -6,6 +6,6 @@ vm.createContext(ctx);
 vm.runInContext(fs.readFileSync(path.join(__dirname, '../app/ui/hand.js'), 'utf8'), ctx);
 fs.writeSync(1, JSON.stringify(songs.map((s) => {
   Object.assign(ctx.S, { song: 's', info: { beats: s.beats, hits: s.hits }, full: { dur: s.dur }, hand: { rel: 's', bpm: s.bpm, guess: s.bpm }, warp: [[0, s.bar1]] });
-  ctx.IN = s.dense; ctx.SOFT = new Set(s.soft);
-  return vm.runInContext('({ thin: thinMarks(IN, (m) => m[0] !== 0, null, undefined, SOFT).map((m) => [m[0], m[1]]), before: handPickupMarks([[0, S.warp[0][1]]]) })', ctx);
+  ctx.IN = s.dense; ctx.SOFT = new Set(s.soft); ctx.ALT = s.alt;
+  return vm.runInContext('({ thin: thinMarks(IN, (m) => m[0] !== 0, null, undefined, SOFT).map((m) => [m[0], m[1]]), lock: lockMarks(IN, (m) => m[0] !== 0, SOFT, ALT).map((m) => [m[0], m[1]]), before: handPickupMarks([[0, S.warp[0][1]]]) })', ctx);
 })));
