@@ -752,3 +752,13 @@ Deezer or from crowd noise; hover says why. Grey, never orange: nothing waits on
 Library song > "This song is a…" Studio version / Live version / Alternate cut (every picked song at once); his answer
 wins and stays with the file. Filters has a Version group. Settings › Downloads › Live and alternate. The step runs before
 the file check, for new downloads and in a Scan. Code: app/cuts.py.
+
+## 42. How sure Scan is (Andy's cards, Jan 1 2027, thread "Sort songs by Scan's confidence")
+One Library column after the tags, **Sure: Bar 1**, shows one part of Scan at a time as a percent. Its heading opens a menu
+of the parts (Tempo + Bar 1, Warp, Key, Sections) and the two directions; picking a part sorts by it, least sure on top. The part is
+remembered. Grey `--text-quiet`, under 60% `--grey-0`; never orange, since nothing waits on him. Blank, and last in both
+directions: songs he set or checked, and songs Scan kept no number for. Tempo and Bar 1 share one number (the second
+listen judges both). The column is hidden in the Lab, Downloads and Exports, and first to go in a narrow window. The
+percent is Scan's own feeling, not how often it is right. Sections have a number once the
+taught parts AI has heard the song (partsai.how_sure). Parts with no saved number (chords, hits, groove,
+vocals, fills) join the menu once they have one. Code: engine.sureness, songlist.js SURE.

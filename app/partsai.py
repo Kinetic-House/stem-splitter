@@ -6,7 +6,7 @@ it had never heard it found 75% of his parts on the right bar and 55% with the r
 
 It runs where the songs are split (modal_app.py), and leaves one file per song here: STATE/partsai/<key>.json = {"rel",
 "v": which teaching, "fps", "names": base64 of float16 [frames, 9] (how likely each of NAMES and silence is, as
-logarithms), "starts": base64 of float16 [frames] (how much it sounds like a part starts)}. Songs without a file keep
+logarithms), "starts": base64 of float16 [frames] (how much it sounds like a part starts), "sure": how_sure(names), in percent}. Songs without a file keep
 SongFormer's parts (songformer.py asks here first).
 
 decode() turns that into parts in one go, on his bar lines: the likeliest run of parts given what was heard in each bar
@@ -21,6 +21,7 @@ from __future__ import annotations
 import base64
 import json
 import math
+import re
 from pathlib import Path
 
 import numpy as np
@@ -56,7 +57,7 @@ def save(rel: str, heard: dict) -> Path:
     p = relfiles.path_for(FOLDER, rel)
     p.parent.mkdir(parents=True, exist_ok=True)
     tmp = p.with_suffix(".tmp")
-    tmp.write_text(json.dumps({"rel": rel, **{k: heard[k] for k in ("v", "fps", "names", "starts")}}))
+    tmp.write_text(json.dumps({"rel": rel, "sure": how_sure(names), **{k: heard[k] for k in ("v", "fps", "names", "starts")}}))
     tmp.replace(p)
     return p
 
@@ -68,6 +69,28 @@ def load(rel: str) -> tuple | None:
         d = json.loads(p.read_text()) if p else None
         return (unpack(d["names"], len(NAMES) + 1), unpack(d["starts"]), float(d["fps"])) if d else None
     except (OSError, ValueError, KeyError):
+        return None
+
+
+def how_sure(names) -> int | None:
+    """How sure the taught AI is of the song's sections, in percent: how likely its best name is, averaged over the music.
+    On the 69 songs it was tested on without having heard them: 73% and up = 3 bars in 4 named right, under = half."""
+    lp = names[:, :len(NAMES)] - np.logaddexp.reduce(names[:, :len(NAMES)], axis=1, keepdims=True)
+    music = np.exp(names[:, -1] - np.logaddexp.reduce(names, axis=1)) < QUIET
+    return round(100 * float(np.exp(lp.max(1))[music].mean())) if music.any() else None
+
+
+def saved_sure(rel: str) -> int | None:
+    """how_sure from the song's file, read from its first lines only (the Library asks for every song). None when the
+    taught AI hasn't heard it, or nobody sings on it: its parts come from nosing.py then."""
+    p = relfiles.find(FOLDER, rel)
+    if p is None or relfiles.find("nosing", rel):
+        return None
+    try:
+        with p.open() as f:
+            m = re.search(r'"sure": (\d+)', f.read(4000))
+        return int(m[1]) if m else None
+    except OSError:
         return None
 
 

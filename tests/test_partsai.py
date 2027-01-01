@@ -72,6 +72,22 @@ def test_the_file_round_trip_and_scan_uses_it(tmp_path, monkeypatch):
     assert ps and ps[0]["src"] == "partsai"
 
 
+def test_how_sure_it_is_of_the_sections(tmp_path, monkeypatch):
+    n, s, fps, _ = heard(PLAN, quiet=3)
+    wobbly = n.copy()
+    wobbly[:, 1] = wobbly[:, 2] = 0  # Verse and Chorus equally likely everywhere
+    assert P.how_sure(n) >= 95 and 30 <= P.how_sure(wobbly) <= 50
+    assert P.how_sure(np.where(np.arange(9) == 8, 3.0, n)) is None  # no music
+    monkeypatch.setattr(P.relfiles, "path_for", lambda folder, rel: tmp_path / folder / rel)
+    monkeypatch.setattr(P.relfiles, "find", lambda folder, rel: p if (p := tmp_path / folder / rel).exists() else None)
+    assert P.saved_sure("a") is None
+    P.save("a", {"v": "1", "fps": fps, "names": P.pack(n), "starts": P.pack(s)})
+    assert P.saved_sure("a") == P.how_sure(n)
+    (tmp_path / "nosing").mkdir()
+    (tmp_path / "nosing" / "a").write_text("{}")  # nobody sings: its parts don't come from this AI
+    assert P.saved_sure("a") is None
+
+
 def test_habits_in_the_app_are_whole():
     h = P.habits()
     assert h["next"].shape == (9, 9) and h["len"].shape == (8, P.LONGEST) and len(h["weigh"]) == 3
