@@ -79,6 +79,7 @@ def rename(song: Path, undo: Path) -> Path | None:
         old.rename(new)
         done.append([str(old), str(new)])
         diary.note(op, "named", old, new, song=False)
+    diary.ledger_names(full.parent, [(old, new) for old, new in moves if old not in (song, asd) and old.suffix == ".flac"])
     log = E._read(undo, [])
     log += [m for m in done[1:] if m not in log]
     E._write(undo, log)

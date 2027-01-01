@@ -125,3 +125,15 @@ def test_a_song_that_changes_folder_takes_its_warp_record_along(tmp_path, monkey
     assert moves.rename(named, new) == new
     assert aps._asd_ledger(new.parent)[1] == {"Green - Love (ful).flac": "a", "Green - Love (drm).flac": "b"}
     assert aps._asd_ledger(old_folder)[1] == {"Other Song (ful).flac": "c"}
+
+
+def test_the_stems_warp_record_follows_a_new_name(tmp_path, monkeypatch):
+    E, root, s, good = _world(tmp_path, monkeypatch)
+    import moves
+    aps = E._aps()
+    monkeypatch.setattr(aps, "undo_dir", lambda f: tmp_path / "undo")
+    (tmp_path / "undo").mkdir()
+    d = root / "Song"
+    aps._asd_ledger(d)[0].write_text('{"A (ful).flac": "a", "A (drm).flac": "b"}')
+    moves.ledger_names(d, [(d / "A (drm).flac", d / "A [C 90] (drm).flac")])
+    assert aps._asd_ledger(d)[1] == {"A (ful).flac": "a", "A [C 90] (drm).flac": "b"}

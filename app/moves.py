@@ -274,6 +274,15 @@ def undo_song(rel: str, op: str) -> dict:
     return out
 
 
+def ledger_names(folder: Path, pairs) -> None:
+    """The stems' lines in the folder's record of .asd files the app wrote follow the stems' new names."""
+    import json
+    f, led = E._aps()._asd_ledger(folder)
+    n = {str(a.relative_to(folder)): str(b.relative_to(folder)) for a, b in pairs}
+    if any(k in led for k in n):
+        f.write_text(json.dumps({n.get(k, k): v for k, v in led.items()}, indent=1))
+
+
 def rename(song: Path, new: Path, kind: str = "ful", op: str | None = None, undo: Path | None = None, diary: bool = True) -> Path | None:
     """THE way the app renames or moves a library song (Dec 24 architecture review idea 6): the files (song + .asd),
     then the move diary line (the one record of the rename, which History and Undo follow), then every store that keys
