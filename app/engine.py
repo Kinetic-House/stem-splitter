@@ -1539,14 +1539,46 @@ def tempo_beats(beats, bpm: float, bar1=None):
 
 
 def warp_beats(markers, end: float):
-    """The whole beats of his warp, in seconds, and its bar lines (every 4, one on Bar 1)."""
+    """The whole beats of his warp, in seconds, and its bar lines (every 4, one on Bar 1). Before the first marker and
+    after the last one the grid runs straight on at its speed there, as in Live."""
     import numpy as np
     mk = sorted((float(b), float(t)) for b, t in markers)
+    far = lambda m, ms: next((n for n in ms if abs(n[0] - m[0]) >= 1), ms[-1])  # Live's last two markers sit 1/32 beat apart
+    head, tail = far(mk[0], mk[1:]), far(mk[-1], mk[-2::-1])
+    s0, s1 = ((m[1] - n[1]) / (m[0] - n[0]) for m, n in ((mk[0], head), (mk[-1], tail)))
+    if mk[0][1] > 0 and s0 > 0:
+        mk.insert(0, (mk[0][0] - mk[0][1] / s0, 0.0))
+    if mk[-1][1] < end and s1 > 0:
+        mk.append((mk[-1][0] + (end - mk[-1][1]) / s1, end))
     x, y = [m[0] for m in mk], [m[1] for m in mk]
     k = np.arange(int(np.ceil(x[0] - 1e-6)), int(np.floor(x[-1] + 1e-6)) + 1)
     t = np.interp(k, x, y)
     ok = (t >= 0) & (t <= end)
     return t[ok], t[ok & (k % 4 == 0)]
+
+
+def lost_count(beats, markers, slack=2) -> bool:
+    """True when the beats count another number than his warp between its first and last marker: the listener went to
+    half or double speed for a stretch (Stand Still and It's Over, Jan 1 2027: 44 and 33 beats short)."""
+    t = [float(m[1]) for m in markers]
+    k = [float(m[0]) for m in markers]
+    n = sum(min(t) - 1e-3 <= float(b) <= max(t) + 1e-3 for b in beats)
+    return max(k) - min(k) > 8 and abs(n - 1 - (max(k) - min(k))) > slack + 1
+
+
+def beats_from_his_warp(song: Path, markers, fields: dict, before: dict, end: float):
+    """Set saves his warp: a beat list that lost count of it is replaced by the warp's own beats."""
+    import numpy as np
+    b, _, note = beats_for(song)
+    b = np.asarray(b, float)
+    if len(markers) < 2 or len(b) < 9 or not lost_count(b, markers):
+        return False
+    wb, wd = warp_beats(markers, end)
+    if len(wb) < 9:
+        return False
+    store_beats(song, wb, wd, note if andy_tempo(note) else f"beats from his warp (was {note})")
+    recount_beats(fields, before, b, wb, fields.get("drop", before.get("drop")))
+    return True
 
 
 def his_tempo_grid(song: Path, bpm: float, fields: dict, before: dict, sb, b1, markers=None):
@@ -1566,7 +1598,7 @@ def his_tempo_grid(song: Path, bpm: float, fields: dict, before: dict, sb, b1, m
     if markers and len(markers) > 1:
         wb, wd = warp_beats(markers, float(ob_[-1]) + 60 / bpm)
         near = lambda b: abs(float(np.median(np.diff(b))) * bpm / 60 - 1)
-        if len(wb) > 8 and near(wb) < 0.05 <= near(fb):
+        if len(wb) > 8 and near(wb) < 0.05 and (near(fb) >= 0.05 or lost_count(fb, markers)):
             fb, od = wb, wd
     store_beats(song, fb, od, f"tempo x{r:.3g} by Andy ({bpm:.2f}; was {onote})")  # the BPM he chose, kept by a later Regrid
     recount_beats(fields, before, sb, fb, b1)  # the same times, counted in the new beats (the saved grid may not be the tracker's)
@@ -2935,6 +2967,12 @@ def _save_song(rel: str, edit: dict):
         if 40 <= hb <= 250 and andy_tempo(g[2]) != round(hb, 2):
             b1h = fields.get("drop", before.get("drop"))
             his_tempo_grid(song, hb, fields, before, np.asarray(g[0], float), b1h, edit.get("markers"))
+    if edit.get("markers") and not any(edit.get(k) for k in ("grid_only", "draft", "rebuild", "regrid", "half", "anchor")):
+        try:
+            old_b = beats_for(song)[0]
+            beats_from_his_warp(song, edit["markers"], fields, before, max(float(old_b[-1]), max(float(t) for _, t in edit["markers"])) + 0.01)
+        except Exception as e:  # noqa: BLE001
+            _log(f"{song.name}: beats not taken from his warp ({e})")
     if not edit.get("grid_only") and not edit.get("draft"):  # Andy 05:25: the instant grid rebuild after a Drop/Section move doesn't confirm; a Learn step save (Andy 07:44 Dec 15) doesn't either
         fields["confirmed"] = True
         fields["locked"] = True  # Andy 23:52: Confirm also locks
