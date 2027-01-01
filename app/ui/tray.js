@@ -558,6 +558,7 @@ const qName = (r) => r.split('/').pop().replace(/\.(flac|wav)$/i, '').replace(/ 
 const TOPICS_JS = ['meter', 'tempo', 'drop', 'section', 'intro', 'key'];
 function openTopics(x) { // same reading as the server's topics_of, minus what he already answered
   const so = x && S.qs && S.qs.open && S.qs.open[x.rel]; if (so) return so.filter((t) => !(x.asked || []).includes(t));  // the server's list knows which markers earned it (Andy 18:14)
+  if (!x) return [];  // no row in the list: the song got a new name while it was open. That must not stop Set (The Beach, Jan 1 2027)
   const got = new Set();
   for (let w of (x.pile_why || []).concat(x.flags || [], x.notes || [])) { w = w.toLowerCase();
     if (w.includes('12/8') || w.includes('in 4 or in 3')) got.add('meter'); else if (w.startsWith('key')) got.add('key');

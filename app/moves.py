@@ -298,9 +298,19 @@ def rename(song: Path, new: Path, kind: str = "ful", op: str | None = None, undo
             for a2, b2 in moved:
                 note(op, kind, a2, b2, song=not a2.endswith(".asd"))
         E._nb().moved(song, new)  # marks and grid live in the notebook, found by sound: only the index moves
+        # the record of the .asd files the app wrote is kept per folder: a song that changes folder takes its own and its stems'
+        # lines along, or the app takes its own warps for ones saved in Live (The Beach, Jan 1 2027)
         lf, led = aps._asd_ledger(song.parent)
-        if song.name in led:
-            led[new.name] = led.pop(song.name); lf.write_text(json.dumps(led, indent=1))
+        b0, b1 = E.base_name(song), E.base_name(new)
+        mine = {k: new.name if k == song.name else k.replace(b0, b1, 1) for k in led
+                if k == song.name or (new.parent != song.parent and Path(k).name.startswith(b0 + " ("))}
+        if mine:
+            lf2, led2 = (lf, led) if new.parent == song.parent else aps._asd_ledger(new.parent)
+            for k, k2 in mine.items():
+                led2[k2] = led.pop(k)
+            lf2.parent.mkdir(parents=True, exist_ok=True)
+            lf.write_text(json.dumps(led, indent=1))
+            lf2.write_text(json.dumps(led2, indent=1))
         rn = E.renamed()
         if str(song) in rn:
             rn[str(new)] = rn.pop(str(song)); E._write(E.STATE / "renamed.json", rn)
