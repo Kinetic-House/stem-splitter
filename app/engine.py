@@ -1557,13 +1557,17 @@ def warp_beats(markers, end: float):
     return t[ok], t[ok & (k % 4 == 0)]
 
 
-def lost_count(beats, markers, slack=2) -> bool:
-    """True when the beats count another number than his warp between its first and last marker: the listener went to
-    half or double speed for a stretch (Stand Still and It's Over, Jan 1 2027: 44 and 33 beats short)."""
-    t = [float(m[1]) for m in markers]
-    k = [float(m[0]) for m in markers]
-    n = sum(min(t) - 1e-3 <= float(b) <= max(t) + 1e-3 for b in beats)
-    return max(k) - min(k) > 8 and abs(n - 1 - (max(k) - min(k))) > slack + 1
+def lost_count(beats, markers, slack=2.5) -> bool:
+    """True when the beats count another number than his warp over the stretch both cover: the listener went to half or
+    double speed somewhere (Stand Still and It's Over, Jan 1 2027). A silent intro the listener left out is no slip."""
+    import numpy as np
+    mk = sorted((float(b), float(t)) for b, t in markers)
+    b = np.sort(np.asarray(beats, float))
+    b = b[(b >= mk[0][1]) & (b <= mk[-1][1])]
+    if len(b) < 9:
+        return False
+    k = np.interp(b[[0, -1]], [m[1] for m in mk], [m[0] for m in mk])
+    return abs((len(b) - 1) - float(k[1] - k[0])) > slack
 
 
 def beats_from_his_warp(song: Path, markers, fields: dict, before: dict, end: float):

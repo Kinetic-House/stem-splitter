@@ -54,3 +54,7 @@ def test_a_half_speed_stretch_gives_way_to_his_warp(monkeypatch):
 def test_his_warps_beats_run_on_past_its_markers():
     b, d = E.warp_beats([[0, 10.0], [20, 20.0], [20.03125, 20.015625]], 30.0)
     assert abs(b[0]) < 1e-6 and abs(b[-1] - 30) < 1e-6 and len(b) == 61 and 10.0 in np.round(d, 6)
+
+
+def test_a_left_out_intro_is_no_slip():
+    assert not E.lost_count(np.arange(20, 190, 0.5), [[-40, 0.0], [360, 200.0]])
