@@ -15,7 +15,7 @@ const SL_PICK = 6;       // the picked mark at the row's left
 const SL_PLAY_W = 28;    // the ▶ column (its 20 px button centred, clear of the song name: Andy Dec 24)
 const SL_SONG_MIN = 200; // Song · Artist never gets narrower than this
 const SL_LEFT = ['status', 'tick', 'scan', 'test'];  // scan: Lab only (tests.js scanCellHtml)
-const SL_TAGS = ['bpm', 'key', 'chords', 'genre', 'drums', 'feel'];
+const SL_TAGS = ['bpm', 'key', 'chords', 'genre', 'drums', 'feel', 'sure'];  // sure: Library only, how sure Scan is of one part (Andy Jan 1 2027)
 const SL_LOOK_HIDES = ['status', 'scan', 'test', 'date', ...SL_TAGS];  // a Lab checklist (tests.js lookRun) shows only tick, song and What to look for
 const SL_HEAD = { status: 'Status', tick: '', look: 'What to look for', scan: 'Scan', test: 'Test', bpm: 'BPM', key: 'Key', feel: 'Time', chords: 'Chords', drums: 'Drums', genre: 'Genre', date: 'Date Modified' };
 const SL_TIP = { tick: 'Checked\nClick: sort by it', look: 'What to look for in each song\nHover a row: all of it', test: 'Test\nWhich Check test the song is part of', bpm: 'Live tag Tempo', key: 'Live tag Key\nBlue major, red minor', chords: 'Live tags Chords and Chord names\nOne box per part, in the part’s colour\nHover a box: its chords\nScroll sideways: see more\nRight-click: switch what the row shows',
@@ -97,7 +97,7 @@ function slCols(tab, c, hidden = []) {
 }
 function slMinW(tab, c, hidden = []) { if (!hidden.includes('look')) return 13 + SL_PICK + c.tick + SL_PLAY_W + SL_SONG_MIN * 2 + SL_GAP * 5;
   return 13 + slLeftW(c, hidden) + SL_SONG_MIN + SL_GAP + slTagsW(c, hidden) + SL_GAP * 2 + (hidden.includes('date') ? 0 : c.date); }
-const SL_NOSCAN = ['tick', 'scan', 'test', 'look'];  // Downloads and Exports have no Lab columns
+const SL_NOSCAN = ['tick', 'scan', 'test', 'look', 'sure'];  // Downloads and Exports have no Lab columns
 // Downloads and Exports also hide a tag column that's empty for every song in the list, as the Library does (tray.js
 // fitCols): songs not split yet have no BPM, key, chords, groove or time (UI/UX Pro Max audit Dec 26, item 5)
 const SL_HAS = { bpm: (d) => !!(d && d.bpm), key: (d) => !!(d && d.key), chords: (d) => !!(d && (d.chords || (d.cparts || []).length)), drums: (d) => !!(d && d.drums),
@@ -142,6 +142,7 @@ function slHeadHtml(tab, ar, hidden = []) {
   const top = slStTop(tab), grip = (k) => `<i class="colgrip" data-col="${k}" title="Drag: resize"></i>`;
   const hd = (k) => k === 'status'
     ? `<span class="c-status sthd" data-sthd="1" style="position:relative" title="Status${top ? `: ${esc(top)} on top` : ''}\nClick: bring the next status to the top">${top ? `<b>${esc(top)}</b> ${ic('up', 10)}` : 'Status'}${grip('status')}</span>`
+    : k === 'sure' ? sureHeadHtml(ar, grip)
     : `<span class="c-${k}" data-sort="${k}"${k === 'chords' ? ' data-chhd="1"' : ''} style="position:relative" title="${esc(SL_TIP[k] || '')}">${SL_HEAD[k]}${ar(k)}${k === 'tick' || k === 'look' ? '' : grip(k)}</span>`;
   return `<div class="lrow lhead"><span></span>${SL_LEFT.map(hd).join('')}<span class="pvh" title="Play"></span><span class="c-song"><span data-sort="title" class="sh2">Song${ar('title')}</span> · <span data-sort="artist" class="sh2">Artist${ar('artist')}</span></span>${SL_TAGS.map(hd).join('')}${hd('look')}<span class="c-spare"></span><span class="c-date" data-sort="date" style="position:relative" title="${esc(SL_TIP.date)}">${SL_HEAD.date}${ar('date')}</span></div>`;
 }
@@ -229,6 +230,35 @@ document.addEventListener('mouseover', (e) => { const b = e.target.closest && e.
   slCard.style.left = Math.max(4, Math.min(r.left, innerWidth - w - 4)) + 'px'; slCard.style.top = (r.bottom + 6 + h > innerHeight ? Math.max(4, r.top - h - 6) : r.bottom + 6) + 'px'; });
 document.addEventListener('mouseout', (e) => { const b = e.target.closest && e.target.closest('.c-chords .tg[data-card]'); if (b && !b.contains(e.relatedTarget)) slCardHide(); });
 document.addEventListener('scroll', slCardHide, true); document.addEventListener('contextmenu', slCardHide, true);
+// ---------- how sure Scan is (Andy's cards Jan 1 2027, thread "Sort songs by Scan's confidence", DESIGN.md §42) ----------
+// One column, one part of Scan at a time: its heading opens a menu of the parts, picking one sorts by it, least sure on
+// top. Percents are Scan's own numbers (engine.sureness). Songs he set or checked, and songs with no number, are blank
+// and stay last either way. Tempo and Bar 1 share one number: the second listen judges both at once.
+const SURE = { beat: ['Tempo + Bar 1', 'Bar 1', 'How much Scan’s two listens agree on the tempo and the 1'],
+  warp: ['Warp', 'Warp', 'How many beats have a drum hit under them'], key: ['Key', 'Key', 'How sure the key listener is'],
+  parts: ['Sections', 'Sections', 'How sure the sections listener is of the names it gave. From 73% about 3 bars in 4 are right, below that about half'] };
+const SURE_LOW = 60;  // under this the number is drawn brighter
+S.surePart = localStorage.getItem('stemapp.surePart');
+const surePart = () => SURE[S.surePart] ? S.surePart : 'beat';
+const sureOf = (d) => { const v = d && !d.locked && d.sure ? d.sure[surePart()] : null; return v == null ? null : v; };
+const sureVal = (d, dir) => { const v = sureOf(d); return v == null ? dir * 1e9 : v; };  // no number: last, whichever way it's sorted
+function sureCellHtml(d) { const v = sureOf(d); if (v == null) return '<span class="c-sure"></span>';
+  return `<span class="c-sure${v < SURE_LOW ? ' low' : ''}" title="${esc(`${SURE[surePart()][0]}: Scan is ${v}% sure\n${SURE[surePart()][2]}`)}">${v}%</span>`; }
+function sureHeadHtml(ar, grip) { const on = S.lsort && S.lsort[0] === 'sure';
+  return `<span class="c-sure" style="position:relative" title="How sure Scan is\nClick: pick a part and sort by it"><button class="surehd" data-surehd="1" aria-haspopup="menu">Sure: ${SURE[surePart()][1]}${on ? ar('sure') : ' ' + ic('down', 10)}</button>${grip('sure')}</span>`; }
+function sureSort(part, dir) { S.surePart = part; localStorage.setItem('stemapp.surePart', part); S.lsort = ['sure', dir]; S.trayKey = null; listChanged(); renderTray();
+  const b = document.querySelector('#tray .lbody'); if (b) { b.scrollTop = 0; libShift(true); } }
+function sureMenu(at) { const on = S.lsort && S.lsort[0] === 'sure', dir = on ? S.lsort[1] : 1, mark = (x) => x ? '✓ ' : '&nbsp;&nbsp;&nbsp;';
+  const r = at.getBoundingClientRect();
+  showCtx([['Sort by how sure Scan is of', null], ...Object.keys(SURE).map((k) => [mark(on && k === surePart()) + SURE[k][0], () => sureSort(k, dir)]), null,
+    [mark(on && dir > 0) + 'Least sure first', () => sureSort(surePart(), 1)], [mark(on && dir < 0) + 'Most sure first', () => sureSort(surePart(), -1)]], { clientX: r.left, clientY: r.bottom + 2 }); }
+let sureWasOpen = false;  // a second click on the heading closes its menu (the pointerdown that closes menus runs first, as on ⋯)
+document.addEventListener('pointerdown', (e) => { const h = e.target.closest && e.target.closest('[data-surehd]'); sureWasOpen = !!h && $('#ctx').style.display === 'block'; }, true);
+document.addEventListener('click', (e) => { const h = e.target.closest && e.target.closest('[data-surehd]'); if (!h) return; e.stopPropagation(); if (S.gripUp && Date.now() - S.gripUp < 300) return;
+  if (sureWasOpen) { sureWasOpen = false; $('#ctx').style.display = 'none'; return; } sureMenu(h); }, true);
+// Enter or Space on the heading opens it, and never reaches the open song (this file loads before the players' keys)
+addEventListener('keydown', (e) => { const h = (e.key === 'Enter' || e.key === ' ') && e.target.closest && e.target.closest('[data-surehd]'); if (!h) return;
+  e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) { sureMenu(h); const b = $('#ctx button'); if (b) b.focus(); } }, true);
 // ---------- tag boxes (DESIGN.md §1: --tag-*, --key-*, --genre-*, --part-*) ----------
 const SL_GENRE = [[/garage/, 'garage'], [/r&b|rnb|soul|motown|funk|gospel/, 'rnb'], [/hip ?hop|rap/, 'hiphop'], [/electronic|house|techno|dance|disco/, 'electronic'],
   [/rock|indie|punk|metal/, 'rock'], [/world|reggae|latin|afro|brazil/, 'world'], [/pop/, 'pop']];
@@ -247,7 +277,7 @@ function slTagsHtml(d, rel) { const x = typeof trayOf === 'function' && rel ? tr
   const time = (x && x.feel === 'nobeat' ? FEELS.nobeat : x && x.time) || '';
   return `<span class="c-bpm">${d && d.bpm ? tagBox(String(Math.round(+d.bpm))) : ''}</span><span class="c-key">${key}</span>`
     + `<span class="c-chords">${chords}</span><span class="c-genre">${g ? tagBox(esc(g), genreTok(g)) : ''}</span>`
-    + `<span class="c-drums">${d && d.drums ? tagBox(esc(d.drums)) : ''}</span><span class="c-feel" title="Time signature">${esc(time)}</span>`; }
+    + `<span class="c-drums">${d && d.drums ? tagBox(esc(d.drums)) : ''}</span><span class="c-feel" title="Time signature">${esc(time)}</span>${sureCellHtml(d)}`; }
 // the ▶ button: always there; lit on the row under the mouse; a pause sign on the song that's playing (Andy 02:16 Dec 24)
 const slPlayHtml = (rel, title) => rel ? `<button class="pvplay" data-pvplay="${esc(rel)}" aria-label="Play ${esc(title || '')}" title="Play from Bar 1\nClick again, Space or Esc: stop">${ic('play', 10)}${ic('pause', 10)}</button>` : '';
 // audit pick 2 (Dec 25): a name too long for the column ends in "…" and the hover box gives it in full

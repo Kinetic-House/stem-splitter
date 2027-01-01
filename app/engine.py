@@ -611,7 +611,9 @@ def _row_sig(p: Path, extra) -> tuple:
         sid = nb.id_of(p)
     except Exception:  # noqa: BLE001
         sid = None
-    return (sid, _mtime(nb._doc_file(sid)) if sid else None, _mtime(p), extra)
+    import relfiles
+    heard = relfiles.find("partsai", path_to_rel(p))  # new sections bring a new "sure"
+    return (sid, _mtime(nb._doc_file(sid)) if sid else None, _mtime(p), _mtime(heard) if heard else None, extra)
 
 
 _LIB_LOCKS: dict = {}
@@ -648,7 +650,7 @@ def _library(rel: str, run: int | None = None):
         train, tfile = None, None
     sig = (_nb().stamp(), _mtime(tuning.GROUPS), _mtime(tfile) if tfile else None, tuple(rels), _mtime(STATE / "tray.json"),
            _mtime(STATE / "downloads.json") if run is None else None, _mtime(STATE / "cuts.json"),
-           _settings_stamp())  # a Scan setting change turns songs Old scan (or back): bug scan Dec 24 evening #1
+           _settings_stamp(), _mtime(STATE / "partsai"))  # a Scan setting change turns songs Old scan (or back): bug scan Dec 24 evening #1
     hit = _LIB_ALL.get((rel, run))
     if hit and hit[0] == sig:
         out = hit[1]
@@ -663,6 +665,7 @@ def _library(rel: str, run: int | None = None):
         T = train._read()["songs"] if train else {}
     except Exception:  # noqa: BLE001
         train, T = None, {}
+    import partsai
     rows, todo = {}, []
     for r in rels:
         p = rel_to_path(r)
@@ -687,7 +690,7 @@ def _library(rel: str, run: int | None = None):
         inst = ["Instrumental"] if mk.get("instrumental") else []
         cs = mk.get("chord_sum") or {}
         mt, mwhy = last_change(p)
-        row = {"rel": r, "name": p.name, **d, "bpm": bpm, "mtime": mt, "mwhy": mwhy, "tags": gsong.get(r, []) + inst, **list_cols(r, mk, cs), "fill": bool(mk.get("fill")), "locked": bool(mk.get("locked")), "set": bool(mk.get("locked") or mk.get("confirmed")), "train": bool(mk.get("locked")), "lanes_left": train.lanes_left(r, T.get(r)) if train and mk.get("locked") else [], "relearned": mk.get("relearned") if not mk.get("confirmed") else None, "unsure": unsure_word(mk)}
+        row = {"rel": r, "name": p.name, **d, "bpm": bpm, "mtime": mt, "mwhy": mwhy, "tags": gsong.get(r, []) + inst, **list_cols(r, mk, cs), "fill": bool(mk.get("fill")), "locked": bool(mk.get("locked")), "set": bool(mk.get("locked") or mk.get("confirmed")), "train": bool(mk.get("locked")), "lanes_left": train.lanes_left(r, T.get(r)) if train and mk.get("locked") else [], "relearned": mk.get("relearned") if not mk.get("confirmed") else None, "unsure": unsure_word(mk), "sure": sureness(mk, partsai.saved_sure(r))}
         _LIB_ROWS[r] = (rs, row)
         rows[r] = row
     import cuts
@@ -1430,6 +1433,20 @@ def unsure_word(mk: dict):
     if not isinstance(sv, dict) or sv.get("sure") or mk.get("locked") or mk.get("confirmed"):
         return None
     return str(sv.get("why") or "the two listens differ")
+
+
+def sureness(mk: dict, parts: int | None = None) -> dict:
+    """How sure Scan is of each thing it guessed, in percent, for the Library's Sure column (Andy's cards Jan 1 2027):
+    beat = tempo and Bar 1 (how much of the second listen agrees), warp = beats with a drum hit under them, key = the key
+    listener's own confidence, parts = partsai.saved_sure. A part Scan kept no number for is left out. {} once Andy has set or checked the song, and
+    no key or sections where he picked them: his answer isn't a guess."""
+    if mk.get("locked") or mk.get("confirmed"):
+        return {}
+    kc = mk.get("key_check") or {}
+    got = {"beat": (mk.get("scan_sure") or {}).get("agree"), "warp": (mk.get("scan_warp") or {}).get("trust"),
+           "key": None if mk.get("key_by_andy") else kc.get("conf", kc.get("confidence")),
+           "parts": None if mk.get("parts_by_andy") or parts is None else parts / 100}
+    return {k: round(100 * min(1.0, max(0.0, float(v)))) for k, v in got.items() if isinstance(v, (int, float))}
 
 
 def sure_listen(s: Path, b, firsts: dict | None = None) -> dict:

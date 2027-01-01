@@ -57,6 +57,7 @@ node "$HERE/libscroll.test.js" "http://localhost:$PORT/" || rc=1  # the Library 
 node "$HERE/libload.test.js" "http://localhost:$PORT/" || rc=1  # the Library never sits empty after a failed read (Andy 2026-12-24)
 node "$HERE/tags.test.js" "http://localhost:$PORT/" "${SHOTS:-$SB/shots}" || rc=1  # one song list, Live-tag boxes (Andy 2026-12-24)
 node "$HERE/search.test.js" "http://localhost:$PORT/" "${SHOTS:-$SB/shots}" || rc=1  # search box dead centre of the window (Andy 2026-12-24)
+node "$HERE/sure.test.js" "http://localhost:$PORT/" "${SHOTS:-$SB/shots}" || rc=1  # how sure Scan is, one part at a time (Andy 2027-01-01)
 node "$HERE/searchchips.test.js" "http://localhost:$PORT/" "${SHOTS:-$SB/shots}" || rc=1  # search chips + Filters (Andy 2026-12-25, ADR 0096)
 node "$HERE/settings.test.js" "http://localhost:$PORT/" "${SHOTS:-$SB/shots}" || rc=1  # settings by pipeline step (Andy 2026-12-24)
 node "$HERE/fold.test.js" "http://localhost:$PORT/" "${SHOTS:-$SB/shots}" || rc=1  # fold the pads, waveform full width (Andy 2026-12-21)

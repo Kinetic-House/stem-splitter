@@ -179,3 +179,13 @@ def test_unsure_word_only_on_songs_scan_set_itself():
     assert E.unsure_word({"scan_sure": sv, "confirmed": True}) is None  # he checked it: his answer stands
     assert E.unsure_word({"scan_sure": sv, "locked": True}) is None
     assert E.unsure_word({}) is None
+
+
+def test_sureness_in_percent_for_scans_own_guesses_only():
+    import engine as E
+    mk = {"scan_sure": {"agree": 0.314}, "scan_warp": {"trust": 1.0}, "key_check": {"conf": 0.5}}
+    assert E.sureness(mk) == {"beat": 31, "warp": 100, "key": 50}
+    assert E.sureness({**mk, "confirmed": True}) == {} and E.sureness({**mk, "locked": True}) == {}  # his answers
+    assert E.sureness({**mk, "key_by_andy": True}) == {"beat": 31, "warp": 100}
+    assert E.sureness({}, 71) == {"parts": 71} and E.sureness({"parts_by_andy": True}, 71) == {}
+    assert E.sureness({"scan_sure": {"agree": 0.0}}) == {"beat": 0} and E.sureness({}) == {}
