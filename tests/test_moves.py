@@ -107,3 +107,21 @@ def test_a_split_song_cant_be_unfiled(tmp_path, monkeypatch):
     with pytest.raises(ValueError, match="split already"):
         moves.undo_song(E.path_to_rel(named), filed["op"])
     assert named.exists()
+
+
+def test_a_song_that_changes_folder_takes_its_warp_record_along(tmp_path, monkeypatch):
+    """The Beach, Jan 1 2027: the record stayed behind in the old folder, so the app's own warps read as saved in Live."""
+    E, root, good, r, named = _file_and_name(tmp_path, monkeypatch)
+    import moves
+    aps = E._aps()
+    monkeypatch.setattr(aps, "undo_dir", lambda f: tmp_path / "undo" / Path(f).name)
+    drm = named.name.replace("(ful)", "(drm)")
+    lf, _ = aps._asd_ledger(named.parent)
+    lf.parent.mkdir(parents=True, exist_ok=True)
+    lf.write_text('{"%s": "a", "%s": "b", "Other Song (ful).flac": "c"}' % (named.name, drm))
+    new = root / "70's" / "R&B" / "Green" / "New Home" / "Green - Love (ful).flac"
+    new.parent.mkdir(parents=True)
+    old_folder = named.parent
+    assert moves.rename(named, new) == new
+    assert aps._asd_ledger(new.parent)[1] == {"Green - Love (ful).flac": "a", "Green - Love (drm).flac": "b"}
+    assert aps._asd_ledger(old_folder)[1] == {"Other Song (ful).flac": "c"}
