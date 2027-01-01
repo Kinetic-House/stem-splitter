@@ -1538,9 +1538,22 @@ def tempo_beats(beats, bpm: float, bar1=None):
     return np.array(walk(-1)[::-1] + [start] + walk(1))
 
 
-def his_tempo_grid(song: Path, bpm: float, fields: dict, before: dict, sb, b1):
+def warp_beats(markers, end: float):
+    """The whole beats of his warp, in seconds, and its bar lines (every 4, one on Bar 1)."""
+    import numpy as np
+    mk = sorted((float(b), float(t)) for b, t in markers)
+    x, y = [m[0] for m in mk], [m[1] for m in mk]
+    k = np.arange(int(np.ceil(x[0] - 1e-6)), int(np.floor(x[-1] + 1e-6)) + 1)
+    t = np.interp(k, x, y)
+    ok = (t >= 0) & (t <= end)
+    return t[ok], t[ok & (k % 4 == 0)]
+
+
+def his_tempo_grid(song: Path, bpm: float, fields: dict, before: dict, sb, b1, markers=None):
     """The beat grid at the tempo Andy set (tapped or picked): the tracker's own beats split or merged to his BPM,
-    noted "tempo x… by Andy (N; was …)" so later regrids keep it and Scan's octave pick uses it (song_bpm)."""
+    noted "tempo x… by Andy (N; was …)" so later regrids keep it and Scan's octave pick uses it (song_bpm).
+    markers: his saved warp. When the tracker's beats can't be brought to his BPM (it heard the tempo jump: The Beach,
+    Jan 1 2027, 120 in the warp and 180 in the beats), the beats are his warp's."""
     import numpy as np
     ob, od, onote = fill_half(song, *(_nb().first_grid(song) or beats_for(song)))  # the tracker's own beats (half-speed stretches filled, Dec 20), not a grid re-tracked from old marks (He's Mine)
     ob_ = np.asarray(ob, float)
@@ -1550,6 +1563,11 @@ def his_tempo_grid(song: Path, bpm: float, fields: dict, before: dict, sb, b1):
     r = float(np.median(np.diff(ob_[k0:k0 + 17]))) / (60 / bpm)  # beats here: tracker's count -> new count
     k1 = int(np.argmin(abs(fb - float(b1)))) if b1 is not None else 0
     od = fb[k1 % 4::4]  # bar lines every 4 new beats, one on Bar 1 (the old ones fall between beats at 2/3, 3/4 ...)
+    if markers and len(markers) > 1:
+        wb, wd = warp_beats(markers, float(ob_[-1]) + 60 / bpm)
+        near = lambda b: abs(float(np.median(np.diff(b))) * bpm / 60 - 1)
+        if len(wb) > 8 and near(wb) < 0.05 <= near(fb):
+            fb, od = wb, wd
     store_beats(song, fb, od, f"tempo x{r:.3g} by Andy ({bpm:.2f}; was {onote})")  # the BPM he chose, kept by a later Regrid
     recount_beats(fields, before, sb, fb, b1)  # the same times, counted in the new beats (the saved grid may not be the tracker's)
 
@@ -2916,7 +2934,7 @@ def _save_song(rel: str, edit: dict):
         g = beats_for(song)
         if 40 <= hb <= 250 and andy_tempo(g[2]) != round(hb, 2):
             b1h = fields.get("drop", before.get("drop"))
-            his_tempo_grid(song, hb, fields, before, np.asarray(g[0], float), b1h)
+            his_tempo_grid(song, hb, fields, before, np.asarray(g[0], float), b1h, edit.get("markers"))
     if not edit.get("grid_only") and not edit.get("draft"):  # Andy 05:25: the instant grid rebuild after a Drop/Section move doesn't confirm; a Learn step save (Andy 07:44 Dec 15) doesn't either
         fields["confirmed"] = True
         fields["locked"] = True  # Andy 23:52: Confirm also locks
