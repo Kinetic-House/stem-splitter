@@ -57,16 +57,8 @@ def _count(beats: list, hits: list, bar1: float, main: float, fills: list, soft:
         return []
     i = min(range(len(beats)), key=lambda k: abs(beats[k] - bar1))
     B, last, out = 0, beats[i], []
-    d = [z - a for a, z in zip(beats, beats[1:])]
-
-    def pace(j):
-        """The band's own beat around the j-th gap where it plays a bit slower or faster than the song's one tempo: in a
-        slow opening (Neighborhood #1: 112 before 130) a late beat is one beat, not two."""
-        near = sorted(d[max(0, j - 4):j + 5])
-        g = near[len(near) // 2]
-        return g if 0.75 < g / main < 1.33 else main
-    for j, t in enumerate(beats[i + 1:], i):
-        n = round((t - last) / pace(j))
+    for t in beats[i + 1:]:
+        n = round((t - last) / main)
         if n < 1:
             continue
         B, last = B + n, t

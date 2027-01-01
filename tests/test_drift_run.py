@@ -213,3 +213,11 @@ def test_a_bar_1_between_the_kicks_is_held_back():
     got = {"b": b, "hits": {"ful": h, "drm": h}, "bar1": h[0], "dur": h[-1] + 2, "fills": [], "loose": False, "drm_all": h}
     assert DR.relock(was, {**got, "beat_drums": [t + 0.34 for t in h]}).get("why") == "Bar 1 is between two drum hits"
     assert DR.one_off(h[0], b, h) < 0.05 and DR.one_off(h[0], b, []) == 0.0
+
+
+def test_a_count_in_doubt_is_held_back():
+    b = [26.1 + 0.54 * k for k in range(8)]
+    b += [b[-1] + 0.71 + 0.54 * k for k in range(8)]
+    b += [b[-1] + 0.46 * (k + 1) for k in range(200)]
+    assert DR.count_in_doubt(b, b[0], 60 / 130)
+    assert not DR.count_in_doubt(ALCHEMIST[0], ALCHEMIST[0][0], 60 / 88)

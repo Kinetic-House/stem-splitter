@@ -120,15 +120,6 @@ def test_one_pushed_hit_does_not_jerk_the_playback():
     assert max(abs(q / p - 1) for p, q in zip(v, v[1:])) <= W.STEEP
 
 
-def test_a_late_beat_in_a_slow_opening_is_one_beat():
-    """Neighborhood #1: the band opens at 112 and the song is set to 130; two late beats were counted as two each."""
-    b = [26.1 + 0.54 * k for k in range(8)]
-    b += [b[-1] + 0.71 + 0.54 * k for k in range(8)]
-    b += [b[-1] + 0.46 * (k + 1) for k in range(200)]
-    got = W._count(b, b, b[0], 60 / 130, [])
-    assert [m[0] for m in got] == [float(k) for k in range(1, len(b))]
-
-
 def test_doubt_when_beats_have_no_hits():
     s = song(wobble=0.01)
     assert W.on_hits(s["beats"], s["hits"], s["bar1"]) == 1.0
