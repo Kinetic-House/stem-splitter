@@ -219,6 +219,11 @@ def test_a_bar_1_where_almost_nothing_plays_is_marked_not_moved(tmp_path):
     assert S.quiet_at([drm, ton], 6.6) and not S.quiet_at([drm, ton], 14.0)
     assert not S.quiet_at([drm, stem("keys.wav", 5)], 6.6)  # the keys play there
     assert not S.quiet_at([stem("soft.wav", 5, n=60)], 6.6) and S.quiet_at([drm], 6.6)  # one stem only
+    beat = np.zeros(60 * sr, np.float32)  # short kicks 0.7 s apart, silence between (Where's Your Head)
+    for k in range(80):
+        beat[int(0.7 * k * sr):int((0.7 * k + 0.12) * sr)] = 0.4
+    sf.write(tmp_path / "kick.wav", beat, sr)
+    assert not any(S.quiet_at([tmp_path / "kick.wav"], 7.0 + d) for d in (-0.05, -0.03, 0, 0.03, 0.05))
     assert not S.quiet_at([], 6.6) and not S.quiet_at([stem("none.wav", 60)], 6.6)  # nothing to go by
     mk = {"drop": 6.6, "scan_sure": {"sure": True, "agree": 1.0, "quiet_at": 6.6}}
     assert E.sureness(mk)["beat"] == 10 and "almost nothing plays" in E.unsure_word(mk)

@@ -243,16 +243,16 @@ def drum_levels_of(stem, beats) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     return drum_levels(y.mean(axis=1), sr, beats)
 
 
-QUIET_DB = 20.0  # a stem this far under its own playing level isn't playing (199 songs Andy set: 15 dB also flagged 4 right 1s)
+QUIET_DB = 20.0  # a stem this far under its own playing level isn't playing (at 15 dB it also marked songs whose 1 was right)
 
 
-def _loud_frames(f, start: float, dur: float) -> np.ndarray:
-    """The level of every 0.1 s of a stretch of a stem, in dB."""
+def _loud_frames(f, start: float, dur: float, step: float = 0.1) -> np.ndarray:
+    """The level of every `step` s of a stretch of a stem, in dB."""
     import soundfile as sf
     with sf.SoundFile(str(f)) as s:
         s.seek(min(max(0, int(start * s.samplerate)), s.frames))
         y = s.read(int(dur * s.samplerate), dtype="float32", always_2d=True).mean(axis=1)
-        n = int(s.samplerate * 0.1)
+        n = int(s.samplerate * step)
     k = len(y) // n
     return 20 * np.log10(np.sqrt((y[:k * n].reshape(k, n) ** 2).mean(axis=1)) + 1e-9)
 
@@ -261,14 +261,16 @@ def quiet_at(stems, t: float, under: float = QUIET_DB) -> bool:
     """Does almost nothing play where Bar 1 sits? Andy Jan 2 2027 (My Hair, Bilal: "the beat 1 was placed is not a musical
     section"): his voice leaked into the Drums stem 30 dB under the real drums and Scan put the 1 there. True when every
     stem given (Drums, Tonal) stays more than `under` dB below its own playing level for over half of the 2 s from `t`.
-    Of 199 songs he set it flags 10, and Scan's 1 was his on 1 of them. It only marks the song: moving the 1 to where a
+    Each hit is held 0.25 s, so a few short kicks with silence between them count as playing (Where's Your Head, a right 1).
+    Of 199 songs he set it flags 5, and Scan's 1 was his on none of them. It only marks the song: moving the 1 to where a
     stem does play was tried and won as many songs as it lost."""
     import soundfile as sf
     heard = False
     for f in stems:
         dur = float(sf.info(str(f)).duration)
         lv = np.concatenate([_loud_frames(f, a, 3.0) for a in np.linspace(20, max(21, dur - 10), 8)])
-        lv, here = lv[lv > -45], _loud_frames(f, t, 2.0)
+        lv, fine = lv[lv > -45], _loud_frames(f, t, 2.25, 0.01)
+        here = np.array([fine[i:i + 25].max() for i in range(0, len(fine) - 24, 10)])
         if not len(lv) or len(here) < 10:
             continue  # a silent stem, or a 1 at the very end: nothing to go by
         heard = True
