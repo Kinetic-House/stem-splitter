@@ -60,6 +60,17 @@ const URL = process.argv[2] || 'http://localhost:8771/', SHOTS = process.argv[3]
   ok('N16 ⌘Z once per drag puts the song back as it was', !o3.on && o3.t === 100 && await p.evaluate((w) => JSON.stringify(S.warp) === w, w0), o3);
   await p.evaluate(() => tfPick({ ...tfCur(), mult: 1.05 })); const o4 = await st();
   ok('N17 a tempo from the list or Tap after deleting the markers: at once too, no rebuild', o4.on && o4.bpm === 105 && !o4.tftry, o4);
+  // Andy 03:51 UTC Jan 2 2027 (Tuesday Afternoon, Set, a saved marker on every beat): a new Bar 1, then Q; a tempo adds no markers
+  const full = () => p.evaluate(() => { const mk = S.info.beats.map((t, i) => [i - 4, t]); S.hand = null; S.tf = null; S.edit = {}; S.undo = []; S.dirty = false; S.handQ[S.song] = []; delete S.handBpm[S.song]; S.handSongs.delete(S.song); HAND_THIN = true;
+    S.info.warp = { ...(S.info.warp || {}), markers: mk }; S.warp = mk.map((m) => [...m]); buildTrack(); draw(); updateHdr(); return mk.length; });
+  const key = async (k) => { await p.evaluate(() => { S.railsOff = true; document.activeElement.blur(); S.rk = S.rk || { rack: { pads: [] } }; }); await p.keyboard.press(k); await p.waitForTimeout(300); };
+  await full(); await p.evaluate(() => { handWake('one'); move111(S.info.beats[5]); bar1Regrid(); draw(); }); await key('q'); const q1 = await st();
+  ok('N19 Set song, Bar 1 moved, Q key: the old markers go and it is warped from the new 1', q1.on && q1.mine < 20 && /Lined up/.test(q1.toast) && Math.abs(q1.b1 - await p.evaluate(() => S.info.beats[5])) < 1e-6, q1);
+  const n0 = await full(); await key('q'); const q2 = await st();
+  ok('N20 Bar 1 and tempo untouched: Q leaves the saved markers alone', q2.mine >= n0 - 2, q2);
+  await full(); await p.evaluate(() => tfPick({ ...tfCur(), mult: 1.03 })); const q3 = await st();
+  const sv = await p.evaluate(() => { const e = handEdit({ ...S.edit }); return !e.regrid && !e.tempo && !e.rebuild; });
+  ok('N21 a near tempo from the list: straight at it at once, no marker added now or at Set', q3.on && q3.bpm === 103 && q3.mine === 1 && !q3.tftry && sv, { q3, sv });
   await p.evaluate(() => { S.hand = null; S.tf = null; S.edit = {}; buildTrack(); draw(); updateHdr(); tfPick({ ...tfCur(), mult: tfCur().mult / 2 }); }); const o5 = await st();
   ok('N18 half time from the list on an untouched song: still tried on, and shown at once', o5.tftry && await p.evaluate(() => !!S.tfOrig), o5);
   ok('N9 no page errors', errs.length === 0, errs);

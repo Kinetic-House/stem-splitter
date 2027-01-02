@@ -7,13 +7,13 @@
 //   Chorus), one repeat ("Chorus 2") or "Fills". Right-click a pad to move, remove or add slots.
 // - The corner "1/3 ›" steps through the pad's repeats (only when it has more than one).
 // - Click a pad to play its part, click again to stop (like Space, for that part); a key (z x c v ...) plays while held.
-//   Z X C V / A S D F / Q W E R play the bottom three rows too (not while learning: Learn keeps its own keys).
+//   Z X C V / A S D F / · W E R play the bottom three rows too; Q is the warp key (Andy Jan 2 2027), so pad 9 is click only (not while learning: Learn keeps its own keys).
 // - Right-click a stem icon: Volume, High-pass, Warp, Play (Gate/Trigger) and Priority stem for that stem in Live.
 //   The exported racks get a section knob (more than 1 repeat) and a Stems knob. No knobs on screen: Push 2 turns them
 //   (Andy 2026-12-17: the pads on the Push with the two knobs as in Live), and pads play through them (Stems 0 = Full).
 // The server writes the racks (app/rack.py).
 const RK_SLOTS = 4;
-const RK_KEYS = ['z', 'x', 'c', 'v', 'a', 's', 'd', 'f', 'q', 'w', 'e', 'r'];
+const RK_KEYS = ['z', 'x', 'c', 'v', 'a', 's', 'd', 'f', '', 'w', 'e', 'r'];
 const RK_STEMS = ['ful', 'drm', 'ton', 'vox'];
 const RK_WARP = ['Beats', 'Tones', 'Texture', 'Re-Pitch', 'Complex', 'Complex Pro'];
 const RK_COL = Object.assign({}, PARTC, { Fills: padColour('Fills') });  // the same colours as the parts bar (was grey Intro/Outro, red Fills: walkthrough Dec 24 #4)
@@ -200,13 +200,20 @@ document.addEventListener('contextmenu', (e) => {
   if (S.rk && S.rk.own) items.push(['Put this song back on the shared layout', rkResetOwn]);
   showCtx(items, e);
 });
-// keys: Z X C V (pads 1-4), A S D F (5-8), Q W E R (9-12); not while learning or typing
+// keys: Z X C V (pads 1-4), A S D F (5-8), W E R (10-12), Q warps (below); not while learning or typing
 const rkHeld = new Set();
 addEventListener('keydown', (e) => {
   if (e.metaKey || e.ctrlKey || e.altKey || e.repeat || S.tab === 'learn' || !S.rk || e.target.matches('input,select,textarea') || $('#overlay').style.display === 'flex') return;
   const i = RK_KEYS.indexOf(e.key.toLowerCase()); if (i < 0) return; e.preventDefault(); e.stopImmediatePropagation(); rkHeld.add(e.key.toLowerCase()); rkPlay(i);
 }, true);
 addEventListener('keyup', (e) => { const k = e.key.toLowerCase(); if (!rkHeld.has(k)) return; rkHeld.delete(k); rkRelease(RK_KEYS.indexOf(k)); }, true);
+
+// Q on any open song, not only on Check's last step (Andy 03:51 UTC Jan 2 2027: "why didnt the q work?": elsewhere it played a pad)
+addEventListener('keydown', (e) => {
+  if (e.key.toLowerCase() !== 'q' || e.metaKey || e.ctrlKey || e.altKey || !S.song || !S.info || S.infoRel !== S.song || !S.warp || e.target.matches('input,select,textarea') || $('#overlay').style.display === 'flex' || (typeof railsOn === 'function' && railsOn())) return;
+  e.preventDefault(); if (e.repeat) return; if (isLocked()) return toast(VER_MSG, 3000, VER_TIP);
+  quantizeWhole(e.shiftKey ? 'bar' : wholeKind());
+});
 
 // ----- right-click a stem icon: that stem's settings in Live -----
 function rkStemMenu(tag, row) {

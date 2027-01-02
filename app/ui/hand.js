@@ -66,7 +66,7 @@ function handFresh() {
 // a tempo from Tap, the tempo list or a drag: the grid's tempo, to the hundredth (Andy 23:28 Dec 26: tempos like 88.23;
 // Andy 23:33 Dec 26: "the app can scan decimals", so Scan's picks keep theirs; Tap gives whole numbers); his markers stay put
 function handSetTempo(bpm, quiet) {
-  if (!handOn() || !(bpm > 0)) return; bpm = hR2(bpm); if (!quiet) partUndo();
+  if (!handOn() || !(bpm > 0)) return; bpm = hR2(bpm); if (!quiet) partUndo(); if (S.hand.bpm && S.hand.bpm0 == null) S.hand.bpm0 = S.hand.bpm;  // the tempo before his first change (handStale)
   S.hand.bpm = bpm; handBpmKeep(S.song, bpm); S.edit.markers = true; S.dirty = true; S.warp = handMine(S.warp); handFix();
   handWarpOn();
   buildTrack(); draw(); updateHdr(); if (typeof rlBar === 'function' && typeof railsOn === 'function' && railsOn()) rlBar();
@@ -81,8 +81,8 @@ function handNudge(d, fresh, fine) {
   if (!handOn()) return false;
   const cur = handGridBpm(), bpm = Math.max(30, Math.min(250, fine ? hR2(cur + d * 0.01) : d > 0 ? Math.floor(cur + 1e-6) + d : Math.ceil(cur - 1e-6) + d));
   if (fresh) partUndo();
-  const after = S.warp.filter((m) => m[0] > 0 && !handEdge(m)), cleared = after.length;
-  if (cleared) { S.warp = S.warp.filter((m) => m[0] <= 0 && !handEdge(m)); handQKeep(new Set()); }
+  const cleared = S.warp.filter((m) => m[0] !== 0 && !handEdge(m)).length;  // before Bar 1 too: those were pinned at the old tempo (Andy 03:51 UTC Jan 2 2027)
+  if (cleared) { S.warp = S.warp.filter((m) => m[0] === 0); handQKeep(new Set()); }
   handSetTempo(bpm, true);
   toast(`Grid at ${wpBpmTxt(bpm)} BPM`, 2000, cleared ? `Bar 1 stays put. ${cleared} warp marker${cleared === 1 ? '' : 's'} cleared so you hear and see it straight (⌘Z brings them back). Q warps it once it lines up.` : 'Bar 1 stays put. Keep dragging until the hits sit on the grid lines.');
   return true;
@@ -574,6 +574,13 @@ function quantize(kind, range, quiet, thin, dry) { if (!dry) { handWake(true); h
   if (thin) return toast(`Lined up with ${n} warp marker${n > 1 ? 's' : ''} · ${WARP_MODES[warpMode()].name}`, 3000, `${warpAvg() ? `Only where the band drifts more than ${THIN_MS} ms off the beat on average` : 'Every hit on its beat'} (a marker on every beat would be ${dense}). Warp ▾ picks the way. ⌘Z undoes it.`);
   toast(`Quantized: ${n} warp marker${n > 1 ? 's' : ''} added (${HQUANT[kind].toLowerCase()})`, 3000, '⌘Z undoes it. ⌘U repeats it on another stretch.');
 }
+// the markers saved with the song, once his Bar 1 or tempo is no longer the saved one (none otherwise)
+function handStale() {
+  const sv = S.info && S.info.warp && S.info.warp.markers; if (!handOn() || !S.hand.bpm || !sv || sv.length < 3) return [];
+  const one = S.warp.find((m) => m[0] === 0), was = sv.find((m) => m[0] === 0); if (!one || !was) return [];
+  if (Math.abs(one[1] - was[1]) < 5e-4 && (S.hand.bpm0 == null || S.hand.bpm === S.hand.bpm0)) return [];
+  return S.warp.filter((m) => m[0] !== 0 && sv.some((x) => Math.abs(x[1] - m[1]) < 5e-4));
+}
 // Q / Shift-Q on the warp step: the whole song from Bar 1, every beat / every bar (Andy's card 23:06 Dec 20)
 // Andy 04:57 Dec 21 ("i chose 101 and regrid from this 1" and the intro stayed off): by hand the grid is his, so Regrid
 // used to do nothing. Now it warps the whole song again onto his grid from the 1: Quantize's ticks are cleared and Q runs
@@ -607,6 +614,10 @@ function handRebeat(w) {
 // every bar, following the guitar; every other song keeps Q's fewest markers (2-bar averaging)
 const wholeKind = () => (S.info && S.info.loose && !(typeof gridHits === 'function' && gridHits()) ? 'bar' : 'beat');  // on PLPDP's beats Q follows every one of them (Andy 20:12: "i set the beat 1 and then q grids those pdpdp beats")
 function quantizeWhole(kind) { if (!S.warp || !handDur()) return; handWake(true);
+  // Andy 03:51 UTC Jan 2 2027 (Tuesday Afternoon, a Set song: "i set the beat one where it should be but why didnt the q work?"):
+  // the markers saved with the song filled every beat, so Q said "nothing to add". Once he moves Bar 1 or picks another tempo
+  // they were counted from the wrong place, so Q drops them and warps from his Bar 1. Markers he placed since opening stay.
+  const old = handStale(); if (old.length) { partUndo(); S.warp = S.warp.filter((m) => !old.includes(m)); handFix(); }
   // Q starts afresh from Bar 1: its own ticks go first (they were counted from where the 1 was then), his markers stay
   if (handOn() && S.hand.bpm && HAND_THIN && kind === 'beat' && quantHits().length && S.warp.some((m) => m[0] !== 0 && handThin(m))) { partUndo(); S.warp = S.warp.filter((m) => m[0] === 0 || !handThin(m)); handFix(); }
   quantize(kind, [0, beatAt(handDur()) - 0.01], false, HAND_THIN && kind === 'beat'); }  // Q (every beat) = fewest markers; ⇧Q every bar as before
