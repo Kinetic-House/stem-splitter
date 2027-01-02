@@ -27,6 +27,8 @@ CLEAR_DB = 9.0     # a clear Tonal attack: this much louder just after the hit t
 CLEAR_DB_DRUMLESS = 4.0  # Andy 19:19 UTC Dec 27 ("im not seeing any hit markers, use the tonal track"): with no drums
 # at all, strummed guitar and piano rarely jump 9 dB (33 hits in Visions' 4 min); at 4 dB about one every 1-2 beats
 LOW_DB = 6.0  # a low note starts: this much louder in the low band (low_notes)
+SOFT_SPAN = 8.0  # the drums are quiet at least this long (soft_hits)
+CHORD_K = 1.25   # how clear a chord change must be (chord_attacks): 1.0 showed 1.5 hits a beat and caught few more of his markers
 CLEAR_FLOOR = 30.0  # ... and no more than this far under the stem's loud level (not a quiet ghost note)
 DRUMLESS = (2.0, 3)  # drums are quiet where fewer than 3 drum hits fall within 2 s either side (warpmap.fill_quiet)
 
@@ -230,6 +232,51 @@ def join(main: list, more: list, apart: float = 0.05) -> list:
     """main plus the hits of `more` that aren't the same sound as one of main (within `apart` s)."""
     main = sorted(main)
     return sorted(main + [t for t in more if bisect.bisect_right(main, t + apart) == bisect.bisect_left(main, t - apart)])
+
+
+def chord_attacks(f, lo: float, hi: float, k: float = CHORD_K) -> list:
+    """Where the chords change in a stretch of the Tonal stem, also when they barely get louder (soft keys, pads): new energy
+    at 150-2000 Hz plus a change of the notes heard, each against its own loud moments in the stretch. A hit is a peak over k
+    and over 1.5k times what goes on around it (2 s), at least 0.25 s from the next."""
+    import librosa
+    from scipy.ndimage import median_filter
+    from scipy.signal import find_peaks
+    sr, hop = 22050, 128
+    fps = sr / hop
+    y, _ = librosa.load(str(f), sr=sr, mono=True, offset=lo, duration=hi - lo)
+    if len(y) < sr or float(np.abs(y).max()) < 1e-4:
+        return []
+    S = np.abs(librosa.stft(y, n_fft=2048, hop_length=hop))
+    fr = librosa.fft_frequencies(sr=sr, n_fft=2048)
+    band = np.log1p(100 * S[(fr >= 150) & (fr <= 2000)])
+    fl = np.r_[np.zeros(4), np.maximum(0, band[:, 4:] - band[:, :-4]).sum(0)]
+    ch = librosa.feature.chroma_stft(S=S ** 2, sr=sr, hop_length=hop)
+    ch = ch / (ch.sum(0, keepdims=True) + 1e-9)
+    nv = np.r_[np.zeros(8), np.abs(ch[:, 8:] - ch[:, :-8]).sum(0)]
+    sc = fl / (np.percentile(fl, 95) + 1e-9) + nv / (np.percentile(nv, 95) + 1e-9)
+    near = median_filter(sc, size=int(2 * fps), mode="nearest")
+    at, _ = find_peaks(sc, height=np.maximum(k, 1.5 * k * near), distance=int(0.25 * fps))
+    return [round(float(lo + i / fps), 4) for i in at]
+
+
+def soft_hits(song: Path, sh: dict, dur: float | None = None) -> list:
+    """The soft Tonal hits of a song WITH drums, where its drums are quiet for 8 s or more: clear attacks at the gentler
+    drumless level plus every chord change (Andy 00:27 UTC Jan 2 2027, Drift by Alina Baraz: about 50 chords before the
+    drums, 5 hits shown). For his eye and for snapping a marker he drags; Scan's Bar 1, its warp and Q keep to song_hits.
+    On 197 of his own markers in such stretches: 22% had a hit within 30 ms, 59% with these."""
+    f = E.stem_path(song, "ton")
+    if not f or "Silent stems" in str(Path(f).parent) or not sh.get("drm"):
+        return []
+    spans = [(a, z) for a, z in sh.get("drumless") or [] if z - a >= SOFT_SPAN]
+    if not spans:
+        return []
+
+    def make():
+        inside = lambda t: any(a <= t < z for a, z in spans)  # noqa: E731
+        clear = [t for t in clear_attacks(song, rise=CLEAR_DB_DRUMLESS) if inside(t)]
+        return join(clear, [t for a, z in spans for t in chord_attacks(f, a, z)])
+    key = hashlib.sha1(json.dumps(spans).encode()).hexdigest()[:8]
+    return _cache(song, f"soft1-{key}", make)
 
 
 def tonal_rule(clear: list, raw: list, beats, win: float = 0.06, half: bool = False) -> list:

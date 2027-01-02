@@ -400,3 +400,23 @@ def test_song_hits_adds_notes_only_without_drums(monkeypatch, tmp_path):
     out = H.song_hits(f, beats=b, downs=[0.0, 2.0])
     assert out["ful"] == drums and out["ton"] == [1.0]
     assert names[0].startswith("songhits2-")  # songs with drums keep their saved hits
+
+
+def test_soft_chords_show_where_the_drums_are_quiet(monkeypatch, tmp_path):
+    """Drift (Alina Baraz): soft keys change chord without getting louder; the hits were 5 for about 50 chords."""
+    pytest.importorskip("librosa")
+    import soundfile as sf
+    sr, n = 22050, 16
+    t = np.arange(sr) / sr
+    chords = [(220, 277.2, 329.6), (174.6, 220, 261.6), (196, 246.9, 293.7), (261.6, 329.6, 392)]
+    x = np.concatenate([sum(np.sin(2 * np.pi * h * t) for h in chords[i % 4]) * 0.05 for i in range(n)]).astype(np.float32)
+    f = tmp_path / "ton.wav"
+    sf.write(str(f), x, sr)
+    got = H.chord_attacks(f, 0.0, float(n))
+    assert sum(any(abs(g - k) < 0.05 for g in got) for k in range(1, n)) >= n - 2 and len(got) <= n + 1
+    monkeypatch.setattr(E, "stem_path", lambda s, tag: f)
+    monkeypatch.setattr(H, "_cache", lambda s, what, make: make())
+    monkeypatch.setattr(H, "clear_attacks", lambda s, rise=9: [3.0, 15.5])
+    out = H.soft_hits(tmp_path / "s.flac", {"drm": [14.0], "drumless": [[0.0, 12.0], [13.0, 15.0]]})
+    assert 3.0 in out and max(out) < 12  # only where the drums are quiet for 8 s or more
+    assert H.soft_hits(tmp_path / "s.flac", {"drm": [], "drumless": [[0.0, 16.0]]}) == []  # no drums at all: song_hits has its own rule
