@@ -5,7 +5,7 @@ Andy Jan 2 2027: "i want to have all my song in my library as close as possible 
 where it has a clear fault and the new version sits better on its own hits.
 
   python tools/double_check.py plan [--hold PLAN.json ...] [--skip NAMES.txt]                    which songs, and why the others are locked (reads only)
-  python tools/double_check.py run [--hold ...] [--skip ...] [--minutes M] [--songs N] [--only MODE] [--write]   dry unless --write
+  python tools/double_check.py run [--hold ...] [--skip ...] [--minutes M] [--songs N] [--only MODE ...] [--write]   dry unless --write
   python tools/library_run.py undo RUN_FOLDER [--rel REL] [--write]
   touch RUN_FOLDER/STOP
 
@@ -15,6 +15,8 @@ unless its Bar 1 is adrift(); songs in 3, without a beat, or heard by the old li
 The rest, by mode():
   move    Bar 1 is adrift: it goes to the first bar line Scan counted, when a hit sounds there, with the warp made again from
           there. It keeps a "?". A song that has markers keeps everything when the new ones are no good.
+          NOT FOR WRITING YET (practice run, Jan 2): on 34 of 50 songs Bar 1 sat whole bars before the first bar
+          Scan counted (scan_bar1 counts back on purpose): a move would cut the opening off. Run with --only full number.
   full    never heard twice, not warped: the "?" or the percent, Bar 1 by Scan's own snare and first-hit rules, and markers
           only when drift_run.relock() says they beat the straight grid.
   number  warped already, held back before (--hold), or no drums to judge by: only the percent and the "?".
@@ -192,15 +194,17 @@ def main(argv=None):
     ap.add_argument("--also", type=Path)
     ap.add_argument("--minutes", type=float)
     ap.add_argument("--songs", type=int)
-    ap.add_argument("--only", choices=ORDER)
+    ap.add_argument("--only", choices=ORDER, nargs="+", default=ORDER)
     ap.add_argument("--write", action="store_true")
     a = ap.parse_args(argv)
+    if a.write and "move" in a.only:
+        ap.error("moving Bar 1 cuts off good openings (see move above): use --only full number")
     E._nb().flush = lambda *x, **k: None  # looking songs up must not rewrite the notebook index the open app is using
     hold = {r["rel"] for f in a.hold for r in json.loads(f.read_text())["rows"]}
     hands = Hands(hold, [x.strip() for x in a.skip.read_text().splitlines() if x.strip()] if a.skip else (),
                   [x.strip() for x in a.also.read_text().splitlines() if x.strip()] if a.also else ())
     take, locked = sorted_songs(E.songs_under(""), hands)
-    take = {r: k for r, k in take.items() if a.only in (None, k)}
+    take = {r: k for r, k in take.items() if k in a.only}
     print(json.dumps({"take": Counter(take.values()), "locked": dict(locked.most_common())}, indent=1))
     if a.do == "plan":
         return

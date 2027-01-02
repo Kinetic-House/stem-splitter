@@ -144,3 +144,17 @@ def test_an_old_undo_alone_can_be_opened_by_name(dc, monkeypatch):
         log.pop()
     E.save_mark(E.rel_to_path(r), confirmed=True)
     assert DC.Hands(also=[r]).sort(r) == (None, "Andy's")
+
+
+def test_writing_refuses_the_bar_1_moves(dc):
+    with pytest.raises(SystemExit):
+        DC.main(["run", "--write"])
+
+
+def test_only_takes_several_modes(dc, monkeypatch, capsys):
+    E, rels, _ = dc
+    monkeypatch.setattr(DC.Hands, "sort", lambda self, r: (("move", "full", "number")[rels.index(r) % 3], None))
+    monkeypatch.setattr(E, "songs_under", lambda *_: rels)
+    DC.main(["plan", "--only", "full", "number"])
+    out = capsys.readouterr().out
+    assert '"full"' in out and '"number"' in out and '"move"' not in out
