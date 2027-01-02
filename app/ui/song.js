@@ -710,7 +710,7 @@ function dragBar1(e) {
       S.sel = 'w' + k; e.preventDefault(); el.setPointerCapture(e.pointerId); const x0 = e.clientX; S.drag111 = null;
       // Andy 03:21: fine control. A hit within 6 px wins, else the grid at this zoom (finer when zoomed in); ⌥ = no snap
       const hitNear = (cx, free) => { if (free) return Math.round(secAt(xToBeat(cx)) * 1000) / 1000; const px = cx - r.left; let best = 6, t = null;
-        for (const h of hitList().concat(S.warp.filter((q, j) => j !== k).map((q) => q[1]))) { const d = Math.abs(beatToX(beatAt(h), w) - px); if (d < best) { best = d; t = h; } }
+        for (const h of hitSnap().concat(S.warp.filter((q, j) => j !== k).map((q) => q[1]))) { const d = Math.abs(beatToX(beatAt(h), w) - px); if (d < best) { best = d; t = h; } }
         if (t != null) return t;
         /* Andy 01:44 Dec 15: zoomed in past the finest grid (a grid step wider than 40 px), Groove moves freely, to the ms */
         if (S.snap === false || gridNow() * w / S.span > 40) return Math.round(secAt(xToBeat(cx)) * 1000) / 1000;
@@ -784,7 +784,7 @@ function wGroupRange(base, grp) { const G = new Set(grp); let lo = -1e9, hi = 1e
     j = i + 1; while (j < base.length && G.has(j)) j++; if (j < base.length) hi = Math.min(hi, base[j][0] - 0.05 - base[i][0]); }
   return [lo, hi]; }
 // Live: ⌘ while grabbing a grey hit marker also makes markers on the hits just before and after it, where they sit now
-function wPinNeighbours(t) { const hits = hitList().slice().sort((a, b) => a - b), i = hits.findIndex((h) => Math.abs(h - t) < 0.0005); if (i < 0) return;
+function wPinNeighbours(t) { const hits = hitSnap().slice().sort((a, b) => a - b), i = hits.findIndex((h) => Math.abs(h - t) < 0.0005); if (i < 0) return;
   const add = [hits[i - 1], hits[i + 1]].filter((h) => h != null).map((h) => [Math.round(beatAt(h) * 1000) / 1000, h]).filter(([b, h]) => !S.warp.some((m) => Math.abs(m[0] - b) < 0.01 || Math.abs(m[1] - h) < 0.002));
   if (add.length) { S.warp = S.warp.concat(add).sort((a, c) => a[0] - c[0]); S.edit.markers = true; S.dirty = true; } }
 // grid: adaptive to the zoom unless fixed; Cmd+1 narrower, Cmd+2 wider, Cmd+4 snap on/off
@@ -823,7 +823,13 @@ function zoomWhole() { S.zoomStack = (S.zoomStack || []).concat([[S.p0, S.span]]
 // Tonal instrument, Full (and Vocals: the warp follows the band, never the singer) = the band's hits (I.drum_hits).
 function hitSrc(I, tag) { const h = I.hits || {}; return (tag === 'drm' || tag === 'ton') && h[tag] && h[tag].length ? h[tag] : I.drum_hits; }
 // what the grey triangles show: the picked stem's hits (Vocals = sung words, shown only)
-function hitShown() { const I = S.info; if (!I) return []; const v = I.hits && I.hits.vox; return S.clip === 'vox' && v ? v : hitList(); }
+function hitShown() { const I = S.info; if (!I) return []; const v = I.hits && I.hits.vox; return S.clip === 'vox' && v ? v : hitSnap(); }
+// Soft chords where the drums are quiet (hits.py soft_hits; Andy 00:27 UTC Jan 2, Drift): shown, and a marker he drags or adds
+// snaps to them. Q and Scan keep to hitList().
+function hitSnap() { const I = S.info, l = hitList(), s = (I && I.soft_hits) || []; if (!s.length || S.clip === 'drm' || (typeof gridHits === 'function' && gridHits())) return l;
+  if (I._hs && I._hs.l === l && I._hs.s === s) return I._hs.r;
+  const far = (t) => { let lo = 0, hi = l.length; while (lo < hi) { const m = (lo + hi) >> 1; if (l[m] < t) lo = m + 1; else hi = m; } return !((lo < l.length && l[lo] - t < 0.05) || (lo > 0 && t - l[lo - 1] < 0.05)); };
+  const r = l.concat(s.filter(far)).sort((a, b) => a - b); I._hs = { l, s, r }; return r; }
 function hitList() { const I = S.info; if (!I) return []; const gh = typeof gridHits === 'function' ? gridHits() : null; if (gh) return gh;  // PLPDP's (or BeatNet+'s) beats are the hits once its row is picked (grids.js)
   const src = hitSrc(I, S.clip); if (I._hl && I._hl.b === I.beats && I._hl.d === src) return I._hl.l;
   const bt = I.beats || [], dh = (src || []).slice().sort((a, b) => a - b); let l = bt;
@@ -839,7 +845,7 @@ function hitsFar(W) { const I = S.info, st = rulerStep(W), bl = barLen(); return
 function onWaveHover(e) {
   const cv = $('#cv'), r = cv.getBoundingClientRect(), y = e.clientY - r.top, x = e.clientX - r.left; let g = null;
   if (S.warp && e.buttons === 0 && y < WARP_LANE && !(S.warp.some((m) => Math.abs(beatToX(m[0], r.width) - x) < 7))) {
-    let best = 11; for (const t of hitList()) { const d = Math.abs(beatToX(beatAt(t), r.width) - x); if (d < best) { best = d; g = { t }; } }
+    let best = 11; for (const t of hitSnap()) { const d = Math.abs(beatToX(beatAt(t), r.width) - x); if (d < best) { best = d; g = { t }; } }
   }
   if (e.buttons === 0) { const k = S.warp && y < WARP_LANE ? S.warp.findIndex((m) => m[0] !== 0 && !handHidden(m) && Math.abs(beatToX(m[0], r.width) - x) < 7) : -1, rh = regionAtY(x, r.width, y, r.height), hr = rh ? rh[0].id + ':' + rh[1] : null;
     if (k !== S.hoverWarp || hr !== S.hoverRg) { S.hoverWarp = k; S.hoverRg = hr; draw(); }

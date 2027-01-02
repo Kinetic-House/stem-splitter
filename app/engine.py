@@ -2067,6 +2067,10 @@ def heard(rel: str) -> dict:
                 out["drm_all_error"] = f"{type(e).__name__}: {e}"
             if sh["ful"]:
                 out["drum_hits"] = sh["ful"]
+            try:
+                out["soft_hits"] = H.soft_hits(song, sh)
+            except Exception as e:  # noqa: BLE001
+                out["soft_hits_error"] = f"{type(e).__name__}: {e}"
             dk = H.drum_kinds(song)  # Andy 19:01 Dec 21: where the snare sits tells half-time / double time
             if dk and dk.get("snare"):
                 out["snares"] = [round(float(t), 3) for t in dk["snare"]]
