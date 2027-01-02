@@ -182,15 +182,18 @@ function tfList() {  // the pairs for the open song, the one on now first
   const b = tfBase(), per = tfRaw() / tfPend();
   return tsPairs(tfBpm(b), b.time).map((p) => ({ mult: p.bpm / per, time: p.time, feel: feelOfTime(p.time, b.feel), live: false })); }
 function tfPick(o) { o = { ...o, time: o.time || tfCur().time }; o.feel = feelOfTime(o.time, tfBase().feel); if (typeof handWake === 'function') handWake();
+  const near = Math.abs(o.mult / tfBase().mult - 1);  // over 10% away (half, double): the old way, parts and loops recounted
+  if (S.edit.markers && near > 1e-6 && near < 0.1 && typeof handLive === 'function') { const want = tfBpm(o); if (handLive()) { if (o.time !== timeNow()) tsTime(o.time); return handSetTempo(want, true); } }  // markers he edited stay: no rebuild at Set
   if (typeof handOn === 'function' && handOn()) { const tc = o.time !== tfCur().time; if (tc) tsTime(o.time); if (Math.abs(o.mult - tfBase().mult) > 1e-6 || !S.hand.bpm) return handSetTempo(tfBpm(o));  /* to the hundredth (hand.js handSetTempo) */ if (tc) { buildTrack(); draw(); updateHdr(); } return; }  // by hand: the grid's tempo + the time, at once
   S.tf = tfSame(o, tfBase()) ? null : o; updateHdr(); if (typeof PUSH !== 'undefined') PUSH.leds();
-  toast((S.tf ? 'Trying ' : 'Back to ') + tfLabel(o), 2500, S.tf ? 'Set keeps it, Revert goes back' : ''); clearTimeout(S.tfT); S.tfT = setTimeout(tfPreview, 1500); }
+  toast((S.tf ? 'Trying ' : 'Back to ') + tfLabel(o), 2500, S.tf ? 'Set keeps it, Revert goes back' : ''); clearTimeout(S.tfT); tfView(); S.tfT = setTimeout(tfPreview, 1500); }  // the picture at once; Bar 1 plays once he stops picking
 function tfStep(d) { if (!S.info) return; const l = tfList(), i = l.findIndex((o) => tfSame(o, tfCur())); tfPick(l[((i < 0 ? 0 : i) + d + l.length) % l.length]); }
 function tfUndoView() { if (S.tfOrig) { S.warp = S.tfOrig; S.tfOrig = null; } if (S.tfTrip != null) { S.triplet = S.tfTrip; S.tfTrip = null; } S.tfMeter = null; }
-function tfPreview() { if (!S.info || !S.warp) return; tfUndoView(); const o = S.tf;
+function tfPreview() { tfView(); if (S.info && S.warp && S.tf) play(null, secAt(0)); }
+function tfView() { if (!S.info || !S.warp) return; tfUndoView(); const o = S.tf;
   if (o) { const k = o.mult / tfBase().mult; if (Math.abs(k - 1) > 1e-6) { S.tfOrig = S.warp; S.warp = S.warp.map((m) => [Math.round(m[0] * k * 1000) / 1000, m[1]]); }
     S.tfTrip = S.triplet; S.triplet = isTriple(o.time); S.tfMeter = null; }
-  buildTrack(); draw(); updateHdr(); if (o) play(null, secAt(0)); }
+  buildTrack(); draw(); updateHdr(); }
 function tfClear() { clearTimeout(S.tfT); S.tf = null; tfUndoView(); }
 async function tfKeep() { const o = S.tf; if (!o) return; const b = tfBase(), bpm = tfBpm(o), mc = Math.abs(o.mult - b.mult) > 1e-6; tfClear(); if (mc) warpFollow();  /* Andy 22:4x Dec 19: tfClear put the old grid back, so parts/loops are re-timed from it before the save (Chorus 2:09 went to 1:03) */  // the try-on becomes real edits; the grid is rebuilt by the save
   if (mc) { delete S.edit.half; delete S.edit.double; delete S.edit.tempo; delete S.edit.tempoMult; if (Math.abs(o.mult - 0.5) < 1e-6) S.edit.half = true; else if (Math.abs(o.mult - 2) < 1e-6) S.edit.double = true; else { S.edit.tempo = Math.round(bpm * 100) / 100; S.edit.tempoMult = o.mult; } /* any other tempo: the BPM he hears; the server works out the ratio */ S.edit.regrid = true; S.dirty = true; }
@@ -259,9 +262,10 @@ addEventListener('keydown', (e) => { const k = $('#keypop'), r = $('#revask'); i
   if (r) r.remove(); if (k) { S.keyOpen = false; S.keyShut = true; buildTrack(); draw(); } }, true);
 addEventListener('keydown', (e) => { if (!$('#tappop') || !['Enter', 'Escape'].includes(e.key)) return; e.preventDefault(); e.stopImmediatePropagation(); tapPopAnswer(e.key === 'Enter' ? +$('#tappop .pri').dataset.tp || 0 : 0); }, true);
 // Andy 19:01 Dec 24: nudge the tempo 1 BPM, Bar 1 held where it is (dragging the tempo box, below). By hand (Check) the grid moves at once
-// (hand.js handNudge); on any other song it is tried on like a pick from the tempo list: Set keeps it, Revert goes back.
+// (hand.js handNudge), and since Jan 2 2027 on every other song too (handLive); Set keeps it, Revert goes back.
 // Andy 23:28 Dec 26 ("tempos be able to be 88.23 ... shift drag the tempo to adjust finely"): fine = 0.01 BPM a step.
 function tempoNudge(d, first, fine) { if (!S.info || !S.warp) return; if (typeof handWake === 'function') handWake();
+  if (typeof handLive === 'function' && handLive()) first = false;  // any song: live from here (its undo step is already in)
   if (typeof handOn === 'function' && handOn()) { handNudge(d, first, fine); if (typeof rlBar === 'function' && typeof railsOn === 'function' && railsOn()) rlBar(); return; }
   const cur = tfCur(), now = tfBpm(cur), want = Math.max(30, Math.min(250, fine ? Math.round((now + d * 0.01) * 100) / 100 : d > 0 ? Math.floor(now + 1e-6) + d : Math.ceil(now - 1e-6) + d));
   tfPick({ ...cur, mult: want * tfPend() / tfRaw() }); }

@@ -1,7 +1,7 @@
 // Drag the tempo box up / down to nudge the tempo 1 BPM, Bar 1 held where it is (Andy 19:01 + 19:05 Dec 24, "adjust the
 // tempo by single digits but keep the bar 1 on the bar its at so we can see the song line up" / "by clicking and holding
 // tempo box and dragging up or down"). In Check (by hand) the grid moves at once and the warp markers after Bar 1 go, so
-// the song shows straight against the grid (⌘Z back); on other songs it is tried on (Set keeps it).
+// the song shows straight against the grid (⌘Z back); since Jan 2 2027 the same on every other song, Set songs included.
 // Usage: node tools/ui_smoke/nudge.test.js http://localhost:8771/ [shots dir]
 const { chromium } = require('playwright');
 const URL = process.argv[2] || 'http://localhost:8771/', SHOTS = process.argv[3] || '';
@@ -44,13 +44,23 @@ const URL = process.argv[2] || 'http://localhost:8771/', SHOTS = process.argv[3]
   await p.evaluate(() => handSetTempo(S.hand.guess, true));
   await p.click('#tfbtn'); await p.waitForTimeout(200);
   ok('N7 a plain click still opens the tempo list', await p.evaluate(() => !!$('#lvlist'))); await p.click('#tfbtn'); await p.waitForTimeout(200);
-  // a song outside Check: tried on, Bar 1 held, nothing kept until Set
-  await p.evaluate(() => { S.hand = null; S.tf = null; S.edit = {}; buildTrack(); draw(); updateHdr(); });
-  const o0 = await st(); await drag(11); await p.waitForTimeout(1700); const o1 = await st();
-  const e1 = await p.evaluate(() => !!(S.edit.tempo || S.edit.regrid));
-  ok('N8 any other song: the drag tries on 2 BPM faster (Set keeps it), Bar 1 held, nothing saved yet', !o1.on && o1.tftry && o1.t === Math.floor(o0.t + 1e-6) + 2 && Math.abs(o1.b1 - o0.b1) < 1e-6 && !e1, { o0, o1, e1 });
-  await p.keyboard.down('Shift'); await drag(20); await p.keyboard.up('Shift'); await p.waitForTimeout(1700); const o2 = await st();
-  const tb = await p.evaluate(() => tfBpm(tfCur()));
-  ok('N14 any other song: Shift-drag tries on 0.1 BPM more', Math.abs(tb - (Math.floor(o0.t + 1e-6) + 2 + 0.1)) < 0.006 || Math.abs(tb - (o1.t + 0.1)) < 0.011, { tb, o1 });
+  // any other song (Andy Jan 2 2027, a Set song with its markers deleted: "its not realtime"): the picture moves during the drag
+  await p.evaluate(() => { S.hand = null; S.tf = null; S.edit = {}; S.undo = []; S.dirty = false; S.info.mark = { ...(S.info.mark || {}), locked: true };
+    const keep = (m) => m[0] === 0 || handHidden(m), w = S.warp.filter(keep); S.warp = delAllKeep(w.length > 1 ? [w.find((m) => m[0] === 0)] : w, 100); S.edit.markers = true; S.dirty = true; buildTrack(); draw(); updateHdr(); });
+  const o0 = await st(), w0 = await p.evaluate(() => JSON.stringify(S.warp));
+  const bx = await (await p.$('#tfbtn')).boundingBox(), px = bx.x + bx.width / 2, py = bx.y + bx.height / 2, pic = () => p.evaluate(() => $('#cv').toDataURL().length + ':' + $('#cv').toDataURL().slice(3000, 9000));
+  const c0 = await pic(); await p.mouse.move(px, py); await p.mouse.down(); await p.mouse.move(px, py - 11, { steps: 4 }); await p.waitForTimeout(60);
+  const o1 = await st(), c1 = await pic(); await p.mouse.up(); await p.waitForTimeout(200);
+  ok('N8 a Set song: the grid is at the new tempo and the picture has moved while he still holds the mouse, Bar 1 held', o0.t === 100 && o1.on && o1.t === 102 && Math.abs(o1.bar - 240 / 102) < 1e-3 && Math.abs(o1.b1 - o0.b1) < 1e-6 && c0 !== c1, { o0, o1, same: c0 === c1 });
+  await p.keyboard.down('Shift'); await drag(20); await p.keyboard.up('Shift'); const o2 = await st();
+  ok('N14 a Set song: Shift-drag = 0.1 BPM more, at once', o2.bpm === 102.1, o2);
+  const sent = await p.evaluate(() => { const e = handEdit({ ...S.edit }); return { bpm: e.hand_bpm, regrid: e.regrid, tempo: e.tempo, n: (e.markers || []).length }; });
+  ok('N15 Set would save his tempo and straight grid, and rebuild nothing', sent.bpm === 102.1 && !sent.regrid && !sent.tempo && sent.n >= 2, sent);
+  for (let i = 0; i < 2; i++) { await p.keyboard.press('Meta+z'); await p.waitForTimeout(250); } const o3 = await st();
+  ok('N16 ⌘Z once per drag puts the song back as it was', !o3.on && o3.t === 100 && await p.evaluate((w) => JSON.stringify(S.warp) === w, w0), o3);
+  await p.evaluate(() => tfPick({ ...tfCur(), mult: 1.05 })); const o4 = await st();
+  ok('N17 a tempo from the list or Tap after deleting the markers: at once too, no rebuild', o4.on && o4.bpm === 105 && !o4.tftry, o4);
+  await p.evaluate(() => { S.hand = null; S.tf = null; S.edit = {}; buildTrack(); draw(); updateHdr(); tfPick({ ...tfCur(), mult: tfCur().mult / 2 }); }); const o5 = await st();
+  ok('N18 half time from the list on an untouched song: still tried on, and shown at once', o5.tftry && await p.evaluate(() => !!S.tfOrig), o5);
   ok('N9 no page errors', errs.length === 0, errs);
   console.log(`${pass}/${pass + fail} tempo nudge checks passed`); await b.close(); process.exit(fail ? 1 : 0); })();
