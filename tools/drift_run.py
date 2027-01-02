@@ -381,6 +381,12 @@ def relock(was: list, got: dict) -> dict:
     return {**out, "slip": round(slip, 3), **({"what": "keep", "why": why} if why else {})}
 
 
+def kicks_and_snares(song) -> list:
+    import hits as H
+    kinds, at = H.drum_kinds(song) or {}, H.drum_starts(song)
+    return [at.get(round(float(t), 4), float(t)) for k in ("kick", "snare") for t in kinds.get(k) or []]
+
+
 def redo(rows: list, heard: Path, hands, songs: int | None = None, say=print) -> dict:
     """relock() for each song an earlier plan wrote whose markers are still that plan's."""
     import engine as E
@@ -398,9 +404,7 @@ def redo(rows: list, heard: Path, hands, songs: int | None = None, say=print) ->
             continue
         try:
             sh, drm = H.for_warp(song, got["hits"])
-            kinds, at = H.drum_kinds(song) or {}, H.drum_starts(song)
-            main = [at.get(round(float(t), 4), float(t)) for k in ("kick", "snare") for t in kinds.get(k) or []]
-            j = relock(r["markers"], {**got, "hits": sh, "drm_all": drm or [], "beat_drums": main})
+            j = relock(r["markers"], {**got, "hits": sh, "drm_all": drm or [], "beat_drums": kicks_and_snares(song)})
             out.append({"rel": r["rel"], "kind": "locked", "at": E._nb().position(song), **j, "beats": r["beats"]})
         except Exception as e:  # noqa: BLE001
             out.append({"rel": r["rel"], "kind": "locked", "what": "error", "why": f"{type(e).__name__}: {e}"[:200]})
@@ -410,16 +414,17 @@ def redo(rows: list, heard: Path, hands, songs: int | None = None, say=print) ->
 
 
 # ---------- the library ----------
-def hear(rel: str) -> dict:
-    """What judge() needs of a song of the library, from what the app already heard."""
+def hear(rel: str, one: float | None = None, grid: tuple | None = None) -> dict:
+    """What judge() needs of a song of the library, from what the app already heard. one, grid: another Bar 1 or other
+    beats than the song has now (tools/double_check.py)."""
     import engine as E
     import fills as FL
     import hits as H
     import soundfile as sf
     song = E.rel_to_path(rel)
-    b, d, _ = E._nb().grid(song)
+    b, d = grid or E._nb().grid(song)[:2]
     m, sh = E.mark_of(song), H.song_hits(song, b, d)
-    one = (m.get("scan_warp") or {}).get("bar1")
+    one = (m.get("scan_warp") or {}).get("bar1") if one is None else one
     if one is None:
         one = E.scan_bar1(song, b, d, hits=sh.get("clear", sh["ful"]))
     if one is None:
