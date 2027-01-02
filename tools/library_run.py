@@ -198,6 +198,8 @@ def hear(rel: str) -> dict:
 
 def fields_for(got: dict, m: dict) -> dict:
     """What goes into the song's notebook."""
+    if "fields" in got:  # tools/double_check.py works them out itself
+        return got["fields"]
     sv, w = {**got["sure"], "run": RUN_V}, got.get("warp")
     if not w:
         return {"scan_sure": {**sv, "sure": False, "why": sv.get("why") or "no Bar 1 found"}}
@@ -234,7 +236,7 @@ def keep_song(rel: str, got: dict, hands: Hands, at: int, folder: Path) -> str |
 
 def word(got: dict) -> dict:
     w = got.get("warp")
-    return {"what": "unsure" if not w else "sure" if w["markers"] else "no markers", "why": got["sure"].get("why"), "bar1": got.get("bar1"),
+    return {"what": "unsure" if not w else "sure" if w["markers"] else "no markers", "why": got["sure"].get("why"), **({"did": got["did"]} if got.get("did") else {}), "bar1": got.get("bar1"),
             "bpm": w and w["bpm"], "markers": len(w["markers"]) if w else 0, "unsung": bool(got.get("unsung")), "chords": bool(got.get("chords"))}
 
 
