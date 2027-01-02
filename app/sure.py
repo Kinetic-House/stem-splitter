@@ -244,7 +244,6 @@ def drum_levels_of(stem, beats) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
 
 
 QUIET_DB = 20.0  # a stem this far under its own playing level isn't playing (at 15 dB it also marked songs whose 1 was right)
-
 QUIET_SHARE = 0.4  # of the 2 s after Bar 1 a stem must be up for it to count as playing (at 0.5 a right 1 sat on the line)
 
 
@@ -264,7 +263,7 @@ def quiet_at(stems, t: float, under: float = QUIET_DB) -> bool:
     section"): his voice leaked into the Drums stem 30 dB under the real drums and Scan put the 1 there. True when every
     stem given (Drums, Tonal) stays more than `under` dB below its own playing level for most of the 2 s from `t`.
     Each hit is held 0.25 s, so a few short kicks with silence between them count as playing (Where's Your Head, a right 1).
-    Of 199 songs he set it flags 5, and Scan's 1 was his on none of them. It only marks the song: moving the 1 to where a
+    Of 199 songs he set it flags 3, and Scan's 1 was his on none of them. It only marks the song: moving the 1 to where a
     stem does play was tried and won as many songs as it lost."""
     import soundfile as sf
     heard = False
