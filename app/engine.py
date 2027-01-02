@@ -1426,24 +1426,49 @@ def _finish_heard(s: Path, out: dict):
         out["sure_in"] = sure_listen(s, b, firsts)
 
 
+BEAT_RIGHT = 0.94  # where both listens agree, the 1 was on his beat on 94 of 100 checked songs (Dec 28, 121 sure songs)
+
+
+def bar1_adrift(mk: dict) -> bool:
+    """Is Scan's Bar 1 somewhere it counted no beats? Andy Jan 2 2027 (Romeo, Basement Jaxx: "sure 100% for bar 1 ... very
+    wrong", the 1 is at 23 s): Bar 1 sat at 17.3 s, the first beat Scan counted is at 23.0, and the warp stretched one beat
+    over 4.5 s to join them. The two listens only compare bar lines further into the song, so they still agreed."""
+    sw, t = mk.get("scan_warp") or {}, mk.get("drop")
+    try:
+        beat = 60.0 / float(sw["bpm"])
+        if t is not None and float(sw["beats"][1]) - float(t) > 1.5 * beat:
+            return True
+        m = sorted([float(b), float(s)] for b, s in sw.get("markers") or [] if float(b) >= 0)
+        return len(m) > 1 and m[0][0] == 0 and (m[1][1] - m[0][1]) / ((m[1][0] - m[0][0]) * beat) > 1.8
+    except (KeyError, IndexError, TypeError, ValueError, ZeroDivisionError):
+        return False
+
+
 def unsure_word(mk: dict):
     """Why Scan wasn't sure of this song's tempo and Bar 1, for the quiet mark in the Status column (Andy's card Dec 27);
     None when it was sure, never listened twice, or Andy has set or checked the song (his answer stands, not Scan's)."""
     sv = mk.get("scan_sure")
-    if not isinstance(sv, dict) or sv.get("sure") or mk.get("locked") or mk.get("confirmed"):
+    if not isinstance(sv, dict) or mk.get("locked") or mk.get("confirmed"):
+        return None
+    if bar1_adrift(mk):
+        return "Bar 1 sits before the first beat Scan counted"
+    if sv.get("sure"):
         return None
     return str(sv.get("why") or "the two listens differ")
 
 
 def sureness(mk: dict, parts: int | None = None) -> dict:
     """How sure Scan is of each thing it guessed, in percent, for the Library's Sure column (Andy's cards Jan 1 2027):
-    beat = tempo and Bar 1 (how much of the second listen agrees), warp = beats with a drum hit under them, key = the key
+    beat = tempo and Bar 1 (how much of the second listen agrees, times how often that is right), warp = beats with a drum hit under them, key = the key
     listener's own confidence, parts = partsai.saved_sure. A part Scan kept no number for is left out. {} once Andy has set or checked the song, and
     no key or sections where he picked them: his answer isn't a guess."""
     if mk.get("locked") or mk.get("confirmed"):
         return {}
     kc = mk.get("key_check") or {}
-    got = {"beat": (mk.get("scan_sure") or {}).get("agree"), "warp": (mk.get("scan_warp") or {}).get("trust"),
+    agree = (mk.get("scan_sure") or {}).get("agree")
+    if isinstance(agree, (int, float)):  # how often that much agreement was right; near nothing when Bar 1 is adrift
+        agree = min(agree, 1.0) * (0.1 if bar1_adrift(mk) else BEAT_RIGHT)
+    got = {"beat": agree, "warp": (mk.get("scan_warp") or {}).get("trust"),
            "key": None if mk.get("key_by_andy") else kc.get("conf", kc.get("confidence")),
            "parts": None if mk.get("parts_by_andy") or parts is None else parts / 100}
     return {k: round(100 * min(1.0, max(0.0, float(v)))) for k, v in got.items() if isinstance(v, (int, float))}
