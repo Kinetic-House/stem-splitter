@@ -129,3 +129,18 @@ def test_a_warp_file_that_cant_be_read_locks_the_song(dc, monkeypatch):
     assert DC.Hands().sort(rels[0])[0] == "full"
     monkeypatch.setattr(E, "read_asd", lambda p: {"error": "asdtool missing"})
     assert DC.Hands().sort(rels[0]) == (None, "its warp file can't be read")
+
+
+def test_an_old_undo_alone_can_be_opened_by_name(dc, monkeypatch):
+    E, rels, _ = dc
+    r, log = rels[0], [{"by": "andy", "at": "2026-12-14T10:00:00", "why": "undo to before change 3 (x)"}]
+    nb, real = E._nb(), E._nb().history
+    monkeypatch.setattr(nb, "history", lambda song: log if song == E.rel_to_path(r) else real(song))
+    assert DC.Hands().sort(r) == (None, "Andy's")                  # not named: locked
+    assert DC.Hands(also=[r]).sort(r)[0] == "full"
+    for new in ({"why": "undo to before change 9 (x)"}, {"why": "my_markers"}):  # he worked on it since
+        log.append({"by": "andy", "at": "2027-01-02T01:00:00", **new})
+        assert DC.Hands(also=[r]).sort(r) == (None, "Andy's")
+        log.pop()
+    E.save_mark(E.rel_to_path(r), confirmed=True)
+    assert DC.Hands(also=[r]).sort(r) == (None, "Andy's")

@@ -11,6 +11,7 @@ where it has a clear fault and the new version sits better on its own hits.
 
 Locked, never written: songs Andy set, checked, edited or saved a warp on; every song that has had its second listen,
 unless its Bar 1 is adrift(); songs in 3, without a beat, or heard by the old listener; the names in --skip.
+--also SONGS.txt opens songs that count as his only because of an old undo (Hands.only_undone).
 The rest, by mode():
   move    Bar 1 is adrift: it goes to the first bar line Scan counted, when a hit sounds there, with the warp made again from
           there. It keeps a "?". A song that has markers keeps everything when the new ones are no good.
@@ -41,6 +42,7 @@ OPEN = {None, "done by a run", "hard: tempo jump or odd tempo", "hard: tempo mov
 COUNT_ONLY = {"hard: no drums", "no Tonal stem"}
 MOVED = "Bar 1 was on no beat and moved to the first bar Scan counted"
 HELD = "the warp is in doubt"
+UNDONE = "undo to before change"  # Andy's undo of December: takes a change back, and is no work of his by itself
 ORDER = ("move", "full", "number")
 
 
@@ -61,13 +63,25 @@ def first_bar(downs, hits) -> float | None:
 class Hands(LR.Hands):
     """LR.Hands says which songs are Andy's; here a song in an old Check round he never worked on may be heard too."""
 
-    def __init__(self, hold=(), skip=()):
+    def __init__(self, hold=(), skip=(), also=()):
         super().__init__()
-        self.rounds, self.hold, self.skip = set(), set(hold), set(skip)
+        self.rounds, self.hold, self.skip, self.also = set(), set(hold), set(skip), set(also)
+
+    def only_undone(self, rel: str) -> bool:
+        """A song named in --also that counts as Andy's for nothing but an old undo in its history. Anything he does on it
+        after the list was made is a new entry, and the song is his again."""
+        song = E.rel_to_path(rel)
+        if rel not in self.also or rel in self.train or E.keeps(rel, E.mark_of(song), self.tray.get(rel), self.ans, self.checked):
+            return False
+        mine = [(str(e.get("why") or ""), str(e.get("at") or "9")) for e in E._nb().history(song) if e.get("by") == "andy"]
+        return all(w.startswith(LR.LISTENS) or w.startswith(UNDONE) and at < "2027" for w, at in mine)
 
     def sort(self, rel: str) -> tuple:
         """(mode, None) for a song to take, (None, why it is locked) for the others."""
         w = super().why_not(rel)
+        if w == "Andy's" and self.only_undone(rel):
+            s = E.rel_to_path(rel)
+            w = "has a saved warp" if E.has_warp(s) else LR.hard(s, E.mark_of(s))
         if w not in OPEN | COUNT_ONLY:
             return None, w
         song = E.rel_to_path(rel)
@@ -175,6 +189,7 @@ def main(argv=None):
     ap.add_argument("do", choices=("plan", "run"))
     ap.add_argument("--hold", type=Path, nargs="*", default=[])
     ap.add_argument("--skip", type=Path)
+    ap.add_argument("--also", type=Path)
     ap.add_argument("--minutes", type=float)
     ap.add_argument("--songs", type=int)
     ap.add_argument("--only", choices=ORDER)
@@ -182,7 +197,8 @@ def main(argv=None):
     a = ap.parse_args(argv)
     E._nb().flush = lambda *x, **k: None  # looking songs up must not rewrite the notebook index the open app is using
     hold = {r["rel"] for f in a.hold for r in json.loads(f.read_text())["rows"]}
-    hands = Hands(hold, [x.strip() for x in a.skip.read_text().splitlines() if x.strip()] if a.skip else ())
+    hands = Hands(hold, [x.strip() for x in a.skip.read_text().splitlines() if x.strip()] if a.skip else (),
+                  [x.strip() for x in a.also.read_text().splitlines() if x.strip()] if a.also else ())
     take, locked = sorted_songs(E.songs_under(""), hands)
     take = {r: k for r, k in take.items() if a.only in (None, k)}
     print(json.dumps({"take": Counter(take.values()), "locked": dict(locked.most_common())}, indent=1))
