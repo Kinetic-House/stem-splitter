@@ -234,7 +234,7 @@ document.addEventListener('scroll', slCardHide, true); document.addEventListener
 // One column, one part of Scan at a time: its heading opens a menu of the parts, picking one sorts by it, least sure on
 // top. Percents are Scan's own numbers (engine.sureness). Songs he set or checked, and songs with no number, are blank
 // and stay last either way. Tempo and Bar 1 share one number: the second listen judges both at once.
-const SURE = { beat: ['Tempo + Bar 1', 'Bar 1', 'How much Scan’s two listens agree on the tempo and the 1'],
+const SURE = { beat: ['Tempo + Bar 1', 'Bar 1', 'How likely the count is right. Where Scan’s two listens agree, the 1 was on the right beat in 94 of 100 songs you checked, and on your exact Bar 1 in about 2 of 3'],
   warp: ['Warp', 'Warp', 'How many beats have a drum hit under them'], key: ['Key', 'Key', 'How sure the key listener is'],
   parts: ['Sections', 'Sections', 'How sure the sections listener is of the names it gave. From 73% about 3 bars in 4 are right, below that about half'] };
 const SURE_LOW = 60;  // under this the number is drawn brighter

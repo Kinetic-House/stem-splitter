@@ -184,8 +184,21 @@ def test_unsure_word_only_on_songs_scan_set_itself():
 def test_sureness_in_percent_for_scans_own_guesses_only():
     import engine as E
     mk = {"scan_sure": {"agree": 0.314}, "scan_warp": {"trust": 1.0}, "key_check": {"conf": 0.5}}
-    assert E.sureness(mk) == {"beat": 31, "warp": 100, "key": 50}
+    assert E.sureness(mk) == {"beat": 30, "warp": 100, "key": 50}
     assert E.sureness({**mk, "confirmed": True}) == {} and E.sureness({**mk, "locked": True}) == {}  # his answers
-    assert E.sureness({**mk, "key_by_andy": True}) == {"beat": 31, "warp": 100}
+    assert E.sureness({**mk, "key_by_andy": True}) == {"beat": 30, "warp": 100}
     assert E.sureness({}, 71) == {"parts": 71} and E.sureness({"parts_by_andy": True}, 71) == {}
     assert E.sureness({"scan_sure": {"agree": 0.0}}) == {"beat": 0} and E.sureness({}) == {}
+
+
+def test_bar_1_before_the_first_beat_scan_counted_is_never_100():
+    """Andy Jan 2 2027, Romeo: Bar 1 at 17.3 s said 100%, Scan's beats start at 23.0 s, and that is where he counts the 1."""
+    import engine as E
+    romeo = {"drop": 17.2999, "scan_sure": {"sure": True, "agree": 1.0}, "scan_warp": {"bpm": 126.83, "trust": 0.931, "beats": [407, 23.0, 216.0],
+             "markers": [[-36.5, 0.0], [0, 17.30], [1, 21.803], [2, 22.639]]}}
+    assert E.sureness(romeo)["beat"] == 10 and "first beat" in E.unsure_word(romeo)
+    good = {**romeo, "drop": 23.0, "scan_warp": {**romeo["scan_warp"], "markers": [[-12, 17.3], [0, 23.0], [16, 30.57]]}}
+    assert E.sureness(good)["beat"] == 94 and E.unsure_word(good) is None
+    assert E.sureness({**good, "scan_warp": {"trust": 0.5}})["beat"] == 94  # no warp kept: nothing to compare
+    assert E.bar1_adrift({**good, "scan_warp": romeo["scan_warp"]})  # beat 0 to 1 takes 4.5 s
+    assert E.unsure_word({**romeo, "locked": True}) is None
