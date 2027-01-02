@@ -122,3 +122,10 @@ def test_a_song_he_sets_meanwhile_is_his(dc, monkeypatch):
         return got
     rep = LR.run(rels[:1], hands, folder, None, None, True, listen=listen, say=lambda s: None)
     assert rep["left alone"] == {"Andy's": 1} and marks(E, rels[0])["drop"] == 1.5 and "scan_sure" not in marks(E, rels[0])
+
+
+def test_a_warp_file_that_cant_be_read_locks_the_song(dc, monkeypatch):
+    E, rels, _ = dc
+    assert DC.Hands().sort(rels[0])[0] == "full"
+    monkeypatch.setattr(E, "read_asd", lambda p: {"error": "asdtool missing"})
+    assert DC.Hands().sort(rels[0]) == (None, "its warp file can't be read")

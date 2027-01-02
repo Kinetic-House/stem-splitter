@@ -73,6 +73,8 @@ class Hands(LR.Hands):
         song = E.rel_to_path(rel)
         if rel in self.skip or song.stem in self.skip:
             return None, "left out by name"
+        if "error" in (E.read_asd(song) or {}):  # also when asdtool is missing: has_warp() then says no warp
+            return None, "its warp file can't be read"
         m, g = E.mark_of(song), E._nb().grid(song)
         if w == "done by a run":  # hear the kind of song behind it
             w = LR.hard(song, m)
