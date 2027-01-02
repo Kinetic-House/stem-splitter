@@ -164,6 +164,16 @@ function handWake(whole) {
   if (handOn() || !S.song || !S.info || S.infoRel !== S.song || !S.warp || !S.warp.length || isLocked() || !(typeof tPartsAgain === 'function' && tPartsAgain())) return;
   handAsSaved(); S.hand.woke = true; S.hand.keptWas = S.handBpm[S.song];
 }
+// Andy 02:57 UTC Jan 2 2027 (Blue Condition, a Set song: "deleted all the warp markers and tried to change the tempo to see how
+// the waveform looks against the grid but its not realtime"): outside Check a new tempo was only tried on, and the picture waited
+// 1.5 s after the last step. A tempo drag (and any tempo once he has edited the markers) now takes any song by hand from the
+// tempo on screen, so the waveform moves against the grid at once. Nothing is saved until Set; ⌘Z or Revert goes back.
+function handLive() {
+  if (handOn() || S.tf || !S.song || !S.info || S.infoRel !== S.song || !S.warp || !S.warp.length || !handDur() || isLocked() || ['tempo', 'half', 'double'].some((x) => S.edit[x])) return false;
+  const bpm = hR2(tempoNow()); if (!(bpm > 0)) return false;
+  partUndo();  // before by hand starts, so one ⌘Z puts all of it back
+  const was = S.handBpm[S.song]; handAsSaved(); Object.assign(S.hand, { woke: true, keptWas: was, bpm, guess: bpm, ofMap: false }); return true;
+}
 // undone back to before that first change: the warp is left alone again
 function handSleep() { if (!S.hand || !S.hand.woke) return; const k = S.hand.keptWas; if (k) handBpmKeep(S.song, k); else delete S.handBpm[S.song]; S.hand = null; }
 // his saved tempo, Bar 1 and markers, ready to change by hand
