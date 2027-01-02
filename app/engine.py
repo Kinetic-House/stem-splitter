@@ -1444,6 +1444,27 @@ def bar1_adrift(mk: dict) -> bool:
         return False
 
 
+def bar1_quiet(mk: dict) -> bool:
+    """Did Scan hear almost nothing where its Bar 1 sits (sure.quiet_at)? Kept with the spot it was heard at, so it no
+    longer counts once Bar 1 has moved."""
+    at, t = (mk.get("scan_sure") or {}).get("quiet_at"), mk.get("drop")
+    return isinstance(at, (int, float)) and isinstance(t, (int, float)) and abs(at - t) < 0.02
+
+
+def quiet_bar1(s: Path, t: float | None) -> bool:
+    """sure.quiet_at on the song's Drums and Tonal stems, for a new scan. False when it can't be heard."""
+    import sure as SU
+    if t is None:
+        return False
+    try:
+        out = silent_stems(s)
+        fs = [stem_path(s, k) for k in ("drm", "ton") if k not in out]
+        return SU.quiet_at([f for f in fs if f and Path(f).exists()], float(t))
+    except Exception as e:  # noqa: BLE001
+        _log(f"{s.name}: level at Bar 1 skipped ({type(e).__name__}: {e})")
+        return False
+
+
 def unsure_word(mk: dict):
     """Why Scan wasn't sure of this song's tempo and Bar 1, for the quiet mark in the Status column (Andy's card Dec 27);
     None when it was sure, never listened twice, or Andy has set or checked the song (his answer stands, not Scan's)."""
@@ -1452,6 +1473,8 @@ def unsure_word(mk: dict):
         return None
     if bar1_adrift(mk):
         return "Bar 1 sits before the first beat Scan counted"
+    if bar1_quiet(mk):
+        return "almost nothing plays where Bar 1 sits"
     if sv.get("sure"):
         return None
     return str(sv.get("why") or "the two listens differ")
@@ -1466,8 +1489,8 @@ def sureness(mk: dict, parts: int | None = None) -> dict:
         return {}
     kc = mk.get("key_check") or {}
     agree = (mk.get("scan_sure") or {}).get("agree")
-    if isinstance(agree, (int, float)):  # how often that much agreement was right; near nothing when Bar 1 is adrift
-        agree = min(agree, 1.0) * (0.1 if bar1_adrift(mk) else BEAT_RIGHT)
+    if isinstance(agree, (int, float)):  # how often that much agreement was right; near nothing when Bar 1 is adrift or on near silence
+        agree = min(agree, 1.0) * (0.1 if bar1_adrift(mk) or bar1_quiet(mk) else BEAT_RIGHT)
     got = {"beat": agree, "warp": (mk.get("scan_warp") or {}).get("trust"),
            "key": None if mk.get("key_by_andy") else kc.get("conf", kc.get("confidence")),
            "parts": None if mk.get("parts_by_andy") or parts is None else parts / 100}
@@ -4836,8 +4859,10 @@ def _drop_and_clips(s, r, marks, answers, pre=None, writer=None):
     t = scan_bar1(s, b, d, firsts, band)
     if pre.get("sure_in") is not None:  # heard in the worker on a first listen (sure_listen); old scans keep no answer
         t, sv = sure_of(b, t, pre["sure_in"], d)
+        if quiet_bar1(s, t):
+            sv["quiet_at"] = round(t, 4)
         save_mark(s, scan_sure=sv)
-        tray_update(r, scan_unsure=None if sv["sure"] else (sv["why"] or "unsure"))
+        tray_update(r, scan_unsure=unsure_word({"scan_sure": sv, "drop": t}))
         if sv["moved"]:
             _log(f"{s.name}: Bar 1 was on a snare beat, moved {sv['moved']:+d} beat")
         if sv.get("first_hit"):

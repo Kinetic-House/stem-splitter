@@ -3,6 +3,7 @@ import sys
 from pathlib import Path
 
 import numpy as np
+import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "app"))
 import sure as S  # noqa: E402
@@ -202,3 +203,25 @@ def test_bar_1_before_the_first_beat_scan_counted_is_never_100():
     assert E.sureness({**good, "scan_warp": {"trust": 0.5}})["beat"] == 94  # no warp kept: nothing to compare
     assert E.bar1_adrift({**good, "scan_warp": romeo["scan_warp"]})  # beat 0 to 1 takes 4.5 s
     assert E.unsure_word({**romeo, "locked": True}) is None
+
+
+def test_a_bar_1_where_almost_nothing_plays_is_marked_not_moved(tmp_path):
+    """Andy Jan 2 2027, My Hair: a voice leak in the Drums stem, 30 dB under the drums, took the 1; the band comes in at 14 s."""
+    import engine as E
+    sf = pytest.importorskip("soundfile")
+    sr, rng = 8000, np.random.default_rng(1)
+    def stem(name, start, leak=0.0, n=60):
+        y = rng.normal(0, 0.1, n * sr)
+        y[:int(start * sr)] *= leak
+        sf.write(tmp_path / name, y.astype(np.float32), sr)
+        return tmp_path / name
+    drm, ton = stem("d.wav", 14, leak=0.03), stem("t.wav", 14, leak=0.001)
+    assert S.quiet_at([drm, ton], 6.6) and not S.quiet_at([drm, ton], 14.0)
+    assert not S.quiet_at([drm, stem("keys.wav", 5)], 6.6)  # the keys play there
+    assert not S.quiet_at([stem("soft.wav", 5, n=60)], 6.6) and S.quiet_at([drm], 6.6)  # one stem only
+    assert not S.quiet_at([], 6.6) and not S.quiet_at([stem("none.wav", 60)], 6.6)  # nothing to go by
+    mk = {"drop": 6.6, "scan_sure": {"sure": True, "agree": 1.0, "quiet_at": 6.6}}
+    assert E.sureness(mk)["beat"] == 10 and "almost nothing plays" in E.unsure_word(mk)
+    moved = {**mk, "drop": 14.09}  # Bar 1 moved since: the mark is gone
+    assert E.sureness(moved)["beat"] == 94 and E.unsure_word(moved) is None
+    assert E.unsure_word({**mk, "locked": True}) is None
